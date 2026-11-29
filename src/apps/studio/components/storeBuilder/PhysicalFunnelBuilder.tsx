@@ -192,21 +192,29 @@ const SortableBlockRow: React.FC<SortableBlockRowProps> = ({
 
 export const PhysicalFunnelBuilder: React.FC<{
   initialConfig?: PhysicalFunnelConfig;
+  storeId?: string;
   onSave?: (config: PhysicalFunnelConfig) => void;
   onViewLive?: (slug: string) => void;
   onClose?: () => void;
   className?: string;
 }> = ({
   initialConfig,
+  storeId,
   onSave,
   onViewLive,
   onClose,
   className = ''
 }) => {
   const [funnelConfig, setFunnelConfig] = useState<PhysicalFunnelConfig>(() => {
+    const resolvedStoreId =
+      storeId ||
+      initialConfig?.storeId ||
+      (typeof window !== 'undefined' ? localStorage.getItem('nana_current_app_id') || undefined : undefined);
+
     if (initialConfig) {
       return {
         ...initialConfig,
+        storeId: resolvedStoreId,
         brandColor: initialConfig.brandColor || '#10b981',
         defaultCity: initialConfig.defaultCity || 'Abidjan',
         shippingFee: initialConfig.shippingFee !== undefined ? initialConfig.shippingFee : 1500,
@@ -221,6 +229,7 @@ export const PhysicalFunnelBuilder: React.FC<{
     }
     return {
       id: 'funnel_demo_1',
+      storeId: resolvedStoreId,
       slug: 'offre-exclusive',
       productId: 'prod_exclusive_1',
       title: 'Offre Exclusive & Livraison Express',

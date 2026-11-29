@@ -2413,7 +2413,10 @@ export default function App() {
 
         setCurrentUser((prev) => {
           if (prev && prev.id === supaUser.id && prev.role === (isSuperAdminUser ? 'SUPER_ADMIN' : prev.role)) return prev;
-          const storeId = prev?.storeId || `store-${supaUser.id.slice(0, 8)}`;
+          const activeUniverseId = typeof window !== 'undefined' ? safeGetItem('nana_current_app_id') : null;
+          const storeId = (activeUniverseId && activeUniverseId !== 'store-nana-1')
+            ? activeUniverseId
+            : (prev?.storeId || `store-${supaUser.id.slice(0, 8)}`);
           return {
             ...prev,
             id: supaUser.id,
@@ -2441,10 +2444,14 @@ export default function App() {
     return unsub;
   }, []);
 
-  // Résout systématiquement l'identifiant strict de la boutique du compte connecté
+  // Résout systématiquement l'identifiant strict de la boutique / univers actif du compte connecté
   const getCurrentStoreId = (): string => {
     if (isCustomDomain && customTenant?.storeId) {
       return customTenant.storeId;
+    }
+    const activeUniverseId = typeof window !== 'undefined' ? safeGetItem('nana_current_app_id') : null;
+    if (activeUniverseId && activeUniverseId !== 'store-nana-1') {
+      return activeUniverseId;
     }
     if (currentUser?.storeId && currentUser.storeId !== 'store-nana-1') {
       return currentUser.storeId;
@@ -4125,14 +4132,23 @@ export default function App() {
     };
   }, [currentUser?.storeId, currentUser?.id]);
 
-  // Changement dynamique de boutique (Multi-tenant Switcher)
-  const handleSwitchStoreId = (newStoreId: string, newStoreName?: string) => {
+  // Changement dynamique de boutique / univers (Isolation stricte Multi-tenant Switcher)
+  const handleSwitchStoreId = useCallback((newStoreId: string, newStoreName?: string) => {
     if (!currentUser) return;
     setCart([]);
     setActiveReceiptData(null);
     setIsCashModalOpen(false);
     setIsCreditModalOpen(false);
     setActiveSeller(null);
+
+    // Purge immédiate de la mémoire vive pour garantir zéro mélange entre Univers A, B et C
+    setSalesHistory([]);
+    setInventory([]);
+    setCustomers([]);
+    setLosses([]);
+    setStockMovements([]);
+    setCustomerOrders([]);
+    setSellers([]);
 
     const resolvedName =
       newStoreName ||
@@ -4150,9 +4166,50 @@ export default function App() {
     setCurrentUser(updatedUser);
     safeSetItem('nana_store_auth_user', JSON.stringify(updatedUser));
 
-    setLastSaleToast(`Boutique active : "${resolvedName}" [ID: ${newStoreId}]`);
-    setTimeout(() => setLastSaleToast(null), 4000);
-  };
+    setLastSaleToast(`Univers actif : "${resolvedName}"`);
+    setTimeout(() => setLastSaleToast(null), 3500);
+  }, [currentUser]);
+
+  // Synchronisation automatique lorsque l'utilisateur change d'Univers depuis NewDashboardApp
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onUniverseChanged = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail || {};
+      const nextUniverseId: string | null = detail.universeId || null;
+      const nextUniverseName: string | undefined = detail.universeName || undefined;
+      if (!currentUser) return;
+
+      if (nextUniverseId) {
+        if (currentUser.storeId !== nextUniverseId) {
+          handleSwitchStoreId(nextUniverseId, nextUniverseName);
+        }
+      } else {
+        const fallbackStoreId = auth.currentUser?.uid
+          ? auth.currentUser.uid
+          : `store-${String(currentUser.id).slice(0, 8)}`;
+        if (currentUser.storeId !== fallbackStoreId) {
+          setCart([]);
+          setActiveReceiptData(null);
+          setActiveSeller(null);
+          setSalesHistory([]);
+          setInventory([]);
+          setCustomers([]);
+          setLosses([]);
+          setStockMovements([]);
+          setCustomerOrders([]);
+          setSellers([]);
+          const resetUser: StoreUser = {
+            ...currentUser,
+            storeId: fallbackStoreId,
+          };
+          setCurrentUser(resetUser);
+          safeSetItem('nana_store_auth_user', JSON.stringify(resetUser));
+        }
+      }
+    };
+    window.addEventListener('nana_active_universe_changed', onUniverseChanged);
+    return () => window.removeEventListener('nana_active_universe_changed', onUniverseChanged);
+  }, [currentUser, handleSwitchStoreId]);
 
   // Sync to local storage partitionné par storeId (isolation stricte, aucune clé globale polluante)
   useEffect(() => {

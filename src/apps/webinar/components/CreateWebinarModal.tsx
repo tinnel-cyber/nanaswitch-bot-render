@@ -410,15 +410,18 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
       console.warn("Lecture Supabase live_sessions en repli:", supaErr);
     }
 
-    // Récupération du cache local pour résilience
+    // Récupération du cache local strictement cloisonné par univers/marchand
+    const webinarsCacheKey = `nana_merchant_webinars_${merchantId || 'default'}`;
     try {
-      const cached = localStorage.getItem('nana_merchant_webinars');
+      const cached = localStorage.getItem(webinarsCacheKey);
       if (cached) {
         const parsed: LiveWebinar[] = JSON.parse(cached);
         const map = new Map<string, LiveWebinar>();
         loaded.forEach(item => map.set(item.id, item));
         parsed.forEach(item => {
-          if (!map.has(item.id)) map.set(item.id, item);
+          if (!map.has(item.id) && (!item.merchantId || item.merchantId === merchantId)) {
+            map.set(item.id, item);
+          }
         });
         loaded = Array.from(map.values());
       }
@@ -430,10 +433,11 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
     setLoadingList(false);
   }, [merchantId, storeName, detectPlatformFromUrl]);
 
-  // Charger les funnels sauvegardés
+  // Charger les funnels sauvegardés (strictement cloisonnés par univers/marchand)
   const loadFunnels = useCallback(() => {
+    const funnelsCacheKey = `nana_webinar_funnels_${merchantId || 'default'}`;
     try {
-      const raw = localStorage.getItem('nana_webinar_funnels');
+      const raw = localStorage.getItem(funnelsCacheKey);
       if (raw) {
         setGeneratedFunnels(JSON.parse(raw));
       } else {
@@ -462,10 +466,10 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
           }
         ];
         setGeneratedFunnels(initialFunnels);
-        localStorage.setItem('nana_webinar_funnels', JSON.stringify(initialFunnels));
+        localStorage.setItem(funnelsCacheKey, JSON.stringify(initialFunnels));
       }
     } catch {}
-  }, []);
+  }, [merchantId]);
 
   useEffect(() => {
     if (!isOpen || isPublicView) return;
@@ -719,10 +723,11 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
         createdAt: Date.now()
       };
 
+      const webinarsCacheKey = `nana_merchant_webinars_${merchantId || 'default'}`;
       const updatedLocalList = [localWebinarItem, ...myWebinars];
       setMyWebinars(updatedLocalList);
       try {
-        localStorage.setItem('nana_merchant_webinars', JSON.stringify(updatedLocalList));
+        localStorage.setItem(webinarsCacheKey, JSON.stringify(updatedLocalList));
         const rawSessionsCache = localStorage.getItem('nana_live_sessions_cache');
         const sessionsMap = rawSessionsCache ? JSON.parse(rawSessionsCache) : {};
         sessionsMap[liveId] = liveSessionPayload;
@@ -770,8 +775,9 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
 
     const updated = myWebinars.filter(w => w.id !== id);
     setMyWebinars(updated);
+    const webinarsCacheKey = `nana_merchant_webinars_${merchantId || 'default'}`;
     try {
-      localStorage.setItem('nana_merchant_webinars', JSON.stringify(updated));
+      localStorage.setItem(webinarsCacheKey, JSON.stringify(updated));
       const rawSessionsCache = localStorage.getItem('nana_live_sessions_cache');
       if (rawSessionsCache) {
         const sessionsMap = JSON.parse(rawSessionsCache);
@@ -2013,7 +2019,7 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
               };
               const updated = [newFunnelItem, ...generatedFunnels.filter(f => f.id !== newFunnelItem.id)];
               setGeneratedFunnels(updated);
-              localStorage.setItem('nana_webinar_funnels', JSON.stringify(updated));
+              localStorage.setItem(`nana_webinar_funnels_${merchantId || 'default'}`, JSON.stringify(updated));
 
               // Persistance universelle dans Supabase / LocalStorage (funnels, deals, tenants, stores)
               const funnelSlug = newFunnelItem.slug || newFunnelItem.id;
