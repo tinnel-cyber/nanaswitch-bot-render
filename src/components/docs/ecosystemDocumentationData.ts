@@ -1387,3 +1387,385 @@ export const ECOSYSTEM_COMPONENTS_DOCUMENTATION: ComponentDocItem[] = [
     connectedModules: ['pos', 'mod-inventory', 'mod-debts', 'tool-scanner']
   }
 ];
+
+/* ============================================================================
+   5. MANUEL PAS À PAS DU MONTEUR VIDÉO STUDIO (DÉBUTANT -> PROFESSIONNEL)
+============================================================================ */
+export interface VideoEditorReasoningStep {
+  stepNumber: number;
+  phase: 'DÉBUT' | 'RÉGLAGE' | 'CONTRÔLE' | 'FIN / RÉSULTAT';
+  title: string;
+  action: string;
+  whyItMatters: string;
+  proTip?: string;
+}
+
+export interface VideoEditorFeatureGuide {
+  id: string;
+  tabName: string;
+  title: string;
+  badge: string;
+  levelProgression: string;
+  summary: string;
+  recommendedSettings: string[];
+  mistakesToAvoid: string[];
+  reasoningFlow: VideoEditorReasoningStep[];
+}
+
+export interface VideoEditorMasterGuide {
+  title: string;
+  subtitle: string;
+  globalPipeline: {
+    order: number;
+    label: string;
+    tab: string;
+    outcome: string;
+  }[];
+  features: VideoEditorFeatureGuide[];
+}
+
+export const VIDEO_EDITOR_GUIDE: VideoEditorMasterGuide = {
+  title: "Monteur Vidéo Studio — Guide Pas à Pas (Débutant → Pro)",
+  subtitle: "Maîtrisez chaque outil du Monteur Vidéo Nanasore avec un raisonnement complet du début jusqu'à la fin pour produire des vidéos publicitaires, Reels, TikTok et YouTube de qualité studio.",
+  globalPipeline: [
+    { order: 1, label: "1. Format & Captation", tab: "Enreg.", outcome: "Choisir 9:16, 1:1 ou 16:9 et importer ou filmer votre vidéo brute" },
+    { order: 2, label: "2. Découpe & Rythme", tab: "Montage", outcome: "Supprimer les blancs, assembler les clips et appliquer la colorimétrie" },
+    { order: 3, label: "3. Fond Vert & Décor IA", tab: "Fond / IA", outcome: "Remplacer le mur réel par un studio TV ou un décor Gemini IA" },
+    { order: 4, label: "4. Sous-titres & Motion", tab: "Sous-titres / Motion", outcome: "Capter l'attention même sans le son avec textes, logos et badges" },
+    { order: 5, label: "5. Voix DSP & Musique", tab: "Voix DSP", outcome: "Rendre la voix claire comme un micro podcast et doser la musique" },
+    { order: 6, label: "6. Exportation Finale", tab: "Publier", outcome: "Compiler en MP4 HD/Full HD prêt pour WhatsApp, TikTok ou YouTube" }
+  ],
+  features: [
+    {
+      id: "format-capture",
+      tabName: "Enreg. (Format & Caméra)",
+      title: "1. Format Vidéo, Caméra Studio & Importation",
+      badge: "ÉTAPE INITIALE",
+      levelProgression: "Débutant → Cadrage Broadcast",
+      summary: "Tout montage professionnel commence avant même de couper la première image : choisir le bon ratio selon la plateforme cible et sécuriser une source vidéo nette et bien exposée.",
+      recommendedSettings: [
+        "TikTok / Reels / Shorts / Statut WhatsApp : Format 9:16 Vertical (1080×1920).",
+        "Publicité Facebook / Instagram Feed : Format 1:1 Carré (1080×1080).",
+        "YouTube / Formation / Présentation : Format 16:9 Paysage (1920×1080)."
+      ],
+      mistakesToAvoid: [
+        "Filmer en 16:9 horizontal pour publier sur TikTok (cela crée d'énormes bandes noires ou coupe le sujet).",
+        "Monter avec une luminosité trop faible en espérant que le filtre rattrape tout."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Définir la destination de la vidéo",
+          action: "Sélectionnez d'abord le format (9:16, 1:1 ou 16:9) en haut de l'éditeur avant d'ajouter vos calques.",
+          whyItMatters: "Tous les textes, logos et recadrages s'alignent sur ce cadre. Changer de format à la fin oblige à replacer vos éléments.",
+          proTip: "Pour vendre un produit sur mobile en Afrique de l'Ouest, le 9:16 occupe 100 % de l'écran du téléphone."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Choisir la source : Caméra en direct ou Fichier local",
+          action: "Ouvrez l'onglet « Enreg. » pour filmer directement avec votre caméra/micro, ou cliquez sur « Importer une vidéo » depuis votre appareil.",
+          whyItMatters: "Un fichier importé depuis votre téléphone garde la qualité native de votre capteur et évite tout blocage réseau.",
+          proTip: "Placez la source de lumière face à votre visage (fenêtre ou Ring Light), jamais derrière vous."
+        },
+        {
+          stepNumber: 3,
+          phase: "CONTRÔLE",
+          title: "Vérifier l'aperçu et la durée détectée",
+          action: "Lancez la lecture dans le lecteur central pour vérifier que l'image est nette et que le son est audible.",
+          whyItMatters: "Corriger un problème de cadrage ou de micro ici vous fait gagner 15 minutes sur la suite du montage."
+        },
+        {
+          stepNumber: 4,
+          phase: "FIN / RÉSULTAT",
+          title: "Clip source prêt pour le montage",
+          action: "Votre vidéo apparaît dans la Timeline et devient manipulable par tous les autres onglets.",
+          whyItMatters: "Vous disposez maintenant d'une base propre et correctement dimensionnée pour attaquer le découpage."
+        }
+      ]
+    },
+    {
+      id: "timeline-montage",
+      tabName: "Montage (Timeline & Filtres)",
+      title: "2. Montage Multi-Clips, Découpe (Cut/Trim), Vitesse & Couleurs",
+      badge: "RYTHME & DYNAMISME",
+      levelProgression: "Débutant → Monteur Dynamique",
+      summary: "Le secret d'une vidéo professionnelle qui retient l'attention, c'est l'absence totale de temps morts : on coupe les hésitations, on enchaîne plusieurs plans et on harmonise les couleurs.",
+      recommendedSettings: [
+        "Accroche (0 à 3 secondes) : démarrez directement sur l'action ou la phrase choc, jamais sur 2 secondes de silence.",
+        "Vitesse : 1.0x pour parler clairement ; 1.25x à 1.5x pour dynamiser une démonstration produit.",
+        "Filtre recommandé e-commerce : « Pub Éclatante » pour faire ressortir les couleurs des produits."
+      ],
+      mistakesToAvoid: [
+        "Laisser les « euh... », respirations longues ou le moment où vous appuyez sur Stop à la fin.",
+        "Empiler trop de vitesses différentes sur un passage parlé (la voix devient incompréhensible)."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Assembler vos séquences dans la Timeline",
+          action: "Dans l'onglet « Montage », ajoutez vos différents clips (plan large produit, zoom détail, face caméra).",
+          whyItMatters: "Changer de plan toutes les 3 à 5 secondes relance l'attention visuelle du spectateur."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Couper les temps morts (Trim Début / Fin & Cut)",
+          action: "Sélectionnez un clip, ajustez les curseurs Début/Fin pour retirer les silences, ou utilisez « Scinder (Cut) » au milieu pour supprimer une erreur.",
+          whyItMatters: "Une vidéo de 25 secondes sans temps mort convertit 2 à 3 fois mieux qu'une vidéo molle de 60 secondes.",
+          proTip: "Coupez exactement sur la fin de la phrase, sans laisser plus de 0,2 seconde de blanc."
+        },
+        {
+          stepNumber: 3,
+          phase: "RÉGLAGE",
+          title: "Ajuster vitesse, volume et étalonnage couleur",
+          action: "Réglez la vitesse du clip, coupez le son d'un plan B (Muet) si vous mettez une voix off, puis choisissez un filtre (« Pub Éclatante », « Cinéma Chaud », « Contraste Pro »).",
+          whyItMatters: "L'étalonnage donne une identité visuelle cohérente et professionnelle à toute la vidéo."
+        },
+        {
+          stepNumber: 4,
+          phase: "FIN / RÉSULTAT",
+          title: "Séquence fluide et rythmée",
+          action: "Appuyez sur Lecture pour visionner l'enchaînement complet du début à la fin sans coupure brutale.",
+          whyItMatters: "Votre structure narrative est désormais verrouillée avant d'habiller l'image."
+        }
+      ]
+    },
+    {
+      id: "chromakey-backdrop",
+      tabName: "Fond / IA (Chroma Key YCbCr)",
+      title: "3. Fond Vert / Fond Bleu (Chroma Key YCbCr + Anti-Spill) & Décor Gemini IA",
+      badge: "STUDIO TV & IA",
+      levelProgression: "Débutant → Plateau Broadcast OBS/Premiere",
+      summary: "Supprimez votre mur réel (vert, bleu ou couleur unie) grâce au moteur YCbCr haute précision, éliminez le reflet vert sur la peau avec l'Anti-Spill, et placez-vous devant un studio généré par Gemini IA.",
+      recommendedSettings: [
+        "Tolérance Chroma : entre 34 % et 44 % (augmentez légèrement si le mur a des ombres).",
+        "Douceur contours / cheveux : entre 10 % et 16 % pour éviter l'effet « découpage aux ciseaux ».",
+        "Anti-Spill : 75 % à 85 % pour supprimer le halo vert sur les épaules et le visage.",
+        "Flou Bokeh du décor : 2 px à 4 px pour créer une vraie profondeur de champ derrière vous."
+      ],
+      mistakesToAvoid: [
+        "Porter un vêtement vert devant un fond vert (il deviendra transparent comme le mur).",
+        "Pousser la Tolérance Chroma au maximum (65 %) : cela commence à ronger les bords du visage.",
+        "Oublier l'Anti-Spill à 0 % : un liseré vert fluo reste visible autour des cheveux."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Activer le mode de découpe adapté à votre mur",
+          action: "Ouvrez « Fond / IA » puis cliquez sur « 🟩 Fond Vert » (ou « 🟦 Fond Bleu », ou « 🎨 Couleur Mur » avec la pipette si votre mur est d'une autre couleur unie).",
+          whyItMatters: "Le moteur YCbCr isole la teinte du fond indépendamment de la luminosité, ce qui préserve votre visage."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Régler la découpe dans l'ordre exact Pro",
+          action: "1) Montez « Tolérance Chroma » jusqu'à ce que tout le vert disparaisse. 2) Ajustez « Douceur contours » pour adoucir les cheveux. 3) Montez « Anti-Spill » vers 80 % pour nettoyer le halo vert.",
+          whyItMatters: "Respecter cet ordre précis garantit un détourage propre sans jamais dénaturer la couleur de peau.",
+          proTip: "Tenez-vous à au moins 1 mètre devant votre tissu vert pour éviter votre propre ombre portée sur le fond."
+        },
+        {
+          stepNumber: 3,
+          phase: "RÉGLAGE",
+          title: "Choisir ou générer le nouveau décor arrière-plan",
+          action: "Décrivez votre décor souhaité dans « Générer Décor IA » (ex: Bureau CEO moderne avec néons bleus), ou choisissez un décor prêt en 1 clic / importez « Ma photo », puis réglez le « Flou Bokeh » (2-4 px).",
+          whyItMatters: "Un léger flou bokeh sur le décor imite un objectif photo professionnel et détache immédiatement le présentateur."
+        },
+        {
+          stepNumber: 4,
+          phase: "FIN / RÉSULTAT",
+          title: "Rendu Studio TV en direct",
+          action: "Lancez la lecture sur l'aperçu pour vérifier que les bords restent stables pendant vos mouvements de main.",
+          whyItMatters: "Vous obtenez un rendu plateau TV professionnel sans louer de studio physique."
+        }
+      ]
+    },
+    {
+      id: "subtitles-ai",
+      tabName: "Sous-titres (Auto & Styles)",
+      title: "4. Sous-Titres Synchronisés & Export SRT / VTT",
+      badge: "RÉTENTION +80%",
+      levelProgression: "Débutant → Créateur Viral",
+      summary: "Plus de 70 % des utilisateurs sur mobile regardent les vidéos sans le son au départ. Des sous-titres dynamiques et bien placés doublent le temps de visionnage.",
+      recommendedSettings: [
+        "Couleur Promo : Or Promo (#FACC15) ou Blanc (#FFFFFF) avec contour sombre.",
+        "Rythme : 3 à 5 mots maximum par bloc de sous-titre pour une lecture instantanée.",
+        "Position : tiers inférieur, au-dessus des boutons TikTok/Reels pour ne jamais être masqué."
+      ],
+      mistakesToAvoid: [
+        "Mettre des phrases de 3 lignes qui cachent le produit présenté.",
+        "Laisser des fautes d'orthographe sur le prix ou le nom du produit."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Saisir ou coller votre texte / script parlé",
+          action: "Dans l'onglet « Sous-titres », entrez votre texte ou cliquez sur la génération automatique minutée.",
+          whyItMatters: "Le système découpe automatiquement les phrases en séquences lisibles calées sur la durée de votre vidéo."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Choisir le template visuel et corriger les mots-clés",
+          action: "Sélectionnez un style (Blanc, Or Promo, Émeraude, Cyan) et relisez chaque bloc pour vérifier les prix, numéros et noms de marque.",
+          whyItMatters: "Des mots-clés en Or Promo attirent l'œil directement sur votre offre commerciale."
+        },
+        {
+          stepNumber: 3,
+          phase: "CONTRÔLE",
+          title: "Vérifier la synchronisation temps réel",
+          action: "Lancez la lecture vidéo : chaque sous-titre doit apparaître pile au moment où la phrase est prononcée.",
+          whyItMatters: "Un décalage même d'une seconde casse la fluidité de lecture."
+        },
+        {
+          stepNumber: 4,
+          phase: "FIN / RÉSULTAT",
+          title: "Sous-titres prêts ou exportés (.SRT / .VTT)",
+          action: "Gardez les sous-titres incrustés pour TikTok/WhatsApp ou téléchargez le fichier .SRT/.VTT pour YouTube.",
+          whyItMatters: "Votre vidéo devient 100 % compréhensible même avec le téléphone en mode silencieux."
+        }
+      ]
+    },
+    {
+      id: "motion-layers",
+      tabName: "Motion (Logos, Stickers & Calques)",
+      title: "5. Habillage Motion Design, Logos Boutique & Badges Promo",
+      badge: "IDENTITÉ DE MARQUE",
+      levelProgression: "Débutant → Motion Designer",
+      summary: "Ajoutez votre logo, un prix barré, un sticker « Livraison Express » ou un appel à l'action cliquable, et placez-les au doigt ou à la souris directement sur la vidéo.",
+      recommendedSettings: [
+        "Logo boutique : petit dans un coin supérieur (opacité 85-100 %), jamais en plein milieu du visage.",
+        "Badge Offre : maximum 1 badge fort à l'écran (« -30% AUJOURD'HUI » ou « STOCK LIMITÉ »).",
+        "Forme : Cercle pour les avatars/visages, Arrondi pour les fiches produits."
+      ],
+      mistakesToAvoid: [
+        "Surcharger l'écran avec 5 stickers qui clignotent en même temps.",
+        "Coller un badge tout en bas de l'écran là où TikTok/Reels affiche la description."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Ajouter un calque visuel (Logo, Image PiP ou Badge)",
+          action: "Ouvrez « Motion », importez votre logo PNG ou créez un badge texte promotionnel.",
+          whyItMatters: "Si votre vidéo est repartagée sur WhatsApp, votre marque reste immédiatement identifiable."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Positionner et redimensionner directement sur l'écran",
+          action: "Faites glisser le calque sur l'aperçu vidéo, puis ajustez sa taille et sa forme (Cercle, Arrondi, Carré).",
+          whyItMatters: "Un placement précis évite de masquer le produit que vous tenez en main.",
+          proTip: "Laissez toujours une marge de sécurité de 15 % en bas et à droite pour les interfaces des réseaux sociaux."
+        },
+        {
+          stepNumber: 3,
+          phase: "FIN / RÉSULTAT",
+          title: "Habillage propre et professionnel",
+          action: "Verrouillez visuellement l'équilibre entre le sujet principal, le sous-titre et votre logo.",
+          whyItMatters: "Votre vidéo ressemble immédiatement à une publicité de grande marque."
+        }
+      ]
+    },
+    {
+      id: "audio-dsp",
+      tabName: "Voix DSP (Mixage & Musique)",
+      title: "6. Traitement Voix DSP Studio & Dosage Musique de Fond",
+      badge: "QUALITÉ PODCAST",
+      levelProgression: "Débutant → Ingénieur Son",
+      summary: "Une mauvaise image peut être pardonnée, mais un mauvais son fait fuir le spectateur en 2 secondes. Le moteur DSP nettoie et réchauffe votre voix sans matériel coûteux.",
+      recommendedSettings: [
+        "Preset Voix : choisissez le profil égaliseur adapté (Voix Claire / Podcast / Présence Studio).",
+        "Musique de fond : maintenez le volume musical entre 20 % et 35 % maximum par rapport à la voix.",
+        "Voix Off : enregistrez dans une pièce calme avec des rideaux ou un tapis pour éviter l'écho."
+      ],
+      mistakesToAvoid: [
+        "Mettre la musique à 80 % : on n'entend plus votre argumentaire de vente.",
+        "Satisfaire un enregistrement avec du vent ou un ventilateur allumé juste à côté du micro."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Capturer ou importer la piste vocale",
+          action: "Dans « Voix DSP », utilisez le son original de la vidéo ou enregistrez une voix off par-dessus vos images.",
+          whyItMatters: "Une voix off bien posée permet d'expliquer clairement les bénéfices d'un produit pendant que l'écran montre des gros plans."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Appliquer le traitement DSP anti-bruit & clarté",
+          action: "Sélectionnez un preset DSP et lancez le traitement pour équilibrer les basses, les médiums vocaux et lisser les pics sonores.",
+          whyItMatters: "Cela élimine l'effet « téléphone loin de la bouche » et donne de l'autorité à votre voix."
+        },
+        {
+          stepNumber: 3,
+          phase: "RÉGLAGE",
+          title: "Ajouter et doser une musique d'ambiance",
+          action: "Choisissez une piste dans la bibliothèque audio et gardez la musique en soutien discret derrière la voix.",
+          whyItMatters: "La musique crée l'émotion (urgence, luxe, énergie) sans jamais concurrencer les mots."
+        },
+        {
+          stepNumber: 4,
+          phase: "FIN / RÉSULTAT",
+          title: "Mixage équilibré Voix + Musique",
+          action: "Écoutez 5 secondes avec des écouteurs ET sur le haut-parleur du téléphone pour valider la clarté.",
+          whyItMatters: "Votre message commercial est audible dans n'importe quel environnement."
+        }
+      ]
+    },
+    {
+      id: "templates-export",
+      tabName: "CapCut & Publier (Export HD/Full HD)",
+      title: "7. Templates Viraux & Compilation / Exportation MP4 Finale",
+      badge: "LIVRABLE PRODUCTION",
+      levelProgression: "Débutant → Diffusion Multi-Plateformes",
+      summary: "Dernière ligne droite : choisissez la résolution et le format adaptés à votre canal de diffusion, lancez la compilation matérielle et récupérez votre vidéo prête à vendre.",
+      recommendedSettings: [
+        "WhatsApp / Partage rapide 4G : 480p Éco (fichier léger qui se télécharge en 2 secondes).",
+        "TikTok / Instagram Reels / Facebook : 720p HD en MP4 (H.264 Universel).",
+        "YouTube / Écran large / Publicité Payante : 1080p Full HD en MP4."
+      ],
+      mistakesToAvoid: [
+        "Exporter en WebM si vous prévoyez d'envoyer la vidéo directement sur iPhone via WhatsApp (préférez MP4).",
+        "Fermer l'onglet du navigateur pendant que la barre de progression de compilation est en cours."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Appliquer (optionnel) un Template de style viral",
+          action: "Dans « CapCut », sélectionnez un rythme ou style préconfiguré si vous voulez booster instantanément l'habillage.",
+          whyItMatters: "Vous gagnez du temps sur la mise en forme tout en gardant vos propres clips et votre offre."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Choisir la Résolution et le Conteneur MP4",
+          action: "Dans « Publier », sélectionnez 480p (WhatsApp), 720p (TikTok/Reels) ou 1080p (YouTube), et laissez « MP4 (H.264 Universel) ».",
+          whyItMatters: "Le MP4 H.264 est lu nativement par 100 % des téléphones Android, iPhone et réseaux sociaux.",
+          proTip: "Sur un forfait mobile limité, 720p MP4 offre le meilleur compromis netteté / poids."
+        },
+        {
+          stepNumber: 3,
+          phase: "CONTRÔLE",
+          title: "Lancer la compilation et attendre 100 %",
+          action: "Cliquez sur le bouton d'exportation et laissez l'écran ouvert jusqu'à la fin de la barre de progression.",
+          whyItMatters: "Le moteur assemble vidéo, découpe Fond Vert, décor IA, sous-titres, calques et mixage audio en un seul fichier."
+        },
+        {
+          stepNumber: 4,
+          phase: "FIN / RÉSULTAT",
+          title: "Téléchargement & Mise en ligne",
+          action: "Récupérez le fichier MP4 généré, vérifiez une dernière fois les 3 premières secondes, puis publiez sur votre boutique, Live ou réseaux sociaux.",
+          whyItMatters: "Votre vidéo est terminée de A à Z avec un standard professionnel reproductible en quelques minutes."
+        }
+      ]
+    }
+  ]
+};
+

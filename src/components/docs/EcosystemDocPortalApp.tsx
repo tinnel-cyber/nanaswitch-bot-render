@@ -41,7 +41,10 @@ import {
   Video,
   UploadCloud,
   FileCheck,
-  Mail
+  Mail,
+  Film,
+  AlertTriangle,
+  Lightbulb
 } from 'lucide-react';
 
 import {
@@ -49,6 +52,7 @@ import {
   PRICING_PLANS_GUIDE,
   THEMES_DOCUMENTATION_CATALOG,
   ECOSYSTEM_COMPONENTS_DOCUMENTATION,
+  VIDEO_EDITOR_GUIDE,
   ComponentDocItem,
   ThemeDocItem
 } from './ecosystemDocumentationData';
@@ -69,6 +73,7 @@ export const EcosystemDocPortalApp: React.FC<EcosystemDocPortalAppProps> = ({
   const [selectedComponentId, setSelectedComponentId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedTaxonomyFilter, setSelectedTaxonomyFilter] = useState<'ALL' | 'APPLICATION' | 'SERVICE' | 'MODULE' | 'OUTIL'>('ALL');
+  const [selectedVideoFeatureId, setSelectedVideoFeatureId] = useState<string>('ALL');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Recherche et filtrage
@@ -229,6 +234,21 @@ export const EcosystemDocPortalApp: React.FC<EcosystemDocPortalAppProps> = ({
               Les 8 Thèmes
             </button>
 
+            <button
+              onClick={() => {
+                setActiveSection('video_editor');
+                setSelectedComponentId(null);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 ${
+                activeSection === 'video_editor'
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Film className="w-3.5 h-3.5" />
+              <span>Monteur Vidéo</span>
+            </button>
+
             {onClose && (
               <button
                 onClick={onClose}
@@ -288,8 +308,8 @@ export const EcosystemDocPortalApp: React.FC<EcosystemDocPortalAppProps> = ({
             <div className="absolute right-1/3 -top-20 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
           </div>
 
-          {/* Cartes d'Accès Rapide aux 3 Guides Majeurs */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {/* Cartes d'Accès Rapide aux 4 Guides Majeurs */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
             <div
               onClick={() => setActiveSection('kyc')}
               className="bg-white p-6 rounded-3xl border border-slate-200 hover:border-blue-400 hover:shadow-lg transition cursor-pointer group"
@@ -343,6 +363,25 @@ export const EcosystemDocPortalApp: React.FC<EcosystemDocPortalAppProps> = ({
               </p>
               <div className="mt-4 flex items-center gap-1.5 text-xs font-bold text-purple-700">
                 <span>Découvrir les thèmes</span>
+                <ChevronRight className="w-4 h-4" />
+              </div>
+            </div>
+
+            <div
+              onClick={() => setActiveSection('video_editor')}
+              className="bg-white p-6 rounded-3xl border border-slate-200 hover:border-emerald-400 hover:shadow-lg transition cursor-pointer group"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4 group-hover:scale-110 transition">
+                <Film className="w-6 h-6" />
+              </div>
+              <h3 className="font-extrabold text-slate-900 text-base group-hover:text-emerald-600 transition">
+                Monteur Vidéo Studio
+              </h3>
+              <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+                Schémas de raisonnement pas à pas (du début à la fin) : Montage, Fond Vert IA, Sous-titres, Motion, Voix DSP et Export MP4.
+              </p>
+              <div className="mt-4 flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+                <span>Apprendre de A à Z</span>
                 <ChevronRight className="w-4 h-4" />
               </div>
             </div>
@@ -823,6 +862,217 @@ export const EcosystemDocPortalApp: React.FC<EcosystemDocPortalAppProps> = ({
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          VUE 6 : MONTEUR VIDÉO STUDIO — SCHÉMAS DE RAISONNEMENT PAS À PAS
+      ====================================================================== */}
+      {activeSection === 'video_editor' && (
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-8">
+          {/* En-tête pédagogique */}
+          <div className="bg-gradient-to-br from-slate-900 via-[#1E3A8A] to-emerald-950 text-white rounded-3xl p-8 border border-slate-800 shadow-xl space-y-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-200 text-xs font-bold border border-emerald-400/30">
+              <Film className="w-4 h-4" />
+              <span>Formation Complète Débutant → Professionnel</span>
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
+              {VIDEO_EDITOR_GUIDE.title}
+            </h1>
+            <p className="text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed">
+              {VIDEO_EDITOR_GUIDE.subtitle}
+            </p>
+
+            {/* Schéma Directeur Global (6 étapes du début jusqu'à la fin) */}
+            <div className="pt-4">
+              <div className="text-[11px] font-black uppercase tracking-wider text-emerald-300 mb-3">
+                Schéma Directeur d&apos;un Montage Complet (De 0 jusqu&apos;à la Publication)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+                {VIDEO_EDITOR_GUIDE.globalPipeline.map((stage, idx) => (
+                  <div
+                    key={stage.order}
+                    className="relative bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/15 flex flex-col justify-between gap-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="px-2 py-0.5 rounded-lg bg-emerald-500/25 text-emerald-200 text-[10px] font-black">
+                        Onglet : {stage.tab}
+                      </span>
+                      {idx < VIDEO_EDITOR_GUIDE.globalPipeline.length - 1 && (
+                        <ArrowRight className="w-3.5 h-3.5 text-emerald-300 hidden lg:block" />
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-xs font-black text-white">{stage.label}</div>
+                      <p className="text-[11px] text-slate-200/90 mt-1 leading-snug">{stage.outcome}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Filtre rapide par fonctionnalité */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedVideoFeatureId('ALL')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                selectedVideoFeatureId === 'ALL'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              Tout afficher (7 modules)
+            </button>
+            {VIDEO_EDITOR_GUIDE.features.map((feat) => (
+              <button
+                key={feat.id}
+                type="button"
+                onClick={() => setSelectedVideoFeatureId(feat.id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                  selectedVideoFeatureId === feat.id
+                    ? 'bg-blue-700 text-white shadow-sm'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-blue-50'
+                }`}
+              >
+                {feat.tabName}
+              </button>
+            ))}
+          </div>
+
+          {/* Cartes détaillées avec schéma de raisonnement pas à pas (Début -> Fin) */}
+          <div className="space-y-8">
+            {VIDEO_EDITOR_GUIDE.features
+              .filter((f) => selectedVideoFeatureId === 'ALL' || f.id === selectedVideoFeatureId)
+              .map((feat) => (
+                <section
+                  key={feat.id}
+                  className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6"
+                >
+                  {/* En-tête de la fonctionnalité */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-5">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800">
+                          {feat.badge}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                          Onglet Studio : {feat.tabName}
+                        </span>
+                        <span className="text-[11px] font-bold text-slate-500">
+                          {feat.levelProgression}
+                        </span>
+                      </div>
+                      <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                        {feat.title}
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-3xl">
+                        {feat.summary}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Schéma de raisonnement pas à pas du début jusqu'à la fin */}
+                  <div className="space-y-3">
+                    <div className="text-xs font-black uppercase tracking-wider text-blue-800 flex items-center gap-2">
+                      <Compass className="w-4 h-4" />
+                      <span>Schéma de Raisonnement Pas à Pas (Du Début jusqu&apos;à la Fin)</span>
+                    </div>
+
+                    <div className="space-y-3">
+                      {feat.reasoningFlow.map((step, sIdx) => {
+                        const phaseStyles =
+                          step.phase === 'DÉBUT'
+                            ? 'bg-blue-600 text-white'
+                            : step.phase === 'FIN / RÉSULTAT'
+                              ? 'bg-emerald-600 text-white'
+                              : step.phase === 'CONTRÔLE'
+                                ? 'bg-amber-500 text-white'
+                                : 'bg-indigo-600 text-white';
+
+                        return (
+                          <div key={step.stepNumber} className="relative">
+                            <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="w-7 h-7 rounded-xl bg-slate-900 text-white text-xs font-black flex items-center justify-center shrink-0">
+                                    {step.stepNumber}
+                                  </span>
+                                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                                    {step.title}
+                                  </h3>
+                                </div>
+                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${phaseStyles}`}>
+                                  {step.phase}
+                                </span>
+                              </div>
+
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                                <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 leading-relaxed">
+                                  <strong className="text-slate-900 block mb-0.5">👉 Action concrète à faire :</strong>
+                                  {step.action}
+                                </div>
+                                <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-100 text-xs text-blue-950 leading-relaxed">
+                                  <strong className="text-blue-900 block mb-0.5">🧠 Pourquoi ce raisonnement :</strong>
+                                  {step.whyItMatters}
+                                </div>
+                              </div>
+
+                              {step.proTip && (
+                                <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900 font-semibold">
+                                  <Lightbulb className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                  <span><strong>Astuce Pro :</strong> {step.proTip}</span>
+                                </div>
+                              )}
+                            </div>
+
+                            {sIdx < feat.reasoningFlow.length - 1 && (
+                              <div className="flex justify-center py-1">
+                                <div className="w-0.5 h-4 bg-blue-300" />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Réglages Pro & Erreurs de débutant à éviter */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                    <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                      <div className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        <span>Réglages Recommandés (Standard Pro)</span>
+                      </div>
+                      <ul className="space-y-1.5 text-xs text-emerald-950">
+                        {feat.recommendedSettings.map((rec, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                            <span>{rec}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2">
+                      <div className="text-xs font-black text-rose-900 flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 text-rose-600" />
+                        <span>Erreurs de Débutant à Éviter</span>
+                      </div>
+                      <ul className="space-y-1.5 text-xs text-rose-950">
+                        {feat.mistakesToAvoid.map((err, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <span className="text-rose-600 font-black shrink-0">✕</span>
+                            <span>{err}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </section>
+              ))}
           </div>
         </div>
       )}
