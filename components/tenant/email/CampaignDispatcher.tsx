@@ -267,8 +267,7 @@ export function CampaignDispatcher({
           city: created.city || null,
           status: newType === 'vip' ? 'vip' : newType === 'buyer' ? 'active' : 'lead',
         })
-        .then(() => {})
-        .catch(() => {});
+        .then(() => {}, () => {});
     }
 
     setContacts(prev => [created, ...prev.filter(c => c.email !== cleanEmail)]);
@@ -319,8 +318,7 @@ export function CampaignDispatcher({
             status: 'lead',
           }))
         )
-        .then(() => {})
-        .catch(() => {});
+        .then(() => {}, () => {});
     }
 
     setContacts(prev => [...newContacts, ...prev]);
@@ -362,17 +360,9 @@ export function CampaignDispatcher({
 
     try {
       const selectedContactsData = contacts.filter(c => selectedContactIds.includes(c.id));
-      const { data: sessionData } = await supabase.auth.getSession();
-      const accessToken = sessionData?.session?.access_token || '';
-
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (accessToken) {
-        headers['Authorization'] = `Bearer ${accessToken}`;
-      }
-
-      const res = await fetch('/api/campaigns/send', {
+      const { fetchLiveApiWithFailover } = await import('@/src/config/liveStreamConfig');
+      const res = await fetchLiveApiWithFailover('/api/campaigns/send', {
         method: 'POST',
-        headers,
         body: JSON.stringify({
           tenantId: tenantId || undefined,
           subject: savedSubject || 'Campagne E-mailing',

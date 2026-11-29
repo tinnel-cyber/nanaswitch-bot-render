@@ -1387,3 +1387,801 @@ export const ECOSYSTEM_COMPONENTS_DOCUMENTATION: ComponentDocItem[] = [
     connectedModules: ['pos', 'mod-inventory', 'mod-debts', 'tool-scanner']
   }
 ];
+
+/* ============================================================================
+   5. MANUEL PAS À PAS DU MONTEUR VIDÉO STUDIO (DÉBUTANT -> PROFESSIONNEL)
+============================================================================ */
+export interface VideoEditorReasoningStep {
+  stepNumber: number;
+  phase: 'DÉBUT' | 'RÉGLAGE' | 'CONTRÔLE' | 'FIN / RÉSULTAT';
+  title: string;
+  action: string;
+  whyItMatters: string;
+  proTip?: string;
+}
+
+export interface VideoEditorFeatureGuide {
+  id: string;
+  tabName: string;
+  title: string;
+  badge: string;
+  levelProgression: string;
+  summary: string;
+  recommendedSettings: string[];
+  mistakesToAvoid: string[];
+  reasoningFlow: VideoEditorReasoningStep[];
+}
+
+export interface VideoEditorMasterGuide {
+  title: string;
+  subtitle: string;
+  globalPipeline: {
+    order: number;
+    label: string;
+    tab: string;
+    outcome: string;
+  }[];
+  features: VideoEditorFeatureGuide[];
+}
+
+export const VIDEO_EDITOR_GUIDE: VideoEditorMasterGuide = {
+  title: "Monteur Vidéo Studio — Guide Pas à Pas (Débutant → Pro)",
+  subtitle: "Maîtrisez chaque outil du Monteur Vidéo Nanasore avec un raisonnement complet du début jusqu'à la fin pour produire des vidéos publicitaires, Reels, TikTok et YouTube de qualité studio.",
+  globalPipeline: [
+    { order: 1, label: "1. Format & Captation", tab: "Enreg.", outcome: "Choisir 9:16, 1:1 ou 16:9 et importer ou filmer votre vidéo brute" },
+    { order: 2, label: "2. Découpe & Rythme", tab: "Montage", outcome: "Supprimer les blancs, assembler les clips et appliquer la colorimétrie" },
+    { order: 3, label: "3. Fond Vert & Décor IA", tab: "Fond / IA", outcome: "Remplacer le mur réel par un studio TV ou un décor Gemini IA" },
+    { order: 4, label: "4. Sous-titres & Motion", tab: "Sous-titres / Motion", outcome: "Capter l'attention même sans le son avec textes, logos et badges" },
+    { order: 5, label: "5. Voix DSP & Musique", tab: "Voix DSP", outcome: "Rendre la voix claire comme un micro podcast et doser la musique" },
+    { order: 6, label: "6. Exportation Finale", tab: "Publier", outcome: "Compiler en MP4 HD/Full HD prêt pour WhatsApp, TikTok ou YouTube" }
+  ],
+  features: [
+    {
+      id: "format-capture",
+      tabName: "Enreg. (Format & Caméra)",
+      title: "1. Format Vidéo, Caméra Studio & Importation",
+      badge: "ÉTAPE INITIALE",
+      levelProgression: "Débutant → Cadrage Broadcast",
+      summary: "Tout montage professionnel commence avant même de couper la première image : choisir le bon ratio selon la plateforme cible et sécuriser une source vidéo nette et bien exposée.",
+      recommendedSettings: [
+        "TikTok / Reels / Shorts / Statut WhatsApp : Format 9:16 Vertical (1080×1920).",
+        "Publicité Facebook / Instagram Feed : Format 1:1 Carré (1080×1080).",
+        "YouTube / Formation / Présentation : Format 16:9 Paysage (1920×1080)."
+      ],
+      mistakesToAvoid: [
+        "Filmer en 16:9 horizontal pour publier sur TikTok (cela crée d'énormes bandes noires ou coupe le sujet).",
+        "Monter avec une luminosité trop faible en espérant que le filtre rattrape tout."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Définir la destination de la vidéo",
+          action: "Sélectionnez d'abord le format (9:16, 1:1 ou 16:9) en haut de l'éditeur avant d'ajouter vos calques.",
+          whyItMatters: "Tous les textes, logos et recadrages s'alignent sur ce cadre. Changer de format à la fin oblige à replacer vos éléments.",
+          proTip: "Pour vendre un produit sur mobile en Afrique de l'Ouest, le 9:16 occupe 100 % de l'écran du téléphone."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Choisir la source : Caméra en direct ou Fichier local",
+          action: "Ouvrez l'onglet « Enreg. » pour filmer directement avec votre caméra/micro, ou cliquez sur « Importer une vidéo » depuis votre appareil.",
+          whyItMatters: "Un fichier importé depuis votre téléphone garde la qualité native de votre capteur et évite tout blocage réseau.",
+          proTip: "Placez la source de lumière face à votre visage (fenêtre ou Ring Light), jamais derrière vous."
+        },
+        {
+          stepNumber: 3,
+          phase: "CONTRÔLE",
+          title: "Vérifier l'aperçu et la durée détectée",
+          action: "Lancez la lecture dans le lecteur central pour vérifier que l'image est nette et que le son est audible.",
+          whyItMatters: "Corriger un problème de cadrage ou de micro ici vous fait gagner 15 minutes sur la suite du montage."
+        },
+        {
+          stepNumber: 4,
+          phase: "FIN / RÉSULTAT",
+          title: "Clip source prêt pour le montage",
+          action: "Votre vidéo apparaît dans la Timeline et devient manipulable par tous les autres onglets.",
+          whyItMatters: "Vous disposez maintenant d'une base propre et correctement dimensionnée pour attaquer le découpage."
+        }
+      ]
+    },
+    {
+      id: "timeline-montage",
+      tabName: "Montage (Timeline & Filtres)",
+      title: "2. Montage Multi-Clips, Découpe (Cut/Trim), Vitesse & Couleurs",
+      badge: "RYTHME & DYNAMISME",
+      levelProgression: "Débutant → Monteur Dynamique",
+      summary: "Le secret d'une vidéo professionnelle qui retient l'attention, c'est l'absence totale de temps morts : on coupe les hésitations, on enchaîne plusieurs plans et on harmonise les couleurs.",
+      recommendedSettings: [
+        "Accroche (0 à 3 secondes) : démarrez directement sur l'action ou la phrase choc, jamais sur 2 secondes de silence.",
+        "Vitesse : 1.0x pour parler clairement ; 1.25x à 1.5x pour dynamiser une démonstration produit.",
+        "Filtre recommandé e-commerce : « Pub Éclatante » pour faire ressortir les couleurs des produits."
+      ],
+      mistakesToAvoid: [
+        "Laisser les « euh... », respirations longues ou le moment où vous appuyez sur Stop à la fin.",
+        "Empiler trop de vitesses différentes sur un passage parlé (la voix devient incompréhensible)."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Assembler vos séquences dans la Timeline",
+          action: "Dans l'onglet « Montage », ajoutez vos différents clips (plan large produit, zoom détail, face caméra).",
+          whyItMatters: "Changer de plan toutes les 3 à 5 secondes relance l'attention visuelle du spectateur."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Couper les temps morts (Trim Début / Fin & Cut)",
+          action: "Sélectionnez un clip, ajustez les curseurs Début/Fin pour retirer les silences, ou utilisez « Scinder (Cut) » au milieu pour supprimer une erreur.",
+          whyItMatters: "Une vidéo de 25 secondes sans temps mort convertit 2 à 3 fois mieux qu'une vidéo molle de 60 secondes.",
+          proTip: "Coupez exactement sur la fin de la phrase, sans laisser plus de 0,2 seconde de blanc."
+        },
+        {
+          stepNumber: 3,
+          phase: "RÉGLAGE",
+          title: "Ajuster vitesse, volume et étalonnage couleur",
+          action: "Réglez la vitesse du clip, coupez le son d'un plan B (Muet) si vous mettez une voix off, puis choisissez un filtre (« Pub Éclatante », « Cinéma Chaud », « Contraste Pro »).",
+          whyItMatters: "L'étalonnage donne une identité visuelle cohérente et professionnelle à toute la vidéo."
+        },
+        {
+          stepNumber: 4,
+          phase: "FIN / RÉSULTAT",
+          title: "Séquence fluide et rythmée",
+          action: "Appuyez sur Lecture pour visionner l'enchaînement complet du début à la fin sans coupure brutale.",
+          whyItMatters: "Votre structure narrative est désormais verrouillée avant d'habiller l'image."
+        }
+      ]
+    },
+    {
+      id: "chromakey-backdrop",
+      tabName: "Fond / IA (Chroma Key YCbCr)",
+      title: "3. Fond Vert / Fond Bleu (Chroma Key YCbCr + Anti-Spill) & Décor Gemini IA",
+      badge: "STUDIO TV & IA",
+      levelProgression: "Débutant → Plateau Broadcast OBS/Premiere",
+      summary: "Supprimez votre mur réel (vert, bleu ou couleur unie) grâce au moteur YCbCr haute précision, éliminez le reflet vert sur la peau avec l'Anti-Spill, et placez-vous devant un studio généré par Gemini IA.",
+      recommendedSettings: [
+        "Tolérance Chroma : entre 34 % et 44 % (augmentez légèrement si le mur a des ombres).",
+        "Douceur contours / cheveux : entre 10 % et 16 % pour éviter l'effet « découpage aux ciseaux ».",
+        "Anti-Spill : 75 % à 85 % pour supprimer le halo vert sur les épaules et le visage.",
+        "Flou Bokeh du décor : 2 px à 4 px pour créer une vraie profondeur de champ derrière vous."
+      ],
+      mistakesToAvoid: [
+        "Porter un vêtement vert devant un fond vert (il deviendra transparent comme le mur).",
+        "Pousser la Tolérance Chroma au maximum (65 %) : cela commence à ronger les bords du visage.",
+        "Oublier l'Anti-Spill à 0 % : un liseré vert fluo reste visible autour des cheveux."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Activer le mode de découpe adapté à votre mur",
+          action: "Ouvrez « Fond / IA » puis cliquez sur « 🟩 Fond Vert » (ou « 🟦 Fond Bleu », ou « 🎨 Couleur Mur » avec la pipette si votre mur est d'une autre couleur unie).",
+          whyItMatters: "Le moteur YCbCr isole la teinte du fond indépendamment de la luminosité, ce qui préserve votre visage."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Régler la découpe dans l'ordre exact Pro",
+          action: "1) Montez « Tolérance Chroma » jusqu'à ce que tout le vert disparaisse. 2) Ajustez « Douceur contours » pour adoucir les cheveux. 3) Montez « Anti-Spill » vers 80 % pour nettoyer le halo vert.",
+          whyItMatters: "Respecter cet ordre précis garantit un détourage propre sans jamais dénaturer la couleur de peau.",
+          proTip: "Tenez-vous à au moins 1 mètre devant votre tissu vert pour éviter votre propre ombre portée sur le fond."
+        },
+        {
+          stepNumber: 3,
+          phase: "RÉGLAGE",
+          title: "Choisir ou générer le nouveau décor arrière-plan",
+          action: "Décrivez votre décor souhaité dans « Générer Décor IA » (ex: Bureau CEO moderne avec néons bleus), ou choisissez un décor prêt en 1 clic / importez « Ma photo », puis réglez le « Flou Bokeh » (2-4 px).",
+          whyItMatters: "Un léger flou bokeh sur le décor imite un objectif photo professionnel et détache immédiatement le présentateur."
+        },
+        {
+          stepNumber: 4,
+          phase: "FIN / RÉSULTAT",
+          title: "Rendu Studio TV en direct",
+          action: "Lancez la lecture sur l'aperçu pour vérifier que les bords restent stables pendant vos mouvements de main.",
+          whyItMatters: "Vous obtenez un rendu plateau TV professionnel sans louer de studio physique."
+        }
+      ]
+    },
+    {
+      id: "subtitles-ai",
+      tabName: "Sous-titres (Auto & Styles)",
+      title: "4. Sous-Titres Synchronisés & Export SRT / VTT",
+      badge: "RÉTENTION +80%",
+      levelProgression: "Débutant → Créateur Viral",
+      summary: "Plus de 70 % des utilisateurs sur mobile regardent les vidéos sans le son au départ. Des sous-titres dynamiques et bien placés doublent le temps de visionnage.",
+      recommendedSettings: [
+        "Couleur Promo : Or Promo (#FACC15) ou Blanc (#FFFFFF) avec contour sombre.",
+        "Rythme : 3 à 5 mots maximum par bloc de sous-titre pour une lecture instantanée.",
+        "Position : tiers inférieur, au-dessus des boutons TikTok/Reels pour ne jamais être masqué."
+      ],
+      mistakesToAvoid: [
+        "Mettre des phrases de 3 lignes qui cachent le produit présenté.",
+        "Laisser des fautes d'orthographe sur le prix ou le nom du produit."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Saisir ou coller votre texte / script parlé",
+          action: "Dans l'onglet « Sous-titres », entrez votre texte ou cliquez sur la génération automatique minutée.",
+          whyItMatters: "Le système découpe automatiquement les phrases en séquences lisibles calées sur la durée de votre vidéo."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Choisir le template visuel et corriger les mots-clés",
+          action: "Sélectionnez un style (Blanc, Or Promo, Émeraude, Cyan) et relisez chaque bloc pour vérifier les prix, numéros et noms de marque.",
+          whyItMatters: "Des mots-clés en Or Promo attirent l'œil directement sur votre offre commerciale."
+        },
+        {
+          stepNumber: 3,
+          phase: "CONTRÔLE",
+          title: "Vérifier la synchronisation temps réel",
+          action: "Lancez la lecture vidéo : chaque sous-titre doit apparaître pile au moment où la phrase est prononcée.",
+          whyItMatters: "Un décalage même d'une seconde casse la fluidité de lecture."
+        },
+        {
+          stepNumber: 4,
+          phase: "FIN / RÉSULTAT",
+          title: "Sous-titres prêts ou exportés (.SRT / .VTT)",
+          action: "Gardez les sous-titres incrustés pour TikTok/WhatsApp ou téléchargez le fichier .SRT/.VTT pour YouTube.",
+          whyItMatters: "Votre vidéo devient 100 % compréhensible même avec le téléphone en mode silencieux."
+        }
+      ]
+    },
+    {
+      id: "motion-layers",
+      tabName: "Motion (Logos, Stickers & Calques)",
+      title: "5. Habillage Motion Design, Logos Boutique & Badges Promo",
+      badge: "IDENTITÉ DE MARQUE",
+      levelProgression: "Débutant → Motion Designer",
+      summary: "Ajoutez votre logo, un prix barré, un sticker « Livraison Express » ou un appel à l'action cliquable, et placez-les au doigt ou à la souris directement sur la vidéo.",
+      recommendedSettings: [
+        "Logo boutique : petit dans un coin supérieur (opacité 85-100 %), jamais en plein milieu du visage.",
+        "Badge Offre : maximum 1 badge fort à l'écran (« -30% AUJOURD'HUI » ou « STOCK LIMITÉ »).",
+        "Forme : Cercle pour les avatars/visages, Arrondi pour les fiches produits."
+      ],
+      mistakesToAvoid: [
+        "Surcharger l'écran avec 5 stickers qui clignotent en même temps.",
+        "Coller un badge tout en bas de l'écran là où TikTok/Reels affiche la description."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Ajouter un calque visuel (Logo, Image PiP ou Badge)",
+          action: "Ouvrez « Motion », importez votre logo PNG ou créez un badge texte promotionnel.",
+          whyItMatters: "Si votre vidéo est repartagée sur WhatsApp, votre marque reste immédiatement identifiable."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Positionner et redimensionner directement sur l'écran",
+          action: "Faites glisser le calque sur l'aperçu vidéo, puis ajustez sa taille et sa forme (Cercle, Arrondi, Carré).",
+          whyItMatters: "Un placement précis évite de masquer le produit que vous tenez en main.",
+          proTip: "Laissez toujours une marge de sécurité de 15 % en bas et à droite pour les interfaces des réseaux sociaux."
+        },
+        {
+          stepNumber: 3,
+          phase: "FIN / RÉSULTAT",
+          title: "Habillage propre et professionnel",
+          action: "Verrouillez visuellement l'équilibre entre le sujet principal, le sous-titre et votre logo.",
+          whyItMatters: "Votre vidéo ressemble immédiatement à une publicité de grande marque."
+        }
+      ]
+    },
+    {
+      id: "audio-dsp",
+      tabName: "Voix DSP (Mixage & Musique)",
+      title: "6. Traitement Voix DSP Studio & Dosage Musique de Fond",
+      badge: "QUALITÉ PODCAST",
+      levelProgression: "Débutant → Ingénieur Son",
+      summary: "Une mauvaise image peut être pardonnée, mais un mauvais son fait fuir le spectateur en 2 secondes. Le moteur DSP nettoie et réchauffe votre voix sans matériel coûteux.",
+      recommendedSettings: [
+        "Preset Voix : choisissez le profil égaliseur adapté (Voix Claire / Podcast / Présence Studio).",
+        "Musique de fond : maintenez le volume musical entre 20 % et 35 % maximum par rapport à la voix.",
+        "Voix Off : enregistrez dans une pièce calme avec des rideaux ou un tapis pour éviter l'écho."
+      ],
+      mistakesToAvoid: [
+        "Mettre la musique à 80 % : on n'entend plus votre argumentaire de vente.",
+        "Satisfaire un enregistrement avec du vent ou un ventilateur allumé juste à côté du micro."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Capturer ou importer la piste vocale",
+          action: "Dans « Voix DSP », utilisez le son original de la vidéo ou enregistrez une voix off par-dessus vos images.",
+          whyItMatters: "Une voix off bien posée permet d'expliquer clairement les bénéfices d'un produit pendant que l'écran montre des gros plans."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Appliquer le traitement DSP anti-bruit & clarté",
+          action: "Sélectionnez un preset DSP et lancez le traitement pour équilibrer les basses, les médiums vocaux et lisser les pics sonores.",
+          whyItMatters: "Cela élimine l'effet « téléphone loin de la bouche » et donne de l'autorité à votre voix."
+        },
+        {
+          stepNumber: 3,
+          phase: "RÉGLAGE",
+          title: "Ajouter et doser une musique d'ambiance",
+          action: "Choisissez une piste dans la bibliothèque audio et gardez la musique en soutien discret derrière la voix.",
+          whyItMatters: "La musique crée l'émotion (urgence, luxe, énergie) sans jamais concurrencer les mots."
+        },
+        {
+          stepNumber: 4,
+          phase: "FIN / RÉSULTAT",
+          title: "Mixage équilibré Voix + Musique",
+          action: "Écoutez 5 secondes avec des écouteurs ET sur le haut-parleur du téléphone pour valider la clarté.",
+          whyItMatters: "Votre message commercial est audible dans n'importe quel environnement."
+        }
+      ]
+    },
+    {
+      id: "templates-export",
+      tabName: "CapCut & Publier (Export HD/Full HD)",
+      title: "7. Templates Viraux & Compilation / Exportation MP4 Finale",
+      badge: "LIVRABLE PRODUCTION",
+      levelProgression: "Débutant → Diffusion Multi-Plateformes",
+      summary: "Dernière ligne droite : choisissez la résolution et le format adaptés à votre canal de diffusion, lancez la compilation matérielle et récupérez votre vidéo prête à vendre.",
+      recommendedSettings: [
+        "WhatsApp / Partage rapide 4G : 480p Éco (fichier léger qui se télécharge en 2 secondes).",
+        "TikTok / Instagram Reels / Facebook : 720p HD en MP4 (H.264 Universel).",
+        "YouTube / Écran large / Publicité Payante : 1080p Full HD en MP4."
+      ],
+      mistakesToAvoid: [
+        "Exporter en WebM si vous prévoyez d'envoyer la vidéo directement sur iPhone via WhatsApp (préférez MP4).",
+        "Fermer l'onglet du navigateur pendant que la barre de progression de compilation est en cours."
+      ],
+      reasoningFlow: [
+        {
+          stepNumber: 1,
+          phase: "DÉBUT",
+          title: "Appliquer (optionnel) un Template de style viral",
+          action: "Dans « CapCut », sélectionnez un rythme ou style préconfiguré si vous voulez booster instantanément l'habillage.",
+          whyItMatters: "Vous gagnez du temps sur la mise en forme tout en gardant vos propres clips et votre offre."
+        },
+        {
+          stepNumber: 2,
+          phase: "RÉGLAGE",
+          title: "Choisir la Résolution et le Conteneur MP4",
+          action: "Dans « Publier », sélectionnez 480p (WhatsApp), 720p (TikTok/Reels) ou 1080p (YouTube), et laissez « MP4 (H.264 Universel) ».",
+          whyItMatters: "Le MP4 H.264 est lu nativement par 100 % des téléphones Android, iPhone et réseaux sociaux.",
+          proTip: "Sur un forfait mobile limité, 720p MP4 offre le meilleur compromis netteté / poids."
+        },
+        {
+          stepNumber: 3,
+          phase: "CONTRÔLE",
+          title: "Lancer la compilation et attendre 100 %",
+          action: "Cliquez sur le bouton d'exportation et laissez l'écran ouvert jusqu'à la fin de la barre de progression.",
+          whyItMatters: "Le moteur assemble vidéo, découpe Fond Vert, décor IA, sous-titres, calques et mixage audio en un seul fichier."
+        },
+        {
+          stepNumber: 4,
+          phase: "FIN / RÉSULTAT",
+          title: "Téléchargement & Mise en ligne",
+          action: "Récupérez le fichier MP4 généré, vérifiez une dernière fois les 3 premières secondes, puis publiez sur votre boutique, Live ou réseaux sociaux.",
+          whyItMatters: "Votre vidéo est terminée de A à Z avec un standard professionnel reproductible en quelques minutes."
+        }
+      ]
+    }
+  ]
+};
+
+/* ============================================================================
+   6. MANUEL DE A À Z DU MINI-MARKET EXPRESS (8 FONCTIONNALITÉS — CONFIG & USAGE)
+============================================================================ */
+export interface MiniMarketStep {
+  stepNumber: number;
+  phase: 'CONFIG' | 'TEST' | 'UTILISATION' | 'RÉSULTAT';
+  title: string;
+  action: string;
+  whyItMatters: string;
+  proTip?: string;
+}
+
+export interface MiniMarketFeatureGuide {
+  id: string;
+  number: number;
+  title: string;
+  badge: string;
+  whereToConfigure: string;
+  summary: string;
+  stepsAtoZ: MiniMarketStep[];
+  checklist: string[];
+  mistakesToAvoid: string[];
+}
+
+export interface MiniMarketMasterGuide {
+  title: string;
+  subtitle: string;
+  globalSetupAtoZ: {
+    step: number;
+    title: string;
+    where: string;
+    detail: string;
+  }[];
+  features: MiniMarketFeatureGuide[];
+}
+
+export const MINI_MARKET_GUIDE: MiniMarketMasterGuide = {
+  title: "Mini-Market Express — Guide Complet de A à Z (8 Fonctionnalités)",
+  subtitle: "Apprenez pas à pas comment activer, configurer dans Physical Funnel Builder et exploiter les 8 armes de vente du Mini-Market (Bio-Shop, Comment-to-DM, Lots Live, Code Magique, QR/NFC, Affiliation, Achat Groupé -20 % et Panier Pré-rempli).",
+  globalSetupAtoZ: [
+    {
+      step: 1,
+      title: "1. Ajouter le bloc Mini-Market",
+      where: "Physical Funnel Builder",
+      detail: "Glissez ou activez le bloc « Mini-Market Express (Auto-composition) » dans votre tunnel."
+    },
+    {
+      step: 2,
+      title: "2. Personnaliser l'incitation",
+      where: "Panneau Propriétés",
+      detail: "Réglez le texte du bouton flottant, le badge promo et le titre d'appel à l'action."
+    },
+    {
+      step: 3,
+      title: "3. Connecter vos produits",
+      where: "Catalogue / Lots",
+      detail: "Chaque article reçoit automatiquement un numéro de lot (#01, #02, #03...) pour la vente rapide."
+    },
+    {
+      step: 4,
+      title: "4. Diffuser & Encaisser",
+      where: "QR / Code Live / Bio",
+      detail: "Partagez votre lien Bio-Shop, QR Code POS ou Code Magique : le client paie en 2 taps Mobile Money."
+    }
+  ],
+  features: [
+    {
+      id: "mm-bioshop",
+      number: 1,
+      title: "1. Bio-Shop Express (TikTok / Instagram / Facebook) & Achat 2-Taps Mobile Money",
+      badge: "CONVERSION SOCIALE",
+      whereToConfigure: "QR Code Magique → Onglet Social / Bio-Shop",
+      summary: "Transforme le lien de votre bio TikTok, Instagram ou Facebook en un tiroir boutique ultra-rapide adapté aux navigateurs intégrés des réseaux sociaux, avec bouton « Payer » en 1 tap par Wave, Orange Money, MTN ou Moov.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "CONFIG",
+          title: "Activer le bloc Mini-Market dans votre tunnel",
+          action: "Ouvrez Physical Funnel Builder, sélectionnez le bloc « Mini-Market Express », vérifiez que « Bouton Flottant Latéral Actif » est coché puis enregistrez le tunnel.",
+          whyItMatters: "Sans ce bloc actif, le tiroir Mini-Market ne peut pas s'ouvrir automatiquement par URL."
+        },
+        {
+          stepNumber: 2,
+          phase: "CONFIG",
+          title: "Copier votre lien Bio-Shop officiel",
+          action: "Ouvrez le bouton « QR Code Magique » du tunnel, allez dans l'onglet « Réseaux / Social » et copiez le lien TikTok Bio-Shop (?drawer=true&minimarket=true&shop=bio&source=tiktok_bio) ou Instagram.",
+          whyItMatters: "Le paramètre ?drawer=true&minimarket=true ouvre le catalogue en popup dès l'arrivée du visiteur sans qu'il ait à scroller.",
+          proTip: "Utilisez le lien spécifique TikTok sur TikTok et Instagram sur Instagram : le bandeau du haut s'adapte automatiquement."
+        },
+        {
+          stepNumber: 3,
+          phase: "TEST",
+          title: "Tester l'expérience visiteur",
+          action: "Ouvrez le lien copié dans un onglet privé sur votre téléphone : le Mini-Market doit glisser tout seul à l'ouverture.",
+          whyItMatters: "Vous vérifiez en 5 secondes que vos prix, stocks et images s'affichent correctement sur mobile."
+        },
+        {
+          stepNumber: 4,
+          phase: "RÉSULTAT",
+          title: "Encaissement en 2 taps (Wave / OM / MTN / Moov)",
+          action: "Le client clique sur « Payer » à droite d'un article (ou coche plusieurs articles puis « Valider »). S'il est bloqué dans l'app TikTok, le bouton « Chrome » en haut à droite lui permet de basculer pour valider Wave/OM.",
+          whyItMatters: "Moins il y a de clics entre la vidéo et le paiement Mobile Money, plus votre taux de transformation explose."
+        }
+      ],
+      checklist: [
+        "Lien Bio-Shop copié depuis QR Code Magique.",
+        "Bloc Mini-Market Express visible et enregistré dans le tunnel.",
+        "Produits avec prix exacts et stock > 0."
+      ],
+      mistakesToAvoid: [
+        "Coller l'URL simple du site sans ?drawer=true&minimarket=true (le client doit chercher où cliquer).",
+        "Oublier de tester le bouton sur mobile avant de lancer une campagne."
+      ]
+    },
+    {
+      id: "mm-comment-dm",
+      number: 2,
+      title: "2. Comment-to-MiniMarket (« Zéro lien dans le post »)",
+      badge: "AUTOMATISATION DM",
+      whereToConfigure: "QR Code Magique → Onglet Social → Section 2 (Comment-to-MiniMarket)",
+      summary: "Sur TikTok, Instagram et Facebook, mettre un lien externe dans la description réduit la portée. Demandez plutôt à vos abonnés de commenter un mot-clé (ex: PACK) : notre système prépare automatiquement le lien exact vers l'article ou le lot.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "CONFIG",
+          title: "Créer une règle Mot-Clé → Article",
+          action: "Dans « QR Code Magique » > section « Stratégie Zéro lien dans le post », saisissez un mot-clé simple (ex: PACK), le n° d'article ou de lot cible (ex: 01) et un code promo optionnel (ex: VIP10), puis enregistrez.",
+          whyItMatters: "Chaque mot-clé pointe directement vers un produit précis sans obliger le client à le chercher."
+        },
+        {
+          stepNumber: 2,
+          phase: "CONFIG",
+          title: "Connecter votre outil d'automatisation DM (optionnel)",
+          action: "Copiez l'URL Webhook (/api/social/comment-webhook) affichée dans la fenêtre et collez-la dans ManyChat, Make, Zapier ou n8n si vous automatisez les réponses DM.",
+          whyItMatters: "Dès qu'un abonné commente « Je veux le PACK », le webhook renvoie instantanément l'URL prête du Mini-Market pré-remplie."
+        },
+        {
+          stepNumber: 3,
+          phase: "TEST",
+          title: "Simuler un commentaire en direct",
+          action: "Utilisez la zone « Tester un commentaire » juste en dessous (ex: « Je veux le PACK svp ! ») pour vérifier que la règle détecte le bon mot-clé et génère le bon lien.",
+          whyItMatters: "Vous êtes sûr à 100 % que votre automatisation répondra correctement avant de publier votre Reel ou TikTok."
+        },
+        {
+          stepNumber: 4,
+          phase: "RÉSULTAT",
+          title: "Ouverture ciblée sur le produit mis en avant",
+          action: "Le client qui clique sur le lien reçu en DM arrive directement avec l'article en vedette déjà coché dans son panier (?item=01).",
+          whyItMatters: "L'algorithme booste votre post grâce aux commentaires ET vous convertissez en privé."
+        }
+      ],
+      checklist: [
+        "Mot-clé court, facile à écrire sans faute (ex: PACK, ROBE, PROMO).",
+        "Numéro de lot ou ID article correspondant exactement à votre catalogue.",
+        "Test de simulation validé avant publication."
+      ],
+      mistakesToAvoid: [
+        "Choisir un mot-clé compliqué avec des accents ou des espaces.",
+        "Oublier de dire clairement à la fin de la vidéo : « Commente PACK pour recevoir le lien »."
+      ]
+    },
+    {
+      id: "mm-live-lots",
+      number: 3,
+      title: "3. Lots Live Numérotés (#01, #02, #03…) & Recherche Instantanée",
+      badge: "VENTE EN DIRECT",
+      whereToConfigure: "Automatique dans Mini-Market (ordre des produits du tunnel)",
+      summary: "Pendant un Live ou une vidéo rapide, vos spectateurs n'ont pas le temps de taper le nom complet d'un produit. Chaque article reçoit automatiquement un code court #01, #02, #03… cliquable en 1 seconde.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "CONFIG",
+          title: "Organiser l'ordre de vos produits dans le tunnel",
+          action: "Dans Physical Funnel Builder, placez vos produits phares en premier : le 1er devient automatiquement #01, le 2e devient #02, etc.",
+          whyItMatters: "Un ordre logique correspond à l'ordre dans lequel vous montrez vos articles devant la caméra."
+        },
+        {
+          stepNumber: 2,
+          phase: "UTILISATION",
+          title: "Annoncer les numéros de lot à l'oral",
+          action: "Pendant votre démonstration, dites simplement : « Pour la montre noire, cliquez sur le lot #01 dans le Mini-Market ! ».",
+          whyItMatters: "Le client voit la barre « Live Lots » (#01, #02, #03) tout en haut du tiroir ou tape « 01 » dans la barre de recherche."
+        },
+        {
+          stepNumber: 3,
+          phase: "RÉSULTAT",
+          title: "Sélection et ajout au panier en 1 tap",
+          action: "En cliquant sur #01, le produit est immédiatement coché et prêt à être réglé par Mobile Money.",
+          whyItMatters: "Supprime toute friction lors des ventes flash à fort trafic."
+        }
+      ],
+      checklist: [
+        "Produits classés dans l'ordre de présentation du Live.",
+        "Visuels clairs et noms courts pour chaque lot."
+      ],
+      mistakesToAvoid: [
+        "Présenter un produit à l'écran sans donner son numéro de lot.",
+        "Laisser des produits en rupture de stock en #01."
+      ]
+    },
+    {
+      id: "mm-magic-code",
+      number: 4,
+      title: "4. Code Magique Live (/code/XXXX & /k/XXXX)",
+      badge: "ZÉRO LIEN VOCAL",
+      whereToConfigure: "QR Code Magique → Section Code Magique Live",
+      summary: "Quand vous êtes en direct sur TikTok, Instagram ou à la radio et que vous ne pouvez pas envoyer de lien cliquable, dictez un code court (ex: AMINA24 ou 4821). Vos clients le tapent sur nsore.shop et tombent directement sur votre Mini-Market.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "CONFIG",
+          title: "Générer ou personnaliser votre Code Magique",
+          action: "Ouvrez « QR Code Magique » dans votre tunnel : un code numérique unique est généré automatiquement. Vous pouvez le remplacer par un code mémorisable (ex: AMINA24, minimum 3 caractères) puis cliquer sur enregistrer.",
+          whyItMatters: "Un mot simple lié à votre marque se retient en 2 secondes à l'oral."
+        },
+        {
+          stepNumber: 2,
+          phase: "TEST",
+          title: "Vérifier la redirection courte",
+          action: "Testez l'URL courte générée (nsore.shop/code/VOTRECODE) dans votre navigateur : elle doit rediriger vers votre tunnel avec le Mini-Market ouvert.",
+          whyItMatters: "Garantit que votre code pointe bien vers le bon tunnel et la bonne boutique."
+        },
+        {
+          stepNumber: 3,
+          phase: "UTILISATION",
+          title: "Dicter le code pendant le Live ou l'afficher à l'écran",
+          action: "Ajoutez un texte dans votre Monteur Vidéo ou dites en Live : « Allez sur nsore.shop et tapez le code AMINA24 ».",
+          whyItMatters: "Vous contournez la limitation des plateformes qui bloquent les liens cliquables."
+        },
+        {
+          stepNumber: 4,
+          phase: "RÉSULTAT",
+          title: "Ouverture instantanée & compteur d'utilisations",
+          action: "Chaque visite via le code ouvre le Mini-Market et incrémente le compteur d'utilisations dans votre tableau.",
+          whyItMatters: "Vous mesurez exactement combien de clients sont venus grâce à votre code oral."
+        }
+      ],
+      checklist: [
+        "Code personnalisé court sans espace ni accent (ex: BOUTIQUE24).",
+        "Test de redirection effectué sur smartphone."
+      ],
+      mistakesToAvoid: [
+        "Choisir un code trop long ou difficile à épeler à l'oral.",
+        "Oublier de mentionner le site nsore.shop en même temps que le code."
+      ]
+    },
+    {
+      id: "mm-qr-nfc",
+      number: 5,
+      title: "5. QR Code Magique POS & Tag NFC Boutique Physique",
+      badge: "PHYGITAL BOUTIQUE",
+      whereToConfigure: "QR Code Magique → Onglets Affiche / Badge / Stickers",
+      summary: "Reliez votre magasin physique, vos colis livrés ou votre comptoir de caisse à votre Mini-Market en ligne : un simple scan de QR Code ou un contact NFC sur téléphone ouvre le catalogue avec paiement Mobile Money immédiat.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "CONFIG",
+          title: "Activer l'ouverture directe du Mini-Market au scan",
+          action: "Dans « QR Code Magique », cochez « Ouvrir le Mini-Market en popup direct au scan », personnalisez le titre et l'appel à l'action (ex: « Scannez pour commander en 1-Clic »).",
+          whyItMatters: "Le client en boutique évite la file d'attente et commande tout seul depuis son téléphone."
+        },
+        {
+          stepNumber: 2,
+          phase: "CONFIG",
+          title: "Imprimer l'affiche / sticker OU programmer un Tag NFC",
+          action: "Téléchargez/imprimez votre affiche comptoir ou vos stickers colis. Sur Android Chrome, vous pouvez aussi approcher un tag NFC vierge et cliquer sur le bouton d'écriture NFC.",
+          whyItMatters: "Un sticker collé sur vos boîtes de livraison génère des recommandations automatiques chez vos clients."
+        },
+        {
+          stepNumber: 3,
+          phase: "RÉSULTAT",
+          title: "Commande phygital sans application à installer",
+          action: "Le client scanne avec sa caméra native ou touche le tag NFC : le Mini-Market s'ouvre instantanément sans téléchargement.",
+          whyItMatters: "Transforme chaque visiteur physique et chaque colis livré en canal de vente récurrent."
+        }
+      ],
+      checklist: [
+        "Case « Ouvrir le Mini-Market en popup direct au scan » cochée.",
+        "QR Code testé à l'écran avant impression papier."
+      ],
+      mistakesToAvoid: [
+        "Imprimer un QR Code trop petit (moins de 3 cm × 3 cm) ou sur un fond sombre illisible."
+      ]
+    },
+    {
+      id: "mm-affiliate",
+      number: 6,
+      title: "6. Affiliation Influenceur Co-Brandée (?ref=...) & Suivi des Gains",
+      badge: "APPORT D'AFFAIRES",
+      whereToConfigure: "Directement dans le bouton « Affilié » du Mini-Market",
+      summary: "Permettez à n'importe quel client satisfait, créateur ou vendeur partenaire de générer son propre lien Mini-Market co-brandé à son nom, de le partager et de suivre ses commissions en direct.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "UTILISATION",
+          title: "Ouvrir l'espace Affilié dans le Mini-Market",
+          action: "L'influenceur ou le client ouvre votre Mini-Market et clique sur le bouton « Affilié » en haut à droite.",
+          whyItMatters: "Aucune inscription complexe requise : tout est prêt à l'intérieur même du catalogue."
+        },
+        {
+          stepNumber: 2,
+          phase: "UTILISATION",
+          title: "Créer et copier le lien co-brandé",
+          action: "Il tape son pseudo (ex: amina_shop) puis clique sur « Copier lien » : son lien contient automatiquement ?ref=amina_shop (et son panier pré-sélectionné s'il le souhaite).",
+          whyItMatters: "Les visiteurs qui cliquent sur son lien voient une bannière rassurante : « Sélection recommandée par @amina_shop »."
+        },
+        {
+          stepNumber: 3,
+          phase: "RÉSULTAT",
+          title: "Suivi en direct des ventes et commissions (10 %)",
+          action: "À chaque commande validée via son lien, la commission est attribuée et consultable via le bouton « Voir mes gains » dans ce même panneau.",
+          whyItMatters: "Transforme vos propres clients et micro-influenceurs en force de vente motivée."
+        }
+      ],
+      checklist: [
+        "Partager aux partenaires comment cliquer sur le bouton « Affilié » du Mini-Market.",
+        "S'assurer que les paiements passent bien par la passerelle intégrée pour tracer les ventes."
+      ],
+      mistakesToAvoid: [
+        "Modifier le ?ref= dans l'URL manuellement avec des espaces ou caractères spéciaux."
+      ]
+    },
+    {
+      id: "mm-group-buy",
+      number: 7,
+      title: "7. Achat Groupé Viral (-20 % façon Pinduoduo)",
+      badge: "VIRALITÉ WHATSAPP",
+      whereToConfigure: "Automatique dans le pied du Mini-Market dès qu'un article est sélectionné",
+      summary: "Boostez vos ventes par effet boule de neige : un client qui sélectionne des articles peut activer une réduction immédiate de -20 % s'il invite 2 amis WhatsApp à ouvrir son lien de groupe.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "UTILISATION",
+          title: "Sélectionner au moins 1 article dans le Mini-Market",
+          action: "Le client coche un ou plusieurs articles : le bloc « Achat Groupé : -20 % immédiat » apparaît automatiquement au-dessus du total.",
+          whyItMatters: "L'incitation arrive pile au moment où le client hésite sur le prix total."
+        },
+        {
+          stepNumber: 2,
+          phase: "UTILISATION",
+          title: "Activer le groupe et partager sur WhatsApp",
+          action: "Le client clique sur « Activer -20 % », puis sur le bouton vert « Inviter 2 amis sur WhatsApp » (ou copie le lien).",
+          whyItMatters: "Chaque ami qui ouvre le lien rejoint le groupe (?group=grp_...) et découvre à son tour vos produits."
+        },
+        {
+          stepNumber: 3,
+          phase: "TEST",
+          title: "Suivi de la jauge en temps réel (0/2 → 2/2)",
+          action: "La barre de progression avance à chaque ami connecté (bouton Actualiser disponible à droite).",
+          whyItMatters: "L'effet de jeu encourage le client à relancer ses amis pour obtenir sa remise."
+        },
+        {
+          stepNumber: 4,
+          phase: "RÉSULTAT",
+          title: "Déblocage automatique du code GROUPE20 (-20 %)",
+          action: "Dès que les 2 amis ont ouvert le lien, la remise de -20 % s'applique automatiquement sur le total avant paiement Mobile Money.",
+          whyItMatters: "Vous gagnez 3 visiteurs qualifiés pour le coût d'une seule remise groupée."
+        }
+      ],
+      checklist: [
+        "Marges produits compatibles avec une remise ponctuelle de 20 % sur achat groupé.",
+        "Mettre en avant cette astuce dans vos Lives pour multiplier les partages WhatsApp."
+      ],
+      mistakesToAvoid: [
+        "Cacher le prix réel : affichez des tarifs honnêtes pour que les -20 % soient perçus comme une vraie aubaine."
+      ]
+    },
+    {
+      id: "mm-cart-share",
+      number: 8,
+      title: "8. Auto-Composition, Partage de Panier Pré-Rempli & Codes Promo",
+      badge: "CLOSING WHATSAPP",
+      whereToConfigure: "Physical Funnel Builder (Propriétés du bloc) + URL (?cart=...&promo=...)",
+      summary: "Composez un pack sur mesure pour un client qui vous écrit sur WhatsApp, envoyez-lui un lien unique qui ouvre le Mini-Market avec ses articles déjà cochés et son code promo appliqué.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "CONFIG",
+          title: "Personnaliser le bloc dans Physical Funnel Builder",
+          action: "Cliquez sur votre bloc Mini-Market dans le Studio, réglez « Texte du Bouton Flottant », « Badge Promotionnel », « Titre de la Section » et « Sous-titre », puis cliquez sur « Tester l'ouverture du tiroir Mini-Market ».",
+          whyItMatters: "Adapte le vocabulaire du Mini-Market exactement à votre niche (Beauté, Tech, Mode, Alimentation...)."
+        },
+        {
+          stepNumber: 2,
+          phase: "UTILISATION",
+          title: "Composer un panier et copier son lien pré-rempli",
+          action: "Ouvrez votre Mini-Market, cochez les articles demandés par un client avec les bonnes quantités (+ / -), puis cliquez sur « Partager panier » en bas à gauche du bouton Valider.",
+          whyItMatters: "Le lien généré encode automatiquement ?cart=01:2,02:1 (et votre ?ref= ou ?promo= si actifs)."
+        },
+        {
+          stepNumber: 3,
+          phase: "UTILISATION",
+          title: "Appliquer un code promo par URL (optionnel)",
+          action: "Ajoutez &promo=FLASH10 (ou &discount=15) à la fin du lien : la réduction se calcule automatiquement dans le récapitulatif.",
+          whyItMatters: "Permet d'offrir une remise VIP privée à un client indécis sur WhatsApp sans baisser les prix publics."
+        },
+        {
+          stepNumber: 4,
+          phase: "RÉSULTAT",
+          title: "Le client n'a plus qu'à cliquer sur « Valider »",
+          action: "En ouvrant votre message WhatsApp, il voit déjà son panier prêt avec la remise affichée et règle immédiatement.",
+          whyItMatters: "Réduit de 90 % les paniers abandonnés lors du closing WhatsApp."
+        }
+      ],
+      checklist: [
+        "Texte du bouton flottant personnalisé dans Physical Funnel Builder.",
+        "Test du bouton « Partager panier » vérifié dans un nouvel onglet."
+      ],
+      mistakesToAvoid: [
+        "Envoyer un lien sans ?drawer=true&minimarket=true quand vous voulez que le panier s'ouvre directement."
+      ]
+    }
+  ]
+};
+
+

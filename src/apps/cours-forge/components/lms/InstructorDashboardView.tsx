@@ -2900,8 +2900,9 @@ export const InstructorDashboardView: React.FC<InstructorDashboardViewProps> = (
       {isWebinarModalOpen && (
         <CreateWebinarModal
           isOpen={isWebinarModalOpen}
-          merchantId={activeUser?.id || 'instructor-default'}
+          merchantId={(typeof window !== 'undefined' && localStorage.getItem('nana_current_app_id')) || activeUser?.storeId || activeUser?.id || 'instructor-default'}
           storeName={profile.fullName}
+          currentUser={activeUser}
           onClose={() => setIsWebinarModalOpen(false)}
           isPublicView={false}
         />

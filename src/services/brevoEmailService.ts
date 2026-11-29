@@ -378,9 +378,10 @@ export async function sendBrevoEmail(params: {
   const effectiveSenderName = params.senderName || config.senderName || 'Nanasore Team';
   const apiKey = config.apiKey;
 
-  // 1. Priorité absolue : Route API Serveur sécurisée (/api/email/send)
+  // 1. Priorité absolue : Route API Serveur sécurisée via Northflank #1 -> Render #2 (/api/email/send)
   try {
-    const apiRes = await fetch('/api/email/send', {
+    const { fetchLiveApiWithFailover } = await import('../config/liveStreamConfig');
+    const apiRes = await fetchLiveApiWithFailover('/api/email/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

@@ -166,7 +166,7 @@ export function renderChromaKeyFrame(
     return;
   }
 
-  // 3. Incrustation YCbCr + Feathering + Anti-Spill (qualité plateau TV / YouTubeur)
+  // 3. Incrustation YCbCr + Dominance Chromatique + Feathering + Anti-Spill (adaptée aux caméras smartphone)
   const keyHex =
     config.mode === 'green_screen'
       ? '#00b140'
@@ -181,6 +181,7 @@ export function renderChromaKeyFrame(
   const sim = Math.max(0.05, config.similarity);
   const smooth = Math.max(0.01, config.smoothness);
   const spill = Math.max(0, Math.min(1, config.spillSuppression));
+  const isGreenKey = config.mode === 'green_screen';
   const isBlueKey = config.mode === 'blue_screen';
 
   for (let i = 0; i < data.length; i += 4) {
@@ -189,7 +190,24 @@ export function renderChromaKeyFrame(
     let b = data[i + 2];
 
     const [cb, cr] = rgbToCbCr(r, g, b);
-    const dist = Math.hypot(cb - keyCb, cr - keyCr);
+    let dist = Math.hypot(cb - keyCb, cr - keyCr);
+
+    if (isGreenKey) {
+      const greenDominance = (g - Math.max(r, b)) / 255;
+      // Protège la peau et les vêtements neutres tout en découpant les verts ombragés/jaunâtres de smartphone
+      if (greenDominance > 0.08) {
+        dist *= 0.68;
+      } else if (greenDominance <= 0.01) {
+        dist += 0.14;
+      }
+    } else if (isBlueKey) {
+      const blueDominance = (b - Math.max(r, g)) / 255;
+      if (blueDominance > 0.08) {
+        dist *= 0.68;
+      } else if (blueDominance <= 0.01) {
+        dist += 0.14;
+      }
+    }
 
     if (dist < sim) {
       data[i + 3] = 0;

@@ -49,7 +49,7 @@ import { PosSearchBar } from './components/PosSearchBar';
 import { PinKeypadModal } from './components/PinKeypadModal';
 import { ManagerAuthModal } from './components/ManagerAuthModal';
 import { isCashierSession } from './utils/managerSecurityService';
-import { logoutUser, onSupabaseAuthStateChange } from './services/supabaseAuthService';
+import { logoutUser, onSupabaseAuthStateChange, hasConfiguredMasterPinLocally } from './services/supabaseAuthService';
 import { auth } from './lib/supabaseBridge';
 import { GoogleFlowToast } from './components/GoogleFlowToast';
 import { ClassroomErrorBoundary } from './components/lms/ClassroomErrorBoundary';
@@ -501,7 +501,9 @@ export default function App() {
         pathname === '/signup' ||
         pathname === '/auth' ||
         params.get('auth') === 'login' ||
-        params.get('auth') === 'register'
+        params.get('auth') === 'register' ||
+        params.get('auth') === 'pin_setup' ||
+        params.get('step') === 'pin_setup'
       ) {
         return 'AUTH';
       }
@@ -2366,6 +2368,11 @@ export default function App() {
           parsed.role = 'SUPER_ADMIN';
           parsed.isSuperAdmin = true;
           promoteSuperAdminLocally(parsed.id || 'pousbila04-superadmin');
+          return parsed;
+        }
+        const pendingPinUid = safeGetItem('nana_pin_setup_pending_uid');
+        if (parsed?.id && parsed.id !== 'usr-demo' && pendingPinUid === parsed.id) {
+          return null;
         }
         return parsed;
       } catch (e) {
@@ -2375,18 +2382,41 @@ export default function App() {
     return null;
   });
 
-  // Synchronisation de session Supabase Auth en temps réel
+  // Synchronisation de session Supabase Auth en temps réel (strictement bloquée tant que l'e-mail n'est pas confirmé ET que le Master PIN n'est pas configuré)
   useEffect(() => {
     const unsub = onSupabaseAuthStateChange((supaUser) => {
       if (supaUser) {
-        const isSuperAdminUser = supaUser.email && KNOWN_SUPERADMIN_EMAILS.includes(supaUser.email.toLowerCase());
+        // 1. Interdiction absolue d'ouvrir le tableau de bord si l'adresse e-mail n'est pas confirmée
+        if (!supaUser.emailVerified) {
+          return;
+        }
+
+        const isSuperAdminUser = Boolean(supaUser.email && KNOWN_SUPERADMIN_EMAILS.includes(supaUser.email.toLowerCase()));
         if (isSuperAdminUser) {
           promoteSuperAdminLocally(supaUser.id || 'pousbila04-superadmin');
         }
 
+        // 2. Ne JAMAIS court-circuiter WelcomeAuthScreen tant que le Master PIN n'a pas été configuré
+        let suppressAutoAuth = false;
+        let pendingPinUid: string | null = null;
+        if (typeof window !== 'undefined') {
+          try {
+            suppressAutoAuth = sessionStorage.getItem('nana_SuppressAutoDashboardAuth') === '1';
+            pendingPinUid = localStorage.getItem('nana_pin_setup_pending_uid');
+          } catch {}
+        }
+
+        const hasLocalPin = hasConfiguredMasterPinLocally(supaUser.id);
+        if (!isSuperAdminUser && (suppressAutoAuth || pendingPinUid === supaUser.id || !hasLocalPin)) {
+          return;
+        }
+
         setCurrentUser((prev) => {
           if (prev && prev.id === supaUser.id && prev.role === (isSuperAdminUser ? 'SUPER_ADMIN' : prev.role)) return prev;
-          const storeId = prev?.storeId || `store-${supaUser.id.slice(0, 8)}`;
+          const activeUniverseId = typeof window !== 'undefined' ? safeGetItem('nana_current_app_id') : null;
+          const storeId = (activeUniverseId && activeUniverseId !== 'store-nana-1')
+            ? activeUniverseId
+            : (prev?.storeId || `store-${supaUser.id.slice(0, 8)}`);
           return {
             ...prev,
             id: supaUser.id,
@@ -2414,10 +2444,14 @@ export default function App() {
     return unsub;
   }, []);
 
-  // Résout systématiquement l'identifiant strict de la boutique du compte connecté
+  // Résout systématiquement l'identifiant strict de la boutique / univers actif du compte connecté
   const getCurrentStoreId = (): string => {
     if (isCustomDomain && customTenant?.storeId) {
       return customTenant.storeId;
+    }
+    const activeUniverseId = typeof window !== 'undefined' ? safeGetItem('nana_current_app_id') : null;
+    if (activeUniverseId && activeUniverseId !== 'store-nana-1') {
+      return activeUniverseId;
     }
     if (currentUser?.storeId && currentUser.storeId !== 'store-nana-1') {
       return currentUser.storeId;
@@ -2590,6 +2624,8 @@ export default function App() {
         pathname === '/signup' ||
         params.get('auth') === 'register' ||
         params.get('step') === 'register' ||
+        params.get('auth') === 'pin_setup' ||
+        params.get('step') === 'pin_setup' ||
         params.get('plan') === 'free' ||
         pathname === '/partenaire' ||
         pathname.startsWith('/partenaire/') ||
@@ -2652,6 +2688,8 @@ export default function App() {
         pathname === '/signup' ||
         params.get('auth') === 'register' ||
         params.get('step') === 'register' ||
+        params.get('auth') === 'pin_setup' ||
+        params.get('step') === 'pin_setup' ||
         params.get('plan') !== null ||
         params.get('checkout') === 'true'
       ) {
@@ -4094,14 +4132,23 @@ export default function App() {
     };
   }, [currentUser?.storeId, currentUser?.id]);
 
-  // Changement dynamique de boutique (Multi-tenant Switcher)
-  const handleSwitchStoreId = (newStoreId: string, newStoreName?: string) => {
+  // Changement dynamique de boutique / univers (Isolation stricte Multi-tenant Switcher)
+  const handleSwitchStoreId = useCallback((newStoreId: string, newStoreName?: string) => {
     if (!currentUser) return;
     setCart([]);
     setActiveReceiptData(null);
     setIsCashModalOpen(false);
     setIsCreditModalOpen(false);
     setActiveSeller(null);
+
+    // Purge immédiate de la mémoire vive pour garantir zéro mélange entre Univers A, B et C
+    setSalesHistory([]);
+    setInventory([]);
+    setCustomers([]);
+    setLosses([]);
+    setStockMovements([]);
+    setCustomerOrders([]);
+    setSellers([]);
 
     const resolvedName =
       newStoreName ||
@@ -4119,9 +4166,50 @@ export default function App() {
     setCurrentUser(updatedUser);
     safeSetItem('nana_store_auth_user', JSON.stringify(updatedUser));
 
-    setLastSaleToast(`Boutique active : "${resolvedName}" [ID: ${newStoreId}]`);
-    setTimeout(() => setLastSaleToast(null), 4000);
-  };
+    setLastSaleToast(`Univers actif : "${resolvedName}"`);
+    setTimeout(() => setLastSaleToast(null), 3500);
+  }, [currentUser]);
+
+  // Synchronisation automatique lorsque l'utilisateur change d'Univers depuis NewDashboardApp
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onUniverseChanged = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail || {};
+      const nextUniverseId: string | null = detail.universeId || null;
+      const nextUniverseName: string | undefined = detail.universeName || undefined;
+      if (!currentUser) return;
+
+      if (nextUniverseId) {
+        if (currentUser.storeId !== nextUniverseId) {
+          handleSwitchStoreId(nextUniverseId, nextUniverseName);
+        }
+      } else {
+        const fallbackStoreId = auth.currentUser?.uid
+          ? auth.currentUser.uid
+          : `store-${String(currentUser.id).slice(0, 8)}`;
+        if (currentUser.storeId !== fallbackStoreId) {
+          setCart([]);
+          setActiveReceiptData(null);
+          setActiveSeller(null);
+          setSalesHistory([]);
+          setInventory([]);
+          setCustomers([]);
+          setLosses([]);
+          setStockMovements([]);
+          setCustomerOrders([]);
+          setSellers([]);
+          const resetUser: StoreUser = {
+            ...currentUser,
+            storeId: fallbackStoreId,
+          };
+          setCurrentUser(resetUser);
+          safeSetItem('nana_store_auth_user', JSON.stringify(resetUser));
+        }
+      }
+    };
+    window.addEventListener('nana_active_universe_changed', onUniverseChanged);
+    return () => window.removeEventListener('nana_active_universe_changed', onUniverseChanged);
+  }, [currentUser, handleSwitchStoreId]);
 
   // Sync to local storage partitionné par storeId (isolation stricte, aucune clé globale polluante)
   useEffect(() => {
@@ -6048,12 +6136,14 @@ export default function App() {
     );
   }
 
-  // 0.000 Callback Officiel Supabase Auth (/auth/callback ou ?token_hash=...) — 100% Multi-Appareils
+  // 0.000 Callback Officiel Supabase Auth (/auth/callback, ?token_hash=... ou #access_token=... sur Site URL) — 100% Multi-Appareils
   const isAuthCallbackRoute =
     typeof window !== 'undefined' &&
     (window.location.pathname === '/auth/callback' ||
       window.location.pathname.startsWith('/auth/callback/') ||
-      new URLSearchParams(window.location.search).has('token_hash'));
+      new URLSearchParams(window.location.search).has('token_hash') ||
+      ((window.location.hash.includes('access_token=') || window.location.hash.includes('error_code=otp_expired')) &&
+        !window.location.hash.includes('type=recovery')));
 
   if (isAuthCallbackRoute) {
     return (
@@ -8458,6 +8548,7 @@ export default function App() {
               isOpen={isGlobalWebinarModalOpen}
               merchantId={getCurrentStoreId()}
               storeName={currentUser?.storeName || currentUser?.name || 'Mon Entreprise'}
+              currentUser={currentUser}
               onClose={() => setIsGlobalWebinarModalOpen(false)}
               onOpenNanaGenerator={() => {
                 setIsGlobalWebinarModalOpen(false);

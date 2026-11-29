@@ -594,10 +594,13 @@ export function EmailBuilderStudio({
     setTestFeedback(null);
 
     try {
-      const res = await fetch('/api/campaigns/send', {
+      const { fetchLiveApiWithFailover } = await import('@/src/config/liveStreamConfig');
+      const activeUniverseId =
+        typeof window !== 'undefined' ? localStorage.getItem('nana_current_app_id') : null;
+      const res = await fetchLiveApiWithFailover('/api/campaigns/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          tenantId: activeUniverseId || undefined,
           testEmail: destination.trim(),
           subject: `[TEST] ${subject || 'Offre Spéciale Nanasore'}`,
           senderName,

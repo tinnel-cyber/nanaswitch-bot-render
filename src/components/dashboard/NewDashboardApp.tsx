@@ -492,15 +492,25 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
   const { activeModules: activeOmnibarModules, isModuleActive, toggleModule } = useActiveOmnibarApps();
   const hasNavigatedBackRef = useRef<boolean>(false);
 
+  const broadcastActiveUniverse = useCallback((universeId: string | null, universeName?: string | null) => {
+    if (typeof window === 'undefined') return;
+    try {
+      if (universeId) {
+        localStorage.setItem('nana_current_app_id', universeId);
+      } else {
+        localStorage.removeItem('nana_current_app_id');
+      }
+      window.dispatchEvent(new CustomEvent('nana_active_universe_changed', {
+        detail: { universeId, universeName: universeName || null }
+      }));
+    } catch {}
+  }, []);
+
   const handleBackToUniverses = useCallback(() => {
     hasNavigatedBackRef.current = true;
     setSelectedApp(null);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.removeItem('nana_current_app_id');
-      } catch {}
-    }
-  }, []);
+    broadcastActiveUniverse(null);
+  }, [broadcastActiveUniverse]);
 
   const showToast = useCallback((message: string, type: 'success' | 'warning' | 'error' = 'success') => {
     setToast({ message, type });
@@ -1325,9 +1335,10 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
       const match = apps.find(a => a.id === target);
       if (match) {
         setSelectedApp(match);
+        broadcastActiveUniverse(match.id, match.name);
       }
     }
-  }, [appId, initialAppId, apps]);
+  }, [appId, initialAppId, apps, broadcastActiveUniverse]);
 
   // Écoute directe Supabase Realtime & événements de validation du Super Admin
   useEffect(() => {
@@ -1545,9 +1556,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
 
     if (targetUid) {
       persistUniversesToLocalCache(targetUid, updatedApps);
-      try {
-        localStorage.setItem('nana_current_app_id', newApp.id);
-      } catch {}
+      broadcastActiveUniverse(newApp.id, newApp.name);
     }
     setIsKycModalOpen(false);
     showToast(
@@ -2534,9 +2543,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
                     onClick={() => {
                       hasNavigatedBackRef.current = false;
                       setSelectedApp(app);
-                      try {
-                        localStorage.setItem('nana_current_app_id', app.id);
-                      } catch {}
+                      broadcastActiveUniverse(app.id, app.name);
                       if (isVerified) {
                         showToast(`Bienvenue dans votre univers ${app.name} !`, 'success');
                       } else {
@@ -2666,6 +2673,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
             }
           >
             <FunnelBuilder
+              key={`modular-${selectedApp?.id || 'no-universe'}`}
               isOpen={true}
               product={{
                 id: selectedApp?.id ? `prod-${selectedApp.id}` : 'prod-funnel-modular',
@@ -2687,9 +2695,10 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
               onSave={(savedPayload: any) => {
                 if (savedPayload && typeof window !== 'undefined') {
                   try {
+                    const universeScope = selectedApp?.id || 'global';
                     const slug = savedPayload.slug || savedPayload.subdomain || 'mon-tunnel';
-                    localStorage.setItem(`nana_modular_funnel_${slug}`, JSON.stringify(savedPayload));
-                    localStorage.setItem('nana_modular_funnel_latest', JSON.stringify(savedPayload));
+                    localStorage.setItem(`nana_modular_funnel_${universeScope}_${slug}`, JSON.stringify(savedPayload));
+                    localStorage.setItem(`nana_modular_funnel_latest_${universeScope}`, JSON.stringify(savedPayload));
                   } catch {}
                 }
                 showToast('Tunnel modulaire sauvegardé avec succès !', 'success');
@@ -2710,6 +2719,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
             }
           >
             <UltimateFunnelBuilder
+              key={`ultimate-${selectedApp?.id || 'no-universe'}`}
               isOpen={true}
               initialData={{
                 id: 'funnel-store-' + Date.now(),
@@ -2735,8 +2745,9 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
               onSave={(savedPayload: any) => {
                 if (savedPayload && typeof window !== 'undefined') {
                   try {
+                    const universeScope = selectedApp?.id || 'global';
                     const slug = savedPayload.slug || savedPayload.subdomain || 'mon-funnel';
-                    localStorage.setItem(`nana_ultimate_funnel_${slug}`, JSON.stringify(savedPayload));
+                    localStorage.setItem(`nana_ultimate_funnel_${universeScope}_${slug}`, JSON.stringify(savedPayload));
                   } catch {}
                 }
                 showToast('Tunnel Ultimate Funnel sauvegardé avec succès !', 'success');
@@ -2757,6 +2768,8 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
             }
           >
             <PhysicalFunnelBuilder
+              key={`physical-${selectedApp?.id || 'no-universe'}`}
+              storeId={selectedApp?.id}
               className="h-full"
               onClose={() => {
                 setActiveBuilderModal(null);
@@ -2769,8 +2782,9 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
               onSave={(savedPayload: any) => {
                 if (savedPayload && typeof window !== 'undefined') {
                   try {
+                    const universeScope = selectedApp?.id || 'global';
                     const slug = savedPayload.slug || savedPayload.subdomain || 'mon-deal';
-                    localStorage.setItem(`nana_physical_deal_${slug}`, JSON.stringify(savedPayload));
+                    localStorage.setItem(`nana_physical_deal_${universeScope}_${slug}`, JSON.stringify(savedPayload));
                   } catch {}
                 }
                 showToast('Page de Deal Public sauvegardée avec succès !', 'success');
