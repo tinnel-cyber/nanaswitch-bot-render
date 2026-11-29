@@ -19,6 +19,7 @@ import {
   FlaskConical,
 } from 'lucide-react';
 import { supabase } from '@/src/lib/supabase';
+import { fetchLiveApiWithFailover, PRIMARY_NORTHFLANK_API_URL } from '@/src/config/liveStreamConfig';
 
 interface CampaignRow {
   id: string;
@@ -70,15 +71,10 @@ export function CampaignAnalyticsHub({ tenantId }: CampaignAnalyticsHubProps) {
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData?.session?.access_token || '';
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
       const qs = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
       const [histRes, domRes] = await Promise.all([
-        fetch(`/api/campaigns/history${qs}`, { headers }).then((r) => r.json()).catch(() => null),
-        fetch(`/api/campaigns/domains${qs}`, { headers }).then((r) => r.json()).catch(() => null),
+        fetchLiveApiWithFailover(`/api/campaigns/history${qs}`).then((r) => r.json()).catch(() => null),
+        fetchLiveApiWithFailover(`/api/campaigns/domains${qs}`).then((r) => r.json()).catch(() => null),
       ]);
 
       if (histRes?.success) {
@@ -103,14 +99,8 @@ export function CampaignAnalyticsHub({ tenantId }: CampaignAnalyticsHubProps) {
     if (!newDomain.trim()) return;
     setIsAddingDomain(true);
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData?.session?.access_token || '';
-      const res = await fetch('/api/campaigns/domains', {
+      const res = await fetchLiveApiWithFailover('/api/campaigns/domains', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
         body: JSON.stringify({ tenantId, domain: newDomain.trim() }),
       });
       const data = await res.json().catch(() => ({}));
@@ -147,7 +137,7 @@ export function CampaignAnalyticsHub({ tenantId }: CampaignAnalyticsHubProps) {
 
   const openRate = totals.sent > 0 ? ((totals.opened / totals.sent) * 100).toFixed(1) : '0.0';
   const clickRate = totals.sent > 0 ? ((totals.clicked / totals.sent) * 100).toFixed(1) : '0.0';
-  const webhookUrl = 'https://nanasore.com/api/webhooks/brevo';
+  const webhookUrl = `${PRIMARY_NORTHFLANK_API_URL}/api/webhooks/brevo`;
 
   return (
     <div className="space-y-6">

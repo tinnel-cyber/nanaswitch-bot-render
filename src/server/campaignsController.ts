@@ -60,23 +60,87 @@ function verifyUnsubscribeToken(token: string): { tenantId: string; email: strin
   }
 }
 
-async function resolveAuthenticatedTenant(req: Request): Promise<{ authorized: boolean; userId: string | null }> {
+async function resolveAuthenticatedTenant(req: Request): Promise<{
+  authorized: boolean;
+  authUid: string | null;
+  userId: string | null;
+}> {
   const adminSecret = process.env.ADMIN_API_KEY || process.env.INTERNAL_API_SECRET || '';
   const providedSecret = String(req.headers['x-admin-api-key'] || req.headers['x-internal-secret'] || '');
   const authHeader = String(req.headers.authorization || '');
   const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 
   if (adminSecret && providedSecret && providedSecret === adminSecret) {
-    return { authorized: true, userId: null };
+    return { authorized: true, authUid: null, userId: null };
   }
   if (bearerToken && supabaseAdmin) {
     const { data, error } = await supabaseAdmin.auth.getUser(bearerToken);
     if (!error && data?.user) {
       const tid = String(data.user.user_metadata?.tenant_id || data.user.user_metadata?.store_id || data.user.id);
-      return { authorized: true, userId: tid };
+      return { authorized: true, authUid: data.user.id, userId: tid };
     }
   }
-  return { authorized: false, userId: null };
+  return { authorized: false, authUid: null, userId: null };
+}
+
+/**
+ * Résout et vérifie l'appartenance d'un tenantId / universeId demandé à l'utilisateur authentifié.
+ * Empêche tout accès ou mélange entre l'Univers A, B et C ou entre comptes différents.
+ */
+async function resolveAuthorizedUniverseTenantId(
+  auth: { authorized: boolean; authUid: string | null; userId: string | null },
+  requestedTenantId?: unknown
+): Promise<string | null> {
+  const cleanRequested = String(requestedTenantId || '').trim();
+  const isGeneric = !cleanRequested || cleanRequested === 'default' || cleanRequested === 'undefined' || cleanRequested === 'null';
+
+  if (isGeneric) {
+    return auth.userId || auth.authUid || 'nanasore_central_hub';
+  }
+
+  // Appel interne admin autorisé
+  if (!auth.authUid) {
+    return cleanRequested;
+  }
+
+  // Correspondance directe avec l'UID utilisateur ou son store par défaut
+  if (
+    cleanRequested === auth.authUid ||
+    cleanRequested === auth.userId ||
+    cleanRequested === `store-${auth.authUid.slice(0, 8)}`
+  ) {
+    return cleanRequested;
+  }
+
+  // Vérification stricte de propriété de l'Univers dans Supabase (`merchants` puis `universes`)
+  if (supabaseAdmin) {
+    try {
+      const { data: merchantRow } = await supabaseAdmin
+        .from('merchants')
+        .select('id, owner_id')
+        .eq('id', cleanRequested)
+        .maybeSingle();
+      if (merchantRow && String(merchantRow.owner_id) === auth.authUid) {
+        return cleanRequested;
+      }
+    } catch {}
+
+    try {
+      const { data: universeRow } = await supabaseAdmin
+        .from('universes')
+        .select('id, owner_id, user_id')
+        .eq('id', cleanRequested)
+        .maybeSingle();
+      if (
+        universeRow &&
+        (String(universeRow.owner_id || '') === auth.authUid || String(universeRow.user_id || '') === auth.authUid)
+      ) {
+        return cleanRequested;
+      }
+    } catch {}
+  }
+
+  return null;
 }
 
 /**
@@ -264,7 +328,11 @@ export function attachCampaignsRoutes(app: Express): void {
         scheduledAt,
       } = body;
 
-      const tenantId = auth.userId || (rawTenantId && rawTenantId !== 'default' ? String(rawTenantId) : 'nanasore_central_hub');
+      const tenantId = await resolveAuthorizedUniverseTenantId(auth, rawTenantId);
+      if (!tenantId) {
+        res.status(403).json({ error: 'Accès refusé : vous n\'êtes pas propriétaire de cet univers.' });
+        return;
+      }
       const brevoApiKey = process.env.BREVO_API_KEY || process.env.BREVO_SMTP_KEY || '';
 
       if (!brevoApiKey || brevoApiKey.length < 10) {
@@ -593,8 +661,12 @@ export function attachCampaignsRoutes(app: Express): void {
         res.status(401).json({ error: 'Authentification requise.' });
         return;
       }
-      const tenantId = auth.userId || String(req.query.tenantId || '');
-      if (!supabaseAdmin || !tenantId) {
+      const tenantId = await resolveAuthorizedUniverseTenantId(auth, req.query.tenantId);
+      if (!tenantId) {
+        res.status(403).json({ error: 'Accès refusé à cet univers.' });
+        return;
+      }
+      if (!supabaseAdmin) {
         res.json({ success: true, campaigns: [], suppressedCount: 0, suppressedList: [] });
         return;
       }
@@ -635,8 +707,12 @@ export function attachCampaignsRoutes(app: Express): void {
         res.status(401).json({ error: 'Authentification requise.' });
         return;
       }
-      const tenantId = auth.userId || String(req.query.tenantId || '');
-      if (!supabaseAdmin || !tenantId) {
+      const tenantId = await resolveAuthorizedUniverseTenantId(auth, req.query.tenantId);
+      if (!tenantId) {
+        res.status(403).json({ error: 'Accès refusé à cet univers.' });
+        return;
+      }
+      if (!supabaseAdmin) {
         res.json({ success: true, domains: [] });
         return;
       }
@@ -658,7 +734,11 @@ export function attachCampaignsRoutes(app: Express): void {
         res.status(401).json({ error: 'Authentification requise.' });
         return;
       }
-      const tenantId = auth.userId || String(req.body?.tenantId || '');
+      const tenantId = await resolveAuthorizedUniverseTenantId(auth, req.body?.tenantId);
+      if (!tenantId) {
+        res.status(403).json({ error: 'Accès refusé à cet univers.' });
+        return;
+      }
       const cleanDomain = String(req.body?.domain || '')
         .trim()
         .toLowerCase()
@@ -818,4 +898,110 @@ export function attachCampaignsRoutes(app: Express): void {
       }
     }, 60_000).unref();
   }
+
+  // =========================================================================
+  // 7. RECHARGE SÉCURISÉE DES CRÉDITS E-MAIL PAR UNIVERS (CÔTÉ SERVEUR)
+  // =========================================================================
+  app.post('/api/campaigns/credits/recharge', async (req: Request, res: Response): Promise<void> => {
+    try {
+      const auth = await resolveAuthenticatedTenant(req);
+      if (!auth.authorized) {
+        res.status(401).json({ error: 'Authentification requise.' });
+        return;
+      }
+
+      const tenantId = await resolveAuthorizedUniverseTenantId(auth, req.body?.tenantId);
+      if (!tenantId) {
+        res.status(403).json({ error: 'Accès refusé à cet univers.' });
+        return;
+      }
+
+      const creditsToAdd = Math.floor(Number(req.body?.creditsToAdd || 0));
+      const transactionId = String(req.body?.transactionId || '').trim();
+      const packName = String(req.body?.packName || 'Pack Crédits E-mail').trim();
+      const paymentMethod = String(req.body?.paymentMethod || 'ultimate_checkout').trim();
+      const amountPaid = Number(req.body?.amountPaid || 0) || 0;
+
+      if (!Number.isFinite(creditsToAdd) || creditsToAdd <= 0 || creditsToAdd > 500000) {
+        res.status(400).json({ error: 'Nombre de crédits invalide.' });
+        return;
+      }
+      if (!transactionId || transactionId.length < 4) {
+        res.status(400).json({ error: 'Référence de paiement (transactionId) requise.' });
+        return;
+      }
+      if (!supabaseAdmin) {
+        res.status(503).json({ error: 'Base de données Supabase indisponible.' });
+        return;
+      }
+
+      // Anti-replay : vérifier si cette transaction a déjà crédité des e-mails
+      try {
+        const { data: existingLog } = await supabaseAdmin
+          .from('payment_logs')
+          .select('id, status, metadata')
+          .eq('transaction_id', transactionId)
+          .maybeSingle();
+        if (existingLog?.metadata?.emailCreditsCredited) {
+          res.status(409).json({ error: 'Cette transaction a déjà été créditée.' });
+          return;
+        }
+      } catch {}
+
+      const { data: tenantRow } = await supabaseAdmin
+        .from('tenants')
+        .select('id, email_credits')
+        .eq('id', tenantId)
+        .maybeSingle();
+
+      const currentCredits = Number(tenantRow?.email_credits ?? 0);
+      const nextCredits = currentCredits + creditsToAdd;
+
+      if (tenantRow) {
+        const { error: updErr } = await supabaseAdmin
+          .from('tenants')
+          .update({ email_credits: nextCredits })
+          .eq('id', tenantId);
+        if (updErr) {
+          res.status(500).json({ error: updErr.message });
+          return;
+        }
+      } else {
+        const { error: insErr } = await supabaseAdmin
+          .from('tenants')
+          .insert({ id: tenantId, email_credits: nextCredits });
+        if (insErr) {
+          res.status(500).json({ error: insErr.message });
+          return;
+        }
+      }
+
+      // Journaliser l'attribution pour anti-replay
+      try {
+        await supabaseAdmin.from('payment_logs').insert({
+          transaction_id: transactionId,
+          tenant_id: tenantId,
+          amount: amountPaid,
+          currency: 'XOF',
+          provider: paymentMethod,
+          status: 'SUCCESS',
+          metadata: {
+            type: 'email_credits_recharge',
+            packName,
+            creditsToAdd,
+            emailCreditsCredited: true,
+          },
+        });
+      } catch {}
+
+      res.json({
+        success: true,
+        tenantId,
+        creditsAdded: creditsToAdd,
+        remainingCredits: nextCredits,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || 'Erreur serveur lors de la recharge.' });
+    }
+  });
 }
