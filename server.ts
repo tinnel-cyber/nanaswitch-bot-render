@@ -10588,11 +10588,11 @@ async function startServer() {
       });
 
       const data: any = await lambdaRes.json().catch(() => null);
-      const imageUrl = Array.isArray(data?.output)
+      const rawImageUrl = Array.isArray(data?.output)
         ? data.output[0]
         : (data?.output || data?.imageUrl || data?.url || '');
 
-      if (!lambdaRes.ok || !imageUrl) {
+      if (!lambdaRes.ok || !rawImageUrl) {
         return res.status(502).json({
           success: false,
           refinedPrompt,
@@ -10600,13 +10600,68 @@ async function startServer() {
         });
       }
 
+      // Conversion serveur en Data URI Base64 pour garantir 0 blocage CORS dans <canvas>
+      let finalImageUrl = String(rawImageUrl).trim();
+      if (/^https?:\/\//i.test(finalImageUrl)) {
+        try {
+          const imgFetch = await fetch(finalImageUrl, { signal: AbortSignal.timeout(15000) });
+          if (imgFetch.ok) {
+            const contentType = imgFetch.headers.get('content-type') || 'image/png';
+            if (contentType.startsWith('image/')) {
+              const buf = Buffer.from(await imgFetch.arrayBuffer());
+              if (buf.length > 0 && buf.length <= 8 * 1024 * 1024) {
+                finalImageUrl = `data:${contentType.split(';')[0]};base64,${buf.toString('base64')}`;
+              }
+            }
+          }
+        } catch (proxyErr) {
+          console.warn('[BACKDROP PROXY INLINE]', proxyErr);
+        }
+      }
+
       return res.json({
         success: true,
-        imageUrl,
+        imageUrl: finalImageUrl,
         refinedPrompt
       });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err?.message || 'Erreur génération décor IA.' });
+    }
+  });
+
+  // GET /api/ai/backdrop-proxy — Proxy CORS-safe pour charger les décors Studio dans <canvas>
+  app.get('/api/ai/backdrop-proxy', async (req, res) => {
+    try {
+      const target = String(req.query?.url || '').trim();
+      if (!/^https?:\/\//i.test(target)) {
+        return res.status(400).json({ success: false, error: 'URL invalide.' });
+      }
+      const parsed = new URL(target);
+      const host = parsed.hostname.toLowerCase();
+      if (
+        !host ||
+        host === 'localhost' ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        /^127\.|^10\.|^192\.168\.|^169\.254\.|^0\.|^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+      ) {
+        return res.status(403).json({ success: false, error: 'Hôte interdit.' });
+      }
+      const upstream = await fetch(target, { signal: AbortSignal.timeout(12000) });
+      if (!upstream.ok) {
+        return res.status(502).json({ success: false, error: `HTTP ${upstream.status}` });
+      }
+      const ct = upstream.headers.get('content-type') || 'image/jpeg';
+      if (!ct.startsWith('image/')) {
+        return res.status(415).json({ success: false, error: 'Contenu non-image.' });
+      }
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.setHeader('Content-Type', ct);
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.send(buf);
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur proxy image.' });
     }
   });
 

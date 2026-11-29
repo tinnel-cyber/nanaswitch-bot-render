@@ -55,6 +55,7 @@ import {
   renderChromaKeyFrame,
   BackdropKeyMode
 } from '../../../services/chromaKeyStudioService';
+import { fetchLiveApiWithFailover, getApiBaseUrl } from '../../../config/liveStreamConfig';
 import {
   SubtitleCue,
   SubtitleTemplateId,
@@ -1511,28 +1512,50 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
     return preset?.type === 'gradient' ? preset.value : '';
   }, [customBackdropUrl, selectedBackdropId]);
 
-  // Chargement image d'arrière-plan pour le canvas Chroma Key
+  // Chargement image d'arrière-plan pour le canvas Chroma Key (avec proxy CORS Northflank automatique en repli)
   useEffect(() => {
     if (!activeBackdropUrl) {
       bgImageObjRef.current = null;
       return;
     }
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      bgImageObjRef.current = img;
+    let cancelled = false;
+    let triedProxy = false;
+
+    const loadImg = (urlToLoad: string) => {
+      const img = new Image();
+      if (!urlToLoad.startsWith('data:') && !urlToLoad.startsWith('blob:')) {
+        img.crossOrigin = 'anonymous';
+      }
+      img.onload = () => {
+        if (cancelled) return;
+        bgImageObjRef.current = img;
+        setBackdropStatusMsg(prev => (prev && prev.includes('CORS') ? null : prev));
+      };
+      img.onerror = () => {
+        if (cancelled) return;
+        if (!triedProxy && /^https?:\/\//i.test(urlToLoad)) {
+          triedProxy = true;
+          const proxyUrl = `${getApiBaseUrl()}/api/ai/backdrop-proxy?url=${encodeURIComponent(urlToLoad)}`;
+          loadImg(proxyUrl);
+          return;
+        }
+        bgImageObjRef.current = null;
+        setBackdropStatusMsg('⚠️ Image de décor bloquée par CORS ou inaccessible. Importez une image locale ou choisissez un décor dégradé.');
+      };
+      img.src = urlToLoad;
     };
-    img.onerror = () => {
-      bgImageObjRef.current = null;
-      setBackdropStatusMsg('⚠️ Image de décor bloquée par CORS ou inaccessible. Importez une image locale ou choisissez un décor dégradé.');
+
+    loadImg(activeBackdropUrl);
+    return () => {
+      cancelled = true;
     };
-    img.src = activeBackdropUrl;
   }, [activeBackdropUrl]);
 
   // Boucle de rendu Live Chroma Key YCbCr + Anti-Spill sur le Canvas quand activé
   useEffect(() => {
     if (chromaConfig.mode === 'none' || !previewUrl) return;
     let rafId = 0;
+    let reportedTaintError = false;
     const offscreen = document.createElement('canvas');
     const offCtx = offscreen.getContext('2d', { willReadFrequently: true });
 
@@ -1563,7 +1586,12 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
               activeBackdropGradient,
               VIDEO_FILTERS.find(f => f.id === selectedFilterId)?.css || ''
             );
-          } catch {}
+          } catch (err: any) {
+            if (!reportedTaintError && (err?.name === 'SecurityError' || /tainted|cross-origin/i.test(err?.message || ''))) {
+              reportedTaintError = true;
+              setBackdropStatusMsg('⚠️ Vidéo distante bloquée par CORS pour le Fond Vert. Importez le fichier vidéo depuis votre appareil.');
+            }
+          }
         }
       }
       rafId = requestAnimationFrame(loop);
@@ -1588,14 +1616,18 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
     setEncodeError(null);
     setBackdropStatusMsg('Gemini IA prépare le décor Studio photoréaliste...');
     try {
-      const res = await fetch('/api/ai/backdrop-generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: geminiBackdropPrompt.trim(),
-          aspectRatio: socialFormat
-        })
-      });
+      const res = await fetchLiveApiWithFailover(
+        '/api/ai/backdrop-generate',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt: geminiBackdropPrompt.trim(),
+            aspectRatio: socialFormat
+          })
+        },
+        { timeoutMs: 25000 }
+      );
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success || !json.imageUrl) {
         throw new Error(json?.error || 'Impossible de générer le décor IA.');
@@ -2360,7 +2392,7 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
                       }
                     }}
                     style={{ filter: chromaConfig.mode === 'none' ? activeFilterCss : undefined }}
-                    className={`w-full h-full object-cover ${chromaConfig.mode !== 'none' ? 'opacity-0' : ''}`}
+                    className={`w-full h-full object-cover ${chromaConfig.mode !== 'none' ? 'opacity-[0.01] pointer-events-none' : ''}`}
                   />
                   {chromaConfig.mode !== 'none' && (
                     <canvas
@@ -2371,7 +2403,7 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
                         if (v.paused) v.play().catch(() => {});
                         else v.pause();
                       }}
-                      className="absolute inset-0 w-full h-full object-cover cursor-pointer"
+                      className="absolute inset-0 z-10 w-full h-full object-cover cursor-pointer"
                       title="Cliquez pour Lecture / Pause (Fond Vert YCbCr + Anti-Spill actif)"
                     />
                   )}
@@ -4092,6 +4124,7 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
                           type="button"
                           onClick={() => {
                             playTapBeep();
+                            setBackdropStatusMsg(null);
                             setCustomBackdropUrl('');
                             setSelectedBackdropId(preset.id);
                             if (chromaConfig.mode === 'none') {
