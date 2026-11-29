@@ -1769,3 +1769,419 @@ export const VIDEO_EDITOR_GUIDE: VideoEditorMasterGuide = {
   ]
 };
 
+/* ============================================================================
+   6. MANUEL DE A À Z DU MINI-MARKET EXPRESS (8 FONCTIONNALITÉS — CONFIG & USAGE)
+============================================================================ */
+export interface MiniMarketStep {
+  stepNumber: number;
+  phase: 'CONFIG' | 'TEST' | 'UTILISATION' | 'RÉSULTAT';
+  title: string;
+  action: string;
+  whyItMatters: string;
+  proTip?: string;
+}
+
+export interface MiniMarketFeatureGuide {
+  id: string;
+  number: number;
+  title: string;
+  badge: string;
+  whereToConfigure: string;
+  summary: string;
+  stepsAtoZ: MiniMarketStep[];
+  checklist: string[];
+  mistakesToAvoid: string[];
+}
+
+export interface MiniMarketMasterGuide {
+  title: string;
+  subtitle: string;
+  globalSetupAtoZ: {
+    step: number;
+    title: string;
+    where: string;
+    detail: string;
+  }[];
+  features: MiniMarketFeatureGuide[];
+}
+
+export const MINI_MARKET_GUIDE: MiniMarketMasterGuide = {
+  title: "Mini-Market Express — Guide Complet de A à Z (8 Fonctionnalités)",
+  subtitle: "Apprenez pas à pas comment activer, configurer dans Physical Funnel Builder et exploiter les 8 armes de vente du Mini-Market (Bio-Shop, Comment-to-DM, Lots Live, Code Magique, QR/NFC, Affiliation, Achat Groupé -20 % et Panier Pré-rempli).",
+  globalSetupAtoZ: [
+    {
+      step: 1,
+      title: "1. Ajouter le bloc Mini-Market",
+      where: "Physical Funnel Builder",
+      detail: "Glissez ou activez le bloc « Mini-Market Express (Auto-composition) » dans votre tunnel."
+    },
+    {
+      step: 2,
+      title: "2. Personnaliser l'incitation",
+      where: "Panneau Propriétés",
+      detail: "Réglez le texte du bouton flottant, le badge promo et le titre d'appel à l'action."
+    },
+    {
+      step: 3,
+      title: "3. Connecter vos produits",
+      where: "Catalogue / Lots",
+      detail: "Chaque article reçoit automatiquement un numéro de lot (#01, #02, #03...) pour la vente rapide."
+    },
+    {
+      step: 4,
+      title: "4. Diffuser & Encaisser",
+      where: "QR / Code Live / Bio",
+      detail: "Partagez votre lien Bio-Shop, QR Code POS ou Code Magique : le client paie en 2 taps Mobile Money."
+    }
+  ],
+  features: [
+    {
+      id: "mm-bioshop",
+      number: 1,
+      title: "1. Bio-Shop Express (TikTok / Instagram / Facebook) & Achat 2-Taps Mobile Money",
+      badge: "CONVERSION SOCIALE",
+      whereToConfigure: "QR Code Magique → Onglet Social / Bio-Shop",
+      summary: "Transforme le lien de votre bio TikTok, Instagram ou Facebook en un tiroir boutique ultra-rapide adapté aux navigateurs intégrés des réseaux sociaux, avec bouton « Payer » en 1 tap par Wave, Orange Money, MTN ou Moov.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "CONFIG",
+          title: "Activer le bloc Mini-Market dans votre tunnel",
+          action: "Ouvrez Physical Funnel Builder, sélectionnez le bloc « Mini-Market Express », vérifiez que « Bouton Flottant Latéral Actif » est coché puis enregistrez le tunnel.",
+          whyItMatters: "Sans ce bloc actif, le tiroir Mini-Market ne peut pas s'ouvrir automatiquement par URL."
+        },
+        {
+          stepNumber: 2,
+          phase: "CONFIG",
+          title: "Copier votre lien Bio-Shop officiel",
+          action: "Ouvrez le bouton « QR Code Magique » du tunnel, allez dans l'onglet « Réseaux / Social » et copiez le lien TikTok Bio-Shop (?drawer=true&minimarket=true&shop=bio&source=tiktok_bio) ou Instagram.",
+          whyItMatters: "Le paramètre ?drawer=true&minimarket=true ouvre le catalogue en popup dès l'arrivée du visiteur sans qu'il ait à scroller.",
+          proTip: "Utilisez le lien spécifique TikTok sur TikTok et Instagram sur Instagram : le bandeau du haut s'adapte automatiquement."
+        },
+        {
+          stepNumber: 3,
+          phase: "TEST",
+          title: "Tester l'expérience visiteur",
+          action: "Ouvrez le lien copié dans un onglet privé sur votre téléphone : le Mini-Market doit glisser tout seul à l'ouverture.",
+          whyItMatters: "Vous vérifiez en 5 secondes que vos prix, stocks et images s'affichent correctement sur mobile."
+        },
+        {
+          stepNumber: 4,
+          phase: "RÉSULTAT",
+          title: "Encaissement en 2 taps (Wave / OM / MTN / Moov)",
+          action: "Le client clique sur « Payer » à droite d'un article (ou coche plusieurs articles puis « Valider »). S'il est bloqué dans l'app TikTok, le bouton « Chrome » en haut à droite lui permet de basculer pour valider Wave/OM.",
+          whyItMatters: "Moins il y a de clics entre la vidéo et le paiement Mobile Money, plus votre taux de transformation explose."
+        }
+      ],
+      checklist: [
+        "Lien Bio-Shop copié depuis QR Code Magique.",
+        "Bloc Mini-Market Express visible et enregistré dans le tunnel.",
+        "Produits avec prix exacts et stock > 0."
+      ],
+      mistakesToAvoid: [
+        "Coller l'URL simple du site sans ?drawer=true&minimarket=true (le client doit chercher où cliquer).",
+        "Oublier de tester le bouton sur mobile avant de lancer une campagne."
+      ]
+    },
+    {
+      id: "mm-comment-dm",
+      number: 2,
+      title: "2. Comment-to-MiniMarket (« Zéro lien dans le post »)",
+      badge: "AUTOMATISATION DM",
+      whereToConfigure: "QR Code Magique → Onglet Social → Section 2 (Comment-to-MiniMarket)",
+      summary: "Sur TikTok, Instagram et Facebook, mettre un lien externe dans la description réduit la portée. Demandez plutôt à vos abonnés de commenter un mot-clé (ex: PACK) : notre système prépare automatiquement le lien exact vers l'article ou le lot.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "CONFIG",
+          title: "Créer une règle Mot-Clé → Article",
+          action: "Dans « QR Code Magique » > section « Stratégie Zéro lien dans le post », saisissez un mot-clé simple (ex: PACK), le n° d'article ou de lot cible (ex: 01) et un code promo optionnel (ex: VIP10), puis enregistrez.",
+          whyItMatters: "Chaque mot-clé pointe directement vers un produit précis sans obliger le client à le chercher."
+        },
+        {
+          stepNumber: 2,
+          phase: "CONFIG",
+          title: "Connecter votre outil d'automatisation DM (optionnel)",
+          action: "Copiez l'URL Webhook (/api/social/comment-webhook) affichée dans la fenêtre et collez-la dans ManyChat, Make, Zapier ou n8n si vous automatisez les réponses DM.",
+          whyItMatters: "Dès qu'un abonné commente « Je veux le PACK », le webhook renvoie instantanément l'URL prête du Mini-Market pré-remplie."
+        },
+        {
+          stepNumber: 3,
+          phase: "TEST",
+          title: "Simuler un commentaire en direct",
+          action: "Utilisez la zone « Tester un commentaire » juste en dessous (ex: « Je veux le PACK svp ! ») pour vérifier que la règle détecte le bon mot-clé et génère le bon lien.",
+          whyItMatters: "Vous êtes sûr à 100 % que votre automatisation répondra correctement avant de publier votre Reel ou TikTok."
+        },
+        {
+          stepNumber: 4,
+          phase: "RÉSULTAT",
+          title: "Ouverture ciblée sur le produit mis en avant",
+          action: "Le client qui clique sur le lien reçu en DM arrive directement avec l'article en vedette déjà coché dans son panier (?item=01).",
+          whyItMatters: "L'algorithme booste votre post grâce aux commentaires ET vous convertissez en privé."
+        }
+      ],
+      checklist: [
+        "Mot-clé court, facile à écrire sans faute (ex: PACK, ROBE, PROMO).",
+        "Numéro de lot ou ID article correspondant exactement à votre catalogue.",
+        "Test de simulation validé avant publication."
+      ],
+      mistakesToAvoid: [
+        "Choisir un mot-clé compliqué avec des accents ou des espaces.",
+        "Oublier de dire clairement à la fin de la vidéo : « Commente PACK pour recevoir le lien »."
+      ]
+    },
+    {
+      id: "mm-live-lots",
+      number: 3,
+      title: "3. Lots Live Numérotés (#01, #02, #03…) & Recherche Instantanée",
+      badge: "VENTE EN DIRECT",
+      whereToConfigure: "Automatique dans Mini-Market (ordre des produits du tunnel)",
+      summary: "Pendant un Live ou une vidéo rapide, vos spectateurs n'ont pas le temps de taper le nom complet d'un produit. Chaque article reçoit automatiquement un code court #01, #02, #03… cliquable en 1 seconde.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "CONFIG",
+          title: "Organiser l'ordre de vos produits dans le tunnel",
+          action: "Dans Physical Funnel Builder, placez vos produits phares en premier : le 1er devient automatiquement #01, le 2e devient #02, etc.",
+          whyItMatters: "Un ordre logique correspond à l'ordre dans lequel vous montrez vos articles devant la caméra."
+        },
+        {
+          stepNumber: 2,
+          phase: "UTILISATION",
+          title: "Annoncer les numéros de lot à l'oral",
+          action: "Pendant votre démonstration, dites simplement : « Pour la montre noire, cliquez sur le lot #01 dans le Mini-Market ! ».",
+          whyItMatters: "Le client voit la barre « Live Lots » (#01, #02, #03) tout en haut du tiroir ou tape « 01 » dans la barre de recherche."
+        },
+        {
+          stepNumber: 3,
+          phase: "RÉSULTAT",
+          title: "Sélection et ajout au panier en 1 tap",
+          action: "En cliquant sur #01, le produit est immédiatement coché et prêt à être réglé par Mobile Money.",
+          whyItMatters: "Supprime toute friction lors des ventes flash à fort trafic."
+        }
+      ],
+      checklist: [
+        "Produits classés dans l'ordre de présentation du Live.",
+        "Visuels clairs et noms courts pour chaque lot."
+      ],
+      mistakesToAvoid: [
+        "Présenter un produit à l'écran sans donner son numéro de lot.",
+        "Laisser des produits en rupture de stock en #01."
+      ]
+    },
+    {
+      id: "mm-magic-code",
+      number: 4,
+      title: "4. Code Magique Live (/code/XXXX & /k/XXXX)",
+      badge: "ZÉRO LIEN VOCAL",
+      whereToConfigure: "QR Code Magique → Section Code Magique Live",
+      summary: "Quand vous êtes en direct sur TikTok, Instagram ou à la radio et que vous ne pouvez pas envoyer de lien cliquable, dictez un code court (ex: AMINA24 ou 4821). Vos clients le tapent sur nsore.shop et tombent directement sur votre Mini-Market.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "CONFIG",
+          title: "Générer ou personnaliser votre Code Magique",
+          action: "Ouvrez « QR Code Magique » dans votre tunnel : un code numérique unique est généré automatiquement. Vous pouvez le remplacer par un code mémorisable (ex: AMINA24, minimum 3 caractères) puis cliquer sur enregistrer.",
+          whyItMatters: "Un mot simple lié à votre marque se retient en 2 secondes à l'oral."
+        },
+        {
+          stepNumber: 2,
+          phase: "TEST",
+          title: "Vérifier la redirection courte",
+          action: "Testez l'URL courte générée (nsore.shop/code/VOTRECODE) dans votre navigateur : elle doit rediriger vers votre tunnel avec le Mini-Market ouvert.",
+          whyItMatters: "Garantit que votre code pointe bien vers le bon tunnel et la bonne boutique."
+        },
+        {
+          stepNumber: 3,
+          phase: "UTILISATION",
+          title: "Dicter le code pendant le Live ou l'afficher à l'écran",
+          action: "Ajoutez un texte dans votre Monteur Vidéo ou dites en Live : « Allez sur nsore.shop et tapez le code AMINA24 ».",
+          whyItMatters: "Vous contournez la limitation des plateformes qui bloquent les liens cliquables."
+        },
+        {
+          stepNumber: 4,
+          phase: "RÉSULTAT",
+          title: "Ouverture instantanée & compteur d'utilisations",
+          action: "Chaque visite via le code ouvre le Mini-Market et incrémente le compteur d'utilisations dans votre tableau.",
+          whyItMatters: "Vous mesurez exactement combien de clients sont venus grâce à votre code oral."
+        }
+      ],
+      checklist: [
+        "Code personnalisé court sans espace ni accent (ex: BOUTIQUE24).",
+        "Test de redirection effectué sur smartphone."
+      ],
+      mistakesToAvoid: [
+        "Choisir un code trop long ou difficile à épeler à l'oral.",
+        "Oublier de mentionner le site nsore.shop en même temps que le code."
+      ]
+    },
+    {
+      id: "mm-qr-nfc",
+      number: 5,
+      title: "5. QR Code Magique POS & Tag NFC Boutique Physique",
+      badge: "PHYGITAL BOUTIQUE",
+      whereToConfigure: "QR Code Magique → Onglets Affiche / Badge / Stickers",
+      summary: "Reliez votre magasin physique, vos colis livrés ou votre comptoir de caisse à votre Mini-Market en ligne : un simple scan de QR Code ou un contact NFC sur téléphone ouvre le catalogue avec paiement Mobile Money immédiat.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "CONFIG",
+          title: "Activer l'ouverture directe du Mini-Market au scan",
+          action: "Dans « QR Code Magique », cochez « Ouvrir le Mini-Market en popup direct au scan », personnalisez le titre et l'appel à l'action (ex: « Scannez pour commander en 1-Clic »).",
+          whyItMatters: "Le client en boutique évite la file d'attente et commande tout seul depuis son téléphone."
+        },
+        {
+          stepNumber: 2,
+          phase: "CONFIG",
+          title: "Imprimer l'affiche / sticker OU programmer un Tag NFC",
+          action: "Téléchargez/imprimez votre affiche comptoir ou vos stickers colis. Sur Android Chrome, vous pouvez aussi approcher un tag NFC vierge et cliquer sur le bouton d'écriture NFC.",
+          whyItMatters: "Un sticker collé sur vos boîtes de livraison génère des recommandations automatiques chez vos clients."
+        },
+        {
+          stepNumber: 3,
+          phase: "RÉSULTAT",
+          title: "Commande phygital sans application à installer",
+          action: "Le client scanne avec sa caméra native ou touche le tag NFC : le Mini-Market s'ouvre instantanément sans téléchargement.",
+          whyItMatters: "Transforme chaque visiteur physique et chaque colis livré en canal de vente récurrent."
+        }
+      ],
+      checklist: [
+        "Case « Ouvrir le Mini-Market en popup direct au scan » cochée.",
+        "QR Code testé à l'écran avant impression papier."
+      ],
+      mistakesToAvoid: [
+        "Imprimer un QR Code trop petit (moins de 3 cm × 3 cm) ou sur un fond sombre illisible."
+      ]
+    },
+    {
+      id: "mm-affiliate",
+      number: 6,
+      title: "6. Affiliation Influenceur Co-Brandée (?ref=...) & Suivi des Gains",
+      badge: "APPORT D'AFFAIRES",
+      whereToConfigure: "Directement dans le bouton « Affilié » du Mini-Market",
+      summary: "Permettez à n'importe quel client satisfait, créateur ou vendeur partenaire de générer son propre lien Mini-Market co-brandé à son nom, de le partager et de suivre ses commissions en direct.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "UTILISATION",
+          title: "Ouvrir l'espace Affilié dans le Mini-Market",
+          action: "L'influenceur ou le client ouvre votre Mini-Market et clique sur le bouton « Affilié » en haut à droite.",
+          whyItMatters: "Aucune inscription complexe requise : tout est prêt à l'intérieur même du catalogue."
+        },
+        {
+          stepNumber: 2,
+          phase: "UTILISATION",
+          title: "Créer et copier le lien co-brandé",
+          action: "Il tape son pseudo (ex: amina_shop) puis clique sur « Copier lien » : son lien contient automatiquement ?ref=amina_shop (et son panier pré-sélectionné s'il le souhaite).",
+          whyItMatters: "Les visiteurs qui cliquent sur son lien voient une bannière rassurante : « Sélection recommandée par @amina_shop »."
+        },
+        {
+          stepNumber: 3,
+          phase: "RÉSULTAT",
+          title: "Suivi en direct des ventes et commissions (10 %)",
+          action: "À chaque commande validée via son lien, la commission est attribuée et consultable via le bouton « Voir mes gains » dans ce même panneau.",
+          whyItMatters: "Transforme vos propres clients et micro-influenceurs en force de vente motivée."
+        }
+      ],
+      checklist: [
+        "Partager aux partenaires comment cliquer sur le bouton « Affilié » du Mini-Market.",
+        "S'assurer que les paiements passent bien par la passerelle intégrée pour tracer les ventes."
+      ],
+      mistakesToAvoid: [
+        "Modifier le ?ref= dans l'URL manuellement avec des espaces ou caractères spéciaux."
+      ]
+    },
+    {
+      id: "mm-group-buy",
+      number: 7,
+      title: "7. Achat Groupé Viral (-20 % façon Pinduoduo)",
+      badge: "VIRALITÉ WHATSAPP",
+      whereToConfigure: "Automatique dans le pied du Mini-Market dès qu'un article est sélectionné",
+      summary: "Boostez vos ventes par effet boule de neige : un client qui sélectionne des articles peut activer une réduction immédiate de -20 % s'il invite 2 amis WhatsApp à ouvrir son lien de groupe.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "UTILISATION",
+          title: "Sélectionner au moins 1 article dans le Mini-Market",
+          action: "Le client coche un ou plusieurs articles : le bloc « Achat Groupé : -20 % immédiat » apparaît automatiquement au-dessus du total.",
+          whyItMatters: "L'incitation arrive pile au moment où le client hésite sur le prix total."
+        },
+        {
+          stepNumber: 2,
+          phase: "UTILISATION",
+          title: "Activer le groupe et partager sur WhatsApp",
+          action: "Le client clique sur « Activer -20 % », puis sur le bouton vert « Inviter 2 amis sur WhatsApp » (ou copie le lien).",
+          whyItMatters: "Chaque ami qui ouvre le lien rejoint le groupe (?group=grp_...) et découvre à son tour vos produits."
+        },
+        {
+          stepNumber: 3,
+          phase: "TEST",
+          title: "Suivi de la jauge en temps réel (0/2 → 2/2)",
+          action: "La barre de progression avance à chaque ami connecté (bouton Actualiser disponible à droite).",
+          whyItMatters: "L'effet de jeu encourage le client à relancer ses amis pour obtenir sa remise."
+        },
+        {
+          stepNumber: 4,
+          phase: "RÉSULTAT",
+          title: "Déblocage automatique du code GROUPE20 (-20 %)",
+          action: "Dès que les 2 amis ont ouvert le lien, la remise de -20 % s'applique automatiquement sur le total avant paiement Mobile Money.",
+          whyItMatters: "Vous gagnez 3 visiteurs qualifiés pour le coût d'une seule remise groupée."
+        }
+      ],
+      checklist: [
+        "Marges produits compatibles avec une remise ponctuelle de 20 % sur achat groupé.",
+        "Mettre en avant cette astuce dans vos Lives pour multiplier les partages WhatsApp."
+      ],
+      mistakesToAvoid: [
+        "Cacher le prix réel : affichez des tarifs honnêtes pour que les -20 % soient perçus comme une vraie aubaine."
+      ]
+    },
+    {
+      id: "mm-cart-share",
+      number: 8,
+      title: "8. Auto-Composition, Partage de Panier Pré-Rempli & Codes Promo",
+      badge: "CLOSING WHATSAPP",
+      whereToConfigure: "Physical Funnel Builder (Propriétés du bloc) + URL (?cart=...&promo=...)",
+      summary: "Composez un pack sur mesure pour un client qui vous écrit sur WhatsApp, envoyez-lui un lien unique qui ouvre le Mini-Market avec ses articles déjà cochés et son code promo appliqué.",
+      stepsAtoZ: [
+        {
+          stepNumber: 1,
+          phase: "CONFIG",
+          title: "Personnaliser le bloc dans Physical Funnel Builder",
+          action: "Cliquez sur votre bloc Mini-Market dans le Studio, réglez « Texte du Bouton Flottant », « Badge Promotionnel », « Titre de la Section » et « Sous-titre », puis cliquez sur « Tester l'ouverture du tiroir Mini-Market ».",
+          whyItMatters: "Adapte le vocabulaire du Mini-Market exactement à votre niche (Beauté, Tech, Mode, Alimentation...)."
+        },
+        {
+          stepNumber: 2,
+          phase: "UTILISATION",
+          title: "Composer un panier et copier son lien pré-rempli",
+          action: "Ouvrez votre Mini-Market, cochez les articles demandés par un client avec les bonnes quantités (+ / -), puis cliquez sur « Partager panier » en bas à gauche du bouton Valider.",
+          whyItMatters: "Le lien généré encode automatiquement ?cart=01:2,02:1 (et votre ?ref= ou ?promo= si actifs)."
+        },
+        {
+          stepNumber: 3,
+          phase: "UTILISATION",
+          title: "Appliquer un code promo par URL (optionnel)",
+          action: "Ajoutez &promo=FLASH10 (ou &discount=15) à la fin du lien : la réduction se calcule automatiquement dans le récapitulatif.",
+          whyItMatters: "Permet d'offrir une remise VIP privée à un client indécis sur WhatsApp sans baisser les prix publics."
+        },
+        {
+          stepNumber: 4,
+          phase: "RÉSULTAT",
+          title: "Le client n'a plus qu'à cliquer sur « Valider »",
+          action: "En ouvrant votre message WhatsApp, il voit déjà son panier prêt avec la remise affichée et règle immédiatement.",
+          whyItMatters: "Réduit de 90 % les paniers abandonnés lors du closing WhatsApp."
+        }
+      ],
+      checklist: [
+        "Texte du bouton flottant personnalisé dans Physical Funnel Builder.",
+        "Test du bouton « Partager panier » vérifié dans un nouvel onglet."
+      ],
+      mistakesToAvoid: [
+        "Envoyer un lien sans ?drawer=true&minimarket=true quand vous voulez que le panier s'ouvre directement."
+      ]
+    }
+  ]
+};
+
+
