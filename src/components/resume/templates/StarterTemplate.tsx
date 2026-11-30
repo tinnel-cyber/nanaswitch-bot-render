@@ -171,7 +171,7 @@ export const StarterTemplate: React.FC<TemplateProps> = ({ resume, isPro = false
 
           {/* Signature bas de colonne */}
           <div className="pt-2 text-[8.5px] text-[#0e2b4b]/60 border-t border-[#0e2b4b]/15 text-center">
-            CV Certifié • Modèle Starter NaNa
+            Curriculum Vitae
           </div>
         </aside>
 
