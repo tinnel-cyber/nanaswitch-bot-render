@@ -1273,6 +1273,44 @@ export const ECOSYSTEM_COMPONENTS_DOCUMENTATION: ComponentDocItem[] = [
   },
 
   {
+    id: 'tool-barcode-studio',
+    name: 'Studio Codes-Barres & QR Code Pro (1D/2D & Planches Autocollants)',
+    taxonomy: 'OUTIL',
+    category: 'Matériel POS & Étiquetage',
+    badge: 'ÉTIQUETAGE & PAIEMENT QR',
+    badgeColor: 'bg-indigo-700 text-white',
+    shortDescription: "Générateur professionnel de codes-barres (14 formats 1D & 2D), QR Codes intelligents (Paiement, Wi-Fi, vCard, URL avec logo) et planches d'autocollants prêtes à imprimer.",
+    definition: "Le Studio Codes-Barres & QR Code Pro est l'atelier d'impression et d'identification visuelle de Nanasore. Il permet à tout commerçant, fabricant ou créateur de générer ses propres étiquettes codes-barres et QR codes haute précision, puis de les exporter ou de les imprimer en série sans logiciel externe.",
+    function: "Prend en charge 14 symbologies industrielles : 10 formats 1D (Code 128, EAN-13, EAN-8, UPC-A, UPC-E, Code 39, Code 93, ITF-14, Codabar, MSI Plessey) et 4 formats 2D (QR Code, Data Matrix, PDF417, Aztec Code). Permet d'importer un produit directement depuis l'inventaire/Caisse (ou de créer un QR Lien de Paiement instantané), d'incruster un logo central, de personnaliser les couleurs/tailles/prix et d'exporter en PNG, JPEG, SVG Vectoriel ou PDF sur planches (Unique, Rouleau Thermique 50×30 mm, Ticket 80 mm, A4 24/40/65 étiquettes avec repères de découpe).",
+    domain: "Boutiques physiques, marques artisanales et cosmétiques, pharmacies, entrepôts logistiques, superettes, restaurants et organisateurs d'événements.",
+    businessValue: "Donne une identité professionnelle immédiate à vos produits fabriqués localement ou importés sans code-barres. Accélère le passage en caisse (scan 100 % fiable avec la douchette ou caméra), élimine les erreurs d'étiquetage de prix et transforme n'importe quel comptoir ou colis en point d'encaissement QR Code.",
+    workflow: [
+      "1. Source de données : Choisissez un article existant de votre Caisse/Inventaire en 1 clic, ou saisissez librement un SKU, un code EAN-13, une URL, un accès Wi-Fi boutique, une fiche contact vCard, ou créez un QR Code Lien de Paiement.",
+      "2. Choix du format (1D ou 2D) : Sélectionnez Code 128 / EAN-13 pour l'étiquetage rayon et caisse, ou QR Code (avec correction d'erreur H jusqu'à 30 %) pour les liens clients et paiements.",
+      "3. Habillage de l'étiquette : Ajoutez le nom du produit, son prix, importez votre logo (PNG/JPG/SVG), ajustez la hauteur des barres (mm), les couleurs ou activez le fond transparent.",
+      "4. Export ou Impression en masse : Téléchargez l'étiquette seule en PNG, JPEG, SVG Vectoriel ou PDF, ou passez en mode « Planches Autocollants » (Rouleau 50×30 mm, 80 mm ou A4 de 24, 40 ou 65 étiquettes avec traits de coupe) pour imprimer."
+    ],
+    configuration: [
+      "Filtre 1D / 2D et sélection parmi 14 standards internationaux (EAN-13, Code 128, QR Code, Data Matrix, PDF417, Aztec...).",
+      "Modèles QR structurés prêts à l'emploi : Texte/SKU, URL Boutique, Wi-Fi Clients (SSID + mot de passe), vCard (carte de visite numérique) et Lien de Paiement Mobile Money.",
+      "Paramètres visuels avancés : échelle (1× à 5×), hauteur des barres en mm, texte lisible sous les barres, logo central sur QR Code et fond transparent PNG/SVG.",
+      "Formats d'impression multi-supports : Étiquette Unique, Rouleau thermique 50×30 mm, Thermique 80 mm, Planche A4 24 (3×8), A4 40 (4×10) et A4 65 (5×13)."
+    ],
+    marketingStrategy: [
+      "Coller un QR Code « Recommandez / Recommandez-vous en 1 scan » sur chaque colis livré pour déclencher les réachats directs.",
+      "Afficher un QR Code Wi-Fi + Menu/Catalogue sur les tables (restaurants, salons, boutiques) pour capturer des commandes sans attente.",
+      "Utiliser le mode « Lien de Paiement QR » pour encaisser instantanément au comptoir ou sur les marchés sans terminal bancaire coûteux."
+    ],
+    synergiesAndMonetization: [
+      "Studio Codes-Barres + Scanner POS : Les codes imprimés depuis le studio sont immédiatement reconnus par la douchette USB et le scanner caméra de la Caisse.",
+      "Studio Codes-Barres + Inventaire Caisse : Le nom, le prix et la référence SKU de vos articles de caisse sont pré-remplis automatiquement.",
+      "Studio Codes-Barres + Liens de Paiement : Génère un QR Code d'encaissement Mobile Money prêt à imprimer en 5 secondes."
+    ],
+    pricingPlan: 'PLAN_ABONNEMENT',
+    connectedModules: ['pos', 'tool-scanner', 'mod-inventory', 'mod-payment-links']
+  },
+
+  {
     id: 'tool-excel',
     name: 'Import & Export de Fichiers Excel / CSV',
     taxonomy: 'OUTIL',
