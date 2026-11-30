@@ -976,14 +976,16 @@ export default function DocuSignHub({
     const viewportWidth = viewport ? viewport.clientWidth : 340;
     const viewportHeight = viewport ? viewport.clientHeight : 450;
 
-    addOverlayToCurrentPage({
+    const newId = addOverlayToCurrentPage({
       type: 'name',
       content: defaultName,
-      x: Math.max(10, Math.floor((viewportWidth - 180) / 2)),
+      x: Math.max(10, Math.floor((viewportWidth - 190) / 2)),
       y: Math.max(20, Math.floor(viewportHeight * 0.38)),
-      width: 180,
-      height: 36
+      width: 190,
+      height: 38
     });
+    setSelectedOverlayId(newId);
+    setEditingNameId(newId);
     playTapBeep();
   };
 
@@ -996,8 +998,8 @@ export default function DocuSignHub({
     const clientLabel = 'Client : Nom du Client';
     const baseY = Math.max(20, Math.floor(viewportHeight * 0.52));
 
-    const firstId = `overlay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const secondId = `overlay-${Date.now() + 1}-${Math.random().toString(36).slice(2, 6)}`;
+    const firstId = Date.now();
+    const secondId = firstId + 1;
 
     setPageOverlays((prev) => ({
       ...prev,
@@ -1010,7 +1012,7 @@ export default function DocuSignHub({
           x: 20,
           y: baseY,
           width: Math.min(220, Math.floor(viewportWidth * 0.44)),
-          height: 36,
+          height: 38,
         },
         {
           id: secondId,
@@ -1019,7 +1021,7 @@ export default function DocuSignHub({
           x: Math.max(24, Math.floor(viewportWidth * 0.52)),
           y: baseY,
           width: Math.min(220, Math.floor(viewportWidth * 0.44)),
-          height: 36,
+          height: 38,
         },
       ],
     }));
@@ -1035,14 +1037,15 @@ export default function DocuSignHub({
     const viewportWidth = viewport ? viewport.clientWidth : 340;
     const viewportHeight = viewport ? viewport.clientHeight : 450;
 
-    addOverlayToCurrentPage({
+    const newId = addOverlayToCurrentPage({
       type: 'date',
       content: dateStr,
-      x: Math.max(10, Math.floor((viewportWidth - 140) / 2)),
+      x: Math.max(10, Math.floor((viewportWidth - 155) / 2)),
       y: Math.max(20, Math.floor(viewportHeight * 0.48)),
-      width: 140,
-      height: 36
+      width: 155,
+      height: 38
     });
+    setSelectedOverlayId(newId);
     playTapBeep();
   };
 
@@ -1097,12 +1100,14 @@ export default function DocuSignHub({
     playTapBeep();
   };
 
-  const addOverlayToCurrentPage = (item: Omit<OverlayItem, 'id'>) => {
-    const newItem: OverlayItem = { ...item, id: Date.now() };
+  const addOverlayToCurrentPage = (item: Omit<OverlayItem, 'id'>): number => {
+    const newId = Date.now() + Math.floor(Math.random() * 1000);
+    const newItem: OverlayItem = { ...item, id: newId };
     setPageOverlays(prev => ({
       ...prev,
       [currentPageIndex]: [...(prev[currentPageIndex] || []), newItem]
     }));
+    return newId;
   };
 
   // Supprimer un élément
@@ -1758,27 +1763,29 @@ export default function DocuSignHub({
     <div className="fixed inset-0 z-50 bg-slate-950 text-slate-100 flex flex-col font-sans select-none min-h-0">
       
       {/* 1. HEADER DU STUDIO DOCUSIGN */}
-      <header className="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
-          <button 
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
-            title="Fermer"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="font-bold text-sm md:text-base flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-indigo-400" />
-              Signature Électronique Certifiée
-            </h1>
-            <p className="text-xs text-slate-400">{initialDocTitle} • {pages.length} page(s)</p>
+      <header className="bg-slate-900 border-b border-slate-800 px-3 sm:px-4 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button 
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer shrink-0"
+              title="Fermer"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="font-bold text-sm md:text-base flex items-center gap-2 truncate">
+                <ShieldCheck className="w-5 h-5 text-indigo-400 shrink-0" />
+                <span className="truncate">Signature Électronique Certifiée</span>
+              </h1>
+              <p className="text-xs text-slate-400 truncate">{initialDocTitle} • {pages.length} page(s)</p>
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-[65vw] sm:max-w-none scrollbar-none py-0.5 shrink-0">
+        <div className="flex flex-col items-start sm:items-end gap-1 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto py-0.5">
             {/* Bouton IA Juriste OHADA */}
             <button 
               type="button"
@@ -2283,13 +2290,13 @@ export default function DocuSignHub({
           {pages.length > 0 && !isCameraActive && (
             <div className="flex flex-col items-center w-full max-w-2xl pb-6">
               {/* Palette d'éléments interactifs à glisser / déposer */}
-              <div className="w-full mb-2.5 flex items-center justify-between gap-1.5 bg-slate-900/95 border border-slate-800 rounded-2xl p-2 shadow-lg select-none">
-                <span className="text-[11px] font-bold text-slate-300 flex items-center gap-1.5 pl-1">
+              <div className="w-full mb-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-900/95 border border-slate-800 rounded-2xl p-2 sm:p-2.5 shadow-lg select-none">
+                <span className="text-[11px] font-bold text-slate-300 flex items-center gap-1.5 pl-1 shrink-0">
                   <Sparkles className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                  <span className="hidden xs:inline">Glisser-Déposer :</span>
+                  <span>Glisser-Déposer :</span>
                 </span>
 
-                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5 max-w-[calc(100vw-110px)] sm:max-w-none shrink-0 justify-end">
+                <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto py-0.5 justify-start sm:justify-end">
                   <button
                     type="button"
                     onClick={() => {
@@ -2429,6 +2436,8 @@ export default function DocuSignHub({
                               type="text"
                               autoFocus
                               value={item.content}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onTouchStart={(e) => e.stopPropagation()}
                               onChange={(e) => {
                                 const val = e.target.value;
                                 setPageOverlays(prev => ({
@@ -2438,16 +2447,19 @@ export default function DocuSignHub({
                               }}
                               onBlur={() => setEditingNameId(null)}
                               onKeyDown={(e) => e.key === 'Enter' && setEditingNameId(null)}
-                              className="bg-slate-950 text-white text-xs font-semibold px-1 py-0.5 rounded border border-blue-400 outline-none w-full"
+                              placeholder="Saisir le nom..."
+                              className="bg-slate-950 text-white text-xs font-semibold px-1.5 py-0.5 rounded border border-blue-400 outline-none w-full select-text"
                             />
                           ) : (
                             <span
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onTouchStart={(e) => e.stopPropagation()}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setEditingNameId(item.id);
                               }}
-                              className="text-xs font-bold truncate text-slate-100 cursor-text"
-                              title="Cliquer pour saisir le nom"
+                              className="text-xs font-bold truncate text-slate-100 cursor-text flex-1 py-0.5"
+                              title="Touchez pour saisir le nom"
                             >
                               {item.content || 'Nom du signataire'}
                             </span>
@@ -2455,11 +2467,13 @@ export default function DocuSignHub({
                         </div>
                         <button
                           type="button"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onTouchStart={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
                             setEditingNameId(editingNameId === item.id ? null : item.id);
                           }}
-                          className="text-[11px] text-blue-400 hover:text-blue-300 px-1 py-0.5 rounded hover:bg-slate-800 transition cursor-pointer"
+                          className="text-[11px] text-blue-400 hover:text-blue-300 px-1.5 py-0.5 rounded hover:bg-slate-800 transition cursor-pointer shrink-0"
                           title="Modifier le nom"
                         >
                           ✎
@@ -2468,9 +2482,55 @@ export default function DocuSignHub({
                     )}
 
                     {item.type === 'date' && (
-                      <div className="w-full h-full bg-slate-900/90 text-white rounded-lg px-2 py-1 flex items-center gap-1.5 shadow">
-                        <Calendar className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span className="text-xs font-bold text-slate-100 truncate">Date : {item.content}</span>
+                      <div className="w-full h-full bg-slate-900/90 text-white rounded-lg px-2 py-1 flex items-center justify-between gap-1 shadow">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                          <Calendar className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          {editingNameId === item.id ? (
+                            <input
+                              type="text"
+                              autoFocus
+                              value={item.content}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onTouchStart={(e) => e.stopPropagation()}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setPageOverlays(prev => ({
+                                  ...prev,
+                                  [currentPageIndex]: (prev[currentPageIndex] || []).map(it => it.id === item.id ? { ...it, content: val } : it)
+                                }));
+                              }}
+                              onBlur={() => setEditingNameId(null)}
+                              onKeyDown={(e) => e.key === 'Enter' && setEditingNameId(null)}
+                              className="bg-slate-950 text-white text-xs font-semibold px-1.5 py-0.5 rounded border border-amber-400 outline-none w-full select-text"
+                            />
+                          ) : (
+                            <span
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onTouchStart={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingNameId(item.id);
+                              }}
+                              className="text-xs font-bold text-slate-100 truncate cursor-text flex-1 py-0.5"
+                              title="Touchez pour modifier la date"
+                            >
+                              Date : {item.content}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onTouchStart={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingNameId(editingNameId === item.id ? null : item.id);
+                          }}
+                          className="text-[11px] text-amber-400 hover:text-amber-300 px-1 py-0.5 rounded hover:bg-slate-800 transition cursor-pointer shrink-0"
+                          title="Modifier la date"
+                        >
+                          ✎
+                        </button>
                       </div>
                     )}
 
@@ -2521,7 +2581,7 @@ export default function DocuSignHub({
       {/* 3. BARRE D'OUTILS INFÉRIEURE : SIGNATURE, TAMPON, MENTIONS */}
       {pages.length > 0 && !isCameraActive && (
         <footer className="bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 shrink-0">
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-[calc(100vw-130px)] sm:max-w-none scrollbar-none py-0.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto py-0.5">
             <button
               type="button"
               onClick={() => {
@@ -2538,7 +2598,7 @@ export default function DocuSignHub({
               onClick={addStamp}
               className="bg-slate-800 hover:bg-slate-700 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 text-slate-200 cursor-pointer shrink-0"
             >
-              <ShieldCheck className="w-4 h-4 text-red-400" /> <span className="hidden xs:inline">Tampon Rapide</span>
+              <ShieldCheck className="w-4 h-4 text-red-400" /> <span>Tampon Rapide</span>
             </button>
 
             <button
