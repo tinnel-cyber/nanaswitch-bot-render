@@ -1299,21 +1299,28 @@ export const InstructorDashboardView: React.FC<InstructorDashboardViewProps> = (
   const isUnlimited = isUnlimitedCourses(resolvedPlanId);
   const isFree = resolvedPlanId === 'free';
 
+  const activeUniverseScope =
+    (typeof window !== 'undefined' && localStorage.getItem('nana_current_app_id')) ||
+    activeUser?.storeId ||
+    activeUser?.id ||
+    'default';
+  const coursesCacheKey = `nana_published_courses_cache_${activeUniverseScope}`;
+
   const [coursesCount, setCoursesCount] = useState<number>(() => {
     try {
-      const cached = typeof window !== 'undefined' ? localStorage.getItem('nana_published_courses_cache') : null;
+      const cached = typeof window !== 'undefined' ? localStorage.getItem(coursesCacheKey) : null;
       if (cached) {
         const list = JSON.parse(cached);
-        return Array.isArray(list) ? list.length : 1;
+        return Array.isArray(list) ? list.length : 0;
       }
     } catch {}
-    return 1;
+    return 0;
   });
 
   useEffect(() => {
     const updateCourseCount = () => {
       try {
-        const cached = localStorage.getItem('nana_published_courses_cache');
+        const cached = localStorage.getItem(coursesCacheKey);
         if (cached) {
           const list = JSON.parse(cached);
           if (Array.isArray(list)) setCoursesCount(list.length);
@@ -1323,17 +1330,17 @@ export const InstructorDashboardView: React.FC<InstructorDashboardViewProps> = (
     updateCourseCount();
     window.addEventListener('storage', updateCourseCount);
     return () => window.removeEventListener('storage', updateCourseCount);
-  }, []);
+  }, [coursesCacheKey]);
 
   // Nettoyage proactif automatique des anciens caches de transactions fictives
   useEffect(() => {
     try {
-      const cached = localStorage.getItem('nana_enrollments_cache');
+      const cached = localStorage.getItem(`nana_enrollments_cache_${activeUniverseScope}`);
       if (cached && (cached.includes('tx_wave_1789751200053') || cached.includes('125000'))) {
         clearInstructorLocalCaches();
       }
     } catch {}
-  }, []);
+  }, [activeUniverseScope]);
 
   // Onglet actif : vue d'ensemble du tableau de bord, atelier Course Forge, corrections, supervision realtime, tunnels viraux ou intégrations
   const [activeTab, setActiveTab] = useState<'DASHBOARD' | 'PROFILE_KYC' | 'COURSE_CREATE' | 'CORRECTIONS' | 'COHORT_REALTIME' | 'VIRAL_FUNNELS' | 'INTEGRATIONS'>(initialTab || 'DASHBOARD');
@@ -1346,29 +1353,34 @@ export const InstructorDashboardView: React.FC<InstructorDashboardViewProps> = (
     setIsLoadingCourses(true);
 
     import('../../../../lib/supabase').then(({ supabase }) => {
-      supabase
+      let query = supabase
         .from('courses')
         .select('*')
-        .order('created_at', { ascending: false })
-        .then(({ data, error }) => {
-          if (!isMounted) return;
-          setIsLoadingCourses(false);
-          if (!error && Array.isArray(data) && data.length > 0) {
-            setInstructorCourses(data);
-            setCoursesCount(data.length);
-          } else {
-            const cached = localStorage.getItem('nana_published_courses_cache');
-            if (cached) {
-              try {
-                const list = JSON.parse(cached);
-                if (Array.isArray(list)) {
-                  setInstructorCourses(list);
-                  setCoursesCount(list.length);
-                }
-              } catch {}
-            }
+        .order('created_at', { ascending: false });
+
+      if (activeUniverseScope && activeUniverseScope !== 'default') {
+        query = query.or(`tenant_id.eq.${activeUniverseScope},instructor_id.eq.${activeUniverseScope}`);
+      }
+
+      query.then(({ data, error }) => {
+        if (!isMounted) return;
+        setIsLoadingCourses(false);
+        if (!error && Array.isArray(data)) {
+          setInstructorCourses(data);
+          setCoursesCount(data.length);
+        } else {
+          const cached = localStorage.getItem(coursesCacheKey);
+          if (cached) {
+            try {
+              const list = JSON.parse(cached);
+              if (Array.isArray(list)) {
+                setInstructorCourses(list);
+                setCoursesCount(list.length);
+              }
+            } catch {}
           }
-        });
+        }
+      });
     }).catch(() => {
       if (isMounted) setIsLoadingCourses(false);
     });

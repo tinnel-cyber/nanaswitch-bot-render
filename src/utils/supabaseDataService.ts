@@ -1376,9 +1376,9 @@ export async function updateStoreSubscription(
   // 4. Synchronisation instantanée du stockage local et des écouteurs réactifs
   if (typeof window !== 'undefined') {
     try {
-      localStorage.setItem('nana_user_plan', subscription.plan);
-      localStorage.setItem('nana_store_plan', subscription.plan);
-      localStorage.setItem('nana_store_sub', JSON.stringify({
+      localStorage.setItem(`nana_user_plan_${cleanStoreId}`, subscription.plan);
+      localStorage.setItem(`nana_store_plan_${cleanStoreId}`, subscription.plan);
+      localStorage.setItem(`nana_store_sub_${cleanStoreId}`, JSON.stringify({
         ...subscription,
         transactionRef: txRef,
       }));
@@ -1488,9 +1488,12 @@ export function subscribeToStoreSubscription(
   const cleanStoreId = resolveTenantId(storeId);
   const targetUserId = userId || (cleanStoreId.startsWith('store-') ? cleanStoreId.replace(/^store-/, '') : cleanStoreId);
 
-  // 1. Hydratation immédiate depuis le stockage local (0ms de latence au montage)
+  // 1. Hydratation immédiate depuis le stockage local cloisonné par univers (0ms de latence)
+  const subKey = `nana_store_sub_${cleanStoreId}`;
+  const storePlanKey = `nana_store_plan_${cleanStoreId}`;
+  const userPlanKey = `nana_user_plan_${cleanStoreId}`;
   try {
-    const cachedSub = localStorage.getItem('nana_store_sub');
+    const cachedSub = localStorage.getItem(subKey);
     if (cachedSub) {
       const parsed = JSON.parse(cachedSub);
       if (parsed && typeof parsed === 'object') {
@@ -1503,9 +1506,9 @@ export function subscribeToStoreSubscription(
   getStoreSubscription(cleanStoreId).then((sub) => {
     if (sub) {
       try {
-        localStorage.setItem('nana_store_sub', JSON.stringify(sub));
-        localStorage.setItem('nana_store_plan', sub.plan);
-        localStorage.setItem('nana_user_plan', sub.plan);
+        localStorage.setItem(subKey, JSON.stringify(sub));
+        localStorage.setItem(storePlanKey, sub.plan);
+        localStorage.setItem(userPlanKey, sub.plan);
       } catch {}
       onUpdate(sub);
     }
@@ -1535,9 +1538,9 @@ export function subscribeToStoreSubscription(
             lastAmountPaid: row.amount_paid || 0,
           };
           try {
-            localStorage.setItem('nana_store_sub', JSON.stringify(sub));
-            localStorage.setItem('nana_store_plan', sub.plan);
-            localStorage.setItem('nana_user_plan', sub.plan);
+            localStorage.setItem(subKey, JSON.stringify(sub));
+            localStorage.setItem(storePlanKey, sub.plan);
+            localStorage.setItem(userPlanKey, sub.plan);
           } catch {}
           onUpdate(sub);
         }

@@ -311,9 +311,9 @@ export async function ensureAndPersistTenantSlug(
 
   if (!activeThemeId && typeof window !== 'undefined') {
     try {
-      activeThemeId = localStorage.getItem('nana_active_theme_id') || 
-        localStorage.getItem(`nana_boutique_theme_id_${effectiveStoreId}`) || 
-        localStorage.getItem('nana_boutique_theme_id');
+      activeThemeId =
+        localStorage.getItem(`nana_active_theme_id_${effectiveStoreId}`) ||
+        localStorage.getItem(`nana_boutique_theme_id_${effectiveStoreId}`);
     } catch {}
   }
 
@@ -321,7 +321,7 @@ export async function ensureAndPersistTenantSlug(
 
   const blankThemeIndex = options?.blankIndex || 
     storeData?.blankThemeIndex || 
-    (typeof window !== 'undefined' ? Number(localStorage.getItem('nana_blank_theme_index')) : null) || 
+    (typeof window !== 'undefined' ? Number(localStorage.getItem(`nana_blank_theme_index_${effectiveStoreId}`)) : null) || 
     1;
 
   const activeThemePrefix = getThemeRoutePrefix(activeThemeId, blankThemeIndex);
@@ -336,11 +336,12 @@ export async function ensureAndPersistTenantSlug(
     (window as any).activeThemePrefix = activeThemePrefix;
     (window as any).publicShopUrl = publicShopUrl;
     try {
-      localStorage.setItem('nana_tenant_slug', resolvedSlug);
-      localStorage.setItem('nana_active_theme_id', activeThemeId);
-      localStorage.setItem('nana_boutique_theme_id', activeThemeId);
-      localStorage.setItem('nana_active_theme_prefix', activeThemePrefix);
-      localStorage.setItem('nana_public_shop_url', publicShopUrl);
+      localStorage.setItem(`nana_tenant_slug_${effectiveStoreId}`, resolvedSlug);
+      localStorage.setItem(`nana_active_theme_id_${effectiveStoreId}`, activeThemeId);
+      localStorage.setItem(`nana_boutique_theme_id_${effectiveStoreId}`, activeThemeId);
+      localStorage.setItem(`nana_active_theme_prefix_${effectiveStoreId}`, activeThemePrefix);
+      localStorage.setItem(`nana_public_shop_url_${effectiveStoreId}`, publicShopUrl);
+      localStorage.setItem(`nana_blank_theme_index_${effectiveStoreId}`, String(blankThemeIndex));
     } catch {}
   }
 
