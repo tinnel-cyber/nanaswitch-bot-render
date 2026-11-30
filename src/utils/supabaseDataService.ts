@@ -327,7 +327,7 @@ export function subscribeToStoreCollection<T extends { id: string; storeId: stri
       {
         event: '*',
         schema: 'public',
-        table: collectionName === 'products' ? 'products' : collectionName === 'sales' ? 'sales' : 'app_registry',
+        table: collectionName === 'products' ? 'products' : 'app_registry',
         filter: `tenant_id=eq.${tenantId}`,
       },
       () => {
@@ -356,35 +356,44 @@ export async function fetchStoreCollection<T extends { id: string; storeId: stri
   const colRef = collection(db, 'stores', tenantId, subcollection);
   const pathForError = `stores/${tenantId}/${subcollection}`;
 
-  // 1. Priorité Supabase SQL (Lecture ultra-rapide)
+  // 1. Priorité Supabase SQL (Fusion public.products + public.app_registry pour unifier Caisse, Thèmes, Mini-Market & Webhooks externes)
   try {
     const isProdCol = collectionName === 'inventory' || collectionName === 'products';
-    if (isProdCol) {
-      // Lecture depuis public.products
-      const { data: supaProds } = await supabase
-        .from('products')
-        .select('*')
-        .or(`vendor_id.eq.${tenantId}`);
+    const mergedMap = new Map<string, T>();
 
-      if (supaProds && supaProds.length > 0) {
-        return supaProds.map(p => ({
-          id: p.id,
-          storeId: tenantId,
-          name: p.name,
-          price: Number(p.price) || 0,
-          description: p.description || '',
-          category: p.category || '',
-          image: p.image_url || '',
-          imageUrl: p.image_url || '',
-          stock: p.stock || 0,
-          sku: p.sku || p.id,
-          isActive: p.is_active,
-          createdAt: p.created_at
-        })) as unknown as T[];
-      }
+    if (isProdCol) {
+      try {
+        const { data: supaProds } = await supabase
+          .from('products')
+          .select('*')
+          .or(`vendor_id.eq.${tenantId},tenant_id.eq.${tenantId}`);
+
+        if (supaProds && supaProds.length > 0) {
+          supaProds.forEach((p: any) => {
+            const pid = String(p.sku || p.id);
+            mergedMap.set(pid, {
+              id: pid,
+              storeId: tenantId,
+              name: p.name,
+              sellingPrice: Number(p.price) || 0,
+              price: Number(p.price) || 0,
+              description: p.description || '',
+              category: p.category || 'Général',
+              photoUrl: p.image_url || '',
+              image: p.image_url || '',
+              imageUrl: p.image_url || '',
+              stock: Number(p.stock ?? 0),
+              sku: p.sku || p.id,
+              slug: p.slug || undefined,
+              isActive: p.is_active !== false,
+              createdAt: p.created_at,
+            } as unknown as T);
+          });
+        }
+      } catch {}
     }
 
-    // Lecture depuis public.app_registry
+    // Lecture depuis public.app_registry (Caisse POS, Ventes, Thèmes, Clients)
     const { data: regDocs } = await supabase
       .from('app_registry')
       .select('config_json')
@@ -392,13 +401,16 @@ export async function fetchStoreCollection<T extends { id: string; storeId: stri
       .eq('module_key', subcollection);
 
     if (regDocs && regDocs.length > 0) {
-      const results: T[] = [];
-      regDocs.forEach(row => {
+      regDocs.forEach((row: any) => {
         if (row.config_json) {
-          results.push({ ...(row.config_json as any), storeId: tenantId } as T);
+          const item = { ...(row.config_json as any), storeId: tenantId } as T;
+          mergedMap.set(String(item.id), item);
         }
       });
-      return results;
+    }
+
+    if (mergedMap.size > 0) {
+      return Array.from(mergedMap.values());
     }
   } catch (sbFetchErr) {
     console.warn(`[SUPABASE FETCH] ${pathForError} :`, sbFetchErr);
@@ -925,20 +937,34 @@ export async function persistInventoryProduct(
   try {
     const isStoreUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId);
     const isProdUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(safeProduct.id);
-    const prodUuidToUse = isProdUUID ? safeProduct.id : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : undefined);
+    const toStableUuid = (raw: string): string => {
+      let h1 = 0xdeadbeef;
+      let h2 = 0x41c6ce57;
+      for (let i = 0; i < raw.length; i++) {
+        const ch = raw.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0');
+      const s = (hex(h1) + hex(h2) + hex(h1 ^ h2) + hex(h1 + h2)).slice(0, 32);
+      return `${s.slice(0, 8)}-${s.slice(8, 12)}-4${s.slice(13, 16)}-a${s.slice(17, 20)}-${s.slice(20, 32)}`;
+    };
+    const prodUuidToUse = isProdUUID ? safeProduct.id : toStableUuid(`${tenantId}:${safeProduct.id}`);
 
-    if (prodUuidToUse) {
-      supabase.from('products').upsert({
-        id: prodUuidToUse,
-        name: safeProduct.name,
-        price: Number(safeProduct.sellingPrice || (safeProduct as any).price || 0),
-        stock: Number(safeProduct.stock ?? 10),
-        image_url: safeProduct.photoUrl || (safeProduct as any).image || '',
-        vendor_id: tenantId,
-        slug: finalSlug,
-        ...(isStoreUUID ? { tenant_id: tenantId } : {})
-      }, { onConflict: 'id' }).then(null, () => {});
-    }
+    supabase.from('products').upsert({
+      id: prodUuidToUse,
+      name: safeProduct.name,
+      price: Number(safeProduct.sellingPrice || (safeProduct as any).price || 0),
+      description: safeProduct.description || safeProduct.shortDescription || '',
+      category: safeProduct.category || 'Général',
+      stock: Number(safeProduct.stock ?? 10),
+      image_url: safeProduct.photoUrl || (safeProduct as any).image || '',
+      vendor_id: tenantId,
+      sku: safeProduct.sku || safeProduct.id,
+      slug: finalSlug,
+      is_active: true,
+      ...(isStoreUUID ? { tenant_id: tenantId } : {})
+    }, { onConflict: 'id' }).then(null, () => {});
 
     // Synchronisation Cloud Supabase app_registry
     try {

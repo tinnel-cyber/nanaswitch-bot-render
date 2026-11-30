@@ -488,14 +488,21 @@ async function startServer() {
     }
   });
 
-  // API Produits Supabase (Gestion des stocks Nanasore)
+  // API Produits Supabase (Gestion des stocks Nanasore — filtrable par storeId / tenantId)
   app.get('/api/products', async (req, res) => {
     try {
       const { supabase } = await import('./app/utils/supabase.server');
-      const { data: products, error } = await supabase
+      const requestedStore = String(req.query.storeId || req.query.tenantId || '').trim();
+      let query = supabase
         .from('products')
         .select('*')
         .order('created_at', { ascending: false });
+
+      if (requestedStore) {
+        query = query.or(`vendor_id.eq.${requestedStore},tenant_id.eq.${requestedStore}`);
+      }
+
+      const { data: products, error } = await query;
 
       if (error) {
         return res.status(400).json({ success: false, error: error.message, products: [], totalStock: 0, totalValue: 0 });
@@ -2161,6 +2168,20 @@ async function startServer() {
             created_at: nowIso,
           },
           { onConflict: 'id' }
+        );
+
+        await supaClient.from('app_registry').upsert(
+          {
+            tenant_id: cleanStore,
+            module_key: 'inventory',
+            key: prodId,
+            name: record.name,
+            category: record.category,
+            is_active: true,
+            config_json: record,
+            updated_at: nowIso,
+          },
+          { onConflict: 'tenant_id,module_key,key' }
         );
       }
     } catch {}

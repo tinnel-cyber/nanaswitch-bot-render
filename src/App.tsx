@@ -4018,13 +4018,8 @@ export default function App() {
         if (normalizedInventory.length > 0) {
           setInventory(normalizedInventory);
         } else {
-          // Si nouvelle boutique vide, initialiser avec le catalogue
-          const initialCatalog = INITIAL_INVENTORY.map((p) => ({
-            ...p,
-            storeId: currentStoreId,
-            stock: 15,
-          }));
-          setInventory(initialCatalog);
+          // Nouvel univers vierge : ne pas injecter de produits de démo d'un autre univers
+          setInventory([]);
         }
       }
     );

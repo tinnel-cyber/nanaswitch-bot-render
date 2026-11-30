@@ -291,6 +291,57 @@ export const PhysicalFunnelBuilder: React.FC<{
   // FOMO live sale pulse hook
   const { currentNotification, isVisible: isFomoVisible, dismiss: dismissFomo } = useLiveSalePulse(funnelConfig.title);
 
+  // Catalogue unifié de l'Univers (Caisse POS + Thèmes + Webhooks WooCommerce/Shopify) pour le Mini-Market
+  const [universeCatalogProducts, setUniverseCatalogProducts] = useState<any[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const targetStoreId =
+      funnelConfig.storeId ||
+      (typeof window !== 'undefined' ? localStorage.getItem('nana_current_app_id') || '' : '');
+    if (!targetStoreId) return;
+
+    const mapById = new Map<string, any>();
+    const ingestItem = (p: any, idx: number) => {
+      if (!p || !p.id) return;
+      const pid = String(p.id);
+      if (mapById.has(pid)) return;
+      mapById.set(pid, {
+        id: pid,
+        name: p.name || p.title || `Produit ${idx + 1}`,
+        price: Number(p.sellingPrice ?? p.price ?? 0) || 0,
+        originalPrice: p.originalPrice ? Number(p.originalPrice) : undefined,
+        image: p.photoUrl || p.imageUrl || p.image || '',
+        category: p.category || 'Boutique',
+        stock: Number(p.stock ?? 10),
+        description: p.shortDescription || p.description || '',
+      });
+    };
+
+    try {
+      const invRaw = localStorage.getItem(`nana_tenant_${targetStoreId}_inventory`);
+      if (invRaw) (JSON.parse(invRaw) || []).forEach(ingestItem);
+      const customRaw = localStorage.getItem(`nana_tenant_${targetStoreId}_custom_store_products`);
+      if (customRaw) (JSON.parse(customRaw) || []).forEach(ingestItem);
+      if (active && mapById.size > 0) {
+        setUniverseCatalogProducts(Array.from(mapById.values()));
+      }
+    } catch {}
+
+    import('../../../../utils/supabaseDataService')
+      .then(({ fetchStoreCollection }) => fetchStoreCollection<any>('inventory', targetStoreId))
+      .then((remoteItems) => {
+        if (!active || !Array.isArray(remoteItems)) return;
+        remoteItems.forEach(ingestItem);
+        setUniverseCatalogProducts(Array.from(mapById.values()));
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [funnelConfig.storeId]);
+
   // dnd-kit capteurs
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -2849,34 +2900,38 @@ export const PhysicalFunnelBuilder: React.FC<{
         </button>
       )}
 
-      {/* Drawer Mini-Market en mode prévisualisation Studio */}
+      {/* Drawer Mini-Market en mode prévisualisation Studio (alimenté par Caisse POS, Thèmes & Webhooks externes) */}
       <MiniMarketDrawer
-        products={[
-          {
-            id: 'prev-1',
-            name: 'Batterie Externe PowerBank 10000mAh',
-            price: 7500,
-            category: 'Accessoires High-Tech',
-            image: 'https://images.unsplash.com/photo-1609592424364-5858066fba94?w=400&q=80',
-            stock: 25,
-          },
-          {
-            id: 'prev-2',
-            name: 'Câble Charge Rapide 3-en-1 Tressé',
-            price: 2500,
-            category: 'Accessoires High-Tech',
-            image: 'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=400&q=80',
-            stock: 40,
-          },
-          {
-            id: 'prev-3',
-            name: 'Lingettes Microfibres Premium (Pack de 3)',
-            price: 1500,
-            category: 'Entretien',
-            image: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400&q=80',
-            stock: 60,
-          }
-        ]}
+        products={
+          universeCatalogProducts.length > 0
+            ? universeCatalogProducts
+            : [
+                {
+                  id: 'prev-1',
+                  name: 'Batterie Externe PowerBank 10000mAh',
+                  price: 7500,
+                  category: 'Accessoires High-Tech',
+                  image: 'https://images.unsplash.com/photo-1609592424364-5858066fba94?w=400&q=80',
+                  stock: 25,
+                },
+                {
+                  id: 'prev-2',
+                  name: 'Câble Charge Rapide 3-en-1 Tressé',
+                  price: 2500,
+                  category: 'Accessoires High-Tech',
+                  image: 'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=400&q=80',
+                  stock: 40,
+                },
+                {
+                  id: 'prev-3',
+                  name: 'Lingettes Microfibres Premium (Pack de 3)',
+                  price: 1500,
+                  category: 'Entretien',
+                  image: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400&q=80',
+                  stock: 60,
+                }
+              ]
+        }
         isOpen={isMiniMarketPreviewOpen}
         onClose={() => setIsMiniMarketPreviewOpen(false)}
         onCheckout={(cart) => {
