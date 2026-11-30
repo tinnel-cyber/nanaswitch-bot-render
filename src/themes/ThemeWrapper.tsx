@@ -538,8 +538,25 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
       .storefront-theme-container[data-theme-id="theme-livestream-pro"] [class*="text-indigo-400"] {
         color: ${accentOnDark} !important;
       }
+
+      ${effectiveCustomConfig?.accentColor ? `
+      /* Prestation de Service & Portfolio : Couleur d'accentuation personnalisée (sans altérer les couleurs par défaut) */
+      .storefront-theme-container[data-theme-id="theme-service-portfolio"] [class*="bg-amber-400"],
+      .storefront-theme-container[data-theme-id="theme-service-portfolio"] [class*="bg-amber-500"] {
+        background-color: ${dynamicAccentColor} !important;
+        color: ${onAccentColor} !important;
+      }
+      .storefront-theme-container[data-theme-id="theme-service-portfolio"] [class*="text-amber-400"],
+      .storefront-theme-container[data-theme-id="theme-service-portfolio"] [class*="text-amber-300"] {
+        color: ${accentOnDark} !important;
+      }
+      .storefront-theme-container[data-theme-id="theme-service-portfolio"] [class*="border-amber-500"],
+      .storefront-theme-container[data-theme-id="theme-service-portfolio"] [class*="border-amber-400"] {
+        border-color: ${dynamicAccentColor} !important;
+      }
+      ` : ''}
     `;
-  }, [dynamicAccentColor, resolvedThemeId, effectiveCustomConfig?.gradientStyle, effectiveCustomConfig?.headerBgColor]);
+  }, [dynamicAccentColor, resolvedThemeId, effectiveCustomConfig?.gradientStyle, effectiveCustomConfig?.headerBgColor, effectiveCustomConfig?.accentColor]);
 
   // =========================================================================
   // 1.9 PARAMÈTRES SITE PRO (SEO, FAVICON, PIXELS, ANNONCE, COLLECTE EMAILING)
