@@ -690,6 +690,61 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
     return () => window.removeEventListener('nana_show_toast', onShowToast);
   }, [showToast]);
 
+  // Notification Toast obligatoire à chaque nouvelle commande (active sur TOUS les onglets du Dashboard, filtrée par Univers)
+  useEffect(() => {
+    if (!supabase) return;
+    const activeScopeId =
+      selectedApp?.id ||
+      (typeof window !== 'undefined' ? localStorage.getItem('nana_current_app_id') : null) ||
+      currentUser?.storeId ||
+      '';
+    const seenOrderIds = new Set<string>();
+
+    const notifyOrder = (id: string, customerName: string, amount: number) => {
+      if (id && seenOrderIds.has(id)) return;
+      if (id) seenOrderIds.add(id);
+      const amtStr = amount > 0 ? ` (${amount.toLocaleString('fr-FR')} F CFA)` : '';
+      showToast(`🔔 Nouvelle commande de ${customerName}${amtStr} !`, 'success');
+    };
+
+    const ordersChannel = supabase
+      .channel(`dash_global_orders_${activeScopeId || 'all'}_${Math.random().toString(36).slice(2, 7)}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, (payload: any) => {
+        const row = payload?.new;
+        if (!row) return;
+        const rowStore = String(row.store_id || row.tenant_id || '').trim();
+        if (activeScopeId && rowStore && rowStore !== activeScopeId) return;
+        const amt = Number(row.total ?? row.total_amount ?? 0) || 0;
+        notifyOrder(String(row.id || ''), row.customer_name || 'Client', amt);
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'sales' }, (payload: any) => {
+        const row = payload?.new;
+        if (!row) return;
+        const rowStore = String(row.store_id || row.tenant_id || '').trim();
+        if (activeScopeId && rowStore && rowStore !== activeScopeId) return;
+        const amt = Number(row.total_amount ?? row.total_price ?? 0) || 0;
+        notifyOrder(String(row.id || ''), row.customer_name || 'Client', amt);
+      })
+      .subscribe();
+
+    const onLocalOrder = (e: any) => {
+      const ord = e?.detail;
+      if (!ord) return;
+      if (activeScopeId && ord.storeId && ord.storeId !== activeScopeId) return;
+      notifyOrder(String(ord.id || ''), ord.customerName || 'Client', Number(ord.totalAmount ?? ord.total ?? 0) || 0);
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('newCustomerOrderAlert', onLocalOrder);
+    }
+
+    return () => {
+      supabase.removeChannel(ordersChannel);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('newCustomerOrderAlert', onLocalOrder);
+      }
+    };
+  }, [selectedApp?.id, currentUser?.storeId, showToast]);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onOpenCreateUniverse = (e: any) => {

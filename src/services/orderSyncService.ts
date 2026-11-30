@@ -251,6 +251,23 @@ export function startOrderRealtimeSync(
 
   const knownOrderIds = new Set<string>();
 
+  const dispatchOrderToast = (order: Partial<StoreCustomerOrder>) => {
+    if (typeof window === 'undefined') return;
+    const customer = order.customerName || 'Client';
+    const amt = Number(order.totalAmount ?? (order as any).total ?? 0);
+    const amtLabel = amt > 0 ? ` • ${amt.toLocaleString('fr-FR')} F CFA` : '';
+    const refLabel = order.orderNumber ? ` (${order.orderNumber})` : '';
+    window.dispatchEvent(
+      new CustomEvent('nana_show_toast', {
+        detail: {
+          message: `🔔 Nouvelle commande de ${customer}${amtLabel}${refLabel} !`,
+          type: 'success',
+          duration: 6000,
+        },
+      })
+    );
+  };
+
   // 1. Charger immédiatement les commandes locales
   const initialLocal = getStoreOrdersLocal(storeId);
   initialLocal.forEach((o) => knownOrderIds.add(o.id));
@@ -263,7 +280,7 @@ export function startOrderRealtimeSync(
     onOrdersUpdated(currentOrders);
   };
 
-  // 3. Écoute de l'alerte nouvelle commande
+  // 3. Écoute de l'alerte nouvelle commande locale
   const handleNewOrderAlert = (e: any) => {
     const order = e.detail as StoreCustomerOrder;
     if (order && order.storeId === storeId) {
@@ -274,6 +291,7 @@ export function startOrderRealtimeSync(
         try {
           playNewOrderAlert();
         } catch {}
+        dispatchOrderToast(order);
         if (onNewOrder) onNewOrder(order);
       }
     }
@@ -282,8 +300,64 @@ export function startOrderRealtimeSync(
   window.addEventListener('customerOrdersUpdated', handleLocalUpdate);
   window.addEventListener('newCustomerOrderAlert', handleNewOrderAlert);
 
+  // 4. Écoute Supabase Realtime sur public.orders (commandes clients à distance : Thèmes, Mini-Market, Tunnels)
+  let ordersChannel: any = null;
+  let cancelled = false;
+  import('../lib/supabase')
+    .then(({ supabase }) => {
+      if (cancelled || !supabase) return;
+      ordersChannel = supabase
+        .channel(`pos_orders_realtime_${storeId}_${Math.random().toString(36).slice(2, 7)}`)
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'orders' },
+          (payload: any) => {
+            const row = payload?.new;
+            if (!row) return;
+            const rowStore = String(row.store_id || row.tenant_id || '').trim();
+            if (rowStore && rowStore !== storeId) return;
+
+            const oid = String(row.id || `ord-${Date.now()}`);
+            if (knownOrderIds.has(oid)) return;
+            knownOrderIds.add(oid);
+
+            const mappedOrder: StoreCustomerOrder = {
+              id: oid,
+              storeId,
+              orderNumber: row.order_number || `CMD-${oid.slice(0, 6).toUpperCase()}`,
+              customerName: row.customer_name || 'Client Boutique',
+              customerPhone: row.customer_phone || '',
+              deliveryAddress: row.delivery_address || '',
+              customerEmail: row.customer_email || undefined,
+              items: Array.isArray(row.items) ? row.items : [],
+              totalAmount: Number(row.total ?? row.total_amount ?? 0) || 0,
+              total: Number(row.total ?? row.total_amount ?? 0) || 0,
+              paymentMethod: row.payment_method || 'MOBILE_MONEY',
+              paymentStatus: row.payment_status || 'PAYÉ',
+              deliveryStatus: row.delivery_status || 'Nouvelle commande',
+              status: row.status || 'EN_ATTENTE',
+              createdAt: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+            };
+
+            try {
+              playNewOrderAlert();
+            } catch {}
+            dispatchOrderToast(mappedOrder);
+            if (onNewOrder) onNewOrder(mappedOrder);
+          }
+        )
+        .subscribe();
+    })
+    .catch(() => {});
+
   return () => {
+    cancelled = true;
     window.removeEventListener('customerOrdersUpdated', handleLocalUpdate);
     window.removeEventListener('newCustomerOrderAlert', handleNewOrderAlert);
+    if (ordersChannel) {
+      import('../lib/supabase')
+        .then(({ supabase }) => supabase.removeChannel(ordersChannel))
+        .catch(() => {});
+    }
   };
 }
