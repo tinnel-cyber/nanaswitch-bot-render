@@ -340,6 +340,11 @@ export function startOrderRealtimeSync(
             };
 
             try {
+              saveOrderOffline(mappedOrder);
+              onOrdersUpdated(getStoreOrdersLocal(storeId));
+            } catch {}
+
+            try {
               playNewOrderAlert();
             } catch {}
             dispatchOrderToast(mappedOrder);
