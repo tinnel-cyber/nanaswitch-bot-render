@@ -1183,7 +1183,7 @@ export const PublicPhysicalFunnelView: React.FC<PublicPhysicalFunnelViewProps> =
         universeName={activeFunnel.storeName || activeFunnel.title}
         vendorAudioEnabled={miniMarketBlock?.props?.vendorAudioEnabled !== false}
         vendorAudioUrl={miniMarketBlock?.props?.vendorAudioUrl || ''}
-        vendorAudioTitle={miniMarketBlock?.props?.vendorAudioTitle || ''}
+        vendorAudioTitle={miniMarketBlock?.props?.vendorAudioTitle || "Écoutez l'audio"}
         accentColor={miniMarketColor1}
         secondaryColor={miniMarketColor2}
         useGradient={miniMarketUseGradient}

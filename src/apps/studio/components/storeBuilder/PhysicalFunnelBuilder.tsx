@@ -2380,81 +2380,91 @@ export const PhysicalFunnelBuilder: React.FC<{
                           </div>
 
                           {selectedBlock.props.vendorAudioEnabled !== false && (
-                            <div className="space-y-2 pt-1 border-t border-slate-800">
-                              <input
-                                type="text"
-                                value={selectedBlock.props.vendorAudioTitle || ''}
-                                onChange={(e) => updateBlockProps(selectedBlock.id, { vendorAudioTitle: e.target.value })}
-                                placeholder="Message vocal du vendeur • Offre du jour"
-                                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white text-[11px] font-semibold focus:outline-none focus:border-sky-500"
-                              />
+                            <div className="space-y-2.5 pt-1.5 border-t border-slate-800">
+                              <div>
+                                <label className="text-[10px] font-bold text-slate-300 block mb-1">
+                                  Texte affiché sur l'audio (personnalisable) :
+                                </label>
+                                <input
+                                  type="text"
+                                  value={selectedBlock.props.vendorAudioTitle ?? ''}
+                                  onChange={(e) => updateBlockProps(selectedBlock.id, { vendorAudioTitle: e.target.value })}
+                                  placeholder="Écoutez l'audio"
+                                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white text-[11px] font-semibold focus:outline-none focus:border-sky-500"
+                                />
+                              </div>
 
-                              <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    if (isRecordingAudio) {
-                                      try {
-                                        mediaRecorderRef.current?.stop();
-                                      } catch {}
-                                      setIsRecordingAudio(false);
-                                      return;
-                                    }
-                                    try {
-                                      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                                      const mr = new MediaRecorder(stream);
-                                      audioChunksRef.current = [];
-                                      mr.ondataavailable = (ev) => {
-                                        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
-                                      };
-                                      mr.onstop = () => {
-                                        stream.getTracks().forEach((t) => t.stop());
-                                        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+                              <div>
+                                <label className="text-[10px] font-bold text-slate-300 block mb-1">
+                                  Fichier Audio (Upload ou Enregistrement) :
+                                </label>
+                                <div className="flex items-center gap-1.5">
+                                  <label className="flex-1 py-2 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-[10.5px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                    <Upload className="w-3.5 h-3.5 text-sky-400" />
+                                    <span>Uploader un audio</span>
+                                    <input
+                                      type="file"
+                                      accept="audio/*"
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        if (!file) return;
                                         const reader = new FileReader();
                                         reader.onloadend = () => {
                                           if (typeof reader.result === 'string') {
                                             updateBlockProps(selectedBlock.id, { vendorAudioUrl: reader.result });
                                           }
                                         };
-                                        reader.readAsDataURL(blob);
-                                      };
-                                      mediaRecorderRef.current = mr;
-                                      mr.start();
-                                      setIsRecordingAudio(true);
-                                    } catch {
-                                      alert("Microphone indisponible. Vous pouvez importer un fichier audio ou coller une URL.");
-                                    }
-                                  }}
-                                  className={`flex-1 py-1.5 px-2 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                                    isRecordingAudio
-                                      ? 'bg-rose-600 hover:bg-rose-500 text-white animate-pulse'
-                                      : 'bg-sky-600 hover:bg-sky-500 text-white'
-                                  }`}
-                                >
-                                  {isRecordingAudio ? <Square className="w-3 h-3 fill-current" /> : <Mic className="w-3 h-3" />}
-                                  <span>{isRecordingAudio ? 'Arrêter' : 'Enregistrer vocal'}</span>
-                                </button>
+                                        reader.readAsDataURL(file);
+                                      }}
+                                    />
+                                  </label>
 
-                                <label className="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10.5px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">
-                                  <Upload className="w-3 h-3" />
-                                  <span>Importer audio</span>
-                                  <input
-                                    type="file"
-                                    accept="audio/*"
-                                    className="hidden"
-                                    onChange={(e) => {
-                                      const file = e.target.files?.[0];
-                                      if (!file) return;
-                                      const reader = new FileReader();
-                                      reader.onloadend = () => {
-                                        if (typeof reader.result === 'string') {
-                                          updateBlockProps(selectedBlock.id, { vendorAudioUrl: reader.result });
-                                        }
-                                      };
-                                      reader.readAsDataURL(file);
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      if (isRecordingAudio) {
+                                        try {
+                                          mediaRecorderRef.current?.stop();
+                                        } catch {}
+                                        setIsRecordingAudio(false);
+                                        return;
+                                      }
+                                      try {
+                                        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                                        const mr = new MediaRecorder(stream);
+                                        audioChunksRef.current = [];
+                                        mr.ondataavailable = (ev) => {
+                                          if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+                                        };
+                                        mr.onstop = () => {
+                                          stream.getTracks().forEach((t) => t.stop());
+                                          const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+                                          const reader = new FileReader();
+                                          reader.onloadend = () => {
+                                            if (typeof reader.result === 'string') {
+                                              updateBlockProps(selectedBlock.id, { vendorAudioUrl: reader.result });
+                                            }
+                                          };
+                                          reader.readAsDataURL(blob);
+                                        };
+                                        mediaRecorderRef.current = mr;
+                                        mr.start();
+                                        setIsRecordingAudio(true);
+                                      } catch {
+                                        alert("Microphone indisponible. Vous pouvez uploader un fichier audio ou coller une URL.");
+                                      }
                                     }}
-                                  />
-                                </label>
+                                    className={`flex-1 py-2 px-2.5 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                                      isRecordingAudio
+                                        ? 'bg-rose-600 hover:bg-rose-500 text-white animate-pulse'
+                                        : 'bg-sky-600 hover:bg-sky-500 text-white'
+                                    }`}
+                                  >
+                                    {isRecordingAudio ? <Square className="w-3 h-3 fill-current" /> : <Mic className="w-3 h-3" />}
+                                    <span>{isRecordingAudio ? 'Arrêter' : 'Enregistrer'}</span>
+                                  </button>
+                                </div>
                               </div>
 
                               <input
@@ -3316,7 +3326,7 @@ export const PhysicalFunnelBuilder: React.FC<{
         universeName={resolvedUniverseName}
         vendorAudioEnabled={miniMarketBlock?.props?.vendorAudioEnabled !== false}
         vendorAudioUrl={miniMarketBlock?.props?.vendorAudioUrl || ''}
-        vendorAudioTitle={miniMarketBlock?.props?.vendorAudioTitle || ''}
+        vendorAudioTitle={miniMarketBlock?.props?.vendorAudioTitle || "Écoutez l'audio"}
         accentColor={miniMarketColor1}
         secondaryColor={miniMarketColor2}
         useGradient={miniMarketUseGradient}

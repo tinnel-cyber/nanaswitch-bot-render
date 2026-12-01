@@ -119,7 +119,7 @@ export default function MiniMarketDrawer({
   universeName,
   vendorAudioEnabled = false,
   vendorAudioUrl = '',
-  vendorAudioTitle = 'Message vocal du vendeur • Offre du jour',
+  vendorAudioTitle = "Écoutez l'audio",
   accentColor,
   secondaryColor,
   useGradient = false,
@@ -693,11 +693,9 @@ export default function MiniMarketDrawer({
 
               {/* Waveform animée style WhatsApp + Durée */}
               <div className="flex-1 min-w-0 space-y-1">
-                {vendorAudioTitle && vendorAudioTitle.trim() !== '' && vendorAudioTitle !== 'Message vocal du vendeur • Offre du jour' && (
-                  <div className="text-[11px] font-bold text-blue-950 truncate">
-                    {vendorAudioTitle}
-                  </div>
-                )}
+                <div className="text-[11px] font-bold text-blue-950 truncate">
+                  {vendorAudioTitle?.trim() || "Écoutez l'audio"}
+                </div>
 
                 <div className="flex items-center gap-2">
                   {/* Barres d'onde WhatsApp interactives */}
