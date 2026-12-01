@@ -51,6 +51,7 @@ import {
   DEFAULT_CART_TEMPLATE_SECTIONS
 } from '../../../../themes/blankCustom/architectModules';
 import { ARCHITECT_BLUEPRINTS, ArchitectBlueprint } from '../../../../themes/blankCustom/blueprints';
+import { STORE_EXTENSIONS_CATALOG } from '../../../../themes/blankCustom/extensionsCatalog';
 import { THEME_MOOD_PRESETS } from '../../../../themes/blankCustom/moodStyles';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 
@@ -162,7 +163,7 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
   onPublish,
   isPublishing = false
 }) => {
-  const [activeTab, setActiveTab] = useState<'sections' | 'mood' | 'identity'>('sections');
+  const [activeTab, setActiveTab] = useState<'sections' | 'mood' | 'identity' | 'apps'>('sections');
   const [activeTemplate, setActiveTemplate] = useState<StoreTemplateKey | 'pages'>('home');
   const [activeProductTemplateId, setActiveProductTemplateId] = useState<string | null>(null);
   const [activeCustomPageId, setActiveCustomPageId] = useState<string | null>(null);
@@ -458,7 +459,7 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
             setActiveTab('identity');
             setEditingSectionId(null);
           }}
-          className={`flex-1 py-3 text-center border-b-2 transition flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`flex-1 py-3 text-center border-b-2 transition flex items-center justify-center gap-1 cursor-pointer ${
             activeTab === 'identity'
               ? 'border-blue-600 text-blue-600 bg-blue-50/50'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -466,6 +467,23 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
         >
           <Tag className="w-3.5 h-3.5" />
           <span>Marque</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            playTapBeep();
+            setActiveTab('apps');
+            setEditingSectionId(null);
+          }}
+          className={`flex-1 py-3 text-center border-b-2 transition flex items-center justify-center gap-1 cursor-pointer ${
+            activeTab === 'apps'
+              ? 'border-blue-600 text-blue-600 bg-blue-50/50'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <Zap className="w-3.5 h-3.5" />
+          <span>Apps</span>
         </button>
       </div>
 
@@ -1879,6 +1897,135 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* ONGLET 4 : MARKETPLACE D'EXTENSIONS VITRINE */}
+        {/* ========================================================================= */}
+        {activeTab === 'apps' && (
+          <div className="space-y-3">
+            <div className="p-3 rounded-xl bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200">
+              <h4 className="text-xs font-black text-indigo-900 flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Marketplace d&apos;Extensions</span>
+              </h4>
+              <p className="text-[10.5px] text-indigo-700/80 mt-0.5 leading-snug">
+                Activez des fonctionnalités gratuites en 1 clic ou débloquez les modules Pro et Add-ons payants pour votre vitrine.
+              </p>
+            </div>
+
+            {STORE_EXTENSIONS_CATALOG.map((ext) => {
+              const currentExt = config.installedExtensions?.[ext.id];
+              const isEnabled = Boolean(currentExt?.enabled);
+              const isPaidAddon = ext.pricingTier === 'paid_addon';
+              const isUnlocked = ext.pricingTier === 'free' || Boolean(currentExt?.unlocked);
+
+              const updateExt = (patch: { enabled?: boolean; unlocked?: boolean; settings?: Record<string, any> }) => {
+                onChange({
+                  ...config,
+                  installedExtensions: {
+                    ...(config.installedExtensions || {}),
+                    [ext.id]: {
+                      enabled: currentExt?.enabled ?? false,
+                      unlocked: currentExt?.unlocked ?? false,
+                      settings: { ...ext.defaultSettings, ...(currentExt?.settings || {}) },
+                      ...patch,
+                    },
+                  },
+                });
+              };
+
+              return (
+                <div
+                  key={ext.id}
+                  className={`p-3 rounded-2xl border transition space-y-2.5 ${
+                    isEnabled
+                      ? 'border-blue-500 bg-blue-50/30 shadow-xs'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
+                      <span className="text-lg shrink-0">{ext.icon}</span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-xs text-slate-900">{ext.name}</span>
+                          {ext.pricingTier === 'free' && (
+                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">
+                              Gratuit
+                            </span>
+                          )}
+                          {ext.pricingTier === 'pro' && (
+                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">
+                              Pro
+                            </span>
+                          )}
+                          {isPaidAddon && (
+                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                              {(ext.priceFcfa || 5000).toLocaleString('fr-FR')} F
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10.5px] text-slate-500 leading-snug mt-0.5">
+                          {ext.description}
+                        </p>
+                      </div>
+                    </div>
+
+                    {isPaidAddon && !isUnlocked ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playValidationBeep();
+                          updateExt({ unlocked: true, enabled: true });
+                        }}
+                        className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-extrabold cursor-pointer transition"
+                      >
+                        Débloquer
+                      </button>
+                    ) : (
+                      <input
+                        type="checkbox"
+                        checked={isEnabled}
+                        onChange={(e) => {
+                          playTapBeep();
+                          updateExt({ enabled: e.target.checked });
+                        }}
+                        className="w-4 h-4 rounded text-blue-600 cursor-pointer shrink-0 mt-0.5"
+                      />
+                    )}
+                  </div>
+
+                  {isEnabled && ext.settingFields && ext.settingFields.length > 0 && (
+                    <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
+                      {ext.settingFields.map((field) => (
+                        <div key={field.key}>
+                          <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+                            {field.label}
+                          </label>
+                          <input
+                            type={field.type || 'text'}
+                            value={currentExt?.settings?.[field.key] ?? ext.defaultSettings[field.key] ?? ''}
+                            onChange={(e) =>
+                              updateExt({
+                                settings: {
+                                  ...ext.defaultSettings,
+                                  ...(currentExt?.settings || {}),
+                                  [field.key]: e.target.value,
+                                },
+                              })
+                            }
+                            placeholder={field.placeholder}
+                            className="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-[10.5px] outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

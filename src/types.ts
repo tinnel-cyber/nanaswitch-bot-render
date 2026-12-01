@@ -2150,8 +2150,19 @@ export interface ThemeCustomizationConfig {
     availableCurrencies?: StoreCurrencyCode[];
   };
 
-  // 11. Paramètres Complets du Site Pro (SEO, Collecte Emailing, Tracking, Légal, Contact)
+  // 12. Marketplace d'Extensions Vitrine Activables
+  installedExtensions?: Record<string, StoreExtensionConfig>;
+
+  // 13. Paramètres Complets du Site Pro (SEO, Collecte Emailing, Tracking, Légal, Contact)
   siteSettings?: ThemeSiteSettings;
+}
+
+export type StoreExtensionPricingTier = 'free' | 'pro' | 'paid_addon';
+
+export interface StoreExtensionConfig {
+  enabled: boolean;
+  unlocked?: boolean;
+  settings?: Record<string, any>;
 }
 
 export interface ThemeSiteSettings {

@@ -74,6 +74,7 @@ import {
   VipMysteryScratchModule
 } from './exclusiveModules';
 import { ARCHITECT_BLUEPRINTS, ArchitectBlueprint } from './blueprints';
+import { StoreExtensionsRuntime } from './StoreExtensionsRuntime';
 import { ShopifyWideProductView } from '../../components/storeBuilder/ShopifyWideProductView';
 import { GlowingWideProductView } from '../../components/storeBuilder/GlowingWideProductView';
 import { DigitalWideProductView } from '../../components/storeBuilder/DigitalWideProductView';
@@ -512,6 +513,15 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
           color: var(--theme-text, #F8FAFC);
         }
       `}</style>
+      {/* MARKETPLACE D'EXTENSIONS VITRINE ACTIVÉES */}
+      <StoreExtensionsRuntime
+        config={customConfig}
+        moodStyle={moodStyle}
+        whatsappPhone={effectiveWhatsapp}
+        products={allProducts}
+        isPublicView={isPublicView}
+      />
+
       {/* SYSTÈME DES 6 EN-TÊTES PREMIUM NANASORE (<AdaptiveHeaderEngine />) */}
       {!activeDoorProduct && (
         <div className="relative group/header-section">
