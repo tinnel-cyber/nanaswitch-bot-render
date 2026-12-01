@@ -13,6 +13,7 @@ import { CustomSectionInstance, SectionChildBlock } from '../../../types';
 import { MoodStyleTokens } from '../moodStyles';
 import { DEFAULT_CART_CHILD_BLOCKS } from '../architectModules';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../../utils/audio';
+import { useStoreCurrency, formatStorePrice } from '../../../utils/currencyEngine';
 
 interface CartTemplateSectionProps {
   section: CustomSectionInstance;
@@ -75,6 +76,8 @@ export const CartTemplateSection: React.FC<CartTemplateSectionProps> = ({
     persistCart(next);
   };
 
+  const activeCurrency = useStoreCurrency();
+  const formatCFA = (val?: number) => formatStorePrice(val, activeCurrency);
   const totalAmount = cartItems.reduce((sum, it) => sum + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0);
   const blocks: SectionChildBlock[] =
     section.blocks && section.blocks.length > 0 ? section.blocks : DEFAULT_CART_CHILD_BLOCKS;

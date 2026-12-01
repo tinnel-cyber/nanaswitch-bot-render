@@ -2143,6 +2143,13 @@ export interface ThemeCustomizationConfig {
   // 10. Barre de Navigation Basse Mobile (iOS / Android 5 Onglets au Pouce)
   showMobileBottomBar?: boolean;
 
+  // 11. Multi-Devises Vitrine
+  multiCurrency?: {
+    enabled?: boolean;
+    defaultCurrency?: StoreCurrencyCode;
+    availableCurrencies?: StoreCurrencyCode[];
+  };
+
   // 11. Paramètres Complets du Site Pro (SEO, Collecte Emailing, Tracking, Légal, Contact)
   siteSettings?: ThemeSiteSettings;
 }
@@ -2264,11 +2271,16 @@ export interface CustomProductTemplate {
   sections: CustomSectionInstance[];
 }
 
+export type StoreCurrencyCode = 'FCFA' | 'EUR' | 'USD' | 'GHS' | 'NGN';
+
 export interface CustomStorePage {
   id: string;
   slug: string;
   title: string;
   published: boolean;
+  seoTitle?: string;
+  seoDescription?: string;
+  ogImage?: string;
   sections: CustomSectionInstance[];
 }
 

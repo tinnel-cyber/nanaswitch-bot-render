@@ -24,6 +24,7 @@ import { DEFAULT_PDP_CHILD_BLOCKS } from '../architectModules';
 import { resolveProductGalleryImages, resolveActiveVariant } from '../../../utils/productGallery';
 import { AdaptiveProductRichText, getSmartShortDescription } from '../../../components/storeBuilder/AdaptiveProductRichText';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../../utils/audio';
+import { useStoreCurrency, formatStorePrice } from '../../../utils/currencyEngine';
 
 interface ModularProductSectionProps {
   section: CustomSectionInstance;
@@ -89,6 +90,8 @@ export const ModularProductSection: React.FC<ModularProductSectionProps> = ({
     [product, selectedVariantId, selectedColor, selectedSize]
   );
 
+  const activeCurrency = useStoreCurrency();
+  const formatCFA = (val?: number) => formatStorePrice(val, activeCurrency);
   const effectivePrice = activeVariant ? activeVariant.price : product.price;
   const effectiveStock = activeVariant ? activeVariant.stock : product.stock;
   const activeImageUrl =

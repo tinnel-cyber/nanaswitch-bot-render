@@ -708,6 +708,56 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                   </div>
                 )}
 
+                {selectedCustomPage && (
+                  <div className="p-2.5 rounded-lg bg-white border border-emerald-200/80 space-y-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 block">
+                      🔍 SEO de la Page
+                    </span>
+                    <input
+                      type="text"
+                      value={selectedCustomPage.seoTitle || ''}
+                      onChange={(e) =>
+                        onChange({
+                          ...config,
+                          customPages: customPages.map((p) =>
+                            p.id === selectedCustomPage.id ? { ...p, seoTitle: e.target.value } : p
+                          ),
+                        })
+                      }
+                      placeholder={`Titre SEO (max 60 car.) — ${selectedCustomPage.title}`}
+                      className="w-full px-2 py-1 rounded border border-slate-200 text-[10.5px] outline-none"
+                    />
+                    <textarea
+                      rows={2}
+                      value={selectedCustomPage.seoDescription || ''}
+                      onChange={(e) =>
+                        onChange({
+                          ...config,
+                          customPages: customPages.map((p) =>
+                            p.id === selectedCustomPage.id ? { ...p, seoDescription: e.target.value } : p
+                          ),
+                        })
+                      }
+                      placeholder="Méta-description Google / WhatsApp (max 160 car.)..."
+                      className="w-full px-2 py-1 rounded border border-slate-200 text-[10.5px] outline-none resize-none"
+                    />
+                    <input
+                      type="url"
+                      value={selectedCustomPage.ogImage || ''}
+                      onChange={(e) =>
+                        onChange({
+                          ...config,
+                          customPages: customPages.map((p) =>
+                            p.id === selectedCustomPage.id ? { ...p, ogImage: e.target.value } : p
+                          ),
+                        })
+                      }
+                      placeholder="URL image de partage OpenGraph (optionnel)"
+                      className="w-full px-2 py-1 rounded border border-slate-200 text-[10.5px] outline-none"
+                    />
+                  </div>
+                )}
+
                 {/* Créer une nouvelle page libre */}
                 <div className="flex gap-1.5">
                   <input
@@ -1770,6 +1820,64 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                 placeholder="🔥 Livraison Express 24-48h • Paiement Mobile Money & Cash"
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:border-blue-500 outline-none resize-none"
               />
+            </div>
+
+            {/* Multi-Devises Vitrine */}
+            <div className="pt-3 border-t border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-bold text-slate-800 block">
+                    💱 Multi-Devises Vitrine
+                  </span>
+                  <span className="text-[10px] text-slate-500">
+                    Permet aux visiteurs de convertir les prix (FCFA, EUR, USD, GHS, NGN).
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(config.multiCurrency?.enabled)}
+                  onChange={(e) => {
+                    playTapBeep();
+                    onChange({
+                      ...config,
+                      multiCurrency: {
+                        ...(config.multiCurrency || {}),
+                        enabled: e.target.checked,
+                        defaultCurrency: config.multiCurrency?.defaultCurrency || 'FCFA',
+                      },
+                    });
+                  }}
+                  className="w-4 h-4 rounded text-blue-600 cursor-pointer"
+                />
+              </div>
+
+              {config.multiCurrency?.enabled && (
+                <div>
+                  <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                    Devise affichée par défaut :
+                  </label>
+                  <select
+                    value={config.multiCurrency?.defaultCurrency || 'FCFA'}
+                    onChange={(e) =>
+                      onChange({
+                        ...config,
+                        multiCurrency: {
+                          ...(config.multiCurrency || {}),
+                          enabled: true,
+                          defaultCurrency: e.target.value as any,
+                        },
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 outline-none"
+                  >
+                    <option value="FCFA">🇨🇮 FCFA (Franc CFA)</option>
+                    <option value="EUR">🇪🇺 EUR (€)</option>
+                    <option value="USD">🇺🇸 USD ($)</option>
+                    <option value="GHS">🇬🇭 GHS (GH₵)</option>
+                    <option value="NGN">🇳🇬 NGN (₦)</option>
+                  </select>
+                </div>
+              )}
             </div>
           </div>
         )}

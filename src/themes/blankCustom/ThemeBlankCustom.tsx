@@ -26,7 +26,8 @@ import {
   Layers
 } from 'lucide-react';
 import { StoreThemeProps } from '../../types/theme';
-import { CustomSectionInstance, CustomSectionType, StoreProductItem, StoreTemplateKey } from '../../types';
+import { CustomSectionInstance, CustomSectionType, StoreProductItem, StoreTemplateKey, StoreCurrencyCode } from '../../types';
+import { STORE_CURRENCIES, setActiveStoreCurrency, useStoreCurrency } from '../../utils/currencyEngine';
 import { 
   resolveCustomThemeMood, 
   getMoodCssVariables, 
@@ -213,6 +214,39 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
     if (isPublicView && !found.published) return null;
     return found;
   }, [activeCustomPageSlug, customConfig?.customPages, isPublicView]);
+
+  const activeCurrency = useStoreCurrency(customConfig?.multiCurrency?.defaultCurrency || 'FCFA');
+
+  // SEO dynamique par page libre (title, meta description, OpenGraph)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const defaultTitle =
+      customConfig?.siteSettings?.seoTitle ||
+      `${effectiveStoreName} — Boutique Officielle`;
+    const nextTitle = activeCustomPage
+      ? (activeCustomPage.seoTitle?.trim() || `${activeCustomPage.title} — ${effectiveStoreName}`)
+      : defaultTitle;
+    document.title = nextTitle;
+
+    const upsertMeta = (attr: 'name' | 'property', key: string, value?: string) => {
+      if (!value) return;
+      let el = document.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', value);
+    };
+
+    const desc = activeCustomPage?.seoDescription?.trim() || customConfig?.siteSettings?.seoDescription;
+    upsertMeta('name', 'description', desc);
+    upsertMeta('property', 'og:title', nextTitle);
+    upsertMeta('property', 'og:description', desc);
+    if (activeCustomPage?.ogImage?.trim()) {
+      upsertMeta('property', 'og:image', activeCustomPage.ogImage.trim());
+    }
+  }, [activeCustomPage, customConfig?.siteSettings?.seoTitle, customConfig?.siteSettings?.seoDescription, effectiveStoreName]);
 
   const matchedProductTemplate = useMemo(() => {
     const list = customConfig?.customProductTemplates || [];
@@ -976,6 +1010,33 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
         products={allProducts}
         onOpenFunnel={onOpenTunnel || handleProductTrigger}
       />
+
+      {/* Sélecteur Multi-Devises Vitrine */}
+      {customConfig?.multiCurrency?.enabled && (
+        <div className="fixed bottom-20 lg:bottom-5 left-4 z-40">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-bold text-slate-800 dark:text-slate-100">
+            <span>{STORE_CURRENCIES[activeCurrency]?.flag || '💱'}</span>
+            <select
+              aria-label="Choisir la devise"
+              value={activeCurrency}
+              onChange={(e) => {
+                playTapBeep();
+                setActiveStoreCurrency(e.target.value as StoreCurrencyCode);
+              }}
+              className="bg-transparent outline-none cursor-pointer font-extrabold text-[11.5px]"
+            >
+              {(customConfig.multiCurrency.availableCurrencies && customConfig.multiCurrency.availableCurrencies.length > 0
+                ? customConfig.multiCurrency.availableCurrencies
+                : (['FCFA', 'EUR', 'USD', 'GHS', 'NGN'] as StoreCurrencyCode[])
+              ).map((code) => (
+                <option key={code} value={code} className="text-slate-900 bg-white">
+                  {STORE_CURRENCIES[code]?.flag} {code} ({STORE_CURRENCIES[code]?.symbol})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
 
       {/* 6. BARRE DE NAVIGATION MOBILE BASSE STYLE APP IOS / ANDROID (5 Onglets au Pouce) */}
       {!activeDoorProduct && customConfig?.showMobileBottomBar !== false && (
