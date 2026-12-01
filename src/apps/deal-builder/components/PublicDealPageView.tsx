@@ -20,6 +20,7 @@ import { FunnelStep, OmniFunnelOrder } from '../../../types/omniFunnel';
 import { getFunnelBySlug } from '../../../services/omniFunnelService';
 import { injectFunnelSeoMeta } from '../../../utils/seoMetaService';
 import { resolveFunnelTheme, resolveBlockTheme, resolveBlockButton, alpha } from '../../../lib/funnelColorLibrary';
+import { computeBlockContainerStyle } from '../../../components/storeBuilder/funnelPixelEngine';
 import { PublicPhysicalFunnelView } from '../../ultimate-funnel/components/PublicPhysicalFunnelView';
 
 const PublicModularTunnelView = React.lazy(() =>
@@ -420,6 +421,76 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
           const isCtaButton = block.type === 'neon_pulse_cta' || block.type === 'dual_action_cta';
           const isTrustBadges = block.type === 'TRUST_BADGES' || block.type === 'badges' || block.type === 'trust_badges_edu';
           const isCheckout = block.type === 'INLINE_CHECKOUT' || block.type === 'checkout' || block.type === 'checkout_1click_course' || block.type === 'pricing_checkout_cta';
+          const isGridRow = block.type === 'grid_row_container';
+          const pxStyle = blockProps.pixelStyle || {};
+          const visClass =
+            pxStyle.hideOnMobile && pxStyle.hideOnDesktop
+              ? 'hidden'
+              : pxStyle.hideOnMobile
+                ? 'hidden md:block'
+                : pxStyle.hideOnDesktop
+                  ? 'block md:hidden'
+                  : '';
+          const computedPxCss = computeBlockContainerStyle(pxStyle, 'desktop');
+
+          if (isGridRow) {
+            const colsCount = Number(blockProps.columnsCount) || 2;
+            const gapPx = typeof blockProps.gapPx === 'number' ? blockProps.gapPx : 20;
+            const cells = Array.isArray(blockProps.cells) ? blockProps.cells.slice(0, colsCount) : [];
+            const gridColsClass =
+              colsCount === 1
+                ? 'grid-cols-1'
+                : colsCount === 3
+                  ? 'grid-cols-1 md:grid-cols-3'
+                  : colsCount === 4
+                    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+                    : 'grid-cols-1 md:grid-cols-2';
+            const rowBtn = resolveBlockButton(blockProps, resolvedTheme);
+            return (
+              <section
+                key={block.id}
+                className={`p-5 sm:p-7 rounded-3xl border space-y-4 ${visClass}`}
+                style={{
+                  background: blk.moduleGradient,
+                  backgroundColor: blk.cardBg,
+                  borderColor: blk.border,
+                  color: blk.text,
+                  ...computedPxCss,
+                }}
+              >
+                {blockProps.headline && (
+                  <h3 className="text-xl sm:text-2xl font-black text-center">{blockProps.headline}</h3>
+                )}
+                <div className={`grid ${gridColsClass}`} style={{ gap: `${gapPx}px` }}>
+                  {cells.map((cell: any, idx: number) => (
+                    <div
+                      key={cell.id || idx}
+                      className="p-5 rounded-2xl border flex flex-col justify-between gap-3"
+                      style={{ backgroundColor: blk.cardBg, borderColor: blk.border }}
+                    >
+                      {cell.imageUrl && (
+                        <img src={cell.imageUrl} alt={cell.title || ''} className="w-full h-44 object-cover rounded-xl" />
+                      )}
+                      <div className="space-y-1.5">
+                        {cell.title && <h4 className="text-base font-extrabold">{cell.title}</h4>}
+                        {cell.text && <p className="text-xs leading-relaxed opacity-85">{cell.text}</p>}
+                      </div>
+                      {cell.buttonText && (
+                        <button
+                          type="button"
+                          onClick={scrollToCheckout}
+                          className="w-full py-2.5 px-4 rounded-xl font-bold text-xs cursor-pointer transition hover:opacity-90"
+                          style={{ background: rowBtn.gradient || rowBtn.bg, color: rowBtn.text }}
+                        >
+                          {cell.buttonText}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          }
 
           if (isHero) {
             const badge = blockProps.promoBadge || blockProps.badgeText || blockProps.badge;

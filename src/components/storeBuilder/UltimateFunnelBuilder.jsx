@@ -69,10 +69,15 @@ import {
   Share,
   BookOpen,
   Compass,
-  Rocket
+  Rocket,
+  Undo2,
+  Redo2,
+  Columns
 } from 'lucide-react';
 import { formatCFA, playTapBeep, playValidationBeep, playCancelSound, playCashChime } from '../../utils/audio';
 import { incrementStoredFunnelsCount } from '../../utils/planFeatures';
+import { computeBlockContainerStyle, isBlockHiddenForDevice } from './funnelPixelEngine';
+import { FunnelPixelStyleTab, FunnelResponsiveTab } from './FunnelPixelInspectorTabs';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
 import {
   FUNNEL_PALETTES,
@@ -232,6 +237,35 @@ export const READY_TO_USE_BLOCKS = [
       ...DEFAULT_AUTOPLAY_VIDEO_DATA,
       videoUrl: ''
     }
+  },
+  {
+    type: 'grid_row_container',
+    category: 'sections',
+    name: 'Rangée Multi-Colonnes (1–4 Cols)',
+    badge: 'Elementor / Divi',
+    description: 'Disposez 1 à 4 colonnes côte à côte avec image, titre, texte et bouton indépendants par colonne.',
+    icon: Columns,
+    defaultData: {
+      headline: 'Pourquoi Choisir Cette Méthode ?',
+      columnsCount: 2,
+      gapPx: 20,
+      cells: [
+        {
+          id: 'cell_1',
+          title: 'Colonne 1 — Rapidité',
+          text: 'Déployez votre tunnel haute conversion en quelques clics sans compétence technique.',
+          imageUrl: '',
+          buttonText: 'En savoir plus',
+        },
+        {
+          id: 'cell_2',
+          title: 'Colonne 2 — Paiement Local',
+          text: 'Encaissez instantanément par Mobile Money, Wave, Orange Money ou à la livraison.',
+          imageUrl: '',
+          buttonText: 'Démarrer',
+        },
+      ],
+    },
   },
 
   // --- FORMULAIRES ---
@@ -466,6 +500,9 @@ export const UltimateFunnelBuilder = ({
   // Inspecteur latéral rétractable (Visual / Code)
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [inspectorMode, setInspectorMode] = useState('visual'); // 'visual' | 'code'
+  const [inspectorTab, setInspectorTab] = useState('content'); // 'content' | 'style' | 'responsive' | 'tree'
+  const [undoHistory, setUndoHistory] = useState([]);
+  const [redoHistory, setRedoHistory] = useState([]);
   const [codeTab, setCodeTab] = useState('html'); // 'html' | 'css' | 'js'
 
   // Tiroirs / Drawers mobiles (< lg)
@@ -1163,8 +1200,50 @@ export const UltimateFunnelBuilder = ({
     try { playCancelSound(); } catch (e) {}
   };
 
+  const pushHistorySnapshot = useCallback((snapshot) => {
+    setUndoHistory((prev) => [...prev.slice(-24), snapshot]);
+    setRedoHistory([]);
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    if (undoHistory.length === 0) return;
+    playTapBeep();
+    const previous = undoHistory[undoHistory.length - 1];
+    setUndoHistory((prev) => prev.slice(0, -1));
+    setRedoHistory((prev) => [...prev, funnelCanvasData]);
+    setFunnelCanvasData(previous);
+  }, [undoHistory, funnelCanvasData]);
+
+  const handleRedo = useCallback(() => {
+    if (redoHistory.length === 0) return;
+    playTapBeep();
+    const next = redoHistory[redoHistory.length - 1];
+    setRedoHistory((prev) => prev.slice(0, -1));
+    setUndoHistory((prev) => [...prev, funnelCanvasData]);
+    setFunnelCanvasData(next);
+  }, [redoHistory, funnelCanvasData]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, handleUndo, handleRedo]);
+
   const updateSelectedBlock = (field, value) => {
     if (!selectedBlockId) return;
+    pushHistorySnapshot(funnelCanvasData);
     let targetBlockType = null;
     setFunnelCanvasData(prev => ({
       ...prev,
@@ -1858,6 +1937,26 @@ export const UltimateFunnelBuilder = ({
               <span className="text-white bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-700">
                 {FUNNEL_JOURNEY_STEPS.find(s => s.id === activeStepId)?.name}
               </span>
+              <div className="flex items-center gap-1 ml-2 bg-slate-950 p-0.5 rounded-lg border border-slate-800">
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={undoHistory.length === 0}
+                  title="Annuler (Ctrl+Z)"
+                  className="p-1 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-25 cursor-pointer"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={redoHistory.length === 0}
+                  title="Rétablir (Ctrl+Y)"
+                  className="p-1 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-25 cursor-pointer"
+                >
+                  <Redo2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             {/* Sélecteur de périphérique */}
@@ -1981,6 +2080,8 @@ export const UltimateFunnelBuilder = ({
                       const isSelected = block.id === selectedBlockId;
                       const isHoveredDropZone = dropTargetZone === index + 1;
                       const blkTheme = resolveBlockTheme(block.data, canvasTheme);
+                      const isHiddenOnDevice = isBlockHiddenForDevice(block.data?.pixelStyle, canvasDevice);
+                      const pixelStyleCss = computeBlockContainerStyle(block.data?.pixelStyle, canvasDevice);
 
                       return (
                         <React.Fragment key={block.id}>
@@ -1993,14 +2094,20 @@ export const UltimateFunnelBuilder = ({
                               isSelected
                                 ? 'ring-2 ring-amber-500 shadow-lg'
                                 : ''
-                            }`}
+                            } ${isHiddenOnDevice ? 'opacity-35 grayscale' : ''}`}
                             style={{
                               background: block.data?.bgColor ? blkTheme.moduleGradient : undefined,
                               backgroundColor: block.data?.bgColor || undefined,
                               color: blkTheme.text,
-                              borderColor: canvasTheme.surfaceBorder
+                              borderColor: canvasTheme.surfaceBorder,
+                              ...pixelStyleCss,
                             }}
                           >
+                            {isHiddenOnDevice && (
+                              <div className="mb-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold">
+                                👁️ Masqué sur {canvasDevice}
+                              </div>
+                            )}
                             {/* Barre d'actions contextuelle au survol */}
                             <div
                               className={`absolute top-2 right-3 z-30 flex items-center gap-1 bg-slate-900/95 border border-slate-700 px-2.5 py-1 rounded-xl shadow-xl backdrop-blur-md transition-opacity duration-200 ${
@@ -2255,6 +2362,32 @@ export const UltimateFunnelBuilder = ({
                     </span>
                   </div>
 
+                  {/* Onglets Inspecteur style Elementor / Webflow */}
+                  <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800">
+                    {[
+                      { id: 'content', label: '📝 Contenu' },
+                      { id: 'style', label: '🎨 Style' },
+                      { id: 'responsive', label: '📱 Écran' },
+                      { id: 'tree', label: '🌳 Arbre' },
+                    ].map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setInspectorTab(t.id)}
+                        className={`py-1.5 px-1 rounded-lg text-[10px] font-extrabold transition cursor-pointer truncate ${
+                          inspectorTab === t.id
+                            ? 'bg-amber-500 text-slate-950 shadow-sm'
+                            : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {inspectorTab === 'content' && (
+                    <>
+
                   {/* Titre d'Accroche */}
                   {currentSelectedBlock.data?.headline !== undefined && (
                     <div>
@@ -2430,6 +2563,187 @@ export const UltimateFunnelBuilder = ({
                       </div>
                     </div>
                   </div>
+
+                  {/* Éditeur Rangée Multi-Colonnes (grid_row_container) */}
+                  {currentSelectedBlock.type === 'grid_row_container' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-black uppercase text-amber-400">
+                          🧱 Colonnes ({currentSelectedBlock.data?.columnsCount || 2})
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {[1, 2, 3, 4].map((cnt) => (
+                            <button
+                              key={cnt}
+                              type="button"
+                              onClick={() => {
+                                const prevCells = currentSelectedBlock.data?.cells || [];
+                                const nextCells = Array.from({ length: cnt }, (_, idx) =>
+                                  prevCells[idx] || {
+                                    id: `cell_${Date.now()}_${idx}`,
+                                    title: `Colonne ${idx + 1}`,
+                                    text: 'Contenu de votre colonne...',
+                                    imageUrl: '',
+                                    buttonText: '',
+                                  }
+                                );
+                                updateSelectedBlock('columnsCount', cnt);
+                                updateSelectedBlock('cells', nextCells);
+                              }}
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                                (currentSelectedBlock.data?.columnsCount || 2) === cnt
+                                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                                  : 'bg-slate-900 text-slate-300 border-slate-700'
+                              }`}
+                            >
+                              {cnt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-[10px] text-slate-400 mb-0.5">
+                          <span>Espacement entre colonnes (Gap)</span>
+                          <span className="text-amber-400 font-mono">{currentSelectedBlock.data?.gapPx ?? 20}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={48}
+                          step={4}
+                          value={currentSelectedBlock.data?.gapPx ?? 20}
+                          onChange={(e) => updateSelectedBlock('gapPx', Number(e.target.value))}
+                          className="w-full accent-amber-500 cursor-pointer"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        {(currentSelectedBlock.data?.cells || []).map((cell, cIdx) => (
+                          <div key={cell.id || cIdx} className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                            <span className="text-[10px] font-black text-indigo-400 block">Colonne #{cIdx + 1}</span>
+                            <input
+                              type="text"
+                              value={cell.title || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cells || []).map((c, i) =>
+                                  i === cIdx ? { ...c, title: e.target.value } : c
+                                );
+                                updateSelectedBlock('cells', next);
+                              }}
+                              placeholder="Titre colonne..."
+                              className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                            />
+                            <textarea
+                              rows={2}
+                              value={cell.text || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cells || []).map((c, i) =>
+                                  i === cIdx ? { ...c, text: e.target.value } : c
+                                );
+                                updateSelectedBlock('cells', next);
+                              }}
+                              placeholder="Texte colonne..."
+                              className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none resize-none"
+                            />
+                            <input
+                              type="url"
+                              value={cell.imageUrl || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cells || []).map((c, i) =>
+                                  i === cIdx ? { ...c, imageUrl: e.target.value } : c
+                                );
+                                updateSelectedBlock('cells', next);
+                              }}
+                              placeholder="URL image (optionnel)"
+                              className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={cell.buttonText || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cells || []).map((c, i) =>
+                                  i === cIdx ? { ...c, buttonText: e.target.value } : c
+                                );
+                                updateSelectedBlock('cells', next);
+                              }}
+                              placeholder="Bouton CTA (optionnel)"
+                              className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                    </>
+                  )}
+
+                  {inspectorTab === 'style' && (
+                    <FunnelPixelStyleTab
+                      pixelStyle={currentSelectedBlock.data?.pixelStyle || {}}
+                      device={canvasDevice}
+                      onChange={(nextStyle) => updateSelectedBlock('pixelStyle', nextStyle)}
+                      onReset={() => updateSelectedBlock('pixelStyle', {})}
+                    />
+                  )}
+
+                  {inspectorTab === 'responsive' && (
+                    <FunnelResponsiveTab
+                      pixelStyle={currentSelectedBlock.data?.pixelStyle || {}}
+                      onChange={(nextStyle) => updateSelectedBlock('pixelStyle', nextStyle)}
+                    />
+                  )}
+
+                  {inspectorTab === 'tree' && (
+                    <div className="space-y-2 animate-in fade-in duration-150">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 block">
+                        🌳 Arborescence ({currentStepBlocks.length} sections)
+                      </span>
+                      <div className="space-y-1.5">
+                        {currentStepBlocks.map((b, bIdx) => (
+                          <div
+                            key={b.id}
+                            onClick={() => setSelectedBlockId(b.id)}
+                            className={`p-2 rounded-xl border flex items-center justify-between gap-2 cursor-pointer transition ${
+                              b.id === selectedBlockId
+                                ? 'bg-amber-500/15 border-amber-500 text-white'
+                                : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                            }`}
+                          >
+                            <span className="text-[11px] font-bold truncate">
+                              #{bIdx + 1} {b.name}
+                            </span>
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={bIdx === 0}
+                                onClick={(e) => { e.stopPropagation(); moveBlock(bIdx, 'up'); }}
+                                className="p-1 rounded hover:bg-slate-800 disabled:opacity-25 cursor-pointer"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={bIdx === currentStepBlocks.length - 1}
+                                onClick={(e) => { e.stopPropagation(); moveBlock(bIdx, 'down'); }}
+                                className="p-1 rounded hover:bg-slate-800 disabled:opacity-25 cursor-pointer"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); deleteBlock(bIdx); }}
+                                className="p-1 rounded hover:bg-rose-950/60 text-rose-400 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                 </div>
 
@@ -3807,6 +4121,70 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}) {
   const btnGradient = resolvedBtn.gradient;
 
   switch (block.type) {
+    case 'grid_row_container': {
+      const colsCount = Number(d.columnsCount) || 2;
+      const gapPx = typeof d.gapPx === 'number' ? d.gapPx : 20;
+      const cells = Array.isArray(d.cells) ? d.cells.slice(0, colsCount) : [];
+      const gridColsClass =
+        colsCount === 1
+          ? 'grid-cols-1'
+          : colsCount === 3
+            ? 'grid-cols-1 md:grid-cols-3'
+            : colsCount === 4
+              ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+              : 'grid-cols-1 md:grid-cols-2';
+      return (
+        <div className="space-y-4">
+          {d.headline && (
+            <h3 className="text-xl sm:text-2xl font-black text-center" style={{ color: blk.text }}>
+              {d.headline}
+            </h3>
+          )}
+          <div className={`grid ${gridColsClass}`} style={{ gap: `${gapPx}px` }}>
+            {cells.map((cell, idx) => (
+              <div
+                key={cell.id || idx}
+                className="p-5 rounded-2xl border flex flex-col justify-between gap-3"
+                style={{
+                  backgroundColor: blk.surface || 'rgba(15, 23, 42, 0.45)',
+                  borderColor: blk.surfaceBorder || 'rgba(148, 163, 184, 0.25)',
+                }}
+              >
+                {cell.imageUrl && (
+                  <img
+                    src={cell.imageUrl}
+                    alt={cell.title || ''}
+                    className="w-full h-40 object-cover rounded-xl"
+                  />
+                )}
+                <div className="space-y-1.5">
+                  {cell.title && (
+                    <h4 className="text-base font-extrabold" style={{ color: blk.text }}>
+                      {cell.title}
+                    </h4>
+                  )}
+                  {cell.text && (
+                    <p className="text-xs leading-relaxed opacity-85" style={{ color: blk.text }}>
+                      {cell.text}
+                    </p>
+                  )}
+                </div>
+                {cell.buttonText && (
+                  <button
+                    type="button"
+                    className="w-full py-2.5 px-4 rounded-xl font-bold text-xs cursor-pointer transition hover:opacity-90"
+                    style={{ background: btnGradient || btnBg, color: btnText }}
+                  >
+                    {cell.buttonText}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
     case 'autoplay_video':
       return (
         <AutoplayVideoBlock
