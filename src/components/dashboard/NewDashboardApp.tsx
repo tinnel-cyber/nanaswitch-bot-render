@@ -2825,6 +2825,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
             <PhysicalFunnelBuilder
               key={`physical-${selectedApp?.id || 'no-universe'}`}
               storeId={selectedApp?.id}
+              universeName={selectedApp?.name}
               className="h-full"
               onClose={() => {
                 setActiveBuilderModal(null);

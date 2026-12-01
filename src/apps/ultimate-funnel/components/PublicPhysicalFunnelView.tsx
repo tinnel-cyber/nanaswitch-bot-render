@@ -27,7 +27,8 @@ import {
   Play,
   Zap,
   Camera,
-  QrCode
+  QrCode,
+  Store
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import MiniMarketDrawer from '../../../components/funnel/MiniMarketDrawer';
@@ -363,6 +364,26 @@ export const PublicPhysicalFunnelView: React.FC<PublicPhysicalFunnelViewProps> =
   };
 
   const brandColor = activeFunnel.brandColor || '#10b981';
+  const secondaryColor = activeFunnel.secondaryColor || '#6366f1';
+  const miniMarketBlock = activeFunnel.blocks.find((b) => b.type === 'MINI_MARKET_DRAWER');
+  const miniMarketStoreName =
+    (miniMarketBlock?.props?.storeName && String(miniMarketBlock.props.storeName).trim()) ||
+    (activeFunnel.storeName && String(activeFunnel.storeName).trim()) ||
+    activeFunnel.title ||
+    'Ma Boutique';
+  const miniMarketColor1 =
+    (miniMarketBlock?.props?.gradientColor1 && String(miniMarketBlock.props.gradientColor1).trim()) ||
+    brandColor;
+  const miniMarketColor2 =
+    (miniMarketBlock?.props?.gradientColor2 && String(miniMarketBlock.props.gradientColor2).trim()) ||
+    secondaryColor;
+  const miniMarketUseGradient =
+    miniMarketBlock?.props?.useGradient !== undefined
+      ? Boolean(miniMarketBlock.props.useGradient)
+      : Boolean(activeFunnel.brandGradientEnabled);
+  const miniMarketBgStyle: React.CSSProperties = miniMarketUseGradient
+    ? { background: `linear-gradient(135deg, ${miniMarketColor1}, ${miniMarketColor2})` }
+    : { backgroundColor: miniMarketColor1 };
   const heroBlock = activeFunnel.blocks.find(b => isHeroBlock(b.type));
   const heroProps = heroBlock?.props || {};
 
@@ -1038,12 +1059,36 @@ export const PublicPhysicalFunnelView: React.FC<PublicPhysicalFunnelViewProps> =
             const subheadline = block.props.subheadline || 'Cochez les articles de votre choix, ajustez vos quantités, puis validez votre achat avec le bouton en bas.';
             const buttonText = block.props.buttonText || 'Acheter via le Mini-Market';
             const badgeText = block.props.badgeText || 'Auto-composition';
+            const blockStoreName =
+              (block.props.storeName && String(block.props.storeName).trim()) ||
+              miniMarketStoreName;
 
             return (
-              <section key={block.id} className="p-5 rounded-3xl bg-slate-900/90 border border-emerald-500/30 space-y-3 shadow-xl">
-                <div className="flex items-center justify-between flex-wrap gap-2">
+              <section
+                key={block.id}
+                style={{ borderColor: `${miniMarketColor1}55` }}
+                className="rounded-3xl bg-slate-900/90 border overflow-hidden shadow-xl"
+              >
+                {/* Nom de la boutique collé obligatoirement en haut du Mini-Market */}
+                <div
+                  style={miniMarketBgStyle}
+                  className="px-4 py-2 text-white flex items-center justify-between gap-2 text-xs font-extrabold"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Store className="w-3.5 h-3.5 text-white shrink-0" />
+                    <span className="truncate">{blockStoreName}</span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full bg-white/20 text-[9.5px] font-black uppercase tracking-wider shrink-0">
+                    Boutique
+                  </span>
+                </div>
+
+                <div className="p-5 flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                    <div
+                      style={{ backgroundColor: `${miniMarketColor1}22`, borderColor: `${miniMarketColor1}45`, color: miniMarketColor1 }}
+                      className="p-2 rounded-xl border"
+                    >
                       <ShoppingBag className="w-4 h-4" />
                     </div>
                     <div>
@@ -1052,7 +1097,10 @@ export const PublicPhysicalFunnelView: React.FC<PublicPhysicalFunnelViewProps> =
                           {headline}
                         </h4>
                         {badgeText && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-black border border-emerald-500/30">
+                          <span
+                            style={{ backgroundColor: `${miniMarketColor1}20`, borderColor: `${miniMarketColor1}40`, color: miniMarketColor1 }}
+                            className="px-2 py-0.5 rounded-full text-[10px] font-black border"
+                          >
                             {badgeText}
                           </span>
                         )}
@@ -1065,7 +1113,8 @@ export const PublicPhysicalFunnelView: React.FC<PublicPhysicalFunnelViewProps> =
                   <button
                     type="button"
                     onClick={() => setIsMiniMarketOpen(true)}
-                    className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition shadow cursor-pointer"
+                    style={miniMarketBgStyle}
+                    className="px-3.5 py-1.5 rounded-xl hover:brightness-110 text-white font-bold text-xs flex items-center gap-1.5 transition shadow cursor-pointer"
                   >
                     <ShoppingBag className="w-3.5 h-3.5" />
                     <span>{buttonText}</span>
@@ -1099,8 +1148,9 @@ export const PublicPhysicalFunnelView: React.FC<PublicPhysicalFunnelViewProps> =
         <button
           type="button"
           onClick={() => setIsMiniMarketOpen(true)}
-          className="flex items-center gap-2.5 px-4 py-3 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-2xl shadow-[0_12px_30px_-5px_rgba(16,185,129,0.55)] border border-emerald-400/40 backdrop-blur-md transition-all duration-200 active:scale-95 cursor-pointer text-xs"
-          title="Explorer le Mini-Market"
+          style={{ ...miniMarketBgStyle, borderColor: `${miniMarketColor1}70` }}
+          className="flex items-center gap-2.5 px-4 py-3 hover:brightness-110 text-white font-bold rounded-2xl shadow-xl border backdrop-blur-md transition-all duration-200 active:scale-95 cursor-pointer text-xs"
+          title="Acheter via le Mini-Market"
         >
           <div className="relative flex items-center justify-center">
             <ShoppingBag className="w-4 h-4 text-white" />
@@ -1129,7 +1179,14 @@ export const PublicPhysicalFunnelView: React.FC<PublicPhysicalFunnelViewProps> =
       <MiniMarketDrawer
         products={marketProducts}
         isOpen={isMiniMarketOpen}
-        storeTitle={activeFunnel.title}
+        storeTitle={miniMarketStoreName}
+        universeName={activeFunnel.storeName || activeFunnel.title}
+        vendorAudioEnabled={miniMarketBlock?.props?.vendorAudioEnabled !== false}
+        vendorAudioUrl={miniMarketBlock?.props?.vendorAudioUrl || ''}
+        vendorAudioTitle={miniMarketBlock?.props?.vendorAudioTitle || 'Message vocal du vendeur • Offre du jour'}
+        accentColor={miniMarketColor1}
+        secondaryColor={miniMarketColor2}
+        useGradient={miniMarketUseGradient}
         onClose={() => setIsMiniMarketOpen(false)}
         onCheckout={(cart, meta) => {
           setMiniMarketCart(cart);

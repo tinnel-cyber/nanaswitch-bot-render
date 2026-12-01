@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useMemo, useEffect } from 'react'
+import React, { useState, useMemo, useEffect, useRef } from 'react'
 import {
   Search,
   ShoppingBag,
@@ -20,7 +20,12 @@ import {
   MessageCircle,
   Zap,
   ExternalLink,
-  Video
+  Video,
+  Play,
+  Pause,
+  Mic,
+  Store,
+  CheckCheck
 } from 'lucide-react'
 
 export interface Product {
@@ -51,6 +56,13 @@ export interface MiniMarketDrawerProps {
   onClose: () => void
   onCheckout: (cart: CartItem[], meta?: MiniMarketCheckoutMeta) => void
   storeTitle?: string
+  universeName?: string
+  vendorAudioEnabled?: boolean
+  vendorAudioUrl?: string
+  vendorAudioTitle?: string
+  accentColor?: string
+  secondaryColor?: string
+  useGradient?: boolean
 }
 
 function getOrCreateVisitorId(): string {
@@ -104,10 +116,105 @@ export default function MiniMarketDrawer({
   onClose,
   onCheckout,
   storeTitle,
+  universeName,
+  vendorAudioEnabled = false,
+  vendorAudioUrl = '',
+  vendorAudioTitle = 'Message vocal du vendeur • Offre du jour',
+  accentColor,
+  secondaryColor,
+  useGradient = false,
 }: MiniMarketDrawerProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('Tous')
   const [cart, setCart] = useState<Record<string, CartItem>>({})
+
+  // Nom de la boutique obligatoire (personnalisable, sinon nom de l'univers par défaut)
+  const resolvedStoreName = (storeTitle && storeTitle.trim()) || (universeName && universeName.trim()) || 'Ma Boutique'
+
+  // Couleur dynamique & dégradé synchronisés avec le Physical Funnel Builder
+  const primaryHex = accentColor || '#10b981'
+  const secondaryHex = secondaryColor || '#6366f1'
+  const accentBgStyle: React.CSSProperties = useGradient
+    ? { background: `linear-gradient(135deg, ${primaryHex}, ${secondaryHex})` }
+    : { backgroundColor: primaryHex }
+
+  // Lecteur Audio Promotionnel Vendeur (Style WhatsApp Bleuâtre + Animation Waveform)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false)
+  const [audioCurrentTime, setAudioCurrentTime] = useState(0)
+  const [audioDuration, setAudioDuration] = useState(15)
+  const [audioPlaybackRate, setAudioPlaybackRate] = useState<1 | 1.5 | 2>(1)
+  const [audioAnimTick, setAudioAnimTick] = useState(0)
+  const WHATSAPP_WAVE_BARS = [
+    35, 65, 45, 85, 55, 95, 40, 75, 90, 50, 70, 100, 60, 80,
+    45, 90, 65, 50, 85, 70, 40, 75, 95, 55, 65, 45, 80, 50
+  ]
+
+  useEffect(() => {
+    if (!isOpen && isAudioPlaying) {
+      setIsAudioPlaying(false)
+      if (audioRef.current) {
+        audioRef.current.pause()
+      }
+    }
+  }, [isOpen, isAudioPlaying])
+
+  useEffect(() => {
+    if (!isAudioPlaying) return
+    const tickTimer = setInterval(() => {
+      setAudioAnimTick((t) => (t + 1) % 1000)
+      if (!vendorAudioUrl) {
+        setAudioCurrentTime((prev) => {
+          const next = prev + 0.12 * audioPlaybackRate
+          if (next >= audioDuration) {
+            setIsAudioPlaying(false)
+            return 0
+          }
+          return next
+        })
+      }
+    }, 120)
+    return () => clearInterval(tickTimer)
+  }, [isAudioPlaying, vendorAudioUrl, audioDuration, audioPlaybackRate])
+
+  const formatAudioTime = (secs: number) => {
+    const safe = Math.max(0, Math.floor(secs))
+    const m = Math.floor(safe / 60)
+    const s = safe % 60
+    return `${m}:${String(s).padStart(2, '0')}`
+  }
+
+  const toggleVendorAudio = () => {
+    if (vendorAudioUrl && audioRef.current) {
+      if (isAudioPlaying) {
+        audioRef.current.pause()
+        setIsAudioPlaying(false)
+      } else {
+        audioRef.current.playbackRate = audioPlaybackRate
+        audioRef.current.play().catch(() => {})
+        setIsAudioPlaying(true)
+      }
+    } else {
+      setIsAudioPlaying((p) => !p)
+    }
+  }
+
+  const cycleAudioSpeed = () => {
+    const next: 1 | 1.5 | 2 = audioPlaybackRate === 1 ? 1.5 : audioPlaybackRate === 1.5 ? 2 : 1
+    setAudioPlaybackRate(next)
+    if (audioRef.current) {
+      audioRef.current.playbackRate = next
+    }
+  }
+
+  const handleSeekWaveform = (pct: number) => {
+    const clamped = Math.max(0, Math.min(1, pct))
+    const target = clamped * (audioDuration || 15)
+    setAudioCurrentTime(target)
+    if (vendorAudioUrl && audioRef.current && Number.isFinite(audioRef.current.duration)) {
+      audioRef.current.currentTime = target
+    }
+  }
 
   // Paramètres Social Commerce (Bio-Shop TikTok/Insta + Comment-to-DM + Affilié + Promo + Groupe)
   const [socialCtx] = useState(() => detectSocialShopContext())
@@ -485,15 +592,29 @@ export default function MiniMarketDrawer({
           </div>
         )}
 
+        {/* Bannière Obligatoire : Nom de la Boutique / Univers collé en haut du Mini-Market */}
+        <div
+          style={accentBgStyle}
+          className="px-4 py-2 text-white flex items-center justify-between gap-2 text-xs font-extrabold shrink-0 shadow-sm"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Store className="w-4 h-4 text-white shrink-0" />
+            <span className="truncate tracking-wide">{resolvedStoreName}</span>
+          </div>
+          <span className="px-2 py-0.5 rounded-full bg-white/20 text-[9.5px] font-black uppercase tracking-wider shrink-0">
+            Boutique Officielle
+          </span>
+        </div>
+
         {/* En-tête du Super Popup */}
         <div className="flex items-center justify-between border-b px-4 py-3 bg-gray-50/90 shrink-0 gap-2">
           <div className="flex items-center space-x-2 min-w-0">
-            <div className="p-1.5 rounded-xl bg-emerald-100 text-emerald-600 shrink-0">
+            <div style={accentBgStyle} className="p-1.5 rounded-xl text-white shrink-0 shadow-sm">
               <ShoppingBag className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-extrabold text-gray-900 leading-tight truncate">
-                {storeTitle ? `Mini-Market • ${storeTitle}` : 'Mini-Market Express'}
+                Mini-Market • {resolvedStoreName}
               </h2>
               <p className="text-[10.5px] text-gray-500">
                 Tapez un n° de lot Live (#01, #02…) ou cochez vos articles
@@ -523,6 +644,115 @@ export default function MiniMarketDrawer({
             </button>
           </div>
         </div>
+
+        {/* Audio Promotionnel du Vendeur (Style WhatsApp Bleuâtre + Animation en lecture) */}
+        {vendorAudioEnabled && (
+          <div className="px-3.5 py-2.5 bg-gradient-to-r from-sky-50 via-blue-50 to-indigo-50 border-b border-blue-200/80 shrink-0">
+            {vendorAudioUrl && (
+              <audio
+                ref={audioRef}
+                src={vendorAudioUrl}
+                preload="metadata"
+                onLoadedMetadata={(e) => {
+                  const d = e.currentTarget.duration
+                  if (Number.isFinite(d) && d > 0) setAudioDuration(d)
+                }}
+                onTimeUpdate={(e) => {
+                  setAudioCurrentTime(e.currentTarget.currentTime || 0)
+                }}
+                onEnded={() => {
+                  setIsAudioPlaying(false)
+                  setAudioCurrentTime(0)
+                }}
+              />
+            )}
+            <div className="flex items-center gap-2.5 bg-white/95 rounded-2xl px-3 py-2 border border-blue-200/90 shadow-sm">
+              {/* Avatar Vendeur + Badge Micro style WhatsApp */}
+              <div className="relative shrink-0">
+                <div
+                  className={`w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-sky-500 text-white flex items-center justify-center shadow-sm ${
+                    isAudioPlaying ? 'ring-2 ring-blue-400 ring-offset-1 animate-pulse' : ''
+                  }`}
+                >
+                  <Mic className="w-4 h-4" />
+                </div>
+                <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-sky-500 border-2 border-white flex items-center justify-center">
+                  <span className={`w-1.5 h-1.5 rounded-full bg-white ${isAudioPlaying ? 'animate-ping' : ''}`} />
+                </span>
+              </div>
+
+              {/* Bouton Lecture / Pause */}
+              <button
+                type="button"
+                onClick={toggleVendorAudio}
+                className="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center shadow-md shadow-blue-500/25 transition shrink-0 cursor-pointer"
+                aria-label={isAudioPlaying ? 'Mettre en pause l’audio vendeur' : 'Écouter l’audio vendeur'}
+              >
+                {isAudioPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+              </button>
+
+              {/* Waveform animée style WhatsApp + Titre + Durée */}
+              <div className="flex-1 min-w-0 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold text-blue-950 truncate">
+                    {vendorAudioTitle || 'Message vocal du vendeur • Promo'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={cycleAudioSpeed}
+                    className="px-1.5 py-0.5 rounded-full bg-blue-100 hover:bg-blue-200 text-blue-700 text-[9.5px] font-black shrink-0 cursor-pointer transition"
+                    title="Vitesse de lecture"
+                  >
+                    {audioPlaybackRate}x
+                  </button>
+                </div>
+
+                {/* Barres d'onde WhatsApp interactives */}
+                <div
+                  className="relative flex items-center gap-[2px] h-6 cursor-pointer select-none"
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect()
+                    const pct = (e.clientX - rect.left) / rect.width
+                    handleSeekWaveform(pct)
+                  }}
+                >
+                  {WHATSAPP_WAVE_BARS.map((baseHeight, idx) => {
+                    const progress = audioDuration > 0 ? audioCurrentTime / audioDuration : 0
+                    const barRatio = (idx + 1) / WHATSAPP_WAVE_BARS.length
+                    const isPassed = barRatio <= progress
+                    const dynamicBoost = isAudioPlaying
+                      ? ((Math.sin(audioAnimTick * 0.9 + idx * 0.7) + 1) * 14)
+                      : 0
+                    const finalHeight = Math.min(100, Math.max(22, baseHeight * 0.78 + dynamicBoost))
+                    return (
+                      <div
+                        key={idx}
+                        className={`flex-1 rounded-full transition-all duration-150 ${
+                          isPassed
+                            ? 'bg-blue-600'
+                            : isAudioPlaying
+                            ? 'bg-sky-300'
+                            : 'bg-blue-200'
+                        }`}
+                        style={{ height: `${finalHeight}%` }}
+                      />
+                    )
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between text-[10px] font-bold text-blue-700/80">
+                  <span className="font-mono">
+                    {formatAudioTime(audioCurrentTime)} / {formatAudioTime(audioDuration)}
+                  </span>
+                  <span className="flex items-center gap-1 text-sky-600">
+                    <span>Audio Vendeur</span>
+                    <CheckCheck className="w-3 h-3 text-sky-500" />
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Panneau rapide : Créer son lien Affilié / Influenceur Co-Brandé */}
         {showAffiliateBox && (
@@ -616,10 +846,11 @@ export default function MiniMarketDrawer({
                     key={`lot-${p.id}`}
                     type="button"
                     onClick={() => toggleSelectProduct(p)}
+                    style={isPicked ? { ...accentBgStyle, borderColor: primaryHex } : undefined}
                     className={`px-2 py-0.5 rounded-lg text-[11px] font-mono font-extrabold border transition shrink-0 cursor-pointer ${
                       isPicked
-                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                        : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-emerald-400'
+                        ? 'text-white shadow-xs'
+                        : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-slate-400'
                     }`}
                     title={`${p.name} — ${p.price.toLocaleString()} FCFA`}
                   >
@@ -636,9 +867,10 @@ export default function MiniMarketDrawer({
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
+                style={selectedCategory === cat ? accentBgStyle : undefined}
                 className={`px-3 py-1 text-xs rounded-full font-medium whitespace-nowrap transition cursor-pointer ${
                   selectedCategory === cat
-                    ? 'bg-emerald-600 text-white shadow-sm'
+                    ? 'text-white shadow-sm'
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
               >
@@ -699,9 +931,10 @@ export default function MiniMarketDrawer({
                 <div
                   key={product.id}
                   onClick={() => toggleSelectProduct(product)}
+                  style={isSelected ? { borderColor: primaryHex, backgroundColor: `${primaryHex}10` } : undefined}
                   className={`flex items-center justify-between p-2.5 rounded-xl border transition cursor-pointer ${
                     isSelected
-                      ? 'border-emerald-500 bg-emerald-50/40 shadow-sm'
+                      ? 'shadow-sm'
                       : 'border-gray-100 bg-white hover:border-gray-200'
                   }`}
                 >
@@ -713,10 +946,11 @@ export default function MiniMarketDrawer({
                         e.stopPropagation()
                         toggleSelectProduct(product)
                       }}
+                      style={isSelected ? { ...accentBgStyle, borderColor: primaryHex } : undefined}
                       className={`h-5 w-5 rounded flex items-center justify-center border transition shrink-0 ${
                         isSelected
-                          ? 'bg-emerald-600 border-emerald-600 text-white'
-                          : 'border-gray-300 bg-white hover:border-emerald-400'
+                          ? 'text-white'
+                          : 'border-gray-300 bg-white hover:border-slate-400'
                       }`}
                       title={isSelected ? 'Retirer du panier' : 'Ajouter au panier'}
                     >
@@ -741,7 +975,7 @@ export default function MiniMarketDrawer({
                         {product.name}
                       </p>
                       <div className="flex items-center space-x-2 text-[11px]">
-                        <span className="font-bold text-emerald-700">
+                        <span style={{ color: primaryHex }} className="font-bold">
                           {product.price.toLocaleString()} FCFA
                         </span>
                         <span
@@ -762,13 +996,14 @@ export default function MiniMarketDrawer({
                   {/* Contrôle des Quantités si Sélectionné OU Achat 2-Taps Mobile Money */}
                   {isSelected ? (
                     <div
-                      className="flex items-center space-x-1 bg-white border border-emerald-200 rounded-lg p-0.5 ml-2 shrink-0"
+                      style={{ borderColor: `${primaryHex}40` }}
+                      className="flex items-center space-x-1 bg-white border rounded-lg p-0.5 ml-2 shrink-0"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <button
                         type="button"
                         onClick={() => updateQuantity(product.id, -1)}
-                        className="p-1 text-gray-600 hover:text-emerald-600 cursor-pointer"
+                        className="p-1 text-gray-600 hover:text-slate-900 cursor-pointer"
                       >
                         <Minus className="h-3 w-3" />
                       </button>
@@ -778,7 +1013,7 @@ export default function MiniMarketDrawer({
                       <button
                         type="button"
                         onClick={() => updateQuantity(product.id, 1)}
-                        className="p-1 text-gray-600 hover:text-emerald-600 cursor-pointer"
+                        className="p-1 text-gray-600 hover:text-slate-900 cursor-pointer"
                       >
                         <Plus className="h-3 w-3" />
                       </button>
@@ -790,7 +1025,8 @@ export default function MiniMarketDrawer({
                         e.stopPropagation()
                         handleQuickBuyProduct(product)
                       }}
-                      className="ml-2 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 font-extrabold text-[11px] flex items-center gap-1 transition shrink-0 cursor-pointer"
+                      style={{ color: primaryHex, borderColor: `${primaryHex}40`, backgroundColor: `${primaryHex}12` }}
+                      className="ml-2 px-2.5 py-1.5 rounded-lg border font-extrabold text-[11px] flex items-center gap-1 transition shrink-0 cursor-pointer hover:brightness-95"
                       title="Paiement Mobile Money direct en 1 tap"
                     >
                       <Zap className="w-3 h-3" />
@@ -972,7 +1208,10 @@ export default function MiniMarketDrawer({
                   groupBuyId: groupBuy?.id,
                 })
               }
-              className="flex-1 py-3 bg-emerald-600 text-white font-bold rounded-xl shadow-lg hover:bg-emerald-700 active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 cursor-pointer text-xs sm:text-sm"
+              style={cartList.length > 0 ? accentBgStyle : undefined}
+              className={`flex-1 py-3 text-white font-bold rounded-xl shadow-lg hover:brightness-110 active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 cursor-pointer text-xs sm:text-sm ${
+                cartList.length === 0 ? 'bg-slate-400' : ''
+              }`}
             >
               <PackageCheck className="h-5 w-5" />
               <span>

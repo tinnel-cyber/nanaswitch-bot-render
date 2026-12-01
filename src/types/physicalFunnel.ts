@@ -44,6 +44,8 @@ export interface PhysicalFunnelConfig {
   title: string;
   brandColor: string; // e.g. '#10b981', '#6366f1', '#f43f5e', '#06b6d4', '#f59e0b', '#8b5cf6'
   secondaryColor?: string;
+  brandGradientEnabled?: boolean;
+  storeName?: string;
   storeId?: string;
   merchantWhatsapp?: string;
   defaultCity?: string;
@@ -147,6 +149,13 @@ export const DEFAULT_PHYSICAL_FUNNEL_BLOCKS: PhysicalFunnelBlock[] = [
       headline: 'Achetez directement via le Mini-Market',
       subheadline: 'Cochez les articles de votre choix, ajustez vos quantités, puis validez votre achat avec le bouton en bas.',
       floatingButtonEnabled: true,
+      storeName: '',
+      vendorAudioEnabled: true,
+      vendorAudioUrl: '',
+      vendorAudioTitle: 'Message vocal du vendeur • Offre du jour',
+      useGradient: false,
+      gradientColor1: '',
+      gradientColor2: '#6366f1',
     }
   },
   {

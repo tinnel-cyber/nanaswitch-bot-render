@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -59,7 +59,12 @@ import {
   HelpCircle,
   Radio,
   Edit3,
-  QrCode
+  QrCode,
+  Mic,
+  Store,
+  Upload,
+  Square,
+  Sparkles
 } from 'lucide-react';
 import { MagicQrCodeModal } from './MagicQrCodeModal';
 import {
@@ -193,6 +198,7 @@ const SortableBlockRow: React.FC<SortableBlockRowProps> = ({
 export const PhysicalFunnelBuilder: React.FC<{
   initialConfig?: PhysicalFunnelConfig;
   storeId?: string;
+  universeName?: string;
   onSave?: (config: PhysicalFunnelConfig) => void;
   onViewLive?: (slug: string) => void;
   onClose?: () => void;
@@ -200,6 +206,7 @@ export const PhysicalFunnelBuilder: React.FC<{
 }> = ({
   initialConfig,
   storeId,
+  universeName,
   onSave,
   onViewLive,
   onClose,
@@ -216,6 +223,8 @@ export const PhysicalFunnelBuilder: React.FC<{
         ...initialConfig,
         storeId: resolvedStoreId,
         brandColor: initialConfig.brandColor || '#10b981',
+        secondaryColor: initialConfig.secondaryColor || '#6366f1',
+        brandGradientEnabled: Boolean(initialConfig.brandGradientEnabled),
         defaultCity: initialConfig.defaultCity || 'Abidjan',
         shippingFee: initialConfig.shippingFee !== undefined ? initialConfig.shippingFee : 1500,
         deliveryTime: initialConfig.deliveryTime || '24h chrono partout en ville',
@@ -234,6 +243,8 @@ export const PhysicalFunnelBuilder: React.FC<{
       productId: 'prod_exclusive_1',
       title: 'Offre Exclusive & Livraison Express',
       brandColor: '#10b981',
+      secondaryColor: '#6366f1',
+      brandGradientEnabled: false,
       defaultCity: 'Abidjan',
       shippingFee: 1500,
       deliveryTime: '24h chrono partout en ville',
@@ -272,8 +283,58 @@ export const PhysicalFunnelBuilder: React.FC<{
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
   const [composedCart, setComposedCart] = useState<any[]>([]);
   const [savedNotification, setSavedNotification] = useState<string | null>(null);
+  const [isRecordingAudio, setIsRecordingAudio] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   const brandColor = funnelConfig.brandColor || '#10b981';
+  const secondaryColor = funnelConfig.secondaryColor || '#6366f1';
+  const brandGradientEnabled = Boolean(funnelConfig.brandGradientEnabled);
+
+  // Résolution automatique du nom de l'univers par défaut pour le Mini-Market
+  const resolvedUniverseName = React.useMemo(() => {
+    if (universeName && universeName.trim()) return universeName.trim();
+    if (funnelConfig.storeName && funnelConfig.storeName.trim()) return funnelConfig.storeName.trim();
+    if (typeof window !== 'undefined') {
+      try {
+        const activeId = funnelConfig.storeId || localStorage.getItem('nana_current_app_id') || '';
+        const listKeys = ['nana_universes', 'nana_user_apps', 'nana_apps'];
+        for (const k of listKeys) {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            const match = parsed.find((u: any) => String(u?.id || '') === String(activeId));
+            const foundName = match?.name || match?.storeName || match?.companyName || match?.business_name;
+            if (foundName && String(foundName).trim()) return String(foundName).trim();
+          }
+        }
+        if (activeId) {
+          const tenantSettingsRaw = localStorage.getItem(`nana_tenant_${activeId}_settings`);
+          if (tenantSettingsRaw) {
+            const ts = JSON.parse(tenantSettingsRaw);
+            const tName = ts?.storeName || ts?.companyName || ts?.name;
+            if (tName && String(tName).trim()) return String(tName).trim();
+          }
+        }
+      } catch {}
+    }
+    return funnelConfig.title || 'Ma Boutique';
+  }, [universeName, funnelConfig.storeName, funnelConfig.storeId, funnelConfig.title]);
+
+  const miniMarketBlock = funnelConfig.blocks.find((b) => b.type === 'MINI_MARKET_DRAWER');
+  const resolvedMiniMarketStoreName =
+    (miniMarketBlock?.props?.storeName && String(miniMarketBlock.props.storeName).trim()) ||
+    resolvedUniverseName;
+  const miniMarketColor1 = (miniMarketBlock?.props?.gradientColor1 && String(miniMarketBlock.props.gradientColor1).trim()) || brandColor;
+  const miniMarketColor2 = (miniMarketBlock?.props?.gradientColor2 && String(miniMarketBlock.props.gradientColor2).trim()) || secondaryColor;
+  const miniMarketUseGradient =
+    miniMarketBlock?.props?.useGradient !== undefined
+      ? Boolean(miniMarketBlock.props.useGradient)
+      : brandGradientEnabled;
+  const miniMarketBgStyle: React.CSSProperties = miniMarketUseGradient
+    ? { background: `linear-gradient(135deg, ${miniMarketColor1}, ${miniMarketColor2})` }
+    : { backgroundColor: miniMarketColor1 };
 
   const handleCopyLink = useCallback(() => {
     // Les clients finaux utilisent le lien externe souverain nsore.shop/c/:slug
@@ -627,6 +688,9 @@ export const PhysicalFunnelBuilder: React.FC<{
       try {
         const payload = {
           ...funnelConfig,
+          storeName: funnelConfig.storeName || resolvedUniverseName,
+          secondaryColor: funnelConfig.secondaryColor || '#6366f1',
+          brandGradientEnabled: Boolean(funnelConfig.brandGradientEnabled),
           funnelType: 'checkout',
           funnelStudio: 'cro_express',
           linkPrefix: 'c',
@@ -637,13 +701,16 @@ export const PhysicalFunnelBuilder: React.FC<{
         localStorage.setItem(`nana_funnel_${funnelConfig.slug}`, JSON.stringify(payload));
       } catch (e) {}
     }
-  }, [funnelConfig]);
+  }, [funnelConfig, resolvedUniverseName]);
 
   const handleSaveAndPublish = async () => {
     playValidationBeep();
     const updated: PhysicalFunnelConfig = {
       ...funnelConfig,
+      storeName: funnelConfig.storeName || resolvedUniverseName,
       brandColor: funnelConfig.brandColor || '#10b981',
+      secondaryColor: funnelConfig.secondaryColor || '#6366f1',
+      brandGradientEnabled: Boolean(funnelConfig.brandGradientEnabled),
       funnelType: 'checkout',
       funnelStudio: 'cro_express',
       linkPrefix: 'c',
@@ -1081,8 +1148,49 @@ export const PhysicalFunnelBuilder: React.FC<{
                   </div>
                 </div>
 
+                {/* Option Dégradé (Tunnel & Mini-Market) */}
+                <div className="pt-2 border-t border-slate-900 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10.5px] font-bold text-slate-300 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                      <span>Mode Couleur Dégradée (Mini-Market & CTA)</span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={brandGradientEnabled}
+                      onChange={(e) => setFunnelConfig(prev => ({ ...prev, brandGradientEnabled: e.target.checked }))}
+                      className="w-4 h-4 rounded text-sky-500 focus:ring-sky-500 cursor-pointer"
+                    />
+                  </div>
+                  {brandGradientEnabled && (
+                    <div className="flex items-center gap-2.5">
+                      <label className="text-[10.5px] font-bold text-slate-400 shrink-0">Couleur 2 (Dégradé) :</label>
+                      <div className="flex items-center gap-2 flex-1">
+                        <input
+                          type="color"
+                          value={secondaryColor}
+                          onChange={(e) => setFunnelConfig(prev => ({ ...prev, secondaryColor: e.target.value }))}
+                          className="w-8 h-8 rounded-lg border border-slate-700 bg-transparent cursor-pointer p-0.5 shrink-0"
+                        />
+                        <input
+                          type="text"
+                          value={secondaryColor}
+                          onChange={(e) => setFunnelConfig(prev => ({ ...prev, secondaryColor: e.target.value }))}
+                          placeholder="#6366f1"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono font-bold text-white focus:outline-none"
+                        />
+                      </div>
+                      <div
+                        className="w-8 h-8 rounded-lg border border-white/20 shrink-0"
+                        style={{ background: `linear-gradient(135deg, ${brandColor}, ${secondaryColor})` }}
+                        title="Aperçu du dégradé"
+                      />
+                    </div>
+                  )}
+                </div>
+
                 <p className="text-[10px] text-slate-400 italic">
-                  ✓ Cette couleur pilote instantanément les boutons CTA, halos 3D, bordures de caisse, jauges de rareté et badges de réassurance.
+                  ✓ Cette couleur (ou ce dégradé) pilote instantanément les boutons CTA, le Mini-Market, les halos 3D, bordures de caisse et badges.
                 </p>
               </div>
 
@@ -2214,14 +2322,255 @@ export const PhysicalFunnelBuilder: React.FC<{
 
                     {selectedBlock.type === 'MINI_MARKET_DRAWER' && (
                       <div className="space-y-3 text-xs">
-                        <div className="p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-[11px] text-emerald-300 space-y-1">
-                          <span className="font-bold flex items-center gap-1.5 text-emerald-200">
-                            <ShoppingBag className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Tiroir d'Auto-composition Latérale</span>
+                        <div
+                          style={{ borderColor: `${miniMarketColor1}50`, backgroundColor: `${miniMarketColor1}15` }}
+                          className="p-2.5 rounded-xl border text-[11px] space-y-1"
+                        >
+                          <span className="font-bold flex items-center gap-1.5 text-white">
+                            <ShoppingBag style={{ color: miniMarketColor1 }} className="w-3.5 h-3.5" />
+                            <span>Mini-Market Intégré • Boutique & Audio Promo</span>
                           </span>
                           <p className="text-slate-400 text-[10.5px]">
-                            Permet à vos acheteurs d'ajouter en 1 clic des articles complémentaires depuis le stock réel Supabase du magasin avant de valider leur commande en caisse ou Mobile Money.
+                            Le nom de la boutique est toujours collé en haut du Mini-Market (univers par défaut). L'audio vendeur style WhatsApp est optionnel à l'intérieur.
                           </p>
+                        </div>
+
+                        {/* 1. Nom de la Boutique (Obligatoire) */}
+                        <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="text-[10.5px] font-bold text-white flex items-center gap-1.5">
+                              <Store style={{ color: miniMarketColor1 }} className="w-3.5 h-3.5" />
+                              <span>Nom de la Boutique (Obligatoire) :</span>
+                            </label>
+                            {selectedBlock.props.storeName && (
+                              <button
+                                type="button"
+                                onClick={() => updateBlockProps(selectedBlock.id, { storeName: '' })}
+                                className="text-[10px] font-bold text-sky-400 hover:underline cursor-pointer"
+                              >
+                                Univers par défaut
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={selectedBlock.props.storeName || ''}
+                            onChange={(e) => updateBlockProps(selectedBlock.id, { storeName: e.target.value })}
+                            placeholder={`Par défaut : ${resolvedUniverseName}`}
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white font-bold focus:outline-none focus:border-sky-500"
+                          />
+                          <p className="text-[10px] text-slate-400">
+                            Affiché : <strong className="text-slate-200">{resolvedMiniMarketStoreName}</strong>
+                          </p>
+                        </div>
+
+                        {/* 2. Audio Promotionnel du Vendeur (Décochable à volonté, style WhatsApp bleuâtre) */}
+                        <div className="p-2.5 rounded-xl bg-slate-900 border border-sky-500/30 space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
+                              <Mic className="w-3.5 h-3.5 text-sky-400" />
+                              <span>Audio Vendeur Promo (Style WhatsApp)</span>
+                            </span>
+                            <input
+                              type="checkbox"
+                              checked={selectedBlock.props.vendorAudioEnabled !== false}
+                              onChange={(e) => updateBlockProps(selectedBlock.id, { vendorAudioEnabled: e.target.checked })}
+                              className="w-4 h-4 rounded text-sky-500 focus:ring-sky-500 cursor-pointer"
+                            />
+                          </div>
+
+                          {selectedBlock.props.vendorAudioEnabled !== false && (
+                            <div className="space-y-2 pt-1 border-t border-slate-800">
+                              <input
+                                type="text"
+                                value={selectedBlock.props.vendorAudioTitle || ''}
+                                onChange={(e) => updateBlockProps(selectedBlock.id, { vendorAudioTitle: e.target.value })}
+                                placeholder="Message vocal du vendeur • Offre du jour"
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white text-[11px] font-semibold focus:outline-none focus:border-sky-500"
+                              />
+
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (isRecordingAudio) {
+                                      try {
+                                        mediaRecorderRef.current?.stop();
+                                      } catch {}
+                                      setIsRecordingAudio(false);
+                                      return;
+                                    }
+                                    try {
+                                      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                                      const mr = new MediaRecorder(stream);
+                                      audioChunksRef.current = [];
+                                      mr.ondataavailable = (ev) => {
+                                        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+                                      };
+                                      mr.onstop = () => {
+                                        stream.getTracks().forEach((t) => t.stop());
+                                        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+                                        const reader = new FileReader();
+                                        reader.onloadend = () => {
+                                          if (typeof reader.result === 'string') {
+                                            updateBlockProps(selectedBlock.id, { vendorAudioUrl: reader.result });
+                                          }
+                                        };
+                                        reader.readAsDataURL(blob);
+                                      };
+                                      mediaRecorderRef.current = mr;
+                                      mr.start();
+                                      setIsRecordingAudio(true);
+                                    } catch {
+                                      alert("Microphone indisponible. Vous pouvez importer un fichier audio ou coller une URL.");
+                                    }
+                                  }}
+                                  className={`flex-1 py-1.5 px-2 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                                    isRecordingAudio
+                                      ? 'bg-rose-600 hover:bg-rose-500 text-white animate-pulse'
+                                      : 'bg-sky-600 hover:bg-sky-500 text-white'
+                                  }`}
+                                >
+                                  {isRecordingAudio ? <Square className="w-3 h-3 fill-current" /> : <Mic className="w-3 h-3" />}
+                                  <span>{isRecordingAudio ? 'Arrêter' : 'Enregistrer vocal'}</span>
+                                </button>
+
+                                <label className="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10.5px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                  <Upload className="w-3 h-3" />
+                                  <span>Importer audio</span>
+                                  <input
+                                    type="file"
+                                    accept="audio/*"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (!file) return;
+                                      const reader = new FileReader();
+                                      reader.onloadend = () => {
+                                        if (typeof reader.result === 'string') {
+                                          updateBlockProps(selectedBlock.id, { vendorAudioUrl: reader.result });
+                                        }
+                                      };
+                                      reader.readAsDataURL(file);
+                                    }}
+                                  />
+                                </label>
+                              </div>
+
+                              <input
+                                type="url"
+                                value={selectedBlock.props.vendorAudioUrl?.startsWith('data:') ? '' : (selectedBlock.props.vendorAudioUrl || '')}
+                                onChange={(e) => updateBlockProps(selectedBlock.id, { vendorAudioUrl: e.target.value })}
+                                placeholder={
+                                  selectedBlock.props.vendorAudioUrl?.startsWith('data:')
+                                    ? '✓ Audio vocal enregistré / importé'
+                                    : 'Ou coller URL audio (.mp3, .ogg, .m4a)...'
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 text-[10.5px] focus:outline-none focus:border-sky-500"
+                              />
+                              {selectedBlock.props.vendorAudioUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => updateBlockProps(selectedBlock.id, { vendorAudioUrl: '' })}
+                                  className="text-[10px] font-bold text-rose-400 hover:underline cursor-pointer"
+                                >
+                                  Supprimer le fichier audio attaché
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 3. Couleur & Dégradé du Mini-Market (Synchronisé & Persisté) */}
+                        <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
+                              <Palette style={{ color: miniMarketColor1 }} className="w-3.5 h-3.5" />
+                              <span>Dégradé sur le Mini-Market</span>
+                            </span>
+                            <input
+                              type="checkbox"
+                              checked={miniMarketUseGradient}
+                              onChange={(e) => {
+                                const enabled = e.target.checked;
+                                updateBlockProps(selectedBlock.id, { useGradient: enabled });
+                                setFunnelConfig((prev) => ({ ...prev, brandGradientEnabled: enabled }));
+                              }}
+                              className="w-4 h-4 rounded text-sky-500 focus:ring-sky-500 cursor-pointer"
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5 flex-1">
+                              <input
+                                type="color"
+                                value={miniMarketColor1}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  updateBlockProps(selectedBlock.id, { gradientColor1: val });
+                                  setFunnelConfig((prev) => ({ ...prev, brandColor: val }));
+                                }}
+                                className="w-7 h-7 rounded-lg border border-slate-700 bg-transparent cursor-pointer p-0.5 shrink-0"
+                                title="Couleur principale"
+                              />
+                              <span className="text-[10px] font-mono text-slate-300">{miniMarketColor1}</span>
+                            </div>
+
+                            {miniMarketUseGradient && (
+                              <div className="flex items-center gap-1.5 flex-1">
+                                <input
+                                  type="color"
+                                  value={miniMarketColor2}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    updateBlockProps(selectedBlock.id, { gradientColor2: val });
+                                    setFunnelConfig((prev) => ({ ...prev, secondaryColor: val }));
+                                  }}
+                                  className="w-7 h-7 rounded-lg border border-slate-700 bg-transparent cursor-pointer p-0.5 shrink-0"
+                                  title="Couleur 2 du dégradé"
+                                />
+                                <span className="text-[10px] font-mono text-slate-300">{miniMarketColor2}</span>
+                              </div>
+                            )}
+
+                            <div
+                              className="w-8 h-7 rounded-lg border border-white/20 shrink-0"
+                              style={miniMarketBgStyle}
+                              title="Aperçu couleur Mini-Market"
+                            />
+                          </div>
+
+                          {miniMarketUseGradient && (
+                            <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                              {[
+                                { c1: '#0ea5e9', c2: '#6366f1', label: 'Bleu → Indigo' },
+                                { c1: '#10b981', c2: '#06b6d4', label: 'Émeraude → Cyan' },
+                                { c1: '#f43f5e', c2: '#8b5cf6', label: 'Rose → Violet' },
+                                { c1: '#f59e0b', c2: '#ef4444', label: 'Ambre → Rouge' },
+                              ].map((preset) => (
+                                <button
+                                  key={preset.label}
+                                  type="button"
+                                  onClick={() => {
+                                    updateBlockProps(selectedBlock.id, {
+                                      useGradient: true,
+                                      gradientColor1: preset.c1,
+                                      gradientColor2: preset.c2
+                                    });
+                                    setFunnelConfig((prev) => ({
+                                      ...prev,
+                                      brandGradientEnabled: true,
+                                      brandColor: preset.c1,
+                                      secondaryColor: preset.c2
+                                    }));
+                                  }}
+                                  style={{ background: `linear-gradient(135deg, ${preset.c1}, ${preset.c2})` }}
+                                  className="w-6 h-6 rounded-lg border border-white/30 cursor-pointer hover:scale-110 transition"
+                                  title={preset.label}
+                                />
+                              ))}
+                            </div>
+                          )}
                         </div>
 
                         <div>
@@ -2233,7 +2582,7 @@ export const PhysicalFunnelBuilder: React.FC<{
                             value={selectedBlock.props.buttonText || ''}
                             onChange={(e) => updateBlockProps(selectedBlock.id, { buttonText: e.target.value })}
                             placeholder="Acheter via le Mini-Market"
-                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-white font-bold focus:outline-none focus:border-emerald-500"
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-white font-bold focus:outline-none focus:border-sky-500"
                           />
                         </div>
 
@@ -2246,7 +2595,7 @@ export const PhysicalFunnelBuilder: React.FC<{
                             value={selectedBlock.props.badgeText || ''}
                             onChange={(e) => updateBlockProps(selectedBlock.id, { badgeText: e.target.value })}
                             placeholder="Auto-composition"
-                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-white font-bold focus:outline-none focus:border-emerald-500"
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-white font-bold focus:outline-none focus:border-sky-500"
                           />
                         </div>
 
@@ -2259,7 +2608,7 @@ export const PhysicalFunnelBuilder: React.FC<{
                             value={selectedBlock.props.headline || ''}
                             onChange={(e) => updateBlockProps(selectedBlock.id, { headline: e.target.value })}
                             placeholder="Achetez directement via le Mini-Market"
-                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-white font-bold focus:outline-none focus:border-emerald-500"
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-white font-bold focus:outline-none focus:border-sky-500"
                           />
                         </div>
 
@@ -2272,7 +2621,7 @@ export const PhysicalFunnelBuilder: React.FC<{
                             value={selectedBlock.props.subheadline || ''}
                             onChange={(e) => updateBlockProps(selectedBlock.id, { subheadline: e.target.value })}
                             placeholder="Cochez les articles de votre choix, ajustez vos quantités, puis validez votre achat avec le bouton en bas."
-                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 focus:outline-none focus:border-emerald-500"
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 focus:outline-none focus:border-sky-500"
                           />
                         </div>
 
@@ -2282,14 +2631,15 @@ export const PhysicalFunnelBuilder: React.FC<{
                             type="checkbox"
                             checked={selectedBlock.props.floatingButtonEnabled !== false}
                             onChange={(e) => updateBlockProps(selectedBlock.id, { floatingButtonEnabled: e.target.checked })}
-                            className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"
+                            className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500"
                           />
                         </div>
 
                         <button
                           type="button"
                           onClick={() => setIsMiniMarketPreviewOpen(true)}
-                          className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow"
+                          style={miniMarketBgStyle}
+                          className="w-full py-2 px-3 rounded-xl hover:brightness-110 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow"
                         >
                           <ShoppingBag className="w-3.5 h-3.5" />
                           <span>Tester l'ouverture du tiroir Mini-Market</span>
@@ -2825,12 +3175,36 @@ export const PhysicalFunnelBuilder: React.FC<{
                   const subheadline = block.props.subheadline || 'Cochez les articles de votre choix, ajustez vos quantités, puis validez votre achat avec le bouton en bas.';
                   const buttonText = block.props.buttonText || 'Acheter via le Mini-Market';
                   const badgeText = block.props.badgeText || 'Auto-composition';
+                  const blockStoreName =
+                    (block.props.storeName && String(block.props.storeName).trim()) ||
+                    resolvedUniverseName;
 
                   return (
-                    <section key={block.id} className="p-5 rounded-3xl bg-slate-900/90 border border-emerald-500/30 space-y-3 shadow-xl">
-                      <div className="flex items-center justify-between flex-wrap gap-2">
+                    <section
+                      key={block.id}
+                      style={{ borderColor: `${miniMarketColor1}55` }}
+                      className="rounded-3xl bg-slate-900/90 border overflow-hidden shadow-xl"
+                    >
+                      {/* Nom de la boutique collé obligatoirement en haut du Mini-Market */}
+                      <div
+                        style={miniMarketBgStyle}
+                        className="px-4 py-2 text-white flex items-center justify-between gap-2 text-xs font-extrabold"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Store className="w-3.5 h-3.5 text-white shrink-0" />
+                          <span className="truncate">{blockStoreName}</span>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-white/20 text-[9.5px] font-black uppercase tracking-wider shrink-0">
+                          Boutique
+                        </span>
+                      </div>
+
+                      <div className="p-5 flex items-center justify-between flex-wrap gap-2">
                         <div className="flex items-center gap-2.5">
-                          <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                          <div
+                            style={{ backgroundColor: `${miniMarketColor1}22`, borderColor: `${miniMarketColor1}45`, color: miniMarketColor1 }}
+                            className="p-2 rounded-xl border"
+                          >
                             <ShoppingBag className="w-4 h-4" />
                           </div>
                           <div>
@@ -2839,7 +3213,10 @@ export const PhysicalFunnelBuilder: React.FC<{
                                 {headline}
                               </h4>
                               {badgeText && (
-                                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-black border border-emerald-500/30">
+                                <span
+                                  style={{ backgroundColor: `${miniMarketColor1}20`, borderColor: `${miniMarketColor1}40`, color: miniMarketColor1 }}
+                                  className="px-2 py-0.5 rounded-full text-[10px] font-black border"
+                                >
                                   {badgeText}
                                 </span>
                               )}
@@ -2852,7 +3229,8 @@ export const PhysicalFunnelBuilder: React.FC<{
                         <button
                           type="button"
                           onClick={() => setIsMiniMarketPreviewOpen(true)}
-                          className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition shadow cursor-pointer"
+                          style={miniMarketBgStyle}
+                          className="px-3.5 py-1.5 rounded-xl hover:brightness-110 text-white font-bold text-xs flex items-center gap-1.5 transition shadow cursor-pointer"
                         >
                           <ShoppingBag className="w-3.5 h-3.5" />
                           <span>{buttonText}</span>
@@ -2892,11 +3270,12 @@ export const PhysicalFunnelBuilder: React.FC<{
         <button
           type="button"
           onClick={() => setIsMiniMarketPreviewOpen(true)}
-          className="fixed right-4 bottom-8 z-30 flex items-center gap-2 px-3.5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-2xl shadow-xl border border-emerald-400/40 transition active:scale-95 cursor-pointer text-xs"
-          title="Explorer le Mini-Market"
+          style={{ ...miniMarketBgStyle, borderColor: `${miniMarketColor1}70` }}
+          className="fixed right-4 bottom-8 z-30 flex items-center gap-2 px-3.5 py-2.5 hover:brightness-110 text-white font-bold rounded-2xl shadow-xl border transition active:scale-95 cursor-pointer text-xs"
+          title="Acheter via le Mini-Market"
         >
           <ShoppingBag className="w-4 h-4 text-white" />
-          <span className="hidden sm:inline">Explorer le Mini-Market</span>
+          <span className="hidden sm:inline">Mini-Market</span>
         </button>
       )}
 
@@ -2933,6 +3312,14 @@ export const PhysicalFunnelBuilder: React.FC<{
               ]
         }
         isOpen={isMiniMarketPreviewOpen}
+        storeTitle={resolvedMiniMarketStoreName}
+        universeName={resolvedUniverseName}
+        vendorAudioEnabled={miniMarketBlock?.props?.vendorAudioEnabled !== false}
+        vendorAudioUrl={miniMarketBlock?.props?.vendorAudioUrl || ''}
+        vendorAudioTitle={miniMarketBlock?.props?.vendorAudioTitle || 'Message vocal du vendeur • Offre du jour'}
+        accentColor={miniMarketColor1}
+        secondaryColor={miniMarketColor2}
+        useGradient={miniMarketUseGradient}
         onClose={() => setIsMiniMarketPreviewOpen(false)}
         onCheckout={(cart) => {
           setComposedCart(cart);
