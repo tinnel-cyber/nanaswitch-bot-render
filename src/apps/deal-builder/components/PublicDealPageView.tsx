@@ -21,7 +21,7 @@ import { getFunnelBySlug } from '../../../services/omniFunnelService';
 import { injectFunnelSeoMeta } from '../../../utils/seoMetaService';
 import { resolveFunnelTheme, resolveBlockTheme, resolveBlockButton, alpha } from '../../../lib/funnelColorLibrary';
 import { computeBlockContainerStyle } from '../../../components/storeBuilder/funnelPixelEngine';
-import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock } from '../../../components/storeBuilder/FunnelProWidgets';
+import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock } from '../../../components/storeBuilder/FunnelProWidgets';
 import { PublicPhysicalFunnelView } from '../../ultimate-funnel/components/PublicPhysicalFunnelView';
 
 const PublicModularTunnelView = React.lazy(() =>
@@ -572,10 +572,37 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
                   headline={blockProps.headline}
                   subheadline={blockProps.subheadline}
                   layout={blockProps.layout}
+                  iconColor={blockProps.iconColor}
+                  iconBgColor={blockProps.iconBgColor}
+                  titleColor={blockProps.titleColor}
+                  cardBgColor={blockProps.cardBgColor}
                   textColor={blk.text}
                   accentColor={blkPrimary}
                   surfaceColor={blk.cardBg}
                   borderColor={blk.border}
+                />
+              );
+            }
+            if (block.type === 'accordion_pro') {
+              return (
+                <AccordionProBlock
+                  headline={blockProps.headline}
+                  allowMultiple={blockProps.allowMultiple}
+                  items={blockProps.items}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                />
+              );
+            }
+            if (block.type === 'html_shortcode_pro') {
+              return (
+                <HtmlShortcodeProBlock
+                  htmlCode={blockProps.htmlCode}
+                  funnelTitle={normalizedFunnel.title}
+                  salePrice={formatCFA(heroProps.price || (normalizedFunnel as any).salePrice || 35000)}
+                  textColor={blk.text}
                 />
               );
             }

@@ -78,7 +78,7 @@ import { formatCFA, playTapBeep, playValidationBeep, playCancelSound, playCashCh
 import { incrementStoredFunnelsCount } from '../../utils/planFeatures';
 import { computeBlockContainerStyle, isBlockHiddenForDevice } from './funnelPixelEngine';
 import { FunnelPixelStyleTab, FunnelResponsiveTab } from './FunnelPixelInspectorTabs';
-import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock } from './FunnelProWidgets';
+import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock } from './FunnelProWidgets';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
 import {
   FUNNEL_PALETTES,
@@ -442,6 +442,41 @@ export const READY_TO_USE_BLOCKS = [
       headline: 'Garantie Satisfait ou Remboursé 14 Jours',
       subheadline: 'Testez sans aucun risque : nous vous remboursons intégralement si vous n’êtes pas convaincu.',
       layout: 'horizontal',
+    },
+  },
+  {
+    type: 'accordion_pro',
+    category: 'sections',
+    name: 'Accordéon Pro Universel',
+    badge: 'Elementor Pro',
+    description: 'Sections dépliables illimitées (mode 1 ouvert ou multi-ouverts) pour vos détails et garanties.',
+    icon: ChevronDown,
+    defaultData: {
+      headline: 'Tout Ce Que Vous Devez Savoir',
+      allowMultiple: false,
+      items: [
+        {
+          id: 'acc_1',
+          title: 'Comment recevoir mon accès ou ma commande ?',
+          content: 'Dès validation, vous recevez votre confirmation par WhatsApp et Email en moins de 2 minutes.',
+        },
+        {
+          id: 'acc_2',
+          title: 'Quels moyens de paiement sont acceptés ?',
+          content: 'Wave, Orange Money, MTN Moov, Carte Bancaire et Paiement à la livraison selon votre ville.',
+        },
+      ],
+    },
+  },
+  {
+    type: 'html_shortcode_pro',
+    category: 'third_party',
+    name: 'Code HTML & Shortcodes',
+    badge: 'Dev / Embed',
+    description: 'Insérez du HTML personnalisé ou des shortcodes dynamiques ({{funnel_title}}, {{sale_price}}, {{year}}).',
+    icon: Code2,
+    defaultData: {
+      htmlCode: '<div style="padding:16px;border-radius:14px;border:1px dashed rgba(245,158,11,0.5);text-align:center;"><strong>{{funnel_title}}</strong> — Tarif Spécial : <strong>{{sale_price}}</strong> ({{year}})</div>',
     },
   },
 
@@ -3242,9 +3277,9 @@ export const UltimateFunnelBuilder = ({
 
                   {/* Éditeur Boîte Icône + Texte (icon_feature_box_pro) */}
                   {currentSelectedBlock.type === 'icon_feature_box_pro' && (
-                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
                       <span className="text-[10.5px] font-black uppercase text-amber-400 block">
-                        🛡️ Icône & Disposition
+                        🛡️ Icône, Disposition & Couleurs
                       </span>
                       <div className="grid grid-cols-2 gap-1.5">
                         <input
@@ -3263,6 +3298,113 @@ export const UltimateFunnelBuilder = ({
                           <option value="vertical">Centrée / Verticale</option>
                         </select>
                       </div>
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        {[
+                          { key: 'iconColor', label: 'Couleur Icône' },
+                          { key: 'iconBgColor', label: 'Fond Icône' },
+                          { key: 'titleColor', label: 'Couleur Titre' },
+                          { key: 'cardBgColor', label: 'Fond Carte' },
+                        ].map((cp) => (
+                          <div key={cp.key} className="flex items-center justify-between bg-slate-900 px-2 py-1 rounded-lg border border-slate-800">
+                            <span className="text-[10px] text-slate-300">{cp.label}</span>
+                            <input
+                              type="color"
+                              value={currentSelectedBlock.data?.[cp.key] || '#F59E0B'}
+                              onChange={(e) => updateSelectedBlock(cp.key, e.target.value)}
+                              className="w-6 h-6 rounded border border-slate-700 bg-transparent cursor-pointer"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Éditeur Accordéon Pro (accordion_pro) */}
+                  {currentSelectedBlock.type === 'accordion_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-black uppercase text-amber-400">
+                          📂 Accordéon ({(currentSelectedBlock.data?.items || []).length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.items || [];
+                            updateSelectedBlock('items', [
+                              ...prev,
+                              { id: `acc_${Date.now()}`, title: `Question #${prev.length + 1}`, content: 'Votre réponse détaillée...' },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-amber-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter élément
+                        </button>
+                      </div>
+                      <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer">
+                        <span>Autoriser plusieurs ouverts</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentSelectedBlock.data?.allowMultiple)}
+                          onChange={(e) => updateSelectedBlock('allowMultiple', e.target.checked)}
+                          className="w-4 h-4 rounded text-amber-500"
+                        />
+                      </label>
+                      {(currentSelectedBlock.data?.items || []).map((item, aIdx) => (
+                        <div key={item.id || aIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                          <input
+                            type="text"
+                            value={item.title || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.items || []).map((it, i) =>
+                                i === aIdx ? { ...it, title: e.target.value } : it
+                              );
+                              updateSelectedBlock('items', next);
+                            }}
+                            placeholder="Titre de l'élément"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white font-bold text-[11px] outline-none"
+                          />
+                          <textarea
+                            rows={2}
+                            value={item.content || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.items || []).map((it, i) =>
+                                i === aIdx ? { ...it, content: e.target.value } : it
+                              );
+                              updateSelectedBlock('items', next);
+                            }}
+                            placeholder="Contenu dépliable..."
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none resize-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Code HTML & Shortcodes (html_shortcode_pro) */}
+                  {currentSelectedBlock.type === 'html_shortcode_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-amber-400 block">
+                        🧩 HTML & Shortcodes Dynamiques
+                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        {['{{funnel_title}}', '{{sale_price}}', '{{year}}'].map((sc) => (
+                          <button
+                            key={sc}
+                            type="button"
+                            onClick={() => updateSelectedBlock('htmlCode', `${currentSelectedBlock.data?.htmlCode || ''} ${sc}`)}
+                            className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-amber-300 font-mono text-[10px] cursor-pointer hover:border-amber-400"
+                          >
+                            + {sc}
+                          </button>
+                        ))}
+                      </div>
+                      <textarea
+                        rows={5}
+                        value={currentSelectedBlock.data?.htmlCode || ''}
+                        onChange={(e) => updateSelectedBlock('htmlCode', e.target.value)}
+                        placeholder="<div>Votre HTML ou shortcode...</div>"
+                        className="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-emerald-300 font-mono text-[11px] outline-none resize-y"
+                      />
                     </div>
                   )}
 
@@ -4959,10 +5101,37 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}) {
           headline={d.headline}
           subheadline={d.subheadline}
           layout={d.layout}
+          iconColor={d.iconColor}
+          iconBgColor={d.iconBgColor}
+          titleColor={d.titleColor}
+          cardBgColor={d.cardBgColor}
           textColor={blk.text}
           accentColor={themePrimary}
           surfaceColor={blk.surface}
           borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'accordion_pro':
+      return (
+        <AccordionProBlock
+          headline={d.headline}
+          allowMultiple={d.allowMultiple}
+          items={d.items}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'html_shortcode_pro':
+      return (
+        <HtmlShortcodeProBlock
+          htmlCode={d.htmlCode}
+          funnelTitle={activeSource?.title || 'Votre Offre'}
+          salePrice={formatCFA(activeSource?.price || 35000)}
+          textColor={blk.text}
         />
       );
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { sanitizeRichHtml } from '../../utils/security';
 
 interface StatsCountersProProps {
   headline?: string;
@@ -275,6 +276,10 @@ interface IconFeatureBoxProProps {
   headline?: string;
   subheadline?: string;
   layout?: 'horizontal' | 'vertical';
+  iconColor?: string;
+  iconBgColor?: string;
+  titleColor?: string;
+  cardBgColor?: string;
   textColor?: string;
   accentColor?: string;
   surfaceColor?: string;
@@ -286,6 +291,10 @@ export const IconFeatureBoxProBlock: React.FC<IconFeatureBoxProProps> = ({
   headline = 'Garantie Satisfaction 100%',
   subheadline = 'Testez sans risque avec notre accompagnement dédié et paiement sécurisé.',
   layout = 'horizontal',
+  iconColor,
+  iconBgColor,
+  titleColor,
+  cardBgColor,
   textColor = '#FFFFFF',
   accentColor = '#F59E0B',
   surfaceColor = 'rgba(15, 23, 42, 0.45)',
@@ -297,18 +306,127 @@ export const IconFeatureBoxProBlock: React.FC<IconFeatureBoxProProps> = ({
       className={`p-5 rounded-2xl border flex ${
         isVertical ? 'flex-col items-center text-center gap-3' : 'flex-row items-start text-left gap-4'
       }`}
-      style={{ backgroundColor: surfaceColor, borderColor, color: textColor }}
+      style={{ backgroundColor: cardBgColor || surfaceColor, borderColor, color: textColor }}
     >
       <div
         className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0"
-        style={{ backgroundColor: `${accentColor}22`, border: `1px solid ${accentColor}55` }}
+        style={{
+          backgroundColor: iconBgColor || `${accentColor}22`,
+          color: iconColor || accentColor,
+          border: `1px solid ${iconColor || accentColor}55`,
+        }}
       >
         {icon}
       </div>
       <div className="space-y-1">
-        <h4 className="text-base font-extrabold">{headline}</h4>
+        <h4 className="text-base font-extrabold" style={{ color: titleColor || textColor }}>
+          {headline}
+        </h4>
         <p className="text-xs leading-relaxed opacity-85">{subheadline}</p>
       </div>
     </div>
+  );
+};
+
+interface AccordionProProps {
+  headline?: string;
+  allowMultiple?: boolean;
+  items?: Array<{ id?: string; title?: string; content?: string }>;
+  textColor?: string;
+  accentColor?: string;
+  surfaceColor?: string;
+  borderColor?: string;
+}
+
+export const AccordionProBlock: React.FC<AccordionProProps> = ({
+  headline = 'Détails & Questions Clés',
+  allowMultiple = false,
+  items = [],
+  textColor = '#FFFFFF',
+  accentColor = '#F59E0B',
+  surfaceColor = 'rgba(15, 23, 42, 0.45)',
+  borderColor = 'rgba(148, 163, 184, 0.25)',
+}) => {
+  const [openIndices, setOpenIndices] = useState<number[]>([0]);
+
+  const toggleIndex = (idx: number) => {
+    setOpenIndices((prev) => {
+      const isOpen = prev.includes(idx);
+      if (allowMultiple) {
+        return isOpen ? prev.filter((i) => i !== idx) : [...prev, idx];
+      }
+      return isOpen ? [] : [idx];
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      {headline && (
+        <h3 className="text-xl sm:text-2xl font-black text-center" style={{ color: textColor }}>
+          {headline}
+        </h3>
+      )}
+      <div className="space-y-2.5">
+        {items.map((item, idx) => {
+          const isOpen = openIndices.includes(idx);
+          return (
+            <div
+              key={item.id || idx}
+              className="rounded-2xl border overflow-hidden transition"
+              style={{ backgroundColor: surfaceColor, borderColor, color: textColor }}
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleIndex(idx);
+                }}
+                className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left font-bold text-xs sm:text-sm cursor-pointer"
+              >
+                <span>{item.title || `Élément ${idx + 1}`}</span>
+                <span className="text-base font-black shrink-0" style={{ color: accentColor }}>
+                  {isOpen ? '−' : '+'}
+                </span>
+              </button>
+              {isOpen && (
+                <div className="px-5 pb-4 text-xs sm:text-sm leading-relaxed opacity-85 border-t border-white/10 pt-3">
+                  {item.content || ''}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+interface HtmlShortcodeProProps {
+  htmlCode?: string;
+  funnelTitle?: string;
+  salePrice?: string;
+  textColor?: string;
+}
+
+export const HtmlShortcodeProBlock: React.FC<HtmlShortcodeProProps> = ({
+  htmlCode = '<div style="padding:16px;border-radius:14px;border:1px dashed rgba(245,158,11,0.5);text-align:center;"><strong>{{funnel_title}}</strong> — Offre spéciale à <strong>{{sale_price}}</strong> ({{year}})</div>',
+  funnelTitle = 'Votre Offre',
+  salePrice = '35 000 FCFA',
+  textColor = '#FFFFFF',
+}) => {
+  const rendered = React.useMemo(() => {
+    const raw = String(htmlCode || '')
+      .replace(/\{\{\s*funnel_title\s*\}\}/gi, funnelTitle)
+      .replace(/\{\{\s*sale_price\s*\}\}/gi, salePrice)
+      .replace(/\{\{\s*year\s*\}\}/gi, String(new Date().getFullYear()));
+    return sanitizeRichHtml(raw);
+  }, [htmlCode, funnelTitle, salePrice]);
+
+  return (
+    <div
+      className="w-full text-xs sm:text-sm leading-relaxed"
+      style={{ color: textColor }}
+      dangerouslySetInnerHTML={{ __html: rendered }}
+    />
   );
 };
