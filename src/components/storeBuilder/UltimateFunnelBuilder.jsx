@@ -78,6 +78,7 @@ import { formatCFA, playTapBeep, playValidationBeep, playCancelSound, playCashCh
 import { incrementStoredFunnelsCount } from '../../utils/planFeatures';
 import { computeBlockContainerStyle, isBlockHiddenForDevice } from './funnelPixelEngine';
 import { FunnelPixelStyleTab, FunnelResponsiveTab } from './FunnelPixelInspectorTabs';
+import { StatsCountersProBlock, TabsToggleProBlock } from './FunnelProWidgets';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
 import {
   FUNNEL_PALETTES,
@@ -366,6 +367,47 @@ export const READY_TO_USE_BLOCKS = [
           name: 'Moussa Diallo',
           city: 'Dakar',
           quote: 'Interface ultra simple, résultat digne d’une agence pro. Je recommande à 100 %.',
+        },
+      ],
+    },
+  },
+  {
+    type: 'stats_counters_pro',
+    category: 'animations',
+    name: 'Compteurs & Barres de Progression',
+    badge: 'Preuve Chiffrée',
+    description: 'Mettez en avant vos chiffres clés (+2 500 clients, 98% satisfaction) avec barres animées.',
+    icon: BarChart3,
+    defaultData: {
+      headline: 'Des Résultats Prouvés en Chiffres',
+      stats: [
+        { id: 's_1', value: '+2 500', label: 'Clients accompagnés', percent: 92 },
+        { id: 's_2', value: '98%', label: 'Taux de satisfaction', percent: 98 },
+        { id: 's_3', value: '24h', label: 'Livraison express moyenne', percent: 85 },
+      ],
+    },
+  },
+  {
+    type: 'tabs_toggle_pro',
+    category: 'sections',
+    name: 'Onglets / Toggle Comparatif',
+    badge: 'Elementor Pro',
+    description: 'Bascule interactive entre 2 ou 3 onglets (ex: Standard vs VIP, Avant vs Après, Programme).',
+    icon: Layers,
+    defaultData: {
+      headline: 'Comparez Nos Options en Détail',
+      tabs: [
+        {
+          id: 'tab_1',
+          label: 'Option Standard',
+          title: 'Tout ce qu’il faut pour démarrer rapidement',
+          description: 'Accès immédiat aux ressources principales, support WhatsApp standard et garantie 7 jours.',
+        },
+        {
+          id: 'tab_2',
+          label: 'Option VIP 🔥',
+          title: 'L’expérience complète avec accompagnement prioritaire',
+          description: 'Inclut tout le pack Standard + sessions de suivi personnalisées, bonus exclusifs et accès à vie.',
         },
       ],
     },
@@ -2981,6 +3023,139 @@ export const UltimateFunnelBuilder = ({
                     </div>
                   )}
 
+                  {/* Éditeur Compteurs & Barres de Progression (stats_counters_pro) */}
+                  {currentSelectedBlock.type === 'stats_counters_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-black uppercase text-amber-400">
+                          📊 Compteurs ({(currentSelectedBlock.data?.stats || []).length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.stats || [];
+                            updateSelectedBlock('stats', [
+                              ...prev,
+                              { id: `s_${Date.now()}`, value: '100%', label: 'Nouveau critère', percent: 90 },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-amber-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter compteur
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.stats || []).map((st, sIdx) => (
+                        <div key={st.id || sIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={st.value || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.stats || []).map((it, i) =>
+                                  i === sIdx ? { ...it, value: e.target.value } : it
+                                );
+                                updateSelectedBlock('stats', next);
+                              }}
+                              placeholder="Chiffre (ex: 98%)"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-amber-400 font-bold text-[11px] outline-none"
+                            />
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={st.percent ?? 90}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.stats || []).map((it, i) =>
+                                  i === sIdx ? { ...it, percent: Math.min(100, Math.max(0, Number(e.target.value))) } : it
+                                );
+                                updateSelectedBlock('stats', next);
+                              }}
+                              placeholder="% barre (0-100)"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={st.label || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.stats || []).map((it, i) =>
+                                i === sIdx ? { ...it, label: e.target.value } : it
+                              );
+                              updateSelectedBlock('stats', next);
+                            }}
+                            placeholder="Libellé (ex: Taux de satisfaction)"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Onglets / Toggle Comparatif (tabs_toggle_pro) */}
+                  {currentSelectedBlock.type === 'tabs_toggle_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-black uppercase text-amber-400">
+                          🗂️ Onglets ({(currentSelectedBlock.data?.tabs || []).length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.tabs || [];
+                            if (prev.length >= 4) return;
+                            updateSelectedBlock('tabs', [
+                              ...prev,
+                              { id: `tab_${Date.now()}`, label: `Onglet ${prev.length + 1}`, title: 'Titre onglet', description: 'Contenu...' },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-amber-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter onglet
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.tabs || []).map((tab, tIdx) => (
+                        <div key={tab.id || tIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                          <input
+                            type="text"
+                            value={tab.label || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.tabs || []).map((it, i) =>
+                                i === tIdx ? { ...it, label: e.target.value } : it
+                              );
+                              updateSelectedBlock('tabs', next);
+                            }}
+                            placeholder="Nom de l'onglet"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-amber-400 font-bold text-[11px] outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={tab.title || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.tabs || []).map((it, i) =>
+                                i === tIdx ? { ...it, title: e.target.value } : it
+                              );
+                              updateSelectedBlock('tabs', next);
+                            }}
+                            placeholder="Titre affiché"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                          />
+                          <textarea
+                            rows={2}
+                            value={tab.description || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.tabs || []).map((it, i) =>
+                                i === tIdx ? { ...it, description: e.target.value } : it
+                              );
+                              updateSelectedBlock('tabs', next);
+                            }}
+                            placeholder="Description détaillée..."
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none resize-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                     </>
                   )}
 
@@ -4623,6 +4798,30 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}) {
         </div>
       );
     }
+
+    case 'stats_counters_pro':
+      return (
+        <StatsCountersProBlock
+          headline={d.headline}
+          stats={d.stats}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'tabs_toggle_pro':
+      return (
+        <TabsToggleProBlock
+          headline={d.headline}
+          tabs={d.tabs}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
 
     case 'autoplay_video':
       return (

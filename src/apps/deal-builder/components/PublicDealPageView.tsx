@@ -21,6 +21,7 @@ import { getFunnelBySlug } from '../../../services/omniFunnelService';
 import { injectFunnelSeoMeta } from '../../../utils/seoMetaService';
 import { resolveFunnelTheme, resolveBlockTheme, resolveBlockButton, alpha } from '../../../lib/funnelColorLibrary';
 import { computeBlockContainerStyle } from '../../../components/storeBuilder/funnelPixelEngine';
+import { StatsCountersProBlock, TabsToggleProBlock } from '../../../components/storeBuilder/FunnelProWidgets';
 import { PublicPhysicalFunnelView } from '../../ultimate-funnel/components/PublicPhysicalFunnelView';
 
 const PublicModularTunnelView = React.lazy(() =>
@@ -518,6 +519,30 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
                     ))}
                   </div>
                 </section>
+              );
+            }
+            if (block.type === 'stats_counters_pro') {
+              return (
+                <StatsCountersProBlock
+                  headline={blockProps.headline}
+                  stats={blockProps.stats}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                />
+              );
+            }
+            if (block.type === 'tabs_toggle_pro') {
+              return (
+                <TabsToggleProBlock
+                  headline={blockProps.headline}
+                  tabs={blockProps.tabs}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                />
               );
             }
 
