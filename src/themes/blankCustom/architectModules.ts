@@ -473,7 +473,64 @@ export const DEFAULT_COLLECTION_TEMPLATE_SECTIONS: CustomSectionInstance[] = [
   }
 ];
 
+export const AVAILABLE_HERO_CHILD_BLOCKS: Array<{
+  type: SectionChildBlockType;
+  title: string;
+  icon: string;
+  desc: string;
+  defaultSettings?: Record<string, any>;
+}> = [
+  { type: 'hero_badge', title: 'Badge Hero Animé', icon: '🔥', desc: 'Badge promotionnel en haut du Hero' },
+  { type: 'hero_heading', title: 'Grand Titre H1', icon: '🏷️', desc: 'Titre principal de la bannière Hero' },
+  { type: 'hero_subheading', title: 'Texte d\'Accroche', icon: '📝', desc: 'Description courte sous le titre' },
+  { type: 'hero_cta', title: 'Bouton d\'Action (CTA)', icon: '🚀', desc: 'Bouton principal Commander / Découvrir' },
+  { type: 'hero_price_pill', title: 'Pastille Prix / Offre', icon: '💰', desc: 'Badge tarifaire à côté du bouton' },
+  { type: 'custom_text', title: 'Texte / Info Libre', icon: '✍️', desc: 'Message promotionnel supplémentaire', defaultSettings: { text: 'Livraison express disponible aujourd\'hui' } },
+  { type: 'custom_divider', title: 'Séparateur Visuel', icon: '➖', desc: 'Ligne de séparation épurée' }
+];
+
+export const DEFAULT_HERO_CHILD_BLOCKS: SectionChildBlock[] = [
+  { id: 'blk_hero_heading', type: 'hero_heading', title: 'Grand Titre H1', visible: true, visibility: 'all', settings: {} },
+  { id: 'blk_hero_sub', type: 'hero_subheading', title: 'Texte d\'Accroche', visible: true, visibility: 'all', settings: {} },
+  { id: 'blk_hero_cta', type: 'hero_cta', title: 'Bouton d\'Action (CTA)', visible: true, visibility: 'all', settings: {} },
+  { id: 'blk_hero_price', type: 'hero_price_pill', title: 'Pastille Prix / Offre', visible: true, visibility: 'all', settings: {} }
+];
+
+export const AVAILABLE_CART_CHILD_BLOCKS: Array<{
+  type: SectionChildBlockType;
+  title: string;
+  icon: string;
+  desc: string;
+  defaultSettings?: Record<string, any>;
+}> = [
+  { type: 'cart_items_list', title: 'Liste des Articles du Panier', icon: '🛍️', desc: 'Articles, quantités (+/-) et sous-total en direct' },
+  { type: 'cart_promo_note', title: 'Bandeau Livraison / Promo', icon: '🎁', desc: 'Message incitatif (ex: Livraison offerte)', defaultSettings: { text: '🚚 Livraison express 24h • Paiement à la réception ou Mobile Money' } },
+  { type: 'cart_checkout_cta', title: 'Bouton Valider la Commande', icon: '✅', desc: 'Bouton principal vers la caisse', defaultSettings: { ctaLabel: 'Valider ma Commande' } },
+  { type: 'cart_trust_badges', title: 'Garanties Panier', icon: '🛡️', desc: 'Icônes de réassurance sous le panier' },
+  { type: 'custom_text', title: 'Texte Libre', icon: '✍️', desc: 'Information personnalisée', defaultSettings: { text: 'Besoin d\'aide ? Assistance WhatsApp 7j/7.' } },
+  { type: 'custom_divider', title: 'Séparateur Visuel', icon: '➖', desc: 'Ligne de séparation' }
+];
+
+export const DEFAULT_CART_CHILD_BLOCKS: SectionChildBlock[] = [
+  { id: 'blk_cart_promo', type: 'cart_promo_note', title: 'Bandeau Livraison / Promo', visible: true, visibility: 'all', settings: { text: '🚚 Livraison express 24h • Paiement à la réception ou Mobile Money' } },
+  { id: 'blk_cart_items', type: 'cart_items_list', title: 'Liste des Articles du Panier', visible: true, visibility: 'all', settings: {} },
+  { id: 'blk_cart_cta', type: 'cart_checkout_cta', title: 'Bouton Valider la Commande', visible: true, visibility: 'all', settings: { ctaLabel: 'Valider ma Commande' } },
+  { id: 'blk_cart_trust', type: 'cart_trust_badges', title: 'Garanties Panier', visible: true, visibility: 'all', settings: {} }
+];
+
 export const DEFAULT_CART_TEMPLATE_SECTIONS: CustomSectionInstance[] = [
+  {
+    id: 'sec_cart_main_default',
+    type: 'cart_main_showcase',
+    title: 'Panier Modulaire (Sous-Blocs)',
+    subtitle: 'Articles, Récapitulatif & Validation',
+    visible: true,
+    spacingTop: 'sm',
+    spacingBottom: 'md',
+    backgroundStyle: 'default',
+    settings: {},
+    blocks: DEFAULT_CART_CHILD_BLOCKS
+  },
   {
     id: 'sec_cart_shelf_default',
     type: 'spotify_shelf',

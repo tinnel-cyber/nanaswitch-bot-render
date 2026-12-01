@@ -59,7 +59,8 @@ import {
   GlowingCosmeticsGrid,
   DigitalSquareGrid,
   OmniLiveStudioModule,
-  ModularProductSection
+  ModularProductSection,
+  CartTemplateSection
 } from './fundamentalModules';
 import {
   VoiceNotePitchModule,
@@ -685,12 +686,18 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
           const meta = ARCHITECT_MODULES.find(m => m.type === sec.type);
           const isFirst = idx === 0;
           const isLast = idx === effectiveSections.length - 1;
+          const secVisClass =
+            sec.visibility === 'mobile'
+              ? 'block lg:hidden'
+              : sec.visibility === 'desktop'
+              ? 'hidden lg:block'
+              : 'block';
 
           return (
             <div 
               key={sec.id}
               id={`section-${sec.id}`}
-              className="relative group/section"
+              className={`relative group/section ${secVisClass}`}
             >
               {/* Séparateur d'insertion "➕ Insérer un module ici" entre sections (Studio uniquement) */}
               {isAdminPreview && (
@@ -957,6 +964,23 @@ const RenderArchitectSection: React.FC<RenderArchitectSectionProps> = ({
           onAddToCart={onAddToCart}
           onBuyNow={onBuyNow}
           isPublicView={isPublicView}
+          isAdminPreview={isAdminPreview}
+        />
+      );
+
+    // 0B. Panier Modulaire (sous-blocs réorganisables)
+    case 'cart_main_showcase':
+      return (
+        <CartTemplateSection
+          section={section}
+          moodStyle={moodStyle}
+          buttonRadiusClass={buttonRadiusClass}
+          onCheckout={(items) => {
+            if (items && items.length > 0 && onBuyNow) {
+              const total = items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.quantity) || 1), 0);
+              onBuyNow({ ...items[0], price: total, name: items.length > 1 ? `Panier (${items.length} articles)` : items[0].name }, 1);
+            }
+          }}
           isAdminPreview={isAdminPreview}
         />
       );

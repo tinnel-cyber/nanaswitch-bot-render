@@ -10,3 +10,4 @@ export { GlowingCosmeticsGrid } from '../../../components/storeBuilder/GlowingCo
 export { DigitalSquareGrid } from '../../../components/storeBuilder/DigitalSquareGrid';
 export * from './OmniLiveStudioModule';
 export * from './ModularProductSection';
+export * from './CartTemplateSection';

@@ -38,6 +38,10 @@ import { RECOMMENDED_DEFAULT_SECTIONS } from '../../../../themes/blankCustom/The
 import {
   DEFAULT_PDP_CHILD_BLOCKS,
   AVAILABLE_PDP_CHILD_BLOCKS,
+  DEFAULT_HERO_CHILD_BLOCKS,
+  AVAILABLE_HERO_CHILD_BLOCKS,
+  DEFAULT_CART_CHILD_BLOCKS,
+  AVAILABLE_CART_CHILD_BLOCKS,
   DEFAULT_PRODUCT_TEMPLATE_SECTIONS,
   DEFAULT_COLLECTION_TEMPLATE_SECTIONS,
   DEFAULT_CART_TEMPLATE_SECTIONS
@@ -569,12 +573,51 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                     </div>
                   )}
 
-                  {/* Sous-Blocs Enfants Réorganisables (ex: Page Produit Modulaire) */}
-                  {(activeEditingSection.type === 'pdp_main_showcase' || (activeEditingSection.blocks && activeEditingSection.blocks.length > 0)) && (() => {
+                  {/* Visibilité Écran de la Section (Mobile / Desktop / Tous) */}
+                  <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
+                    <label className="text-[11px] font-bold text-slate-600">Visibilité Écran</label>
+                    <select
+                      value={activeEditingSection.visibility || 'all'}
+                      onChange={(e) =>
+                        handleUpdateSectionData(activeEditingSection.id, {
+                          visibility: e.target.value as 'all' | 'mobile' | 'desktop',
+                        })
+                      }
+                      className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 outline-none"
+                    >
+                      <option value="all">📱💻 Tous écrans</option>
+                      <option value="desktop">💻 Desktop uniquement</option>
+                      <option value="mobile">📱 Mobile uniquement</option>
+                    </select>
+                  </div>
+
+                  {/* Sous-Blocs Enfants Réorganisables (PDP, Hero, Panier) */}
+                  {(activeEditingSection.type === 'pdp_main_showcase' ||
+                    activeEditingSection.type === 'bento_hero' ||
+                    activeEditingSection.type === 'hero_split_banner' ||
+                    activeEditingSection.type === 'cart_main_showcase' ||
+                    (activeEditingSection.blocks && activeEditingSection.blocks.length > 0)) && (() => {
+                    const isHeroSec =
+                      activeEditingSection.type === 'bento_hero' ||
+                      activeEditingSection.type === 'hero_split_banner';
+                    const isCartSec = activeEditingSection.type === 'cart_main_showcase';
+
+                    const defaultChildBlocks = isHeroSec
+                      ? DEFAULT_HERO_CHILD_BLOCKS
+                      : isCartSec
+                        ? DEFAULT_CART_CHILD_BLOCKS
+                        : DEFAULT_PDP_CHILD_BLOCKS;
+
+                    const availableChildBlocks = isHeroSec
+                      ? AVAILABLE_HERO_CHILD_BLOCKS
+                      : isCartSec
+                        ? AVAILABLE_CART_CHILD_BLOCKS
+                        : AVAILABLE_PDP_CHILD_BLOCKS;
+
                     const childBlocks: SectionChildBlock[] =
                       activeEditingSection.blocks && activeEditingSection.blocks.length > 0
                         ? activeEditingSection.blocks
-                        : DEFAULT_PDP_CHILD_BLOCKS;
+                        : defaultChildBlocks;
 
                     const updateBlocks = (nextBlocks: SectionChildBlock[]) => {
                       handleUpdateSectionData(activeEditingSection.id, { blocks: nextBlocks });
@@ -745,6 +788,42 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                                     />
                                   </div>
                                 )}
+
+                                {(blk.type === 'cart_promo_note' || blk.type === 'hero_badge' || blk.type === 'hero_heading' || blk.type === 'hero_subheading') && (
+                                  <div className="pt-1.5 mt-1.5 border-t border-slate-100 flex flex-col gap-1">
+                                    <input
+                                      type="text"
+                                      value={blk.settings?.text || ''}
+                                      onChange={(e) =>
+                                        updateBlocks(
+                                          childBlocks.map((b, i) =>
+                                            i === idx ? { ...b, settings: { ...b.settings, text: e.target.value } } : b
+                                          )
+                                        )
+                                      }
+                                      placeholder="Texte personnalisé..."
+                                      className="px-2 py-0.5 rounded border border-slate-200 bg-white text-[10.5px] outline-none"
+                                    />
+                                  </div>
+                                )}
+
+                                {(blk.type === 'cart_checkout_cta' || blk.type === 'hero_cta') && (
+                                  <div className="pt-1.5 mt-1.5 border-t border-slate-100 flex flex-col gap-1">
+                                    <input
+                                      type="text"
+                                      value={blk.settings?.ctaLabel || ''}
+                                      onChange={(e) =>
+                                        updateBlocks(
+                                          childBlocks.map((b, i) =>
+                                            i === idx ? { ...b, settings: { ...b.settings, ctaLabel: e.target.value } } : b
+                                          )
+                                        )
+                                      }
+                                      placeholder="Libellé du bouton..."
+                                      className="px-2 py-0.5 rounded border border-slate-200 bg-white text-[10.5px] outline-none"
+                                    />
+                                  </div>
+                                )}
                               </div>
                             </div>
                           ))}
@@ -757,7 +836,7 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                             onChange={(e) => {
                               const chosenType = e.target.value as SectionChildBlockType;
                               if (!chosenType) return;
-                              const meta = AVAILABLE_PDP_CHILD_BLOCKS.find((b) => b.type === chosenType);
+                              const meta = availableChildBlocks.find((b) => b.type === chosenType);
                               if (!meta) return;
                               playValidationBeep();
                               const newBlk: SectionChildBlock = {
@@ -774,7 +853,7 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                             className="w-full px-2.5 py-2 rounded-xl border border-dashed border-blue-400 bg-blue-50/70 text-blue-700 font-bold text-[11px] cursor-pointer outline-none"
                           >
                             <option value="">+ Ajouter un sous-bloc enfant...</option>
-                            {AVAILABLE_PDP_CHILD_BLOCKS.map((b) => (
+                            {availableChildBlocks.map((b) => (
                               <option key={b.type} value={b.type}>
                                 {b.icon} {b.title}
                               </option>

@@ -2266,6 +2266,15 @@ export type SectionChildBlockType =
   | 'pdp_vendor_audio'
   | 'pdp_trust_badges'
   | 'pdp_rich_description'
+  | 'hero_badge'
+  | 'hero_heading'
+  | 'hero_subheading'
+  | 'hero_cta'
+  | 'hero_price_pill'
+  | 'cart_items_list'
+  | 'cart_promo_note'
+  | 'cart_checkout_cta'
+  | 'cart_trust_badges'
   | 'custom_text'
   | 'custom_divider';
 
@@ -2288,8 +2297,9 @@ export type CustomSectionType =
   | 'parallax_brand_story'
   | 'interactive_trust_bar'
   | 'smart_faq_concierge'
-  // Module Page Produit Modulaire (PDP à sous-blocs réorganisables)
+  // Modules Page Produit & Panier Modulaires (à sous-blocs réorganisables)
   | 'pdp_main_showcase'
+  | 'cart_main_showcase'
   // Modules Dédiés Thématiques (Cosmétique, Beauté & Santé)
   | 'glowing_cosmetics_grid'
   // Modules Dédiés Produits Numériques, Formations & Webinaires (1080x1080)
@@ -2322,11 +2332,12 @@ export interface CustomSectionInstance {
   title: string;
   subtitle?: string;
   visible: boolean;
+  visibility?: 'all' | 'mobile' | 'desktop'; // Visibilité conditionnelle par appareil
   spacingTop?: 'none' | 'sm' | 'md' | 'lg';
   spacingBottom?: 'none' | 'sm' | 'md' | 'lg';
   backgroundStyle?: 'default' | 'surface' | 'accent_gradient' | 'dark_glass';
   settings?: Record<string, any>; // Paramètres propres à chaque module
-  blocks?: SectionChildBlock[]; // Sous-blocs enfants réorganisables (ex: PDP)
+  blocks?: SectionChildBlock[]; // Sous-blocs enfants réorganisables (ex: PDP, Hero, Panier)
   // Compatibilité ascendante
   enabled?: boolean;
   config?: Record<string, any>;
