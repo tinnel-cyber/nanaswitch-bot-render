@@ -1806,6 +1806,39 @@ export const UltimateFunnelBuilder = ({
     triggerToast('🗑️ Page personnalisée supprimée.');
   };
 
+  const handleSyncGlobalBlockToAllPages = (sourceBlock) => {
+    if (!sourceBlock || !['funnel_header_pro', 'funnel_footer_pro'].includes(sourceBlock.type)) return;
+    const isHeader = sourceBlock.type === 'funnel_header_pro';
+    setFunnelCanvasData((prev) => {
+      const next = { ...prev };
+      allPages.forEach((p) => {
+        const list = Array.isArray(next[p.id]) ? [...next[p.id]] : [];
+        const existingIdx = list.findIndex((b) => b.type === sourceBlock.type);
+        const clonedBlock = {
+          ...sourceBlock,
+          id: existingIdx >= 0 ? list[existingIdx].id : `${sourceBlock.type}-${p.id}-${Date.now()}`,
+          data: JSON.parse(JSON.stringify(sourceBlock.data || {})),
+          pixelStyle: sourceBlock.pixelStyle ? JSON.parse(JSON.stringify(sourceBlock.pixelStyle)) : undefined
+        };
+        if (existingIdx >= 0) {
+          list[existingIdx] = clonedBlock;
+        } else if (isHeader) {
+          list.unshift(clonedBlock);
+        } else {
+          list.push(clonedBlock);
+        }
+        next[p.id] = list;
+      });
+      return next;
+    });
+    try { playValidationBeep(); } catch (e) {}
+    triggerToast(
+      isHeader
+        ? `🌐 Entête appliqué à toutes les ${allPages.length} pages !`
+        : `🌐 Pied de page appliqué à toutes les ${allPages.length} pages !`
+    );
+  };
+
   const handleImportThemeKit = () => {
     const parsed = parseThemeKitJson(importThemeKitText);
     if (!parsed) {
@@ -2359,6 +2392,41 @@ export const UltimateFunnelBuilder = ({
           onDragLeave={handleCanvasDragLeave}
           onDrop={handleCanvasDrop}
         >
+          {/* Sélecteur de Pages Mobile / Tablette (< lg) */}
+          <div className="lg:hidden px-3 py-2 bg-slate-950/90 border-b border-slate-800/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+            {allPages.map((step) => {
+              const isActive = activeStepId === step.id;
+              return (
+                <button
+                  key={step.id}
+                  type="button"
+                  onClick={() => {
+                    try { playTapBeep(); } catch (e) {}
+                    setActiveStepId(step.id);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition ${
+                    isActive
+                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                      : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
+                  }`}
+                >
+                  {step.name}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                try { playTapBeep(); } catch (e) {}
+                setIsAddPageModalOpen(true);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-black flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3 h-3" />
+              <span>Page</span>
+            </button>
+          </div>
+
           {/* Barre d'Outils du Canvas (Sélecteur d'Écran Responsive) - Fixe en haut */}
           <div className="h-12 px-6 bg-slate-900/60 border-b border-slate-800/80 flex items-center justify-between shrink-0 backdrop-blur-sm z-20">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
@@ -3711,6 +3779,13 @@ export const UltimateFunnelBuilder = ({
                           </div>
                         ))}
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => handleSyncGlobalBlockToAllPages(currentSelectedBlock)}
+                        className="w-full py-2 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 text-[11px] font-bold cursor-pointer transition"
+                      >
+                        🌐 Appliquer cet Entête à toutes les pages ({allPages.length})
+                      </button>
                     </div>
                   )}
 
@@ -3800,6 +3875,13 @@ export const UltimateFunnelBuilder = ({
                           </div>
                         ))}
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => handleSyncGlobalBlockToAllPages(currentSelectedBlock)}
+                        className="w-full py-2 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 text-[11px] font-bold cursor-pointer transition"
+                      >
+                        🌐 Appliquer ce Pied de Page à toutes les pages ({allPages.length})
+                      </button>
                     </div>
                   )}
 

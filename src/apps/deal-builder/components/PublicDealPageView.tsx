@@ -68,6 +68,28 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
   const [funnel, setFunnel] = useState<PhysicalFunnelConfig | null>(null);
   const [funnelStep, setFunnelStep] = useState<FunnelStep>('CHECKOUT');
   const [activeOrder, setActiveOrder] = useState<OmniFunnelOrder | null>(null);
+  const [activePublicPageId, setActivePublicPageId] = useState<string>(() => {
+    if (typeof window === 'undefined') return 'sales';
+    const urlParams = new URLSearchParams(window.location.search);
+    const qPage = urlParams.get('page');
+    if (qPage) return qPage;
+    const h = window.location.hash || '';
+    if (h.startsWith('#page-')) return h.replace('#page-', '');
+    return 'sales';
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleHashChange = () => {
+      const h = window.location.hash || '';
+      if (h.startsWith('#page-')) {
+        setActivePublicPageId(h.replace('#page-', ''));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   // FOMO social proof toast
   const { currentNotification, isVisible: isFomoVisible, dismiss: dismissFomo } = useLiveSalePulse(funnel?.title || 'cet article');
@@ -167,11 +189,13 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
     const description = (funnel as any).subtitle || (funnel as any).description || 'Session interactive en direct avec offres flash et bonus VIP réservés aux participants.';
 
     let blocks: any[] = [];
-    if (Array.isArray(funnel.blocks) && funnel.blocks.length > 0) {
+    const stepsMap = (funnel as any).steps;
+    if (stepsMap && activePublicPageId && Array.isArray(stepsMap[activePublicPageId]) && stepsMap[activePublicPageId].length > 0) {
+      blocks = stepsMap[activePublicPageId];
+    } else if (Array.isArray(funnel.blocks) && funnel.blocks.length > 0) {
       blocks = funnel.blocks;
-    } else if ((funnel as any).steps) {
-      const steps = (funnel as any).steps;
-      blocks = steps.sales || steps.masterclass || steps['page-vente'] || steps.optin || Object.values(steps)[0] || [];
+    } else if (stepsMap) {
+      blocks = stepsMap.sales || stepsMap.masterclass || stepsMap['page-vente'] || stepsMap.optin || Object.values(stepsMap)[0] || [];
     }
 
     // Si le tunnel n'a pas encore de blocs enregistrés, génération dynamique du gabarit complet Ultimate Funnel
@@ -297,7 +321,7 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
       title,
       blocks
     };
-  }, [funnel, slug]);
+  }, [funnel, slug, activePublicPageId]);
 
   const resolvedTheme = useMemo(() => resolveFunnelTheme(funnel || {}), [funnel]);
   const brandColor = resolvedTheme.primary;
@@ -364,7 +388,8 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
   }
 
   // Auto-délégation : Si les données chargées indiquent un tunnel Modulaire (12 Blocs Nana Studio 3.0)
-  if (funnel && (funnel.funnelType === 'modular' || (funnel as any).funnelStudio === 'nana_studio_3' || (funnel as any).linkPrefix === 't' || (Array.isArray((funnel as any).pages) && (funnel as any).pages.length > 0))) {
+  const isUltimateStudio = funnel && (funnel.funnelType === 'ultimate' || (funnel as any).funnelStudio === 'ultimate_studio');
+  if (funnel && !isUltimateStudio && (funnel.funnelType === 'modular' || (funnel as any).funnelStudio === 'nana_studio_3' || (funnel as any).linkPrefix === 't' || (Array.isArray((funnel as any).pages) && (funnel as any).pages.length > 0))) {
     return (
       <React.Suspense fallback={<div className="min-h-screen w-full bg-[#030610]" />}>
         <PublicModularTunnelView
@@ -376,6 +401,11 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
     );
   }
 
+  const publicPagesList: Array<{ id: string; name: string; isCustom?: boolean }> = Array.isArray((funnel as any)?.pages)
+    ? (funnel as any).pages
+    : [];
+  const hasPublicCustomPages = publicPagesList.some((p) => p.isCustom);
+
   return (
     <div
       style={{
@@ -386,6 +416,37 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
       }}
       className={`min-h-screen w-full flex flex-col font-sans overflow-x-hidden ${className}`}
     >
+      {/* Barre de navigation Multi-Pages (affichée si le site contient des pages personnalisées) */}
+      {hasPublicCustomPages && (
+        <nav
+          aria-label="Navigation des pages du site"
+          className="sticky top-0 z-50 w-full px-4 py-2 bg-slate-950/85 backdrop-blur-md border-b border-white/10 flex items-center justify-center gap-2 flex-wrap"
+        >
+          {publicPagesList.map((p) => {
+            const isActive = activePublicPageId === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setActivePublicPageId(p.id);
+                  if (typeof window !== 'undefined') {
+                    window.location.hash = `page-${p.id}`;
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
+                style={isActive ? { backgroundColor: brandColor, color: resolvedTheme.onPrimary } : undefined}
+                className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                  isActive ? 'shadow-md' : 'text-slate-300 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                {p.name}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
       {/* Barre d'Annonce Flash Supérieure (Affichée uniquement si configurée) */}
       {Boolean(normalizedFunnel.announcementBar || (normalizedFunnel as any).topBannerText) && (
         <div
