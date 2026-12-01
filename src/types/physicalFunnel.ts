@@ -152,7 +152,7 @@ export const DEFAULT_PHYSICAL_FUNNEL_BLOCKS: PhysicalFunnelBlock[] = [
       storeName: '',
       vendorAudioEnabled: true,
       vendorAudioUrl: '',
-      vendorAudioTitle: 'Message vocal du vendeur • Offre du jour',
+      vendorAudioTitle: '',
       useGradient: false,
       gradientColor1: '',
       gradientColor2: '#6366f1',

@@ -3316,7 +3316,7 @@ export const PhysicalFunnelBuilder: React.FC<{
         universeName={resolvedUniverseName}
         vendorAudioEnabled={miniMarketBlock?.props?.vendorAudioEnabled !== false}
         vendorAudioUrl={miniMarketBlock?.props?.vendorAudioUrl || ''}
-        vendorAudioTitle={miniMarketBlock?.props?.vendorAudioTitle || 'Message vocal du vendeur • Offre du jour'}
+        vendorAudioTitle={miniMarketBlock?.props?.vendorAudioTitle || ''}
         accentColor={miniMarketColor1}
         secondaryColor={miniMarketColor2}
         useGradient={miniMarketUseGradient}

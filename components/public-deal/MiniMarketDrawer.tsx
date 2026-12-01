@@ -691,12 +691,48 @@ export default function MiniMarketDrawer({
                 {isAudioPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
               </button>
 
-              {/* Waveform animée style WhatsApp + Titre + Durée */}
+              {/* Waveform animée style WhatsApp + Durée */}
               <div className="flex-1 min-w-0 space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-extrabold text-blue-950 truncate">
-                    {vendorAudioTitle || 'Message vocal du vendeur • Promo'}
-                  </span>
+                {vendorAudioTitle && vendorAudioTitle.trim() !== '' && vendorAudioTitle !== 'Message vocal du vendeur • Offre du jour' && (
+                  <div className="text-[11px] font-bold text-blue-950 truncate">
+                    {vendorAudioTitle}
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  {/* Barres d'onde WhatsApp interactives */}
+                  <div
+                    className="relative flex-1 flex items-center gap-[2px] h-6 cursor-pointer select-none"
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect()
+                      const pct = (e.clientX - rect.left) / rect.width
+                      handleSeekWaveform(pct)
+                    }}
+                  >
+                    {WHATSAPP_WAVE_BARS.map((baseHeight, idx) => {
+                      const progress = audioDuration > 0 ? audioCurrentTime / audioDuration : 0
+                      const barRatio = (idx + 1) / WHATSAPP_WAVE_BARS.length
+                      const isPassed = barRatio <= progress
+                      const dynamicBoost = isAudioPlaying
+                        ? ((Math.sin(audioAnimTick * 0.9 + idx * 0.7) + 1) * 14)
+                        : 0
+                      const finalHeight = Math.min(100, Math.max(22, baseHeight * 0.78 + dynamicBoost))
+                      return (
+                        <div
+                          key={idx}
+                          className={`flex-1 rounded-full transition-all duration-150 ${
+                            isPassed
+                              ? 'bg-blue-600'
+                              : isAudioPlaying
+                              ? 'bg-sky-300'
+                              : 'bg-blue-200'
+                          }`}
+                          style={{ height: `${finalHeight}%` }}
+                        />
+                      )
+                    })}
+                  </div>
+
                   <button
                     type="button"
                     onClick={cycleAudioSpeed}
@@ -707,47 +743,11 @@ export default function MiniMarketDrawer({
                   </button>
                 </div>
 
-                {/* Barres d'onde WhatsApp interactives */}
-                <div
-                  className="relative flex items-center gap-[2px] h-6 cursor-pointer select-none"
-                  onClick={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect()
-                    const pct = (e.clientX - rect.left) / rect.width
-                    handleSeekWaveform(pct)
-                  }}
-                >
-                  {WHATSAPP_WAVE_BARS.map((baseHeight, idx) => {
-                    const progress = audioDuration > 0 ? audioCurrentTime / audioDuration : 0
-                    const barRatio = (idx + 1) / WHATSAPP_WAVE_BARS.length
-                    const isPassed = barRatio <= progress
-                    const dynamicBoost = isAudioPlaying
-                      ? ((Math.sin(audioAnimTick * 0.9 + idx * 0.7) + 1) * 14)
-                      : 0
-                    const finalHeight = Math.min(100, Math.max(22, baseHeight * 0.78 + dynamicBoost))
-                    return (
-                      <div
-                        key={idx}
-                        className={`flex-1 rounded-full transition-all duration-150 ${
-                          isPassed
-                            ? 'bg-blue-600'
-                            : isAudioPlaying
-                            ? 'bg-sky-300'
-                            : 'bg-blue-200'
-                        }`}
-                        style={{ height: `${finalHeight}%` }}
-                      />
-                    )
-                  })}
-                </div>
-
                 <div className="flex items-center justify-between text-[10px] font-bold text-blue-700/80">
                   <span className="font-mono">
                     {formatAudioTime(audioCurrentTime)} / {formatAudioTime(audioDuration)}
                   </span>
-                  <span className="flex items-center gap-1 text-sky-600">
-                    <span>Audio Vendeur</span>
-                    <CheckCheck className="w-3 h-3 text-sky-500" />
-                  </span>
+                  <CheckCheck className="w-3.5 h-3.5 text-sky-500" />
                 </div>
               </div>
             </div>
