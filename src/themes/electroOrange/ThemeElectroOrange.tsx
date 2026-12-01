@@ -216,8 +216,9 @@ export const ThemeElectroOrange: React.FC<StoreThemeProps> = (props) => {
   const displayProducts = useMemo(() => {
     if (filteredProducts && filteredProducts.length > 0) return filteredProducts;
     if (allProducts && allProducts.length > 0) return allProducts;
+    if (isPublicView) return [];
     return ELECTRO_SHOWCASE_PRODUCTS;
-  }, [filteredProducts, allProducts]);
+  }, [filteredProducts, allProducts, isPublicView]);
 
   // Ouverture d'une fiche produit (PDP)
   const handleOpenPDP = (product: StoreProductItem) => {

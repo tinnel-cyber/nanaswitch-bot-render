@@ -260,9 +260,12 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
     if (allProducts && allProducts.length > 0) {
       return allProducts;
     }
-    // Si aucun produit en base, affichage fidèle des 4 produits phares des maquettes Image 1 & 2
+    if (isPublicView) {
+      return [];
+    }
+    // Si aucun produit en base en aperçu Studio, affichage des 4 produits phares de démo
     return DEMO_TECH_PRODUCTS;
-  }, [filteredProducts, allProducts, isDemoTechMode, searchQuery, selectedCategory]);
+  }, [filteredProducts, allProducts, isDemoTechMode, searchQuery, selectedCategory, isPublicView]);
 
   // Données enrichies pour la fiche produit active (PDP)
   const currentPdpProduct = useMemo(() => {

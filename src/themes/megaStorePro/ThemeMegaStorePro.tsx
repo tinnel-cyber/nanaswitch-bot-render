@@ -256,8 +256,9 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
   const displayProducts = useMemo(() => {
     if (filteredProducts && filteredProducts.length > 0) return filteredProducts;
     if (allProducts && allProducts.length > 0) return allProducts;
+    if (isPublicView) return [];
     return DEMO_FLASH_SALE_PRODUCTS;
-  }, [filteredProducts, allProducts]);
+  }, [filteredProducts, allProducts, isPublicView]);
 
   // Détection du prix maximal et des marques disponibles pour les filtres
   const maxPossiblePrice = useMemo(() => {

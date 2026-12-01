@@ -224,25 +224,32 @@ export const GlowingWideProductView: React.FC<GlowingWideProductViewProps> = ({
     return `${d1Day} ${month} - ${d3Day} ${month}`;
   }, []);
 
-  // Galerie des 4 images de haute qualité
+  // Galerie d'images réelles du produit (sans ajouter de fausses images si le produit n'en a qu'une)
   const galleryImages = useMemo(() => {
     const list: string[] = [];
-    if (currentProduct.image) list.push(currentProduct.image);
-    if (currentProduct.photoUrl && !list.includes(currentProduct.photoUrl)) list.push(currentProduct.photoUrl);
+    const pAny = currentProduct as any;
+    const pushIfValid = (u?: string) => {
+      const clean = (u || '').trim();
+      if (clean && !list.includes(clean)) list.push(clean);
+    };
+
+    pushIfValid(currentProduct.image);
+    pushIfValid(currentProduct.photoUrl);
     if (currentProduct.images && Array.isArray(currentProduct.images)) {
-      currentProduct.images.forEach(img => {
-        if (img && !list.includes(img)) list.push(img);
+      currentProduct.images.forEach((img) => pushIfValid(img));
+    }
+    if (Array.isArray(pAny?.mediaSlides)) {
+      pAny.mediaSlides.forEach((slide: any) => {
+        if (slide && slide.type === 'image' && slide.url) {
+          pushIfValid(slide.url);
+        }
       });
     }
 
-    // Compléter jusqu'à 4 images avec les fallbacks haute définition
-    FALLBACK_GLOWING_GALLERY.forEach(fb => {
-      if (list.length < 4 && !list.includes(fb)) {
-        list.push(fb);
-      }
-    });
-
-    return list.slice(0, 4);
+    if (list.length === 0) {
+      return [FALLBACK_GLOWING_GALLERY[0]];
+    }
+    return list;
   }, [currentProduct]);
 
   const activeImageUrl = galleryImages[activeImageIndex] || galleryImages[0];

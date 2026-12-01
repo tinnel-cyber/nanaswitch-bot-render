@@ -44,19 +44,34 @@ export const BeautyPDP: React.FC<BeautyPDPProps> = ({
   onBuyNow,
   onOpenFunnel
 }) => {
-  // Galerie multi-angles de flacons
+  // Galerie d'images réelles du produit (sans fausses caricatures de démo)
   const galleryImages = useMemo(() => {
     const list: string[] = [];
-    if (product.image) list.push(product.image);
+    const pAny = product as any;
+    const pushIfValid = (u?: string) => {
+      const clean = (u || '').trim();
+      if (clean && !list.includes(clean)) list.push(clean);
+    };
 
-    // Multi-angles de démo haute fidélité
-    list.push(
-      BEAUTY_SPRAY_BLUE_SVG,
-      BEAUTY_SPRAY_ROSE_SVG,
-      BEAUTY_SPRAY_PEACH_SVG,
-      BEAUTY_FLACON_SERUM_SVG
-    );
-    return Array.from(new Set(list)).slice(0, 4);
+    pushIfValid(product.image);
+    pushIfValid(pAny?.photoUrl);
+
+    if (Array.isArray(pAny?.images)) {
+      pAny.images.forEach((img: string) => pushIfValid(img));
+    }
+
+    if (Array.isArray(pAny?.mediaSlides)) {
+      pAny.mediaSlides.forEach((slide: any) => {
+        if (slide && slide.type === 'image' && slide.url) {
+          pushIfValid(slide.url);
+        }
+      });
+    }
+
+    if (list.length === 0) {
+      list.push(BEAUTY_FLACON_SERUM_SVG);
+    }
+    return list;
   }, [product]);
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -500,46 +515,48 @@ export const BeautyPDP: React.FC<BeautyPDPProps> = ({
                 </div>
               </div>
 
-              {/* Carrousel horizontal de 4 miniatures carrées */}
-              <div className="beauty-thumbnails-bar">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTapBeep();
-                    setActiveImageIndex(prev => (prev - 1 + galleryImages.length) % galleryImages.length);
-                  }}
-                  className="beauty-thumb-nav-btn"
-                  aria-label="Image précédente"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-
-                {galleryImages.map((img, idx) => (
+              {/* Carrousel horizontal de miniatures (affiché uniquement si plusieurs images réelles) */}
+              {galleryImages.length > 1 && (
+                <div className="beauty-thumbnails-bar">
                   <button
-                    key={idx}
                     type="button"
                     onClick={() => {
                       playTapBeep();
-                      setActiveImageIndex(idx);
+                      setActiveImageIndex(prev => (prev - 1 + galleryImages.length) % galleryImages.length);
                     }}
-                    className={`beauty-thumb-btn ${activeImageIndex === idx ? 'active' : ''}`}
+                    className="beauty-thumb-nav-btn"
+                    aria-label="Image précédente"
                   >
-                    <img src={img} alt={`Miniature ${idx + 1}`} />
+                    <ChevronLeft className="w-4 h-4" />
                   </button>
-                ))}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTapBeep();
-                    setActiveImageIndex(prev => (prev + 1) % galleryImages.length);
-                  }}
-                  className="beauty-thumb-nav-btn"
-                  aria-label="Image suivante"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+                  {galleryImages.map((img, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setActiveImageIndex(idx);
+                      }}
+                      className={`beauty-thumb-btn ${activeImageIndex === idx ? 'active' : ''}`}
+                    >
+                      <img src={img} alt={`Miniature ${idx + 1}`} />
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setActiveImageIndex(prev => (prev + 1) % galleryImages.length);
+                    }}
+                    className="beauty-thumb-nav-btn"
+                    aria-label="Image suivante"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
 
             </div>
 

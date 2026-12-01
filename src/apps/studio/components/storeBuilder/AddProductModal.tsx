@@ -76,6 +76,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 }) => {
   const { handlePremiumAction } = useFeatureGate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const catalogFileInputRef = useRef<HTMLInputElement>(null);
+  const [catalogImageUrlInput, setCatalogImageUrlInput] = useState('');
   const card2Ref = useRef<HTMLDivElement>(null);
   const card3Ref = useRef<HTMLDivElement>(null);
 
@@ -542,6 +544,16 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         linkedToLiveCoaching: Boolean(linkedToLiveCoaching),
         codOnly: Boolean(codOnly),
         mediaSlides,
+        images: Array.from(
+          new Set(
+            [
+              photoUrl || '',
+              ...mediaSlides
+                .filter((s) => s && s.type === 'image' && s.url)
+                .map((s) => String(s.url).trim())
+            ].filter(Boolean)
+          )
+        ),
         faqs,
         affiliateEnabled: Boolean(affiliateEnabled),
         affiliateCommissionPercent: Boolean(affiliateEnabled) ? Math.max(1, Math.min(80, Number(affiliateCommissionPercent) || 10)) : 0,
@@ -904,6 +916,122 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 />
                 <p className="text-[10px] text-muted leading-relaxed">
                   Astuce : Téléversez votre photo gratuitement sur <strong>ImgBB</strong> ou <strong>Postimages</strong>, copiez le <em>« Lien direct »</em> et collez-le ci-dessus (ou utilisez le bouton d'import depuis votre appareil).
+                </p>
+              </div>
+
+              {/* Catalogue d'images du produit (Galerie multi-vues : Upload + URLs) */}
+              <div className="p-3 rounded-xl bg-secondary/70 border border-theme space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-extrabold text-body flex items-center gap-1.5">
+                    <span>📸 Catalogue d&apos;images du produit</span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 text-[10px] font-black">
+                      {mediaSlides.filter((s) => s.type === 'image').length} image{mediaSlides.filter((s) => s.type === 'image').length > 1 ? 's' : ''}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => { playTapBeep(); catalogFileInputRef.current?.click(); }}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition shadow-xs"
+                  >
+                    <Camera className="w-3 h-3" />
+                    <span>+ Uploader images</span>
+                  </button>
+                  <input
+                    ref={catalogFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []);
+                      if (files.length === 0) return;
+                      files.forEach((file) => {
+                        const reader = new FileReader();
+                        reader.onload = (ev) => {
+                          const dataUrl = ev.target?.result as string;
+                          if (!dataUrl) return;
+                          const img = new Image();
+                          img.onload = () => {
+                            const maxW = 900;
+                            let w = img.width;
+                            let h = img.height;
+                            if (w > maxW) {
+                              h = Math.round((h * maxW) / w);
+                              w = maxW;
+                            }
+                            const canvas = document.createElement('canvas');
+                            canvas.width = w;
+                            canvas.height = h;
+                            const ctx = canvas.getContext('2d');
+                            if (ctx) {
+                              ctx.drawImage(img, 0, 0, w, h);
+                              const compressed = canvas.toDataURL('image/jpeg', 0.78);
+                              setMediaSlides((prev) => [
+                                ...prev,
+                                { id: `cat_img_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type: 'image', url: compressed, title: file.name }
+                              ]);
+                            }
+                          };
+                          img.src = dataUrl;
+                        };
+                        reader.readAsDataURL(file);
+                      });
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="url"
+                    value={catalogImageUrlInput}
+                    onChange={(e) => setCatalogImageUrlInput(e.target.value)}
+                    placeholder="Ou coller un lien d'image supplémentaire (https://...)"
+                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-card border border-theme text-xs text-body font-mono focus:border-emerald-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = catalogImageUrlInput.trim();
+                      if (!clean) return;
+                      playTapBeep();
+                      setMediaSlides((prev) => [
+                        ...prev,
+                        { id: `cat_url_${Date.now()}`, type: 'image', url: clean }
+                      ]);
+                      setCatalogImageUrlInput('');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold cursor-pointer transition shrink-0"
+                  >
+                    + Ajouter
+                  </button>
+                </div>
+
+                {mediaSlides.some((s) => s.type === 'image') && (
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
+                    {mediaSlides.map((slide, idx) =>
+                      slide.type === 'image' ? (
+                        <div key={slide.id || idx} className="relative w-14 h-14 rounded-xl overflow-hidden border border-theme bg-card group">
+                          <img src={slide.url} alt={`Catalogue ${idx + 1}`} className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playTapBeep();
+                              setMediaSlides((prev) => prev.filter((_, i) => i !== idx));
+                            }}
+                            className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center opacity-90 hover:opacity-100 cursor-pointer"
+                            title="Retirer cette image"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ) : null
+                    )}
+                  </div>
+                )}
+
+                <p className="text-[10px] text-muted">
+                  Ces images s&apos;affichent dans la vue large du produit. Si vous n&apos;ajoutez qu&apos;une image principale, seule celle-ci sera affichée.
                 </p>
               </div>
             </div>

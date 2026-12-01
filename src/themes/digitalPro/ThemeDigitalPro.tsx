@@ -378,8 +378,9 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
         return prod;
       });
     }
+    if (isPublicView) return [];
     return DEMO_DIGITAL_PRODUCTS;
-  }, [allProducts, filteredProducts, publishedCampusProducts, enrolledCourseIds]);
+  }, [allProducts, filteredProducts, publishedCampusProducts, enrolledCourseIds, isPublicView]);
 
   // Détermination intelligente du badge dynamique anti-débordement
   const getProductBadge = (prod: StoreProductItem): string => {
