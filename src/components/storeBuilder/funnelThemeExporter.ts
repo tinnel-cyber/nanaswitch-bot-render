@@ -27,6 +27,7 @@ export interface ThemeKitExportParams {
   salePrice?: number | string;
   currency?: string;
   activePageId?: string;
+  webhookUrl?: string;
 }
 
 function escapeHtml(value: unknown): string {
@@ -59,6 +60,14 @@ function replaceShortcodes(
     .replace(/\{\{\s*year\s*\}\}/gi, year);
 }
 
+function extractYoutubeEmbedUrl(url?: string): string | null {
+  if (!url) return null;
+  const match = String(url).match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  );
+  return match ? `https://www.youtube.com/embed/${match[1]}` : null;
+}
+
 function buildInlinePixelStyle(ps?: FunnelPixelStyle): string {
   if (!ps) return '';
   const styles: string[] = [];
@@ -77,10 +86,30 @@ function buildInlinePixelStyle(ps?: FunnelPixelStyle): string {
   return styles.join(';');
 }
 
+function getPageFileName(page: ExportablePage, index: number): string {
+  if (index === 0 || page.id === 'sales' || page.id === 'accueil') return 'index.html';
+  const clean = (page.slug || page.id).toLowerCase().replace(/[^a-z0-9-]+/g, '-') || `page-${index + 1}`;
+  return `${clean}.html`;
+}
+
+function resolveNavHref(
+  rawUrl: string | undefined,
+  params: ThemeKitExportParams,
+  linkMode: 'hash' | 'file' | 'single'
+): string {
+  const url = rawUrl || '#';
+  if (linkMode === 'file' && url.startsWith('#page-')) {
+    const targetId = url.replace('#page-', '');
+    const idx = params.pages.findIndex((p) => p.id === targetId);
+    if (idx >= 0) return `./${getPageFileName(params.pages[idx], idx)}`;
+  }
+  return url;
+}
+
 function renderBlockHtml(
   block: ExportableBlock,
   params: ThemeKitExportParams,
-  isMultiPage: boolean
+  linkMode: 'hash' | 'file' | 'single'
 ): string {
   const d = block.data || {};
   const inlineStyle = buildInlinePixelStyle(block.pixelStyle);
@@ -89,46 +118,55 @@ function renderBlockHtml(
 
   switch (block.type) {
     case 'funnel_header_pro': {
-      const links: Array<{ label?: string; url?: string }> = Array.isArray(d.navLinks)
+      const rawLinks: Array<{ label?: string; url?: string; href?: string }> = Array.isArray(d.navLinks)
         ? d.navLinks
+        : Array.isArray(d.links)
+        ? d.links
         : params.pages.map((p) => ({ label: p.name, url: `#page-${p.id}` }));
-      const navHtml = links
+      const navHtml = rawLinks
         .map((lnk) => {
-          const href = isMultiPage && lnk.url?.startsWith('#')
-            ? lnk.url
-            : (lnk.url || '#');
+          const href = resolveNavHref(lnk.url || lnk.href, params, linkMode);
           return `<a href="${escapeHtml(href)}" class="nf-nav-link">${escapeHtml(lnk.label || 'Lien')}</a>`;
         })
         .join('');
+      const homeHref = linkMode === 'file' ? './index.html' : `#page-${escapeHtml(params.pages[0]?.id || 'sales')}`;
       return `
 <header class="nf-block nf-header" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
   <div class="nf-container nf-header-inner">
-    <a href="${isMultiPage ? `#page-${escapeHtml(params.pages[0]?.id || 'sales')}` : '#'}" class="nf-brand">
+    <a href="${homeHref}" class="nf-brand">
       ${d.logoUrl ? `<img src="${escapeHtml(d.logoUrl)}" alt="${escapeHtml(d.brandName || params.title)}" class="nf-logo" />` : ''}
       <span>${escapeHtml(d.brandName || params.title || 'NaNa Studio')}</span>
     </a>
     <nav class="nf-nav">${navHtml}</nav>
-    ${d.ctaText ? `<a href="${escapeHtml(d.ctaUrl || '#offre')}" class="nf-btn nf-btn-primary">${escapeHtml(d.ctaText)}</a>` : ''}
+    ${d.ctaText ? `<a href="${escapeHtml(resolveNavHref(d.ctaUrl || '#offre', params, linkMode))}" class="nf-btn nf-btn-primary">${escapeHtml(d.ctaText)}</a>` : ''}
   </div>
 </header>`;
     }
 
     case 'funnel_footer_pro': {
-      const cols: Array<{ title?: string; links?: Array<{ label?: string; url?: string }> }> =
+      const cols: Array<{ title?: string; links?: Array<{ label?: string; url?: string; href?: string }> }> =
         Array.isArray(d.columns) ? d.columns : [];
-      const colsHtml = cols
-        .map(
-          (col) => `
+      const flatLinks: Array<{ label?: string; url?: string; href?: string }> = Array.isArray(d.links) ? d.links : [];
+      const colsHtml =
+        cols.length > 0
+          ? cols
+              .map(
+                (col) => `
       <div class="nf-footer-col">
         <h4>${escapeHtml(col.title || 'Navigation')}</h4>
         <ul>
           ${(col.links || [])
-            .map((l) => `<li><a href="${escapeHtml(l.url || '#')}">${escapeHtml(l.label || '')}</a></li>`)
+            .map((l) => `<li><a href="${escapeHtml(resolveNavHref(l.url || l.href, params, linkMode))}">${escapeHtml(l.label || '')}</a></li>`)
             .join('')}
         </ul>
       </div>`
-        )
-        .join('');
+              )
+              .join('')
+          : flatLinks.length > 0
+          ? `<div class="nf-footer-col"><h4>Liens Utiles</h4><ul>${flatLinks
+              .map((l) => `<li><a href="${escapeHtml(resolveNavHref(l.url || l.href, params, linkMode))}">${escapeHtml(l.label || '')}</a></li>`)
+              .join('')}</ul></div>`
+          : '';
       return `
 <footer class="nf-block nf-footer" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
   <div class="nf-container">
@@ -159,6 +197,154 @@ function renderBlockHtml(
       ${d.buttonText ? `<div class="nf-actions"><a href="#offre" class="nf-btn nf-btn-primary">${escapeHtml(d.buttonText)}</a></div>` : ''}
     </div>
     ${d.image ? `<div class="nf-hero-media"><img src="${escapeHtml(d.image)}" alt="${escapeHtml(d.headline || 'Hero')}" /></div>` : ''}
+  </div>
+</section>`;
+    }
+
+    case 'video_vsl':
+    case 'autoplay_video':
+    case 'video': {
+      const videoUrl = d.videoUrl || d.url || '';
+      const embedUrl = extractYoutubeEmbedUrl(videoUrl);
+      const mediaHtml = embedUrl
+        ? `<div class="nf-video-wrap"><iframe src="${escapeHtml(embedUrl)}" title="${escapeHtml(d.headline || 'Vidéo')}" allowfullscreen></iframe></div>`
+        : videoUrl
+        ? `<div class="nf-video-wrap"><video src="${escapeHtml(videoUrl)}" controls playsinline></video></div>`
+        : `<div class="nf-card" style="text-align:center;">🎬 Vidéo de présentation (${escapeHtml(d.headline || 'VSL')})</div>`;
+      return `
+<section class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container nf-narrow">
+    ${d.headline ? `<h2 class="nf-section-title">${escapeHtml(d.headline)}</h2>` : ''}
+    ${d.subheadline ? `<p class="nf-section-sub">${escapeHtml(d.subheadline)}</p>` : ''}
+    ${mediaHtml}
+  </div>
+</section>`;
+    }
+
+    case 'countdown_urgency':
+    case 'countdown': {
+      const hours = Number(d.hours || 24);
+      return `
+<section class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container nf-narrow">
+    <div class="nf-card nf-countdown-card" data-nf-countdown-hours="${escapeHtml(hours)}">
+      ${d.headline ? `<h3>${escapeHtml(d.headline)}</h3>` : '<h3>⏳ Offre à durée limitée</h3>'}
+      <div class="nf-countdown-grid">
+        <div class="nf-cd-box"><span data-cd="h">00</span><small>Heures</small></div>
+        <div class="nf-cd-box"><span data-cd="m">00</span><small>Min</small></div>
+        <div class="nf-cd-box"><span data-cd="s">00</span><small>Sec</small></div>
+      </div>
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'optin_form':
+    case 'contact_form':
+    case 'checkout': {
+      const actionUrl = params.webhookUrl || d.webhookUrl || '#';
+      return `
+<section id="offre" class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container nf-narrow">
+    <div class="nf-card">
+      ${d.headline ? `<h2 class="nf-section-title">${escapeHtml(d.headline)}</h2>` : ''}
+      ${d.subheadline ? `<p class="nf-section-sub">${escapeHtml(d.subheadline)}</p>` : ''}
+      <form class="nf-form" data-nf-form action="${escapeHtml(actionUrl)}" method="POST">
+        <input type="text" name="name" placeholder="Votre nom complet" required />
+        <input type="email" name="email" placeholder="Votre adresse email" required />
+        <input type="tel" name="phone" placeholder="Téléphone / WhatsApp" />
+        <button type="submit" class="nf-btn nf-btn-primary">${escapeHtml(d.buttonText || 'Envoyer ma demande 🚀')}</button>
+        <p class="nf-form-status" hidden>✅ Merci ! Votre demande a bien été enregistrée.</p>
+      </form>
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'testimonials':
+    case 'social_proof': {
+      const items: Array<{ name?: string; role?: string; quote?: string; text?: string; avatar?: string }> =
+        Array.isArray(d.items) ? d.items : [];
+      return `
+<section class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container">
+    ${d.headline ? `<h2 class="nf-section-title">${escapeHtml(d.headline)}</h2>` : ''}
+    <div class="nf-grid nf-grid-3">
+      ${items
+        .map(
+          (it) => `
+      <div class="nf-card">
+        <div class="nf-stars">★★★★★</div>
+        <p style="margin-bottom:14px;">"${escapeHtml(it.quote || it.text || '')}"</p>
+        <div class="nf-author">
+          ${it.avatar ? `<img src="${escapeHtml(it.avatar)}" alt="${escapeHtml(it.name || '')}" class="nf-avatar" />` : ''}
+          <div>
+            <strong>${escapeHtml(it.name || 'Client vérifié')}</strong>
+            ${it.role ? `<div style="font-size:0.78rem;color:var(--nf-muted);">${escapeHtml(it.role)}</div>` : ''}
+          </div>
+        </div>
+      </div>`
+        )
+        .join('')}
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'pricing':
+    case 'offer':
+    case 'pricing_table': {
+      const plans: Array<{ name?: string; title?: string; price?: string; originalPrice?: string; features?: string[]; buttonText?: string }> =
+        Array.isArray(d.plans) ? d.plans : Array.isArray(d.items) ? d.items : [
+          {
+            name: d.headline || params.title,
+            price: params.salePrice ? `${Number(params.salePrice).toLocaleString('fr-FR')} ${params.currency || 'FCFA'}` : 'Offre Spéciale',
+            features: Array.isArray(d.features) ? d.features : ['Accès complet immédiat', 'Support prioritaire'],
+            buttonText: d.buttonText || 'Commander maintenant'
+          }
+        ];
+      return `
+<section id="offre" class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container">
+    ${d.headline ? `<h2 class="nf-section-title">${escapeHtml(d.headline)}</h2>` : ''}
+    <div class="nf-grid nf-grid-3">
+      ${plans
+        .map(
+          (pl) => `
+      <div class="nf-card nf-pricing-card">
+        <h3>${escapeHtml(pl.name || pl.title || 'Offre')}</h3>
+        <div class="nf-price">${escapeHtml(pl.price || '')}</div>
+        ${pl.originalPrice ? `<div class="nf-old-price">${escapeHtml(pl.originalPrice)}</div>` : ''}
+        <ul class="nf-feature-list">
+          ${(pl.features || []).map((f) => `<li>✓ ${escapeHtml(f)}</li>`).join('')}
+        </ul>
+        <a href="#offre" class="nf-btn nf-btn-primary" style="width:100%;margin-top:16px;">${escapeHtml(pl.buttonText || 'Choisir cette offre')}</a>
+      </div>`
+        )
+        .join('')}
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'popup_offer_pro': {
+      return `
+<section class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container nf-narrow" style="text-align:center;">
+    <div class="nf-card">
+      ${d.badge ? `<span class="nf-badge">${escapeHtml(d.badge)}</span>` : ''}
+      <h3 style="margin-top:10px;">${escapeHtml(d.headline || 'Offre Spéciale Débloquée')}</h3>
+      ${d.description ? `<p style="margin-bottom:16px;">${escapeHtml(d.description)}</p>` : ''}
+      <button type="button" class="nf-btn nf-btn-primary" data-nf-popup-open="${escapeHtml(block.id)}">${escapeHtml(d.buttonText || 'Voir l’offre spéciale')}</button>
+    </div>
+    <div class="nf-popup-overlay" data-nf-popup="${escapeHtml(block.id)}" hidden>
+      <div class="nf-popup-dialog">
+        <button type="button" class="nf-popup-close" data-nf-popup-close="${escapeHtml(block.id)}">✕</button>
+        <h3>${escapeHtml(d.headline || 'Offre Spéciale')}</h3>
+        <p>${escapeHtml(d.description || '')}</p>
+        <a href="#offre" class="nf-btn nf-btn-primary">${escapeHtml(d.ctaText || 'Profiter maintenant')}</a>
+      </div>
+    </div>
   </div>
 </section>`;
     }
@@ -368,6 +554,33 @@ img { max-width: 100%; height: auto; display: block; }
 .nf-stat-label { font-size: 0.85rem; color: var(--nf-muted); margin-top: 6px; }
 .nf-icon-dot { width: 40px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; color: #090d16; }
 
+.nf-video-wrap { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 16px; border: 1px solid var(--nf-border); background: #000; }
+.nf-video-wrap iframe, .nf-video-wrap video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+.nf-countdown-card { text-align: center; }
+.nf-countdown-grid { display: flex; justify-content: center; gap: 14px; margin-top: 14px; }
+.nf-cd-box { background: rgba(255,255,255,0.04); border: 1px solid var(--nf-border); border-radius: 12px; padding: 12px 18px; min-width: 78px; }
+.nf-cd-box span { display: block; font-size: 1.75rem; font-weight: 900; color: var(--nf-primary); }
+.nf-cd-box small { font-size: 0.72rem; color: var(--nf-muted); text-transform: uppercase; }
+
+.nf-form { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.nf-form input { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--nf-border); background: rgba(2, 6, 23, 0.85); color: var(--nf-text); font-size: 0.92rem; }
+.nf-form-status { color: #34d399; font-weight: 700; font-size: 0.88rem; text-align: center; }
+
+.nf-stars { color: #fbbf24; font-size: 0.95rem; margin-bottom: 8px; letter-spacing: 2px; }
+.nf-author { display: flex; align-items: center; gap: 10px; }
+.nf-avatar { width: 38px; height: 38px; border-radius: 999px; object-fit: cover; }
+
+.nf-pricing-card { text-align: center; }
+.nf-price { font-size: 1.9rem; font-weight: 900; color: var(--nf-primary); margin: 8px 0 4px; }
+.nf-old-price { font-size: 0.9rem; color: var(--nf-muted); text-decoration: line-through; margin-bottom: 14px; }
+.nf-feature-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; text-align: left; font-size: 0.88rem; color: var(--nf-text); }
+
+.nf-popup-overlay { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.nf-popup-overlay[hidden] { display: none; }
+.nf-popup-dialog { position: relative; max-width: 440px; width: 100%; background: var(--nf-surface); border: 1px solid var(--nf-border); border-radius: 20px; padding: 28px; text-align: center; }
+.nf-popup-close { position: absolute; top: 12px; right: 12px; background: transparent; border: none; color: var(--nf-muted); font-size: 1.1rem; cursor: pointer; }
+
 .nf-accordion-list { display: flex; flex-direction: column; gap: 12px; }
 .nf-accordion-item { background: var(--nf-surface); border: 1px solid var(--nf-border); border-radius: 14px; padding: 16px 20px; }
 .nf-accordion-item summary { font-weight: 700; cursor: pointer; list-style: none; }
@@ -394,6 +607,89 @@ ${scopedBlocksCss.join('\n\n')}
 `;
 }
 
+function getInteractiveRuntimeScript(firstPageId?: string): string {
+  return `<script>
+(function () {
+  var pages = document.querySelectorAll('[data-nf-page]');
+  if (pages.length) {
+    function syncPage() {
+      var hash = (window.location.hash || '').replace(/^#page-/, '');
+      var activeId = hash || '${escapeHtml(firstPageId || 'sales')}';
+      var matched = false;
+      pages.forEach(function (el) {
+        var isMatch = el.getAttribute('data-nf-page') === activeId;
+        if (isMatch) matched = true;
+        el.classList.toggle('is-active', isMatch);
+      });
+      if (!matched && pages[0]) pages[0].classList.add('is-active');
+      document.querySelectorAll('[data-nf-page-link]').forEach(function (lnk) {
+        lnk.classList.toggle('is-active', lnk.getAttribute('data-nf-page-link') === activeId);
+      });
+    }
+    window.addEventListener('hashchange', syncPage);
+    syncPage();
+  }
+
+  document.querySelectorAll('[data-nf-tabs]').forEach(function (group) {
+    var btns = group.querySelectorAll('[data-nf-tab-idx]');
+    var panels = group.querySelectorAll('[data-nf-panel-idx]');
+    btns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = btn.getAttribute('data-nf-tab-idx');
+        btns.forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-nf-tab-idx') === idx); });
+        panels.forEach(function (p) { p.classList.toggle('is-active', p.getAttribute('data-nf-panel-idx') === idx); });
+      });
+    });
+  });
+
+  document.querySelectorAll('[data-nf-countdown-hours]').forEach(function (box) {
+    var hrs = parseFloat(box.getAttribute('data-nf-countdown-hours') || '24');
+    var remaining = Math.max(60, Math.floor(hrs * 3600));
+    function tick() {
+      var h = Math.floor(remaining / 3600);
+      var m = Math.floor((remaining % 3600) / 60);
+      var s = remaining % 60;
+      var hEl = box.querySelector('[data-cd="h"]');
+      var mEl = box.querySelector('[data-cd="m"]');
+      var sEl = box.querySelector('[data-cd="s"]');
+      if (hEl) hEl.textContent = String(h).padStart(2, '0');
+      if (mEl) mEl.textContent = String(m).padStart(2, '0');
+      if (sEl) sEl.textContent = String(s).padStart(2, '0');
+      if (remaining > 0) remaining -= 1;
+    }
+    tick();
+    setInterval(tick, 1000);
+  });
+
+  document.querySelectorAll('[data-nf-popup-open]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var id = btn.getAttribute('data-nf-popup-open');
+      var modal = document.querySelector('[data-nf-popup="' + id + '"]');
+      if (modal) modal.removeAttribute('hidden');
+    });
+  });
+  document.querySelectorAll('[data-nf-popup-close]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var id = btn.getAttribute('data-nf-popup-close');
+      var modal = document.querySelector('[data-nf-popup="' + id + '"]');
+      if (modal) modal.setAttribute('hidden', '');
+    });
+  });
+
+  document.querySelectorAll('[data-nf-form]').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      var action = form.getAttribute('action') || '#';
+      if (action === '#') {
+        e.preventDefault();
+        var msg = form.querySelector('.nf-form-status');
+        if (msg) msg.removeAttribute('hidden');
+      }
+    });
+  });
+})();
+</script>`;
+}
+
 export function generateStandaloneSiteHtml(
   params: ThemeKitExportParams,
   options?: { singlePageId?: string }
@@ -403,6 +699,7 @@ export function generateStandaloneSiteHtml(
     : params.pages;
   const pagesToRender = targetPages.length > 0 ? targetPages : params.pages.slice(0, 1);
   const isMultiPage = pagesToRender.length > 1;
+  const linkMode = isMultiPage ? 'hash' : 'single';
   const css = generateThemeCss(params);
 
   const multipageSwitcherHtml = isMultiPage
@@ -419,7 +716,7 @@ export function generateStandaloneSiteHtml(
   const pagesHtml = pagesToRender
     .map((page, idx) => {
       const blocks = params.stepsData[page.id] || [];
-      const blocksHtml = blocks.map((b) => renderBlockHtml(b, params, isMultiPage)).join('\n');
+      const blocksHtml = blocks.map((b) => renderBlockHtml(b, params, linkMode)).join('\n');
       if (!isMultiPage) return blocksHtml;
       return `<main id="page-${escapeHtml(page.id)}" class="nf-page-view${idx === 0 ? ' is-active' : ''}" data-nf-page="${escapeHtml(page.id)}">
 ${blocksHtml}
@@ -442,40 +739,7 @@ ${css}
 <body>
 ${multipageSwitcherHtml}
 ${pagesHtml}
-<script>
-(function () {
-  function syncPage() {
-    var pages = document.querySelectorAll('[data-nf-page]');
-    if (!pages.length) return;
-    var hash = (window.location.hash || '').replace(/^#page-/, '');
-    var activeId = hash || '${escapeHtml(firstPageId)}';
-    var matched = false;
-    pages.forEach(function (el) {
-      var isMatch = el.getAttribute('data-nf-page') === activeId;
-      if (isMatch) matched = true;
-      el.classList.toggle('is-active', isMatch);
-    });
-    if (!matched && pages[0]) pages[0].classList.add('is-active');
-    document.querySelectorAll('[data-nf-page-link]').forEach(function (lnk) {
-      lnk.classList.toggle('is-active', lnk.getAttribute('data-nf-page-link') === activeId);
-    });
-  }
-  window.addEventListener('hashchange', syncPage);
-  syncPage();
-
-  document.querySelectorAll('[data-nf-tabs]').forEach(function (group) {
-    var btns = group.querySelectorAll('[data-nf-tab-idx]');
-    var panels = group.querySelectorAll('[data-nf-panel-idx]');
-    btns.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var idx = btn.getAttribute('data-nf-tab-idx');
-        btns.forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-nf-tab-idx') === idx); });
-        panels.forEach(function (p) { p.classList.toggle('is-active', p.getAttribute('data-nf-panel-idx') === idx); });
-      });
-    });
-  });
-})();
-</script>
+${getInteractiveRuntimeScript(firstPageId)}
 </body>
 </html>`;
 }
@@ -533,9 +797,272 @@ export function parseThemeKitJson(rawJson: string): {
   }
 }
 
+export function generateRichElementorJson(
+  params: ThemeKitExportParams,
+  pageId: string
+): string {
+  const blocks = params.stepsData[pageId] || [];
+  const mapBlockToElementorWidget = (block: ExportableBlock, idx: number) => {
+    const d = block.data || {};
+    switch (block.type) {
+      case 'accordion_pro':
+      case 'faq':
+        return {
+          id: `el_acc_${idx}`,
+          elType: 'widget',
+          widgetType: 'accordion',
+          settings: {
+            tabs: (Array.isArray(d.items) ? d.items : []).map((it: any) => ({
+              tab_title: it.question || it.title || 'Question',
+              tab_content: it.answer || it.content || ''
+            }))
+          }
+        };
+      case 'tabs_toggle_pro':
+        return {
+          id: `el_tabs_${idx}`,
+          elType: 'widget',
+          widgetType: 'tabs',
+          settings: {
+            tabs: (Array.isArray(d.tabs) ? d.tabs : []).map((t: any) => ({
+              tab_title: t.label || t.title || 'Onglet',
+              tab_content: t.content || ''
+            }))
+          }
+        };
+      case 'stats_counters_pro':
+        return {
+          id: `el_counter_${idx}`,
+          elType: 'widget',
+          widgetType: 'counter',
+          settings: {
+            starting_number: 0,
+            ending_number: Number(String(d.items?.[0]?.value || '100').replace(/\D/g, '')) || 100,
+            title: d.items?.[0]?.label || d.headline || 'Statistique'
+          }
+        };
+      case 'icon_feature_box_pro':
+        return {
+          id: `el_iconbox_${idx}`,
+          elType: 'widget',
+          widgetType: 'icon-box',
+          settings: {
+            title_text: d.features?.[0]?.title || d.headline || 'Point fort',
+            description_text: d.features?.[0]?.description || ''
+          }
+        };
+      case 'video_vsl':
+      case 'autoplay_video':
+      case 'video':
+        return {
+          id: `el_video_${idx}`,
+          elType: 'widget',
+          widgetType: 'video',
+          settings: {
+            youtube_url: d.videoUrl || d.url || ''
+          }
+        };
+      case 'html_shortcode_pro':
+        return {
+          id: `el_html_${idx}`,
+          elType: 'widget',
+          widgetType: 'html',
+          settings: {
+            html: d.htmlCode || ''
+          }
+        };
+      default:
+        return {
+          id: `el_heading_${idx}`,
+          elType: 'widget',
+          widgetType: 'heading',
+          settings: {
+            title: d.headline || block.name || 'Section',
+            align: 'center',
+            title_color: block.pixelStyle?.textColor || '#ffffff'
+          }
+        };
+    }
+  };
+
+  return JSON.stringify(
+    {
+      version: '0.4',
+      title: `NaNa NextGen - ${params.title} - [${pageId.toUpperCase()}]`,
+      type: 'page',
+      content: blocks.map((block, idx) => ({
+        id: `el_sec_${block.id}`,
+        elType: 'section',
+        settings: {
+          background_background: 'classic',
+          background_color: block.data?.bgColor || block.pixelStyle?.backgroundColor || '#0a0e1a',
+          padding: { top: 45, bottom: 45, unit: 'px' },
+          custom_css: block.pixelStyle?.customCss || ''
+        },
+        elements: [
+          {
+            id: `el_col_${idx}`,
+            elType: 'column',
+            elements: [mapBlockToElementorWidget(block, idx)]
+          }
+        ]
+      }))
+    },
+    null,
+    2
+  );
+}
+
+// ============================================================================
+// EXPORTATEUR ZIP MULTI-FICHIERS (Zéro dépendance, format PKZip STORE standard)
+// ============================================================================
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    c = CRC32_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+export function buildZipBlob(files: Array<{ name: string; content: string }>): Blob {
+  const encoder = new TextEncoder();
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  let offset = 0;
+
+  for (const file of files) {
+    const nameBytes = encoder.encode(file.name);
+    const dataBytes = encoder.encode(file.content);
+    const crc = crc32(dataBytes);
+
+    const localHeader = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(localHeader.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, dataBytes.length, true);
+    lv.setUint32(22, dataBytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    localHeader.set(nameBytes, 30);
+
+    const centralHeader = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(centralHeader.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, dataBytes.length, true);
+    cv.setUint32(24, dataBytes.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    centralHeader.set(nameBytes, 46);
+
+    localParts.push(localHeader, dataBytes);
+    centralParts.push(centralHeader);
+    offset += localHeader.length + dataBytes.length;
+  }
+
+  let centralSize = 0;
+  for (const part of centralParts) centralSize += part.length;
+
+  const endRecord = new Uint8Array(22);
+  const ev = new DataView(endRecord.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  return new Blob([...localParts, ...centralParts, endRecord], { type: 'application/zip' });
+}
+
+export function generateThemeZipBlob(params: ThemeKitExportParams): Blob {
+  const files: Array<{ name: string; content: string }> = [
+    { name: 'theme.css', content: generateThemeCss(params) },
+    { name: 'theme-kit.json', content: generateThemeKitJson(params) }
+  ];
+
+  params.pages.forEach((page, idx) => {
+    const fileName = getPageFileName(page, idx);
+    const blocks = params.stepsData[page.id] || [];
+    const blocksHtml = blocks.map((b) => renderBlockHtml(b, params, 'file')).join('\n');
+    const navBar =
+      params.pages.length > 1
+        ? `<nav class="nf-multipage-bar" aria-label="Navigation des pages">
+  ${params.pages
+    .map(
+      (p, pIdx) =>
+        `<a href="./${escapeHtml(getPageFileName(p, pIdx))}" class="nf-multipage-pill${p.id === page.id ? ' is-active' : ''}">${escapeHtml(p.name)}</a>`
+    )
+    .join('\n  ')}
+</nav>`
+        : '';
+
+    const pageHtml = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(page.name)} — ${escapeHtml(params.title || 'Mon Site Web')}</title>
+  <link rel="stylesheet" href="./theme.css" />
+</head>
+<body>
+${navBar}
+${blocksHtml}
+${getInteractiveRuntimeScript()}
+</body>
+</html>`;
+
+    files.push({ name: fileName, content: pageHtml });
+  });
+
+  return buildZipBlob(files);
+}
+
 export function downloadTextFile(filename: string, content: string, mimeType = 'text/plain;charset=utf-8'): void {
   if (typeof window === 'undefined') return;
   const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function downloadBlobFile(filename: string, blob: Blob): void {
+  if (typeof window === 'undefined') return;
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

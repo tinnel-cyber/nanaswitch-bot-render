@@ -84,7 +84,10 @@ import {
   parseThemeKitJson,
   generateThemeCss,
   generateStandaloneSiteHtml,
-  downloadTextFile
+  generateRichElementorJson,
+  generateThemeZipBlob,
+  downloadTextFile,
+  downloadBlobFile
 } from './funnelThemeExporter';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
 import {
@@ -1885,49 +1888,14 @@ export const UltimateFunnelBuilder = ({
       bgColor: customizationSettings?.bgColor,
       salePrice: customizationSettings?.salePrice || activeSource?.price,
       currency: customizationSettings?.currency || 'FCFA',
-      activePageId: activeStepId
+      activePageId: activeStepId,
+      webhookUrl: customizationSettings?.webhookUrl || ''
     }),
     [customizationSettings, activeSource, allPages, funnelCanvasData, activeStepId]
   );
 
-  // Export JSON Elementor
-  const generateElementorJson = () => {
-    return JSON.stringify({
-      version: '0.4',
-      title: `NaNa NextGen Funnel - ${activeSource.title} - [${activeStepId.toUpperCase()}]`,
-      type: 'page',
-      content: currentStepBlocks.map((block, idx) => ({
-        id: `el_sec_${block.id}`,
-        elType: 'section',
-        settings: {
-          background_background: 'classic',
-          background_color: block.data?.bgColor || block.pixelStyle?.backgroundColor || '#0a0e1a',
-          padding: { top: 45, bottom: 45, unit: 'px' },
-          custom_css: block.pixelStyle?.customCss || ''
-        },
-        elements: [
-          {
-            id: `el_col_${idx}`,
-            elType: 'column',
-            elements: [
-              {
-                id: `el_heading_${idx}`,
-                elType: 'widget',
-                widgetType: block.type === 'html_shortcode_pro' ? 'html' : 'heading',
-                settings: block.type === 'html_shortcode_pro'
-                  ? { html: block.data?.htmlCode || '' }
-                  : {
-                      title: block.data?.headline || block.name,
-                      align: 'center',
-                      title_color: block.pixelStyle?.textColor || '#ffffff'
-                    }
-              }
-            ]
-          }
-        ]
-      }))
-    }, null, 2);
-  };
+  // Export JSON Elementor enrichi (widgets natifs)
+  const generateElementorJson = () => generateRichElementorJson(exporterParams, activeStepId);
 
   const funnelOrigin = typeof window !== 'undefined'
     ? (window.location.hostname.includes('localhost') ? window.location.origin : 'https://nsore.shop')
@@ -5301,13 +5269,25 @@ export const UltimateFunnelBuilder = ({
                           <button
                             type="button"
                             onClick={() => {
+                              const zipBlob = generateThemeZipBlob(exporterParams);
+                              downloadBlobFile(`${safeSlug}-theme-pack.zip`, zipBlob);
+                              triggerToast('📦 Archive ZIP multi-fichiers (index.html, pages, theme.css, JSON) téléchargée !');
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span>Télécharger Pack ZIP Multi-Fichiers (.zip)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
                               downloadTextFile(`${safeSlug}-site-complet.html`, activeExportContent, 'text/html;charset=utf-8');
                               triggerToast('🌐 Site multi-pages HTML/CSS téléchargé !');
                             }}
                             className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
                           >
                             <Download className="w-4 h-4" />
-                            <span>Télécharger Site Multi-Pages (.html)</span>
+                            <span>Fichier Unique (.html)</span>
                           </button>
                           <button
                             type="button"
@@ -5319,7 +5299,7 @@ export const UltimateFunnelBuilder = ({
                             className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 border border-slate-700 cursor-pointer"
                           >
                             <Download className="w-3.5 h-3.5" />
-                            <span>Page active seule (.html)</span>
+                            <span>Page active (.html)</span>
                           </button>
                         </>
                       )}
