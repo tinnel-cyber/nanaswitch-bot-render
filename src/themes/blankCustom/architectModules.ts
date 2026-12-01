@@ -87,7 +87,7 @@ export const ARCHITECT_MODULES: ModuleDefinition[] = [
     title: '🌿 Grille Cosmétique & Santé (Vue Large Glowing)',
     badge: 'SANTÉ & BEAUTÉ',
     icon: '🌿',
-    desc: 'Grille 4 colonnes épurée style Shopify Glowing avec permutation d\'image au survol, 4 boutons ronds flottants avec tooltips et grande vue produit.',
+    desc: 'Grille 4 colonnes épurée style Vitrine Éditoriale Glowing avec permutation d\'image au survol, 4 boutons ronds flottants avec tooltips et grande vue produit.',
     defaultTitle: 'Our Featured Products',
     defaultSubtitle: 'Get the skin you want to feel',
     defaultSettings: {

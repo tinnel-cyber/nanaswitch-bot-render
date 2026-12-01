@@ -907,7 +907,7 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                   Bibliothèque des 8 Modules
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Choisissez une section à empiler sur votre vitrine (Style Shopify OS 2.0)
+                  Choisissez une section à empiler sur votre vitrine (Architecture Modulaire)
                 </p>
               </div>
               <button
