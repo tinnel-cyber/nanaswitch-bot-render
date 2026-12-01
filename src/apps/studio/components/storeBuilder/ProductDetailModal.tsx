@@ -329,6 +329,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 )}
               </div>
 
+              {/* Courte Description (accroche produit bien lisible et soignée) */}
+              {Boolean(product.shortDescription && product.shortDescription.trim()) && (
+                <div className="mt-3 px-3.5 py-2.5 rounded-xl bg-blue-50/90 dark:bg-slate-800/80 border border-blue-200/80 dark:border-blue-500/30">
+                  <p className="text-sm font-medium text-slate-800 dark:text-slate-100 leading-relaxed">
+                    {product.shortDescription}
+                  </p>
+                </div>
+              )}
+
               {/* Points Clés Techniques (keyFeatures) */}
               {product.keyFeatures && product.keyFeatures.length > 0 && (
                 <div className="mt-2.5 p-2.5 bg-emerald-500/10 border border-emerald-500/25 rounded-xl space-y-1">

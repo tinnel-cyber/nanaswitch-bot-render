@@ -369,17 +369,17 @@ export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
           </div>
 
           {/* 2. DESCRIPTION ILLIMITÉE RICH TEXT (Tableaux colorés, icônes SVG, titres, listes) */}
-          <section className="rounded-3xl bg-slate-900/70 border border-slate-800 p-6 sm:p-8 space-y-4">
+          <section className="rounded-3xl bg-slate-900/90 border border-slate-700/80 p-6 sm:p-8 space-y-4 shadow-xl">
             <h2 className="text-lg sm:text-xl font-black text-white border-b border-slate-800 pb-3">
               Description détaillée de la prestation
             </h2>
             {cleanRichHtml ? (
               <div
-                className="prose prose-invert max-w-none text-slate-200 leading-relaxed [&_table]:w-full [&_table]:border-collapse [&_th]:text-left"
+                className="prose prose-invert max-w-none text-sm sm:text-base text-slate-100 leading-relaxed [&_p]:text-slate-100 [&_p]:mb-3 [&_li]:text-slate-100 [&_strong]:text-white [&_h2]:text-blue-300 [&_h2]:font-black [&_h3]:text-sky-300 [&_h3]:font-bold [&_table]:w-full [&_table]:border-collapse [&_th]:text-left [&_th]:bg-slate-800 [&_th]:text-white [&_th]:p-2.5 [&_td]:p-2.5 [&_td]:border-slate-700"
                 dangerouslySetInnerHTML={{ __html: cleanRichHtml }}
               />
             ) : (
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-slate-200 leading-relaxed">
                 Prestation professionnelle réalisée sur mesure selon vos objectifs.
               </p>
             )}
@@ -576,7 +576,9 @@ export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
               </span>
               <h1 className="text-lg sm:text-xl font-black text-white leading-snug">{service.name}</h1>
               {service.shortDescription && (
-                <p className="text-xs text-slate-400">{service.shortDescription}</p>
+                <p className="text-sm text-slate-100 leading-relaxed bg-slate-800/70 border border-slate-700/80 rounded-xl px-3 py-2 mt-1.5">
+                  {service.shortDescription}
+                </p>
               )}
             </div>
 

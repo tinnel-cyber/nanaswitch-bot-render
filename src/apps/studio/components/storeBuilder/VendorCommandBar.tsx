@@ -86,7 +86,6 @@ export const VendorCommandBar: React.FC<VendorCommandBarProps> = ({
   const themePrefix = getThemeRoutePrefix(activeThemeId);
   const publicShopUrl = buildPublicShopUrl(cleanStoreSlug, { themeId: activeThemeId });
   const livePreviewShopUrl = buildPublicShopUrl(cleanStoreSlug, { themeId: activeThemeId, relativeOrigin: true });
-  const sandboxUrl = `/${themePrefix}/sandbox`;
   const activeThemeDef = getThemeDefinition(activeThemeId);
   const rawThemeName = activeThemeDef?.name || 'Standard Élite';
   const themeDisplayName = rawThemeName.includes('(') ? rawThemeName.split('(')[0].trim() : rawThemeName;
@@ -373,20 +372,6 @@ export const VendorCommandBar: React.FC<VendorCommandBarProps> = ({
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
           </button>
-
-          {/* Bouton Sandbox Super-Admin / Prévisualisation Brouillon sans tenant */}
-          <a
-            href={sandboxUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => playTapBeep()}
-            className="bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 border border-amber-500/40 px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
-            title="Tester le brouillon en direct en mode Sandbox Super-Admin (ex: /et/sandbox) sans être bloqué par un tenant"
-          >
-            <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-            <span className="hidden md:inline">🧪 Tester en direct</span>
-            <span className="md:hidden">🧪 Sandbox</span>
-          </a>
 
           <a
             href={livePreviewShopUrl}

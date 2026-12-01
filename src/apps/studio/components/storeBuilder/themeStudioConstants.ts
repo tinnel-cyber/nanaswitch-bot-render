@@ -92,7 +92,7 @@ export const getDefaultCustomConfig = (storeName?: string, phone?: string): Them
   supportPhone: '+225 05 00 00 00',
   announcementBarEnabled: true,
   announcementBarText: '⚡ PROMO FLASH : LIVRAISON OFFERTE DÈS 10 000 F CFA AUJOURD\'HUI ! • PAIEMENT MOBILE MONEY',
-  primaryAccentColor: '#0F4C3A',
+  primaryAccentColor: '#2563EB',
   headerBgColor: '',
   heroSubtitle: 'COLLECTION PRESTIGE 2026',
   heroTitle: 'L\'Excellence & Le Bien-Être au Quotidien',

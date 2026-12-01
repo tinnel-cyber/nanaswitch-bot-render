@@ -169,15 +169,15 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
       bannerImage: '',
       currency: 'CFA',
       slug: targetStoreId.replace(/^store-/, ''),
-      active_theme_id: localActiveTheme || 'theme-beauty-emerald',
-      activeThemeId: localActiveTheme || 'theme-beauty-emerald',
-      theme: 'dark'
+      active_theme_id: localActiveTheme || 'theme-default',
+      activeThemeId: localActiveTheme || 'theme-default',
+      theme: 'light'
     };
   });
 
   // 7. Thème actif & Slug effectif
   const activeThemeId = useMemo(() => {
-    return storeConfig.active_theme_id || storeConfig.activeThemeId || 'theme-beauty-emerald';
+    return storeConfig.active_theme_id || storeConfig.activeThemeId || 'theme-default';
   }, [storeConfig.active_theme_id, storeConfig.activeThemeId]);
 
   const effectiveStoreSlug = useMemo(() => {

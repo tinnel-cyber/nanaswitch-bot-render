@@ -1250,11 +1250,18 @@ export const ProductRichDescription: React.FC<ProductRichDescriptionProps> = ({
   content,
   storeName = "notre boutique",
   className = "",
-  theme = 'dark'
+  theme = 'light'
 }) => {
+  const isDark = theme === 'dark';
+  const baseTextClass = isDark ? 'text-slate-100' : 'text-slate-800';
+  const mutedTextClass = isDark ? 'text-slate-300' : 'text-slate-600';
+  const headingClass = isDark
+    ? '[&_h2]:text-blue-300 [&_h3]:text-sky-300 [&_strong]:text-white [&_b]:text-white [&_li]:text-slate-100 [&_p]:text-slate-100 [&_th]:bg-slate-800 [&_th]:text-white [&_th]:border-slate-700 [&_td]:border-slate-700 [&_td]:text-slate-200'
+    : '[&_h2]:text-blue-700 [&_h3]:text-slate-900 [&_strong]:text-slate-950 [&_b]:text-slate-950 [&_li]:text-slate-800 [&_p]:text-slate-800 [&_th]:bg-blue-50 [&_th]:text-blue-950 [&_th]:border-blue-100 [&_td]:border-slate-200 [&_td]:text-slate-800';
+
   if (!content || !content.trim()) {
     return (
-      <p className={`leading-relaxed text-xs text-muted ${className}`}>
+      <p className={`leading-relaxed text-sm ${mutedTextClass} ${className}`}>
         Produit de qualité supérieure sélectionné par {storeName}. Idéal pour votre consommation quotidienne, emballé soigneusement et prêt à être livré en express.
       </p>
     );
@@ -1266,7 +1273,7 @@ export const ProductRichDescription: React.FC<ProductRichDescriptionProps> = ({
   if (isHtml) {
     return (
       <div 
-        className={`rich-description-render text-xs leading-relaxed space-y-1.5 text-body [&_li]:text-body [&_strong]:text-body [&_strong]:font-black [&_b]:text-body [&_b]:font-black [&_h2]:text-sm [&_h2]:font-black [&_h2]:text-indigo-500 [&_h2]:mt-3 [&_h2]:mb-1 [&_h3]:text-xs [&_h3]:font-black [&_h3]:text-amber-500 [&_h3]:mt-2 [&_h3]:mb-0.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_p]:mb-1.5 [&_img]:max-w-full [&_img]:rounded-xl [&_img]:my-2 ${className}`}
+        className={`rich-description-render text-sm leading-relaxed space-y-2 ${baseTextClass} ${headingClass} [&_strong]:font-bold [&_b]:font-bold [&_h2]:text-base [&_h2]:font-black [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h3]:text-sm [&_h3]:font-bold [&_h3]:mt-3 [&_h3]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1.5 [&_p]:mb-2 [&_table]:w-full [&_table]:border-collapse [&_th]:p-2 [&_th]:border [&_td]:p-2 [&_td]:border [&_img]:max-w-full [&_img]:rounded-xl [&_img]:my-3 ${className}`}
         dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(content) }}
       />
     );
@@ -1274,7 +1281,7 @@ export const ProductRichDescription: React.FC<ProductRichDescriptionProps> = ({
 
   // Sinon affichage texte avec conservation des retours à la ligne
   return (
-    <p className={`leading-relaxed text-xs whitespace-pre-line text-body ${className}`}>
+    <p className={`leading-relaxed text-sm whitespace-pre-line ${baseTextClass} ${className}`}>
       {content}
     </p>
   );
