@@ -46,6 +46,8 @@ import {
   DEFAULT_COLLECTION_TEMPLATE_SECTIONS,
   DEFAULT_CART_TEMPLATE_SECTIONS
 } from '../../../../themes/blankCustom/architectModules';
+import { ARCHITECT_BLUEPRINTS, ArchitectBlueprint } from '../../../../themes/blankCustom/blueprints';
+import { THEME_MOOD_PRESETS } from '../../../../themes/blankCustom/moodStyles';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 
 export interface CustomThemeBuilderSidebarProps {
@@ -160,8 +162,51 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
   const [activeTemplate, setActiveTemplate] = useState<StoreTemplateKey>('home');
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
+  const [showBlueprintsModal, setShowBlueprintsModal] = useState<boolean>(false);
 
   if (!isOpen) return null;
+
+  const handleLoadBlueprint = (bp: ArchitectBlueprint) => {
+    playValidationBeep();
+    const nowTs = Date.now();
+    const nextMood = THEME_MOOD_PRESETS[bp.moodPreset];
+    const freshHome = bp.sections.map((s, idx) => ({
+      ...s,
+      id: `sec_${s.type}_${nowTs}_${idx}`,
+    })) as unknown as CustomThemeSection[];
+    const freshProduct = bp.productPageSections?.map((s, idx) => ({
+      ...s,
+      id: `sec_pdp_${s.type}_${nowTs}_${idx}`,
+    })) as unknown as CustomThemeSection[] | undefined;
+    const freshCollection = bp.collectionPageSections?.map((s, idx) => ({
+      ...s,
+      id: `sec_col_${s.type}_${nowTs}_${idx}`,
+    })) as unknown as CustomThemeSection[] | undefined;
+    const freshCart = bp.cartPageSections?.map((s, idx) => ({
+      ...s,
+      id: `sec_cart_${s.type}_${nowTs}_${idx}`,
+    })) as unknown as CustomThemeSection[] | undefined;
+
+    onChange({
+      ...config,
+      customSections: freshHome,
+      ...(freshProduct ? { productPageSections: freshProduct as any } : {}),
+      ...(freshCollection ? { collectionPageSections: freshCollection as any } : {}),
+      ...(freshCart ? { cartPageSections: freshCart as any } : {}),
+      pageTemplates: {
+        ...(config.pageTemplates || {}),
+        home: freshHome,
+        ...(freshProduct ? { product: freshProduct } : {}),
+        ...(freshCollection ? { collection: freshCollection } : {}),
+        ...(freshCart ? { cart: freshCart } : {}),
+      },
+      ...(nextMood ? { customMood: nextMood } : {}),
+      ...(bp.headerStyle ? { headerStyle: bp.headerStyle } : {}),
+      ...(bp.footerStyle ? { footerStyle: bp.footerStyle } : {}),
+    });
+    setEditingSectionId(null);
+    setShowBlueprintsModal(false);
+  };
 
   const handleSwitchTemplate = (tpl: StoreTemplateKey) => {
     playTapBeep();
@@ -880,6 +925,19 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                   <span>+ Ajouter une Section</span>
                 </button>
 
+                {/* Bouton Blueprints 1-Clic (Accueil + PDP + Collection + Panier) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setShowBlueprintsModal(true);
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md cursor-pointer transition active:scale-95"
+                >
+                  <Zap className="w-3.5 h-3.5 text-amber-300" />
+                  <span>⚡ Blueprints Complets (1 Clic)</span>
+                </button>
+
                 {/* Bouton Charger Template si vide */}
                 {currentSections.length === 0 && (
                   <button
@@ -1302,6 +1360,61 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modale des 5 Blueprints Complets (Accueil + PDP + Collection + Panier) */}
+      {showBlueprintsModal && (
+        <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <span>⚡ Blueprints Architect OS</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Déploie en 1 clic les 4 modèles (Accueil, Produit, Collection, Panier) + Ambiance.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBlueprintsModal(false)}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto grid grid-cols-1 gap-3 flex-1">
+              {ARCHITECT_BLUEPRINTS.map((bp) => (
+                <div
+                  key={bp.id}
+                  onClick={() => handleLoadBlueprint(bp)}
+                  className="p-4 rounded-2xl border border-slate-200 hover:border-indigo-500 hover:shadow-lg transition-all cursor-pointer bg-white group flex items-start justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xl">{bp.icon}</span>
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        {bp.badge}
+                      </span>
+                    </div>
+                    <h4 className="font-bold text-sm text-slate-900 group-hover:text-indigo-600 transition">
+                      {bp.name}
+                    </h4>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      {bp.subtitle}
+                    </p>
+                  </div>
+
+                  <span className="shrink-0 text-xs font-bold text-indigo-600 group-hover:underline flex items-center gap-1 pt-1">
+                    <span>Déployer</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
                 </div>
               ))}
             </div>

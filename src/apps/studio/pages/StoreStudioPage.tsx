@@ -6,6 +6,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { ConstructorErrorBoundary } from '../../../components/storeBuilder/ConstructorErrorBoundary';
 import { ThemePresetsAndDraftManager } from '../../../components/storeBuilder/ThemePresetsAndDraftManager';
 import { ThemeWrapper } from '../../../themes/ThemeWrapper';
+import { THEME_MOOD_PRESETS } from '../../../themes/blankCustom/moodStyles';
 import { triggerOpenFunnel } from '../../../themes/themeUtils';
 import { ThemeSelectorModal } from '../../../components/theme/ThemeSelectorModal';
 import { AddProductModal } from '../../../components/storeBuilder/AddProductModal';
@@ -1128,12 +1129,46 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
                 setSelectedSectionId(sectionId);
               }}
               onDeployBlueprint={(blueprint) => {
+                const nowTs = Date.now();
+                const resolvedMood =
+                  typeof blueprint.moodPreset === 'string'
+                    ? THEME_MOOD_PRESETS[blueprint.moodPreset as keyof typeof THEME_MOOD_PRESETS]
+                    : blueprint.moodPreset;
+                const freshSections = (blueprint.sections || []).map((s: any, idx: number) => ({
+                  ...s,
+                  id: `sec_${s.type}_${nowTs}_${idx}`,
+                }));
+                const freshProductSections = blueprint.productPageSections?.map((s: any, idx: number) => ({
+                  ...s,
+                  id: `sec_pdp_${s.type}_${nowTs}_${idx}`,
+                }));
+                const freshCollectionSections = blueprint.collectionPageSections?.map((s: any, idx: number) => ({
+                  ...s,
+                  id: `sec_col_${s.type}_${nowTs}_${idx}`,
+                }));
+                const freshCartSections = blueprint.cartPageSections?.map((s: any, idx: number) => ({
+                  ...s,
+                  id: `sec_cart_${s.type}_${nowTs}_${idx}`,
+                }));
+
                 setDraftThemeConfig(prev => ({
                   ...prev,
-                  customMood: blueprint.moodPreset,
-                  customSections: blueprint.sections
+                  ...(resolvedMood ? { customMood: resolvedMood } : {}),
+                  customSections: freshSections,
+                  ...(freshProductSections ? { productPageSections: freshProductSections } : {}),
+                  ...(freshCollectionSections ? { collectionPageSections: freshCollectionSections } : {}),
+                  ...(freshCartSections ? { cartPageSections: freshCartSections } : {}),
+                  pageTemplates: {
+                    ...(prev.pageTemplates || {}),
+                    home: freshSections as any,
+                    ...(freshProductSections ? { product: freshProductSections as any } : {}),
+                    ...(freshCollectionSections ? { collection: freshCollectionSections as any } : {}),
+                    ...(freshCartSections ? { cart: freshCartSections as any } : {}),
+                  },
+                  ...(blueprint.headerStyle ? { headerStyle: blueprint.headerStyle } : {}),
+                  ...(blueprint.footerStyle ? { footerStyle: blueprint.footerStyle } : {}),
                 }));
-                showToast(`⚡ Modèle "${blueprint.name}" déployé avec succès !`);
+                showToast(`⚡ Modèle "${blueprint.name}" déployé avec succès (Accueil + Produit + Collection + Panier) !`);
               }}
               onOpenQuickCatalog={() => setIsQuickCatalogOpen(true)}
               onUpdateCustomSections={(sections) => {

@@ -414,15 +414,39 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
     }
 
     const nextMood = THEME_MOOD_PRESETS[bp.moodPreset];
+    const nowTs = Date.now();
     const freshSections = bp.sections.map((s, idx) => ({
       ...s,
-      id: `sec_${s.type}_${Date.now()}_${idx}`
+      id: `sec_${s.type}_${nowTs}_${idx}`
     }));
+    const freshProductSections = bp.productPageSections?.map((s, idx) => ({
+      ...s,
+      id: `sec_pdp_${s.type}_${nowTs}_${idx}`
+    }));
+    const freshCollectionSections = bp.collectionPageSections?.map((s, idx) => ({
+      ...s,
+      id: `sec_col_${s.type}_${nowTs}_${idx}`
+    }));
+    const freshCartSections = bp.cartPageSections?.map((s, idx) => ({
+      ...s,
+      id: `sec_cart_${s.type}_${nowTs}_${idx}`
+    }));
+
     updateSections(freshSections);
     onChange({
       ...config,
       savedPresets: nextPresets,
       customSections: freshSections,
+      ...(freshProductSections ? { productPageSections: freshProductSections } : {}),
+      ...(freshCollectionSections ? { collectionPageSections: freshCollectionSections } : {}),
+      ...(freshCartSections ? { cartPageSections: freshCartSections } : {}),
+      pageTemplates: {
+        ...(config.pageTemplates || {}),
+        home: freshSections as any,
+        ...(freshProductSections ? { product: freshProductSections as any } : {}),
+        ...(freshCollectionSections ? { collection: freshCollectionSections as any } : {}),
+        ...(freshCartSections ? { cart: freshCartSections as any } : {}),
+      },
       customMood: nextMood,
       headerStyle: bp.headerStyle || config.headerStyle || 'mega_hub_marketplace',
       footerStyle: (bp as any).footerStyle || config.footerStyle || 'bento_map_trust_footer'
