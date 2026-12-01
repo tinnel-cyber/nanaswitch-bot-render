@@ -956,6 +956,155 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                     </div>
                   )}
 
+                  {/* Design Encadré (Pixelisation Anti-Casse) */}
+                  <div className="pt-3 border-t border-slate-200 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                        🎨 Design Encadré
+                      </span>
+                      {activeEditingSection.styleSettings && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playTapBeep();
+                            handleUpdateSectionData(activeEditingSection.id, { styleSettings: undefined });
+                          }}
+                          className="text-[10px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer"
+                        >
+                          ↺ Réinitialiser
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Espacements haut / bas bornés (0..80 px) */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <div className="flex justify-between text-[10px] font-bold text-slate-600 mb-0.5">
+                          <span>Marge Haut</span>
+                          <span>{activeEditingSection.styleSettings?.paddingTopPx ?? 0}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={80}
+                          step={4}
+                          value={activeEditingSection.styleSettings?.paddingTopPx ?? 0}
+                          onChange={(e) =>
+                            handleUpdateSectionData(activeEditingSection.id, {
+                              styleSettings: {
+                                ...(activeEditingSection.styleSettings || {}),
+                                paddingTopPx: Number(e.target.value),
+                              },
+                            })
+                          }
+                          className="w-full accent-blue-600 cursor-pointer"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[10px] font-bold text-slate-600 mb-0.5">
+                          <span>Marge Bas</span>
+                          <span>{activeEditingSection.styleSettings?.paddingBottomPx ?? 0}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={80}
+                          step={4}
+                          value={activeEditingSection.styleSettings?.paddingBottomPx ?? 0}
+                          onChange={(e) =>
+                            handleUpdateSectionData(activeEditingSection.id, {
+                              styleSettings: {
+                                ...(activeEditingSection.styleSettings || {}),
+                                paddingBottomPx: Number(e.target.value),
+                              },
+                            })
+                          }
+                          className="w-full accent-blue-600 cursor-pointer"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Arrondi borné (0..32 px) */}
+                    <div>
+                      <div className="flex justify-between text-[10px] font-bold text-slate-600 mb-0.5">
+                        <span>Arrondi Conteneur</span>
+                        <span>{activeEditingSection.styleSettings?.borderRadiusPx ?? 0}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={32}
+                        step={2}
+                        value={activeEditingSection.styleSettings?.borderRadiusPx ?? 0}
+                        onChange={(e) =>
+                          handleUpdateSectionData(activeEditingSection.id, {
+                            styleSettings: {
+                              ...(activeEditingSection.styleSettings || {}),
+                              borderRadiusPx: Number(e.target.value),
+                            },
+                          })
+                        }
+                        className="w-full accent-blue-600 cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Largeur, Ombre, Alignement */}
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <select
+                        value={activeEditingSection.styleSettings?.maxWidth || 'full'}
+                        onChange={(e) =>
+                          handleUpdateSectionData(activeEditingSection.id, {
+                            styleSettings: {
+                              ...(activeEditingSection.styleSettings || {}),
+                              maxWidth: e.target.value as 'full' | 'wide' | 'standard' | 'compact',
+                            },
+                          })
+                        }
+                        className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-[10.5px] font-semibold text-slate-700 outline-none"
+                      >
+                        <option value="full">100% Large</option>
+                        <option value="wide">1440px</option>
+                        <option value="standard">1280px</option>
+                        <option value="compact">768px</option>
+                      </select>
+
+                      <select
+                        value={activeEditingSection.styleSettings?.shadow || 'none'}
+                        onChange={(e) =>
+                          handleUpdateSectionData(activeEditingSection.id, {
+                            styleSettings: {
+                              ...(activeEditingSection.styleSettings || {}),
+                              shadow: e.target.value as 'none' | 'soft' | 'strong',
+                            },
+                          })
+                        }
+                        className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-[10.5px] font-semibold text-slate-700 outline-none"
+                      >
+                        <option value="none">Sans ombre</option>
+                        <option value="soft">Ombre douce</option>
+                        <option value="strong">Ombre forte</option>
+                      </select>
+
+                      <select
+                        value={activeEditingSection.styleSettings?.textAlign || 'inherit'}
+                        onChange={(e) =>
+                          handleUpdateSectionData(activeEditingSection.id, {
+                            styleSettings: {
+                              ...(activeEditingSection.styleSettings || {}),
+                              textAlign: e.target.value as 'inherit' | 'left' | 'center' | 'right',
+                            },
+                          })
+                        }
+                        className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-[10.5px] font-semibold text-slate-700 outline-none"
+                      >
+                        <option value="inherit">Align. auto</option>
+                        <option value="left">Gauche</option>
+                        <option value="center">Centré</option>
+                        <option value="right">Droite</option>
+                      </select>
+                    </div>
+                  </div>
+
                   {/* Visibilité Écran de la Section (Mobile / Desktop / Tous) */}
                   <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
                     <label className="text-[11px] font-bold text-slate-600">Visibilité Écran</label>

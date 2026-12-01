@@ -776,11 +776,44 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
               ? 'hidden lg:block'
               : 'block';
 
+          const st = sec.styleSettings;
+          const clampNum = (val: number | undefined, min: number, max: number) =>
+            typeof val === 'number' && Number.isFinite(val) ? Math.min(max, Math.max(min, val)) : undefined;
+          const padTop = clampNum(st?.paddingTopPx, 0, 80);
+          const padBot = clampNum(st?.paddingBottomPx, 0, 80);
+          const radiusPx = clampNum(st?.borderRadiusPx, 0, 32);
+          const maxWidthClass =
+            st?.maxWidth === 'compact'
+              ? 'max-w-3xl mx-auto px-3 sm:px-4'
+              : st?.maxWidth === 'standard'
+              ? 'max-w-7xl mx-auto px-3 sm:px-4'
+              : st?.maxWidth === 'wide'
+              ? 'max-w-[1440px] mx-auto px-3 sm:px-4'
+              : 'w-full';
+          const shadowClass =
+            st?.shadow === 'soft'
+              ? 'shadow-md'
+              : st?.shadow === 'strong'
+              ? 'shadow-2xl'
+              : '';
+          const alignClass =
+            st?.textAlign === 'left'
+              ? 'text-left'
+              : st?.textAlign === 'center'
+              ? 'text-center'
+              : st?.textAlign === 'right'
+              ? 'text-right'
+              : '';
+
           return (
             <div 
               key={sec.id}
               id={`section-${sec.id}`}
-              className={`relative group/section ${secVisClass}`}
+              className={`relative group/section overflow-x-hidden ${secVisClass} ${alignClass}`}
+              style={{
+                ...(padTop !== undefined ? { paddingTop: `${padTop}px` } : {}),
+                ...(padBot !== undefined ? { paddingBottom: `${padBot}px` } : {}),
+              }}
             >
               {/* Séparateur d'insertion "➕ Insérer un module ici" entre sections (Studio uniquement) */}
               {isAdminPreview && (
@@ -796,10 +829,17 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
                 </div>
               )}
 
-              {/* Cadre de survol bleu interactif Studio */}
-              <div className={`relative transition-all duration-150 ${
-                isAdminPreview ? 'group-hover/section:ring-2 group-hover/section:ring-blue-500 group-hover/section:shadow-xl' : ''
-              }`}>
+              {/* Cadre de survol bleu interactif Studio + Contrôle Largeur/Arrondi/Ombre Encadré */}
+              <div
+                className={`relative transition-all duration-150 ${maxWidthClass} ${shadowClass} ${
+                  radiusPx && radiusPx > 0 ? 'overflow-hidden' : ''
+                } ${
+                  isAdminPreview ? 'group-hover/section:ring-2 group-hover/section:ring-blue-500 group-hover/section:shadow-xl' : ''
+                }`}
+                style={{
+                  ...(radiusPx !== undefined && radiusPx > 0 ? { borderRadius: `${radiusPx}px` } : {}),
+                }}
+              >
                 {/* Barre d'outils flottante supérieure droite (Studio uniquement) */}
                 {isAdminPreview && (
                   <div className="absolute top-3 right-3 z-30 opacity-0 group-hover/section:opacity-100 transition-opacity flex items-center gap-1 bg-slate-950/95 backdrop-blur-md border border-slate-700 rounded-xl p-1 shadow-2xl text-white select-none">

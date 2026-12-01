@@ -2349,6 +2349,15 @@ export type CustomSectionType =
   | 'rich_story_banner'
   | 'faq_accordion_section';
 
+export interface SectionStyleSettings {
+  paddingTopPx?: number; // Borné 0..80 px
+  paddingBottomPx?: number; // Borné 0..80 px
+  maxWidth?: 'full' | 'wide' | 'standard' | 'compact';
+  borderRadiusPx?: number; // Borné 0..32 px
+  shadow?: 'none' | 'soft' | 'strong';
+  textAlign?: 'inherit' | 'left' | 'center' | 'right';
+}
+
 export interface CustomSectionInstance {
   id: string; // ex: 'sec_1712345'
   type: CustomSectionType;
@@ -2359,6 +2368,7 @@ export interface CustomSectionInstance {
   spacingTop?: 'none' | 'sm' | 'md' | 'lg';
   spacingBottom?: 'none' | 'sm' | 'md' | 'lg';
   backgroundStyle?: 'default' | 'surface' | 'accent_gradient' | 'dark_glass';
+  styleSettings?: SectionStyleSettings; // Réglages visuels encadrés anti-casse
   settings?: Record<string, any>; // Paramètres propres à chaque module
   blocks?: SectionChildBlock[]; // Sous-blocs enfants réorganisables (ex: PDP, Hero, Panier)
   // Compatibilité ascendante
