@@ -433,6 +433,94 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
                   : '';
           const computedPxCss = computeBlockContainerStyle(pxStyle, 'desktop');
 
+          const renderBlockInner = () => {
+            if (block.type === 'atomic_heading') {
+              const Tag = (['h1', 'h2', 'h3', 'h4'].includes(blockProps.tag) ? blockProps.tag : 'h2') as any;
+              const defaultSize =
+                Tag === 'h1' ? 'text-3xl sm:text-5xl' : Tag === 'h3' ? 'text-xl sm:text-2xl' : Tag === 'h4' ? 'text-lg' : 'text-2xl sm:text-4xl';
+              return <Tag className={`${defaultSize} font-black tracking-tight`} style={{ color: blk.text }}>{blockProps.headline || ''}</Tag>;
+            }
+            if (block.type === 'atomic_text') {
+              return <p className="text-sm sm:text-base leading-relaxed opacity-90" style={{ color: blk.text }}>{blockProps.subheadline || ''}</p>;
+            }
+            if (block.type === 'atomic_image') {
+              return (
+                <figure className="space-y-2 flex flex-col items-center">
+                  {blockProps.image && (
+                    <img src={blockProps.image} alt={blockProps.caption || ''} className="w-full max-h-[460px] object-cover rounded-2xl shadow-lg" />
+                  )}
+                  {blockProps.caption && <figcaption className="text-xs opacity-75 text-center" style={{ color: blk.text }}>{blockProps.caption}</figcaption>}
+                </figure>
+              );
+            }
+            if (block.type === 'atomic_spacer') {
+              const h = typeof blockProps.heightPx === 'number' ? blockProps.heightPx : 40;
+              return (
+                <div className="w-full flex items-center justify-center" style={{ height: `${h}px` }}>
+                  {blockProps.showDivider && <div className="w-full border-t border-current opacity-20" />}
+                </div>
+              );
+            }
+            if (block.type === 'pricing_table_pro') {
+              const plans = Array.isArray(blockProps.plans) ? blockProps.plans : [];
+              const planBtn = resolveBlockButton(blockProps, resolvedTheme);
+              return (
+                <section className="space-y-5">
+                  {blockProps.headline && <h3 className="text-2xl font-black text-center" style={{ color: blk.text }}>{blockProps.headline}</h3>}
+                  <div className={`grid grid-cols-1 ${plans.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-4`}>
+                    {plans.map((plan: any, idx: number) => (
+                      <div
+                        key={plan.id || idx}
+                        className={`p-5 rounded-3xl border flex flex-col justify-between gap-4 ${plan.highlighted ? 'ring-2 ring-amber-400 shadow-2xl' : ''}`}
+                        style={{ background: blk.moduleGradient, backgroundColor: blk.cardBg, borderColor: plan.highlighted ? '#F59E0B' : blk.border, color: blk.text }}
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="text-base font-black">{plan.name}</h4>
+                            {plan.badge && <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black uppercase">{plan.badge}</span>}
+                          </div>
+                          <div className="text-2xl font-black" style={{ color: blkPrimary }}>{formatCFA(plan.price || 0)}</div>
+                          <ul className="space-y-1.5 pt-1">
+                            {(plan.features || []).map((f: string, fIdx: number) => (
+                              <li key={fIdx} className="flex items-center gap-2 text-xs">
+                                <Check className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                                <span>{f}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={scrollToCheckout}
+                          className="w-full py-2.5 px-4 rounded-xl font-black text-xs cursor-pointer transition hover:opacity-90"
+                          style={{ background: planBtn.gradient || planBtn.bg, color: planBtn.text }}
+                        >
+                          {plan.buttonText || 'Choisir cette offre'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              );
+            }
+            if (block.type === 'testimonials_grid_pro') {
+              const items = Array.isArray(blockProps.items) ? blockProps.items : [];
+              return (
+                <section className="space-y-4">
+                  {blockProps.headline && <h3 className="text-2xl font-black text-center" style={{ color: blk.text }}>{blockProps.headline}</h3>}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {items.map((item: any, idx: number) => (
+                      <div key={item.id || idx} className="p-4 rounded-2xl border space-y-2" style={{ backgroundColor: blk.cardBg, borderColor: blk.border, color: blk.text }}>
+                        <div className="text-amber-400 text-xs tracking-widest">★★★★★</div>
+                        <p className="text-xs sm:text-sm italic opacity-90">&ldquo;{item.quote}&rdquo;</p>
+                        <div className="text-xs font-bold" style={{ color: blkPrimary }}>{item.name} {item.city ? `• ${item.city}` : ''}</div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              );
+            }
+
           if (isGridRow) {
             const colsCount = Number(blockProps.columnsCount) || 2;
             const gapPx = typeof blockProps.gapPx === 'number' ? blockProps.gapPx : 20;
@@ -933,7 +1021,16 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
             );
           }
 
-          return null;
+            return null;
+          };
+
+          const inner = renderBlockInner();
+          if (!inner) return null;
+          return (
+            <div key={block.id} className={visClass} style={computedPxCss}>
+              {inner}
+            </div>
+          );
         })}
       </main>
 

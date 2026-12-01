@@ -267,6 +267,109 @@ export const READY_TO_USE_BLOCKS = [
       ],
     },
   },
+  {
+    type: 'atomic_heading',
+    category: 'sections',
+    name: 'Titre Libre (H1–H4)',
+    badge: 'Atomique',
+    description: 'Bloc titre indépendant personnalisable au pixel près (H1, H2, H3 ou H4).',
+    icon: Type,
+    defaultData: {
+      headline: 'Votre Titre d’Impact Ici',
+      tag: 'h2',
+    },
+  },
+  {
+    type: 'atomic_text',
+    category: 'sections',
+    name: 'Paragraphe / Texte Libre',
+    badge: 'Atomique',
+    description: 'Bloc de texte libre pour vos arguments de vente, notes ou conditions.',
+    icon: MessageSquare,
+    defaultData: {
+      subheadline: 'Rédigez ici votre paragraphe persuasif. Ajustez la taille, la couleur, l’alignement et les marges dans l’onglet Style.',
+    },
+  },
+  {
+    type: 'atomic_image',
+    category: 'sections',
+    name: 'Image / Visuel Libre',
+    badge: 'Atomique',
+    description: 'Image autonome avec légende optionnelle et arrondi configurable.',
+    icon: ImageIcon,
+    defaultData: {
+      image: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=900&q=80',
+      caption: '',
+    },
+  },
+  {
+    type: 'atomic_spacer',
+    category: 'sections',
+    name: 'Espaceur / Séparateur',
+    badge: 'Atomique',
+    description: 'Espace vertical réglable en pixels avec ligne de séparation optionnelle.',
+    icon: Sliders,
+    defaultData: {
+      heightPx: 40,
+      showDivider: true,
+    },
+  },
+  {
+    type: 'pricing_table_pro',
+    category: 'sections',
+    name: 'Tableau de Tarifs (Pricing)',
+    badge: 'Elementor Pro',
+    description: 'Comparez 2 à 3 formules avec badge Populaire, liste d’avantages et bouton CTA.',
+    icon: CreditCard,
+    defaultData: {
+      headline: 'Choisissez Votre Formule',
+      plans: [
+        {
+          id: 'plan_1',
+          name: 'Essentiel',
+          price: 15000,
+          badge: '',
+          features: ['Accès complet au programme', 'Support par WhatsApp', 'Mises à jour incluses'],
+          buttonText: 'Choisir Essentiel',
+          highlighted: false,
+        },
+        {
+          id: 'plan_2',
+          name: 'Pack VIP Pro',
+          price: 35000,
+          badge: 'POPULAIRE',
+          features: ['Tout le pack Essentiel', 'Coaching privé 1-on-1', 'Bonus & Templates exclusifs'],
+          buttonText: 'Rejoindre le Pack VIP 🚀',
+          highlighted: true,
+        },
+      ],
+    },
+  },
+  {
+    type: 'testimonials_grid_pro',
+    category: 'sections',
+    name: 'Grille de Témoignages 5★',
+    badge: 'Preuve Sociale',
+    description: 'Affichez les avis vérifiés de vos clients avec note 5 étoiles, ville et citation.',
+    icon: Star,
+    defaultData: {
+      headline: 'Ils Ont Transformé Leurs Résultats',
+      items: [
+        {
+          id: 't_1',
+          name: 'Aminata Koné',
+          city: 'Abidjan',
+          quote: 'Rentabilisé dès la première semaine ! Le tunnel est fluide et mes clients paient par Wave sans friction.',
+        },
+        {
+          id: 't_2',
+          name: 'Moussa Diallo',
+          city: 'Dakar',
+          quote: 'Interface ultra simple, résultat digne d’une agence pro. Je recommande à 100 %.',
+        },
+      ],
+    },
+  },
 
   // --- FORMULAIRES ---
   {
@@ -2676,6 +2779,208 @@ export const UltimateFunnelBuilder = ({
                     </div>
                   )}
 
+                  {/* Éditeur Titre Libre (atomic_heading) */}
+                  {currentSelectedBlock.type === 'atomic_heading' && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-300 mb-1">Balise HTML (H1–H4)</label>
+                      <select
+                        value={currentSelectedBlock.data?.tag || 'h2'}
+                        onChange={(e) => updateSelectedBlock('tag', e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white outline-none"
+                      >
+                        <option value="h1">H1 (Très grand titre)</option>
+                        <option value="h2">H2 (Titre de section)</option>
+                        <option value="h3">H3 (Sous-titre)</option>
+                        <option value="h4">H4 (Petit titre)</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Éditeur Image Libre (atomic_image) */}
+                  {currentSelectedBlock.type === 'atomic_image' && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-300 mb-1">Légende (optionnel)</label>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.caption || ''}
+                        onChange={(e) => updateSelectedBlock('caption', e.target.value)}
+                        placeholder="Ex: Aperçu du produit..."
+                        className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white outline-none"
+                      />
+                    </div>
+                  )}
+
+                  {/* Éditeur Espaceur / Séparateur (atomic_spacer) */}
+                  {currentSelectedBlock.type === 'atomic_spacer' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <div>
+                        <div className="flex justify-between text-[10.5px] text-slate-300 mb-1">
+                          <span>Hauteur de l'espaceur</span>
+                          <span className="text-amber-400 font-mono">{currentSelectedBlock.data?.heightPx ?? 40}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={8}
+                          max={200}
+                          step={4}
+                          value={currentSelectedBlock.data?.heightPx ?? 40}
+                          onChange={(e) => updateSelectedBlock('heightPx', Number(e.target.value))}
+                          className="w-full accent-amber-500 cursor-pointer"
+                        />
+                      </div>
+                      <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer">
+                        <span>Afficher la ligne de séparation</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentSelectedBlock.data?.showDivider)}
+                          onChange={(e) => updateSelectedBlock('showDivider', e.target.checked)}
+                          className="w-4 h-4 rounded text-amber-500"
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  {/* Éditeur Tableau de Tarifs (pricing_table_pro) */}
+                  {currentSelectedBlock.type === 'pricing_table_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-black uppercase text-amber-400">
+                          💳 Formules ({(currentSelectedBlock.data?.plans || []).length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.plans || [];
+                            if (prev.length >= 3) return;
+                            updateSelectedBlock('plans', [
+                              ...prev,
+                              {
+                                id: `plan_${Date.now()}`,
+                                name: `Pack #${prev.length + 1}`,
+                                price: 45000,
+                                badge: '',
+                                features: ['Avantage 1', 'Avantage 2'],
+                                buttonText: 'Choisir ce pack',
+                                highlighted: false,
+                              },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-amber-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter formule
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.plans || []).map((plan, pIdx) => (
+                        <div key={plan.id || pIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={plan.name || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.plans || []).map((p, i) =>
+                                  i === pIdx ? { ...p, name: e.target.value } : p
+                                );
+                                updateSelectedBlock('plans', next);
+                              }}
+                              placeholder="Nom formule"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                            />
+                            <input
+                              type="number"
+                              value={plan.price || 0}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.plans || []).map((p, i) =>
+                                  i === pIdx ? { ...p, price: Number(e.target.value) } : p
+                                );
+                                updateSelectedBlock('plans', next);
+                              }}
+                              placeholder="Prix FCFA"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-amber-400 font-bold text-[11px] outline-none"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={plan.buttonText || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.plans || []).map((p, i) =>
+                                i === pIdx ? { ...p, buttonText: e.target.value } : p
+                              );
+                              updateSelectedBlock('plans', next);
+                            }}
+                            placeholder="Texte du bouton CTA"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Témoignages (testimonials_grid_pro) */}
+                  {currentSelectedBlock.type === 'testimonials_grid_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-black uppercase text-amber-400">
+                          ⭐ Témoignages ({(currentSelectedBlock.data?.items || []).length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.items || [];
+                            updateSelectedBlock('items', [
+                              ...prev,
+                              { id: `t_${Date.now()}`, name: 'Client Vérifié', city: 'Abidjan', quote: 'Excellent produit !' },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-amber-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter avis
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.items || []).map((item, tIdx) => (
+                        <div key={item.id || tIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={item.name || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.items || []).map((it, i) =>
+                                  i === tIdx ? { ...it, name: e.target.value } : it
+                                );
+                                updateSelectedBlock('items', next);
+                              }}
+                              placeholder="Nom"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={item.city || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.items || []).map((it, i) =>
+                                  i === tIdx ? { ...it, city: e.target.value } : it
+                                );
+                                updateSelectedBlock('items', next);
+                              }}
+                              placeholder="Ville"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                            />
+                          </div>
+                          <textarea
+                            rows={2}
+                            value={item.quote || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.items || []).map((it, i) =>
+                                i === tIdx ? { ...it, quote: e.target.value } : it
+                              );
+                              updateSelectedBlock('items', next);
+                            }}
+                            placeholder="Citation client..."
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none resize-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                     </>
                   )}
 
@@ -4178,6 +4483,140 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}) {
                     {cell.buttonText}
                   </button>
                 )}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case 'atomic_heading': {
+      const Tag = ['h1', 'h2', 'h3', 'h4'].includes(d.tag) ? d.tag : 'h2';
+      const defaultSize =
+        Tag === 'h1' ? 'text-3xl sm:text-5xl' : Tag === 'h3' ? 'text-xl sm:text-2xl' : Tag === 'h4' ? 'text-lg' : 'text-2xl sm:text-4xl';
+      return (
+        <Tag className={`${defaultSize} font-black tracking-tight`} style={{ color: blk.text }}>
+          {d.headline || 'Votre Titre Ici'}
+        </Tag>
+      );
+    }
+
+    case 'atomic_text':
+      return (
+        <p className="text-sm sm:text-base leading-relaxed opacity-90" style={{ color: blk.text }}>
+          {d.subheadline || 'Votre paragraphe ici...'}
+        </p>
+      );
+
+    case 'atomic_image':
+      return (
+        <figure className="space-y-2 flex flex-col items-center">
+          {d.image && (
+            <img
+              src={d.image}
+              alt={d.caption || 'Visuel'}
+              className="w-full max-h-[460px] object-cover rounded-2xl shadow-lg"
+            />
+          )}
+          {d.caption && (
+            <figcaption className="text-xs opacity-75 text-center" style={{ color: blk.text }}>
+              {d.caption}
+            </figcaption>
+          )}
+        </figure>
+      );
+
+    case 'atomic_spacer': {
+      const h = typeof d.heightPx === 'number' ? d.heightPx : 40;
+      return (
+        <div className="w-full flex items-center justify-center" style={{ height: `${h}px` }}>
+          {d.showDivider && <div className="w-full border-t border-current opacity-20" />}
+        </div>
+      );
+    }
+
+    case 'pricing_table_pro': {
+      const plans = Array.isArray(d.plans) ? d.plans : [];
+      return (
+        <div className="space-y-6">
+          {d.headline && (
+            <h3 className="text-2xl sm:text-3xl font-black text-center" style={{ color: blk.text }}>
+              {d.headline}
+            </h3>
+          )}
+          <div className={`grid grid-cols-1 ${plans.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-5`}>
+            {plans.map((plan, idx) => (
+              <div
+                key={plan.id || idx}
+                className={`p-6 rounded-3xl border flex flex-col justify-between gap-5 ${
+                  plan.highlighted ? 'ring-2 ring-amber-400 shadow-2xl scale-[1.01]' : ''
+                }`}
+                style={{
+                  backgroundColor: blk.surface || 'rgba(15, 23, 42, 0.55)',
+                  borderColor: plan.highlighted ? '#F59E0B' : (blk.surfaceBorder || 'rgba(148,163,184,0.25)'),
+                }}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-lg font-black" style={{ color: blk.text }}>{plan.name}</h4>
+                    {plan.badge && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black uppercase">
+                        {plan.badge}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-3xl font-black" style={{ color: themePrimary }}>
+                    {formatCFA(plan.price || 0)}
+                  </div>
+                  <ul className="space-y-2 pt-2">
+                    {(plan.features || []).map((f, fIdx) => (
+                      <li key={fIdx} className="flex items-center gap-2 text-xs" style={{ color: blk.text }}>
+                        <Check className="w-4 h-4 shrink-0 text-emerald-400" />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <button
+                  type="button"
+                  className="w-full py-3 px-4 rounded-xl font-black text-xs cursor-pointer transition hover:opacity-90"
+                  style={{ background: btnGradient || btnBg, color: btnText }}
+                >
+                  {plan.buttonText || 'Choisir cette offre'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case 'testimonials_grid_pro': {
+      const items = Array.isArray(d.items) ? d.items : [];
+      return (
+        <div className="space-y-5">
+          {d.headline && (
+            <h3 className="text-2xl font-black text-center" style={{ color: blk.text }}>
+              {d.headline}
+            </h3>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {items.map((item, idx) => (
+              <div
+                key={item.id || idx}
+                className="p-5 rounded-2xl border space-y-3"
+                style={{
+                  backgroundColor: blk.surface || 'rgba(15, 23, 42, 0.45)',
+                  borderColor: blk.surfaceBorder || 'rgba(148, 163, 184, 0.25)',
+                }}
+              >
+                <div className="text-amber-400 text-xs tracking-widest">★★★★★</div>
+                <p className="text-xs sm:text-sm leading-relaxed italic opacity-90" style={{ color: blk.text }}>
+                  &ldquo;{item.quote}&rdquo;
+                </p>
+                <div className="text-xs font-bold" style={{ color: themePrimary }}>
+                  {item.name} {item.city ? `• ${item.city}` : ''}
+                </div>
               </div>
             ))}
           </div>
