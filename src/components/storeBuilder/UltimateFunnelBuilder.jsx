@@ -78,7 +78,7 @@ import { formatCFA, playTapBeep, playValidationBeep, playCancelSound, playCashCh
 import { incrementStoredFunnelsCount } from '../../utils/planFeatures';
 import { computeBlockContainerStyle, isBlockHiddenForDevice } from './funnelPixelEngine';
 import { FunnelPixelStyleTab, FunnelResponsiveTab } from './FunnelPixelInspectorTabs';
-import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock } from './FunnelProWidgets';
+import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock, FunnelHeaderProBlock, FunnelFooterProBlock } from './FunnelProWidgets';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
 import {
   FUNNEL_PALETTES,
@@ -477,6 +477,44 @@ export const READY_TO_USE_BLOCKS = [
     icon: Code2,
     defaultData: {
       htmlCode: '<div style="padding:16px;border-radius:14px;border:1px dashed rgba(245,158,11,0.5);text-align:center;"><strong>{{funnel_title}}</strong> — Tarif Spécial : <strong>{{sale_price}}</strong> ({{year}})</div>',
+    },
+  },
+  {
+    type: 'funnel_header_pro',
+    category: 'sections',
+    name: 'En-tête Pro (Header)',
+    badge: 'Theme Builder',
+    description: 'Barre de navigation complète avec logo, liens, bouton CTA et mode Sticky au défilement.',
+    icon: Layout,
+    defaultData: {
+      brandName: 'MA MARQUE',
+      logoUrl: '',
+      ctaText: 'Commander 🚀',
+      sticky: false,
+      links: [
+        { id: 'h_1', label: 'Programme', href: '#' },
+        { id: 'h_2', label: 'Témoignages', href: '#' },
+        { id: 'h_3', label: 'FAQ', href: '#' },
+      ],
+    },
+  },
+  {
+    type: 'funnel_footer_pro',
+    category: 'sections',
+    name: 'Pied de Page Pro (Footer)',
+    badge: 'Theme Builder',
+    description: 'Pied de page complet avec marque, liens légaux, contact WhatsApp/Email et copyright.',
+    icon: Layout,
+    defaultData: {
+      brandName: 'MA MARQUE',
+      description: 'Paiement sécurisé Mobile Money, Wave & Carte. Support client réactif 7j/7.',
+      contactEmail: 'contact@maboutique.com',
+      whatsappNumber: '+225 07 00 00 00',
+      copyrightText: `© ${new Date().getFullYear()} Tous droits réservés.`,
+      links: [
+        { id: 'f_1', label: 'Mentions Légales', href: '#' },
+        { id: 'f_2', label: 'Conditions de Vente', href: '#' },
+      ],
     },
   },
 
@@ -3408,6 +3446,177 @@ export const UltimateFunnelBuilder = ({
                     </div>
                   )}
 
+                  {/* Éditeur En-tête Pro (funnel_header_pro) */}
+                  {currentSelectedBlock.type === 'funnel_header_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-amber-400 block">
+                        🔝 Configuration En-tête (Header)
+                      </span>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.brandName || ''}
+                        onChange={(e) => updateSelectedBlock('brandName', e.target.value)}
+                        placeholder="Nom de la marque / Logo texte"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                      />
+                      <input
+                        type="url"
+                        value={currentSelectedBlock.data?.logoUrl || ''}
+                        onChange={(e) => updateSelectedBlock('logoUrl', e.target.value)}
+                        placeholder="URL Logo image (optionnel)"
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px] outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.ctaText || ''}
+                        onChange={(e) => updateSelectedBlock('ctaText', e.target.value)}
+                        placeholder="Bouton CTA (ex: Commander 🚀)"
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-amber-400 font-bold text-[11px] outline-none"
+                      />
+                      <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer">
+                        <span>Fixe au défilement (Sticky)</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentSelectedBlock.data?.sticky)}
+                          onChange={(e) => updateSelectedBlock('sticky', e.target.checked)}
+                          className="w-4 h-4 rounded text-amber-500"
+                        />
+                      </label>
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold text-slate-400">Liens de navigation</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const prev = currentSelectedBlock.data?.links || [];
+                              updateSelectedBlock('links', [...prev, { id: `h_${Date.now()}`, label: 'Lien', href: '#' }]);
+                            }}
+                            className="text-[10px] font-bold text-amber-400 hover:underline cursor-pointer"
+                          >
+                            + Ajouter lien
+                          </button>
+                        </div>
+                        {(currentSelectedBlock.data?.links || []).map((lnk, lIdx) => (
+                          <div key={lnk.id || lIdx} className="grid grid-cols-2 gap-1">
+                            <input
+                              type="text"
+                              value={lnk.label || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.links || []).map((it, i) =>
+                                  i === lIdx ? { ...it, label: e.target.value } : it
+                                );
+                                updateSelectedBlock('links', next);
+                              }}
+                              placeholder="Libellé"
+                              className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px] outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={lnk.href || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.links || []).map((it, i) =>
+                                  i === lIdx ? { ...it, href: e.target.value } : it
+                                );
+                                updateSelectedBlock('links', next);
+                              }}
+                              placeholder="URL (# ou https://...)"
+                              className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10.5px] outline-none"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Éditeur Pied de Page Pro (funnel_footer_pro) */}
+                  {currentSelectedBlock.type === 'funnel_footer_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-amber-400 block">
+                        🔻 Configuration Pied de Page (Footer)
+                      </span>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.brandName || ''}
+                        onChange={(e) => updateSelectedBlock('brandName', e.target.value)}
+                        placeholder="Nom de la marque"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                      />
+                      <textarea
+                        rows={2}
+                        value={currentSelectedBlock.data?.description || ''}
+                        onChange={(e) => updateSelectedBlock('description', e.target.value)}
+                        placeholder="Description courte..."
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px] outline-none resize-none"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="email"
+                          value={currentSelectedBlock.data?.contactEmail || ''}
+                          onChange={(e) => updateSelectedBlock('contactEmail', e.target.value)}
+                          placeholder="Email support"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px] outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.whatsappNumber || ''}
+                          onChange={(e) => updateSelectedBlock('whatsappNumber', e.target.value)}
+                          placeholder="WhatsApp"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px] outline-none"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.copyrightText || ''}
+                        onChange={(e) => updateSelectedBlock('copyrightText', e.target.value)}
+                        placeholder="Copyright..."
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10.5px] outline-none"
+                      />
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold text-slate-400">Liens pied de page</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const prev = currentSelectedBlock.data?.links || [];
+                              updateSelectedBlock('links', [...prev, { id: `f_${Date.now()}`, label: 'Lien', href: '#' }]);
+                            }}
+                            className="text-[10px] font-bold text-amber-400 hover:underline cursor-pointer"
+                          >
+                            + Ajouter lien
+                          </button>
+                        </div>
+                        {(currentSelectedBlock.data?.links || []).map((lnk, lIdx) => (
+                          <div key={lnk.id || lIdx} className="grid grid-cols-2 gap-1">
+                            <input
+                              type="text"
+                              value={lnk.label || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.links || []).map((it, i) =>
+                                  i === lIdx ? { ...it, label: e.target.value } : it
+                                );
+                                updateSelectedBlock('links', next);
+                              }}
+                              placeholder="Libellé"
+                              className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px] outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={lnk.href || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.links || []).map((it, i) =>
+                                  i === lIdx ? { ...it, href: e.target.value } : it
+                                );
+                                updateSelectedBlock('links', next);
+                              }}
+                              placeholder="URL (# ou https://...)"
+                              className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10.5px] outline-none"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                     </>
                   )}
 
@@ -5132,6 +5341,37 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}) {
           funnelTitle={activeSource?.title || 'Votre Offre'}
           salePrice={formatCFA(activeSource?.price || 35000)}
           textColor={blk.text}
+        />
+      );
+
+    case 'funnel_header_pro':
+      return (
+        <FunnelHeaderProBlock
+          brandName={d.brandName}
+          logoUrl={d.logoUrl}
+          links={d.links}
+          ctaText={d.ctaText}
+          sticky={d.sticky}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'funnel_footer_pro':
+      return (
+        <FunnelFooterProBlock
+          brandName={d.brandName}
+          description={d.description}
+          links={d.links}
+          contactEmail={d.contactEmail}
+          whatsappNumber={d.whatsappNumber}
+          copyrightText={d.copyrightText}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
         />
       );
 

@@ -430,3 +430,146 @@ export const HtmlShortcodeProBlock: React.FC<HtmlShortcodeProProps> = ({
     />
   );
 };
+
+interface FunnelHeaderProProps {
+  brandName?: string;
+  logoUrl?: string;
+  links?: Array<{ id?: string; label?: string; href?: string }>;
+  ctaText?: string;
+  sticky?: boolean;
+  onCtaClick?: () => void;
+  textColor?: string;
+  accentColor?: string;
+  surfaceColor?: string;
+  borderColor?: string;
+}
+
+export const FunnelHeaderProBlock: React.FC<FunnelHeaderProProps> = ({
+  brandName = 'MA MARQUE',
+  logoUrl = '',
+  links = [],
+  ctaText = 'Commander 🚀',
+  sticky = false,
+  onCtaClick,
+  textColor = '#FFFFFF',
+  accentColor = '#F59E0B',
+  surfaceColor = 'rgba(15, 23, 42, 0.85)',
+  borderColor = 'rgba(148, 163, 184, 0.25)',
+}) => {
+  return (
+    <header
+      className={`w-full px-4 sm:px-6 py-3 rounded-2xl border backdrop-blur-md flex items-center justify-between gap-3 ${
+        sticky ? 'sticky top-2 z-40 shadow-xl' : ''
+      }`}
+      style={{ backgroundColor: surfaceColor, borderColor, color: textColor }}
+    >
+      <div className="flex items-center gap-2.5 min-w-0">
+        {logoUrl && (
+          <img src={logoUrl} alt={brandName} className="w-8 h-8 rounded-lg object-cover shrink-0" />
+        )}
+        <span className="font-black text-sm tracking-tight truncate">{brandName}</span>
+      </div>
+
+      {links.length > 0 && (
+        <nav className="hidden md:flex items-center gap-4 text-xs font-semibold opacity-85">
+          {links.map((lnk, idx) => (
+            <a
+              key={lnk.id || idx}
+              href={lnk.href || '#'}
+              onClick={(e) => {
+                if (!lnk.href || lnk.href === '#') e.preventDefault();
+              }}
+              className="hover:opacity-100 transition whitespace-nowrap"
+            >
+              {lnk.label}
+            </a>
+          ))}
+        </nav>
+      )}
+
+      {ctaText && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (onCtaClick) onCtaClick();
+          }}
+          className="px-3.5 py-2 rounded-xl font-black text-[11px] shrink-0 cursor-pointer transition hover:opacity-90"
+          style={{ backgroundColor: accentColor, color: '#0F172A' }}
+        >
+          {ctaText}
+        </button>
+      )}
+    </header>
+  );
+};
+
+interface FunnelFooterProProps {
+  brandName?: string;
+  description?: string;
+  links?: Array<{ id?: string; label?: string; href?: string }>;
+  contactEmail?: string;
+  whatsappNumber?: string;
+  copyrightText?: string;
+  textColor?: string;
+  accentColor?: string;
+  surfaceColor?: string;
+  borderColor?: string;
+}
+
+export const FunnelFooterProBlock: React.FC<FunnelFooterProProps> = ({
+  brandName = 'MA MARQUE',
+  description = 'Paiement sécurisé Mobile Money, Wave & Carte. Support client réactif 7j/7.',
+  links = [],
+  contactEmail = '',
+  whatsappNumber = '',
+  copyrightText = `© ${new Date().getFullYear()} Tous droits réservés.`,
+  textColor = '#FFFFFF',
+  accentColor = '#F59E0B',
+  surfaceColor = 'rgba(15, 23, 42, 0.75)',
+  borderColor = 'rgba(148, 163, 184, 0.25)',
+}) => {
+  return (
+    <footer
+      className="w-full p-6 rounded-3xl border space-y-4 text-center"
+      style={{ backgroundColor: surfaceColor, borderColor, color: textColor }}
+    >
+      <div className="space-y-1.5">
+        <div className="font-black text-base tracking-tight" style={{ color: accentColor }}>
+          {brandName}
+        </div>
+        {description && <p className="text-xs opacity-75 max-w-lg mx-auto">{description}</p>}
+      </div>
+
+      {links.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold opacity-85">
+          {links.map((lnk, idx) => (
+            <a
+              key={lnk.id || idx}
+              href={lnk.href || '#'}
+              onClick={(e) => {
+                if (!lnk.href || lnk.href === '#') e.preventDefault();
+              }}
+              className="hover:underline"
+            >
+              {lnk.label}
+            </a>
+          ))}
+        </div>
+      )}
+
+      {(contactEmail || whatsappNumber) && (
+        <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] opacity-80">
+          {contactEmail && <span>✉️ {contactEmail}</span>}
+          {whatsappNumber && <span>💬 {whatsappNumber}</span>}
+        </div>
+      )}
+
+      {copyrightText && (
+        <div className="pt-3 border-t border-white/10 text-[10.5px] opacity-60">
+          {copyrightText}
+        </div>
+      )}
+    </footer>
+  );
+};

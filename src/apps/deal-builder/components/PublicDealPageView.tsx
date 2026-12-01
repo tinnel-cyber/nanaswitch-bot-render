@@ -21,7 +21,7 @@ import { getFunnelBySlug } from '../../../services/omniFunnelService';
 import { injectFunnelSeoMeta } from '../../../utils/seoMetaService';
 import { resolveFunnelTheme, resolveBlockTheme, resolveBlockButton, alpha } from '../../../lib/funnelColorLibrary';
 import { computeBlockContainerStyle } from '../../../components/storeBuilder/funnelPixelEngine';
-import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock } from '../../../components/storeBuilder/FunnelProWidgets';
+import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock, FunnelHeaderProBlock, FunnelFooterProBlock } from '../../../components/storeBuilder/FunnelProWidgets';
 import { PublicPhysicalFunnelView } from '../../ultimate-funnel/components/PublicPhysicalFunnelView';
 
 const PublicModularTunnelView = React.lazy(() =>
@@ -603,6 +603,38 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
                   funnelTitle={normalizedFunnel.title}
                   salePrice={formatCFA(heroProps.price || (normalizedFunnel as any).salePrice || 35000)}
                   textColor={blk.text}
+                />
+              );
+            }
+            if (block.type === 'funnel_header_pro') {
+              return (
+                <FunnelHeaderProBlock
+                  brandName={blockProps.brandName || normalizedFunnel.title}
+                  logoUrl={blockProps.logoUrl}
+                  links={blockProps.links}
+                  ctaText={blockProps.ctaText}
+                  sticky={blockProps.sticky}
+                  onCtaClick={scrollToCheckout}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                />
+              );
+            }
+            if (block.type === 'funnel_footer_pro') {
+              return (
+                <FunnelFooterProBlock
+                  brandName={blockProps.brandName || normalizedFunnel.title}
+                  description={blockProps.description}
+                  links={blockProps.links}
+                  contactEmail={blockProps.contactEmail}
+                  whatsappNumber={blockProps.whatsappNumber}
+                  copyrightText={blockProps.copyrightText}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
                 />
               );
             }
