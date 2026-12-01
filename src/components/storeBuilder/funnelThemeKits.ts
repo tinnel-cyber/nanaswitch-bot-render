@@ -485,5 +485,140 @@ export const PRESET_THEME_KITS: PresetThemeKit[] = [
         ]
       };
     })()
+  },
+  {
+    id: 'clinique-medicale',
+    name: 'Clinique Médicale & Cabinet de Santé',
+    category: 'Santé & Médical',
+    badge: '4 PAGES • RDV',
+    description: 'Site complet pour médecin, clinique ou centre médical : Accueil, Spécialités & Soins, Équipe Médicale et Prise de Rendez-vous.',
+    previewGradient: 'from-sky-500 via-cyan-500 to-teal-500',
+    themeMeta: {
+      title: 'Clinique Horizon Santé',
+      subtitle: 'Des soins d’excellence, une écoute humaine et des rendez-vous rapides.',
+      primaryColor: '#0ea5e9',
+      accentColor: '#38bdf8',
+      bgColor: '#060d18'
+    },
+    pages: [
+      { id: 'sales', name: 'Accueil', slug: 'accueil', isCustom: false },
+      { id: 'specialites', name: 'Spécialités & Soins', slug: 'specialites', isCustom: true },
+      { id: 'equipe', name: 'Équipe Médicale', slug: 'equipe', isCustom: true },
+      { id: 'rendez-vous', name: 'Prendre RDV', slug: 'rendez-vous', isCustom: true }
+    ],
+    stepsData: (() => {
+      const pages: ExportablePage[] = [
+        { id: 'sales', name: 'Accueil', isCustom: false },
+        { id: 'specialites', name: 'Spécialités & Soins', isCustom: true },
+        { id: 'equipe', name: 'Équipe Médicale', isCustom: true },
+        { id: 'rendez-vous', name: 'Prendre RDV', isCustom: true }
+      ];
+      const hdr = makeHeader('Horizon Santé', pages, 'Prendre RDV');
+      const ftr = makeFooter('Clinique Horizon Santé', 'Urgences & Consultations • Ouvert 7j/7 • Téléconsultation disponible.', pages);
+      return {
+        sales: [
+          hdr,
+          {
+            id: 'med-hero',
+            type: 'hero_live_masterclass',
+            name: 'Hero Clinique',
+            data: {
+              promoBadge: 'CENTRE MÉDICAL AGRÉÉ • 7J/7',
+              headline: 'Votre santé mérite une prise en charge rapide et humaine 🩺',
+              subheadline: 'Consultations sur place ou en téléconsultation avec nos médecins généralistes et spécialistes.',
+              buttonText: 'Prendre Rendez-vous →',
+              image: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=900&q=80'
+            }
+          },
+          {
+            id: 'med-stats',
+            type: 'stats_counters_pro',
+            name: 'Indicateurs Clinique',
+            data: {
+              headline: 'Une clinique à votre écoute',
+              items: [
+                { value: '18', suffix: '+', label: 'Médecins spécialistes' },
+                { value: '24', suffix: '/7', label: 'Urgences & Permanence' },
+                { value: '99', suffix: '%', label: 'Patients satisfaits' }
+              ]
+            }
+          },
+          {
+            id: 'med-feat',
+            type: 'icon_feature_box_pro',
+            name: 'Pôles de Soins',
+            data: {
+              headline: 'Nos principaux pôles médicaux',
+              features: [
+                { title: 'Médecine Générale', description: 'Bilans de santé, suivi chronique et consultations familiales.', iconColor: '#0ea5e9' },
+                { title: 'Pédiatrie & Maternité', description: 'Suivi du nourrisson, vaccinations et accompagnement prénatal.', iconColor: '#38bdf8' },
+                { title: 'Imagerie & Laboratoire', description: 'Analyses biologiques et échographies avec résultats rapides.', iconColor: '#14b8a6' }
+              ]
+            }
+          },
+          ftr
+        ],
+        specialites: [
+          hdr,
+          {
+            id: 'med-tabs',
+            type: 'tabs_toggle_pro',
+            name: 'Spécialités & Tarifs',
+            data: {
+              headline: 'Nos Spécialités & Consultations',
+              tabs: [
+                { label: '🩺 Médecine Générale', content: 'Consultation standard (15 000 FCFA) • Bilan annuel complet (35 000 FCFA) • Visite à domicile disponible.' },
+                { label: '❤️ Cardiologie & Pédiatrie', content: 'Consultation spécialiste (25 000 FCFA) • Électrocardiogramme & Échographie cardiaque sur rendez-vous.' },
+                { label: '🧪 Laboratoire & Imagerie', content: 'Prélèvements sans rendez-vous de 7h à 11h • Résultats envoyés de manière confidentielle par email/WhatsApp.' }
+              ]
+            }
+          },
+          ftr
+        ],
+        equipe: [
+          hdr,
+          {
+            id: 'med-team',
+            type: 'testimonials',
+            name: 'Équipe Médicale',
+            data: {
+              headline: 'Des praticiens expérimentés à vos côtés',
+              items: [
+                { name: 'Dr. Moussa Diallo', role: 'Médecin Chef • Médecine Interne', quote: '15 ans d’expérience hospitalière dédiés à un diagnostic précis et bienveillant.' },
+                { name: 'Dr. Claire Koné', role: 'Pédiatre & Néonatologie', quote: 'Accompagnement doux et rassurant pour les enfants et les jeunes parents.' },
+                { name: 'Dr. Jean-Luc Bamba', role: 'Cardiologue', quote: 'Prévention cardiovasculaire et suivi personnalisé de haute précision.' }
+              ]
+            }
+          },
+          ftr
+        ],
+        'rendez-vous': [
+          hdr,
+          {
+            id: 'med-rdv',
+            type: 'optin_form',
+            name: 'Prise de Rendez-vous',
+            data: {
+              headline: 'Réservez votre consultation en ligne 📅',
+              subheadline: 'Indiquez vos coordonnées, notre secrétariat médical confirme votre créneau dans l’heure.',
+              buttonText: 'Confirmer ma demande de RDV 🩺'
+            }
+          },
+          {
+            id: 'med-faq',
+            type: 'accordion_pro',
+            name: 'Infos Pratiques',
+            data: {
+              headline: 'Questions pratiques',
+              items: [
+                { question: 'Acceptez-vous les assurances et mutuelles ?', answer: 'Oui, la clinique est conventionnée avec les principales assurances santé et mutuelles.' },
+                { question: 'Proposez-vous la téléconsultation ?', answer: 'Oui, nos médecins consultent également en vidéo pour le suivi et le renouvellement d’ordonnance.' }
+              ]
+            }
+          },
+          ftr
+        ]
+      };
+    })()
   }
 ];
