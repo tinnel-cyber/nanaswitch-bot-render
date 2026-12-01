@@ -79,6 +79,13 @@ import { incrementStoredFunnelsCount } from '../../utils/planFeatures';
 import { computeBlockContainerStyle, isBlockHiddenForDevice, compileScopedCustomCss } from './funnelPixelEngine';
 import { FunnelPixelStyleTab, FunnelResponsiveTab } from './FunnelPixelInspectorTabs';
 import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock, FunnelHeaderProBlock, FunnelFooterProBlock } from './FunnelProWidgets';
+import {
+  generateThemeKitJson,
+  parseThemeKitJson,
+  generateThemeCss,
+  generateStandaloneSiteHtml,
+  downloadTextFile
+} from './funnelThemeExporter';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
 import {
   FUNNEL_PALETTES,
@@ -740,9 +747,35 @@ export const UltimateFunnelBuilder = ({
     }
   }, [isCustomizationModalOpen, customizationSettings]);
 
-  // Modale Export Elementor
+  // Pages personnalisées (Site Multi-Pages & Thèmes Complets)
+  const [customPages, setCustomPages] = useState(() => {
+    const passedPages = initialData?.pages || initialData?.funnelData?.pages;
+    if (Array.isArray(passedPages)) {
+      return passedPages.filter((p) => p?.isCustom);
+    }
+    return [];
+  });
+  const allPages = useMemo(
+    () => [
+      ...FUNNEL_JOURNEY_STEPS.map((s) => ({ ...s, isCustom: false })),
+      ...customPages.map((p) => ({
+        ...p,
+        icon: p.icon || Layout,
+        conversion: p.conversion || 'Page',
+        isCustom: true
+      }))
+    ],
+    [customPages]
+  );
+  const [isAddPageModalOpen, setIsAddPageModalOpen] = useState(false);
+  const [newPageName, setNewPageName] = useState('');
+
+  // Modale Studio d'Exportation (HTML/CSS, Thème Kit JSON, Elementor)
   const [isElementorModalOpen, setIsElementorModalOpen] = useState(false);
   const [copiedElementor, setCopiedElementor] = useState(false);
+  const [exportModalTab, setExportModalTab] = useState('html'); // 'html' | 'css' | 'theme_kit' | 'elementor'
+  const [showImportThemeKit, setShowImportThemeKit] = useState(false);
+  const [importThemeKitText, setImportThemeKitText] = useState('');
 
   // État de sauvegarde
   const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved'
@@ -1170,6 +1203,7 @@ export const UltimateFunnelBuilder = ({
       product: activeSource || null,
       products: activeSource ? [activeSource] : [],
       source: activeSource,
+      pages: allPages.map(({ id, name, isCustom }) => ({ id, name, slug: id, isCustom: Boolean(isCustom) })),
       steps: computedSteps,
       // La vue en ligne affiche toujours la page de vente (et non l'étape ouverte dans l'éditeur)
       blocks: salesBlocks,
@@ -1708,6 +1742,121 @@ export const UltimateFunnelBuilder = ({
     setTimeout(() => setSaveStatus('idle'), 2500);
   };
 
+  // Gestion Multi-Pages (ajout / suppression de pages pour sites web & thèmes complets)
+  const handleAddCustomPage = (pageLabel) => {
+    const cleanName = String(pageLabel || '').trim();
+    if (!cleanName) return;
+    const baseSlug = cleanName
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'page';
+    let uniqueId = baseSlug;
+    let counter = 2;
+    while (allPages.some((p) => p.id === uniqueId)) {
+      uniqueId = `${baseSlug}-${counter++}`;
+    }
+
+    const newPage = { id: uniqueId, name: cleanName, isCustom: true };
+    setCustomPages((prev) => [...prev, newPage]);
+
+    // Copier l'en-tête et le pied de page globaux s'ils existent sur la page active, + un Hero starter
+    const existingHeader = (funnelCanvasData[activeStepId] || []).find((b) => b.type === 'funnel_header_pro');
+    const existingFooter = (funnelCanvasData[activeStepId] || []).find((b) => b.type === 'funnel_footer_pro');
+    const starterHero = {
+      id: `block-${uniqueId}-hero-${Date.now()}`,
+      type: 'hero_live_masterclass',
+      name: `Hero — ${cleanName}`,
+      data: {
+        headline: cleanName,
+        subheadline: `Section personnalisée de votre page ${cleanName}. Modifiez le texte, les visuels et les couleurs librement.`,
+        promoBadge: cleanName.toUpperCase(),
+        buttonText: 'Découvrir maintenant'
+      }
+    };
+    const starterBlocks = [
+      ...(existingHeader ? [{ ...existingHeader, id: `${existingHeader.id}-${uniqueId}` }] : []),
+      starterHero,
+      ...(existingFooter ? [{ ...existingFooter, id: `${existingFooter.id}-${uniqueId}` }] : [])
+    ];
+
+    setFunnelCanvasData((prev) => ({
+      ...prev,
+      [uniqueId]: starterBlocks
+    }));
+    setActiveStepId(uniqueId);
+    setSelectedBlockId(starterHero.id);
+    setIsAddPageModalOpen(false);
+    setNewPageName('');
+    try { playValidationBeep(); } catch (e) {}
+    triggerToast(`📄 Page "${cleanName}" ajoutée au site !`);
+  };
+
+  const handleDeleteCustomPage = (pageId) => {
+    setCustomPages((prev) => prev.filter((p) => p.id !== pageId));
+    setFunnelCanvasData((prev) => {
+      const next = { ...prev };
+      delete next[pageId];
+      return next;
+    });
+    if (activeStepId === pageId) {
+      setActiveStepId('sales');
+    }
+    triggerToast('🗑️ Page personnalisée supprimée.');
+  };
+
+  const handleImportThemeKit = () => {
+    const parsed = parseThemeKitJson(importThemeKitText);
+    if (!parsed) {
+      triggerToast('❌ JSON Thème Kit invalide. Vérifiez le format.');
+      return;
+    }
+    const importedCustom = parsed.pages.filter(
+      (p) => !FUNNEL_JOURNEY_STEPS.some((s) => s.id === p.id)
+    );
+    setCustomPages(importedCustom);
+    setFunnelCanvasData((prev) => ({
+      ...prev,
+      ...parsed.stepsData
+    }));
+    if (parsed.themeMeta) {
+      setCustomizationSettings((prev) => ({
+        ...prev,
+        funnelTitle: parsed.themeMeta.title || prev.funnelTitle,
+        funnelSubtitle: parsed.themeMeta.subtitle || prev.funnelSubtitle,
+        primaryColor: parsed.themeMeta.primaryColor || prev.primaryColor,
+        accentColor: parsed.themeMeta.accentColor || prev.accentColor,
+        bgColor: parsed.themeMeta.bgColor || prev.bgColor
+      }));
+    }
+    if (parsed.pages[0]?.id) {
+      setActiveStepId(parsed.pages[0].id);
+    }
+    setShowImportThemeKit(false);
+    setImportThemeKitText('');
+    setIsElementorModalOpen(false);
+    try { playValidationBeep(); } catch (e) {}
+    triggerToast(`✅ Thème Kit importé (${parsed.pages.length} page(s)) !`);
+  };
+
+  const exporterParams = useMemo(
+    () => ({
+      title: customizationSettings?.funnelTitle || activeSource?.title || 'Mon Site Web',
+      subtitle: customizationSettings?.funnelSubtitle || activeSource?.subtitle || '',
+      pages: allPages.map(({ id, name, isCustom }) => ({ id, name, slug: id, isCustom: Boolean(isCustom) })),
+      stepsData: funnelCanvasData,
+      brandColor: customizationSettings?.primaryColor,
+      primaryColor: customizationSettings?.primaryColor,
+      accentColor: customizationSettings?.accentColor,
+      bgColor: customizationSettings?.bgColor,
+      salePrice: customizationSettings?.salePrice || activeSource?.price,
+      currency: customizationSettings?.currency || 'FCFA',
+      activePageId: activeStepId
+    }),
+    [customizationSettings, activeSource, allPages, funnelCanvasData, activeStepId]
+  );
+
   // Export JSON Elementor
   const generateElementorJson = () => {
     return JSON.stringify({
@@ -1719,8 +1868,9 @@ export const UltimateFunnelBuilder = ({
         elType: 'section',
         settings: {
           background_background: 'classic',
-          background_color: block.data?.bgColor || '#0a0e1a',
-          padding: { top: 45, bottom: 45, unit: 'px' }
+          background_color: block.data?.bgColor || block.pixelStyle?.backgroundColor || '#0a0e1a',
+          padding: { top: 45, bottom: 45, unit: 'px' },
+          custom_css: block.pixelStyle?.customCss || ''
         },
         elements: [
           {
@@ -1730,12 +1880,14 @@ export const UltimateFunnelBuilder = ({
               {
                 id: `el_heading_${idx}`,
                 elType: 'widget',
-                widgetType: 'heading',
-                settings: {
-                  title: block.data?.headline || block.name,
-                  align: 'center',
-                  title_color: '#ffffff'
-                }
+                widgetType: block.type === 'html_shortcode_pro' ? 'html' : 'heading',
+                settings: block.type === 'html_shortcode_pro'
+                  ? { html: block.data?.htmlCode || '' }
+                  : {
+                      title: block.data?.headline || block.name,
+                      align: 'center',
+                      title_color: block.pixelStyle?.textColor || '#ffffff'
+                    }
               }
             ]
           }
@@ -1807,37 +1959,64 @@ export const UltimateFunnelBuilder = ({
           </div>
         </div>
 
-        {/* Sélecteur de Parcours Client (Stepper Tabs Haute Conversion) */}
-        <div className="hidden lg:flex items-center bg-slate-950/80 p-1 rounded-2xl border border-slate-800/80">
-          {FUNNEL_JOURNEY_STEPS.map((step) => {
-            const Icon = step.icon;
+        {/* Sélecteur de Pages & Parcours Client (Multi-Pages & Site Web Complet) */}
+        <div className="hidden lg:flex items-center bg-slate-950/80 p-1 rounded-2xl border border-slate-800/80 max-w-[46vw] overflow-x-auto no-scrollbar">
+          {allPages.map((step) => {
+            const Icon = step.icon || Layout;
             const isActive = activeStepId === step.id;
             return (
-              <button
-                key={step.id}
-                onClick={() => {
-                  try { playTapBeep(); } catch (e) {}
-                  setActiveStepId(step.id);
-                }}
-                className={`relative px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                  isActive ? 'text-white shadow-lg' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {isActive && (
-                  <motion.div
-                    layoutId="ultimateStepperIndicator"
-                    className="absolute inset-0 bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/40 rounded-xl"
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                  />
+              <div key={step.id} className="relative flex items-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { playTapBeep(); } catch (e) {}
+                    setActiveStepId(step.id);
+                  }}
+                  className={`relative px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    isActive ? 'text-white shadow-lg' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.div
+                      layoutId="ultimateStepperIndicator"
+                      className="absolute inset-0 bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/40 rounded-xl"
+                      transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                    />
+                  )}
+                  <Icon className={`w-3.5 h-3.5 relative z-10 ${isActive ? 'text-amber-400' : 'text-slate-400'}`} />
+                  <span className="relative z-10 whitespace-nowrap">{step.name}</span>
+                  <span className="relative z-10 text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded-md border border-emerald-500/20">
+                    {step.conversion}
+                  </span>
+                </button>
+                {step.isCustom && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteCustomPage(step.id);
+                    }}
+                    title="Supprimer cette page"
+                    className="relative z-10 -ml-1 mr-1 p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
                 )}
-                <Icon className={`w-3.5 h-3.5 relative z-10 ${isActive ? 'text-amber-400' : 'text-slate-400'}`} />
-                <span className="relative z-10">{step.name}</span>
-                <span className="relative z-10 text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded-md border border-emerald-500/20">
-                  {step.conversion}
-                </span>
-              </button>
+              </div>
             );
           })}
+          <button
+            type="button"
+            onClick={() => {
+              try { playTapBeep(); } catch (e) {}
+              setIsAddPageModalOpen(true);
+            }}
+            className="ml-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-[11px] font-black flex items-center gap-1 cursor-pointer shrink-0 transition"
+            title="Ajouter une nouvelle page (Accueil, À propos, Catalogue, Contact...)"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Page</span>
+          </button>
         </div>
 
         {/* Actions & Hub de Publication */}
@@ -1858,17 +2037,18 @@ export const UltimateFunnelBuilder = ({
             <span className="sm:hidden text-[11px] font-bold">Paramètres</span>
           </button>
 
-          {/* Bouton Magique "Ouvrir dans Elementor" */}
+          {/* Bouton Studio d'Exportation HTML / CSS / JSON */}
           <button
+            type="button"
             onClick={() => {
               try { playTapBeep(); } catch (e) {}
               setIsElementorModalOpen(true);
             }}
             className="hidden md:flex px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-slate-700/60 shadow-sm shrink-0"
-            title="Exporter directement la structure en JSON Elementor 3.x"
+            title="Exporter en HTML/CSS autonome, CSS global, Thème Kit JSON ou Elementor 3.x"
           >
             <FileCode2 className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Ouvrir dans Elementor</span>
+            <span>Exporter HTML / JSON</span>
           </button>
 
           {/* ============================================================== */}
@@ -2185,7 +2365,7 @@ export const UltimateFunnelBuilder = ({
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>Canvas WYSIWYG :</span>
               <span className="text-white bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-700">
-                {FUNNEL_JOURNEY_STEPS.find(s => s.id === activeStepId)?.name}
+                {allPages.find(s => s.id === activeStepId)?.name || activeStepId}
               </span>
               <div className="flex items-center gap-1 ml-2 bg-slate-950 p-0.5 rounded-lg border border-slate-800">
                 <button
@@ -4922,42 +5102,259 @@ export const UltimateFunnelBuilder = ({
       )}
 
       {/* ================================================================== */}
-      {/* MODALE : OUVRIR DANS ELEMENTOR                                     */}
+      {/* MODALE : STUDIO D'EXPORTATION HTML / CSS / THÈME KIT JSON          */}
       {/* ================================================================== */}
-      {isElementorModalOpen && (
-        <div className="fixed inset-0 z-[130] bg-black/85 flex items-center justify-center p-4 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col max-h-[90vh]">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
-                  <FileCode2 className="w-5 h-5" />
+      {isElementorModalOpen && (() => {
+        const safeSlug = (customizationSettings?.subdomain || 'mon-site')
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, '-') || 'mon-site';
+        const activeExportContent =
+          exportModalTab === 'html'
+            ? generateStandaloneSiteHtml(exporterParams)
+            : exportModalTab === 'css'
+            ? generateThemeCss(exporterParams)
+            : exportModalTab === 'theme_kit'
+            ? generateThemeKitJson(exporterParams)
+            : generateElementorJson();
+
+        return (
+          <div className="fixed inset-0 z-[130] bg-black/85 flex items-center justify-center p-4 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col max-h-[90vh]">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                    <FileCode2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-white">Studio d'Exportation Multi-Pages & Thèmes 🚀</h3>
+                    <p className="text-xs text-slate-400">
+                      Exportez votre site complet ({allPages.length} page{allPages.length > 1 ? 's' : ''}) en HTML/CSS autonome, Thème Kit JSON ou Elementor 3.x
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-base font-black text-white">Exportateur Magique Elementor 3.x ⚡</h3>
-                  <p className="text-xs text-slate-400">Structure JSON compatible avec l'importateur WordPress / Elementor</p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsElementorModalOpen(false);
+                    setShowImportThemeKit(false);
+                  }}
+                  className="p-2 rounded-full hover:bg-slate-800 text-slate-400 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button onClick={() => setIsElementorModalOpen(false)} className="p-2 rounded-full hover:bg-slate-800 text-slate-400">
+
+              {/* Onglets d'export */}
+              <div className="flex flex-wrap items-center gap-1.5 mt-3 bg-slate-950 p-1.5 rounded-2xl border border-slate-800">
+                {[
+                  { id: 'html', label: '🌐 Site HTML/CSS Complet' },
+                  { id: 'css', label: '🎨 CSS Thème (theme.css)' },
+                  { id: 'theme_kit', label: '📦 Thème Kit JSON' },
+                  { id: 'elementor', label: '⚡ Elementor 3.x JSON' }
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setExportModalTab(tab.id);
+                      setShowImportThemeKit(false);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      exportModalTab === tab.id
+                        ? 'bg-indigo-600 text-white shadow'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowImportThemeKit((v) => !v)}
+                  className="ml-auto px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 cursor-pointer"
+                >
+                  {showImportThemeKit ? '← Retour Aperçu' : '📥 Importer Thème Kit JSON'}
+                </button>
+              </div>
+
+              {showImportThemeKit ? (
+                <div className="flex-1 my-4 flex flex-col gap-3">
+                  <p className="text-xs text-slate-300">
+                    Collez le contenu d'un fichier <strong>Thème Kit JSON</strong> exporté depuis NaNaSwitch pour restaurer toutes ses pages et styles :
+                  </p>
+                  <textarea
+                    rows={12}
+                    value={importThemeKitText}
+                    onChange={(e) => setImportThemeKitText(e.target.value)}
+                    placeholder='{ "schemaVersion": "2.0", "pages": [ ... ] }'
+                    className="flex-1 w-full p-4 rounded-2xl bg-slate-950 border border-slate-800 font-mono text-xs text-amber-300 focus:outline-none focus:border-amber-500"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowImportThemeKit(false)}
+                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleImportThemeKit}
+                      className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer"
+                    >
+                      Importer & Appliquer le Thème
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <pre className="flex-1 p-4 my-4 rounded-2xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-emerald-400 overflow-y-auto select-text leading-relaxed">
+                    {activeExportContent}
+                  </pre>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {exportModalTab === 'html' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              downloadTextFile(`${safeSlug}-site-complet.html`, activeExportContent, 'text/html;charset=utf-8');
+                              triggerToast('🌐 Site multi-pages HTML/CSS téléchargé !');
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span>Télécharger Site Multi-Pages (.html)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const singleHtml = generateStandaloneSiteHtml(exporterParams, { singlePageId: activeStepId });
+                              downloadTextFile(`${safeSlug}-${activeStepId}.html`, singleHtml, 'text/html;charset=utf-8');
+                              triggerToast(`📄 Page "${activeStepId}.html" téléchargée !`);
+                            }}
+                            className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 border border-slate-700 cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Page active seule (.html)</span>
+                          </button>
+                        </>
+                      )}
+                      {exportModalTab === 'css' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            downloadTextFile(`${safeSlug}-theme.css`, activeExportContent, 'text/css;charset=utf-8');
+                            triggerToast('🎨 Fichier theme.css téléchargé !');
+                          }}
+                          className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Télécharger theme.css</span>
+                        </button>
+                      )}
+                      {exportModalTab === 'theme_kit' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            downloadTextFile(`${safeSlug}-theme-kit.json`, activeExportContent, 'application/json;charset=utf-8');
+                            triggerToast('📦 Thème Kit JSON téléchargé !');
+                          }}
+                          className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Télécharger Thème Kit (.json)</span>
+                        </button>
+                      )}
+                      {exportModalTab === 'elementor' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            downloadTextFile(`${safeSlug}-${activeStepId}-elementor.json`, activeExportContent, 'application/json;charset=utf-8');
+                            triggerToast('⚡ Fichier Elementor JSON téléchargé !');
+                          }}
+                          className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Télécharger Elementor (.json)</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(activeExportContent);
+                        setCopiedElementor(true);
+                        try { playValidationBeep(); } catch (e) {}
+                        setTimeout(() => setCopiedElementor(false), 2000);
+                      }}
+                      className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                    >
+                      {copiedElementor ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
+                      <span>{copiedElementor ? 'Copié dans le presse-papier !' : 'Copier le Code'}</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ================================================================== */}
+      {/* MODALE : AJOUTER UNE PAGE (SITE WEB MULTI-PAGES & THÈMES)          */}
+      {/* ================================================================== */}
+      {isAddPageModalOpen && (
+        <div className="fixed inset-0 z-[135] bg-black/85 flex items-center justify-center p-4 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-white flex items-center gap-2">
+                <Layout className="w-4 h-4 text-amber-400" />
+                <span>Nouvelle Page du Site</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsAddPageModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
-
-            <pre className="flex-1 p-4 my-4 rounded-2xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-emerald-400 overflow-y-auto select-text leading-relaxed">
-              {generateElementorJson()}
-            </pre>
-
-            <div className="flex items-center justify-end gap-2">
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(generateElementorJson());
-                  setCopiedElementor(true);
-                  try { playValidationBeep(); } catch (e) {}
-                  setTimeout(() => setCopiedElementor(false), 2000);
+            <p className="text-xs text-slate-400">
+              Créez un site web ou thème complet en ajoutant des pages (l'entête et le pied de page actifs sont automatiquement repris).
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {['Accueil', 'À propos', 'Services & Tarifs', 'Catalogue', 'Contact', 'Mentions Légales'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => handleAddCustomPage(preset)}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-amber-500/20 hover:text-amber-300 border border-slate-700 hover:border-amber-500/40 text-xs font-bold text-slate-200 cursor-pointer transition"
+                >
+                  + {preset}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2 pt-1">
+              <input
+                type="text"
+                value={newPageName}
+                onChange={(e) => setNewPageName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleAddCustomPage(newPageName);
                 }}
-                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                placeholder="Ou nom personnalisé (ex: Témoignages)..."
+                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+              />
+              <button
+                type="button"
+                onClick={() => handleAddCustomPage(newPageName)}
+                disabled={!newPageName.trim()}
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-black text-xs cursor-pointer"
               >
-                {copiedElementor ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
-                <span>{copiedElementor ? 'Copié dans le presse-papier !' : 'Copier la Structure Elementor'}</span>
+                Créer
               </button>
             </div>
           </div>
