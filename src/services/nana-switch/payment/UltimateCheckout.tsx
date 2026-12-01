@@ -1660,7 +1660,58 @@ export const UltimateCheckout: React.FC<UltimateCheckoutProps> = ({
           <div className="lg:col-span-5 space-y-6">
             <div className="p-5 sm:p-6 rounded-3xl bg-slate-50 border-2 border-slate-200 space-y-5 shadow-sm">
               
-              {/* Image Produit avec effet drop-shadow premium lévitation 3D */}
+              {/* Image Produit (Grande image si 1 article, Grille complète si 2+ articles) */}
+              {Array.isArray(resolvedProduct.items) && resolvedProduct.items.length > 1 ? (
+                <div className="relative group flex flex-col items-center justify-center p-2 sm:p-3">
+                  <div className="w-full max-w-[340px] rounded-2xl bg-white border-2 border-slate-200 shadow-[0_20px_35px_-10px_rgba(0,0,0,0.14)] p-2.5 space-y-2">
+                    <div className="flex items-center justify-between px-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-blue-600">
+                        Votre colis ({resolvedProduct.items.length} articles)
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-500">
+                        Total : {resolvedProduct.items.reduce((s, it) => s + (Number(it.quantity) || 1), 0)} unité(s)
+                      </span>
+                    </div>
+                    <div
+                      className={`grid gap-2 ${
+                        resolvedProduct.items.length === 2
+                          ? 'grid-cols-2'
+                          : resolvedProduct.items.length <= 4
+                          ? 'grid-cols-2'
+                          : 'grid-cols-3'
+                      }`}
+                    >
+                      {resolvedProduct.items.map((item, idx) => (
+                        <div
+                          key={`${item.id || 'item'}-${idx}`}
+                          className="relative aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-200 flex items-center justify-center group/tile"
+                          title={`${item.name} (×${item.quantity || 1})`}
+                        >
+                          {item.imageUrl ? (
+                            <img
+                              src={item.imageUrl}
+                              alt={item.name}
+                              className="w-full h-full object-cover group-hover/tile:scale-105 transition-transform duration-300"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-gradient-to-br from-blue-50 to-indigo-50">
+                              <ShoppingBag className="w-6 h-6 text-blue-600 stroke-[1.5]" />
+                            </div>
+                          )}
+                          <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-black shadow">
+                            ×{item.quantity || 1}
+                          </span>
+                          <div className="absolute inset-x-0 bottom-0 bg-slate-950/75 backdrop-blur-[2px] px-1.5 py-1">
+                            <p className="text-[9.5px] font-bold text-white truncate leading-tight">
+                              {item.name}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
               <div className="relative group flex items-center justify-center p-3">
                 <div className="absolute inset-0 bg-gradient-to-tr from-blue-500/15 via-emerald-500/10 to-transparent rounded-2xl filter blur-xl opacity-80 group-hover:opacity-100 transition duration-500" />
                 <div className="relative w-full aspect-square max-w-[210px] rounded-2xl overflow-hidden bg-white border-2 border-slate-200 shadow-[0_20px_35px_-10px_rgba(0,0,0,0.18)] transform hover:-translate-y-1.5 transition-all duration-300 flex items-center justify-center">
@@ -1752,6 +1803,7 @@ export const UltimateCheckout: React.FC<UltimateCheckoutProps> = ({
                   )}
                 </div>
               </div>
+              )}
 
               {/* Titre & Description */}
               <div className="space-y-1.5 text-left">
