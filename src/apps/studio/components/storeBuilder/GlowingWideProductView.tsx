@@ -20,6 +20,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { StoreProductItem } from './types';
+import { resolveProductGalleryImages, resolveActiveVariant } from '../../../../utils/productGallery';
 import { 
   getSmartShortDescription, 
   getSmartRichDescription, 
@@ -224,35 +225,23 @@ export const GlowingWideProductView: React.FC<GlowingWideProductViewProps> = ({
     return `${d1Day} ${month} - ${d3Day} ${month}`;
   }, []);
 
-  // Galerie d'images réelles du produit (sans ajouter de fausses images si le produit n'en a qu'une)
-  const galleryImages = useMemo(() => {
-    const list: string[] = [];
-    const pAny = currentProduct as any;
-    const pushIfValid = (u?: string) => {
-      const clean = (u || '').trim();
-      if (clean && !list.includes(clean)) list.push(clean);
-    };
+  // Galerie d'images réelles du produit (moteur unifié, zéro fausse image de démo)
+  const galleryImages = useMemo(
+    () => resolveProductGalleryImages(currentProduct, FALLBACK_GLOWING_GALLERY[0]),
+    [currentProduct]
+  );
 
-    pushIfValid(currentProduct.image);
-    pushIfValid(currentProduct.photoUrl);
-    if (currentProduct.images && Array.isArray(currentProduct.images)) {
-      currentProduct.images.forEach((img) => pushIfValid(img));
-    }
-    if (Array.isArray(pAny?.mediaSlides)) {
-      pAny.mediaSlides.forEach((slide: any) => {
-        if (slide && slide.type === 'image' && slide.url) {
-          pushIfValid(slide.url);
-        }
-      });
-    }
+  const [selectedVariantId, setSelectedVariantId] = useState<string>('');
+  const activeVariant = useMemo(
+    () => resolveActiveVariant(currentProduct, { variantId: selectedVariantId, colorName: selectedColor?.name, size: selectedSize }),
+    [currentProduct, selectedVariantId, selectedColor?.name, selectedSize]
+  );
+  const effectivePrice = activeVariant ? activeVariant.price : currentProduct.price;
+  const effectiveStock = activeVariant ? activeVariant.stock : currentProduct.stock;
 
-    if (list.length === 0) {
-      return [FALLBACK_GLOWING_GALLERY[0]];
-    }
-    return list;
-  }, [currentProduct]);
-
-  const activeImageUrl = galleryImages[activeImageIndex] || galleryImages[0];
+  const activeImageUrl = (activeVariant?.imageUrl && activeImageIndex === 0)
+    ? activeVariant.imageUrl
+    : (galleryImages[activeImageIndex] || galleryImages[0]);
 
   // Variantes de couleurs effectives (celles du produit ou fallbacks exacts de Glowing : Black, Brown, Sky)
   const effectiveColorSwatches = useMemo(() => {
@@ -573,14 +562,19 @@ export const GlowingWideProductView: React.FC<GlowingWideProductViewProps> = ({
           
           {/* 1. Prix EN HAUT (Au-dessus du titre, référence vidéo Glowing) */}
           <div className="flex items-baseline gap-3 mb-1">
-            {currentProduct.originalPrice && currentProduct.originalPrice > currentProduct.price && (
+            {currentProduct.originalPrice && currentProduct.originalPrice > effectivePrice && (
               <span className="text-slate-400 line-through text-base font-normal">
                 {formatPrice(currentProduct.originalPrice)}
               </span>
             )}
             <span className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              {formatPrice(currentProduct.price)}
+              {formatPrice(effectivePrice)}
             </span>
+            {effectiveStock !== undefined && (
+              <span className="text-xs font-semibold text-slate-500 ml-auto">
+                Stock : <strong className="text-slate-800">{effectiveStock}</strong>
+              </span>
+            )}
           </div>
 
           {/* 2. Grand Titre du Produit */}
@@ -592,6 +586,48 @@ export const GlowingWideProductView: React.FC<GlowingWideProductViewProps> = ({
           <p className="text-sm text-slate-600 leading-relaxed mb-6 font-normal">
             {getSmartShortDescription(currentProduct, 180)}
           </p>
+
+          {/* 3B. Matrice des Variantes Réelles (Prix, Stock & Photo dédiés) */}
+          {Array.isArray(currentProduct.variants) && currentProduct.variants.length > 0 && (
+            <div className="mb-5 space-y-2">
+              <p className="text-sm font-medium text-slate-800">
+                Variante : <span className="text-slate-900 font-semibold">{activeVariant?.label || currentProduct.variants[0].label}</span>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {currentProduct.variants.map((v) => {
+                  const isSel = activeVariant?.id === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      disabled={v.stock <= 0}
+                      onClick={() => {
+                        playTapBeep();
+                        setSelectedVariantId(v.id);
+                        if (v.imageUrl) {
+                          const imgIdx = galleryImages.indexOf(v.imageUrl);
+                          if (imgIdx >= 0) setActiveImageIndex(imgIdx);
+                        }
+                      }}
+                      className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                        isSel
+                          ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
+                          : v.stock <= 0
+                          ? 'border-slate-200 bg-slate-100 text-slate-400 line-through cursor-not-allowed'
+                          : 'border-slate-300 bg-white text-slate-800 hover:border-slate-900'
+                      }`}
+                    >
+                      {v.imageUrl && (
+                        <img src={v.imageUrl} alt={v.label} className="w-5 h-5 rounded object-cover" />
+                      )}
+                      <span>{v.label}</span>
+                      <span className="opacity-75 text-[10px]">({formatPrice(v.price)})</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* 4. Sélecteur de Couleurs / Variantes avec Tooltips Noirs (00:55 - 00:59) */}
           <div className="mb-5">

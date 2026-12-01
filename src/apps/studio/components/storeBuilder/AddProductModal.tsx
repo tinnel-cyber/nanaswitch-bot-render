@@ -6,7 +6,8 @@ import {
   Tv, Video, Palette, Percent, ExternalLink, Zap
 } from 'lucide-react';
 import { InventoryProduct, StoreUser, StoreSubscription } from '../../../../types';
-import { StoreProductItem } from './types';
+import { StoreProductItem, ProductVariant } from './types';
+import { uploadProductImageToCloud } from '../../../../utils/cloudImageUpload';
 import { supabase } from '../../../../lib/supabase';
 import { formatCFA, playTapBeep, playValidationBeep, playCancelSound } from '../../../../utils/audio';
 import { RichTextEditor } from './RichTextEditor';
@@ -125,6 +126,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const [newColorName, setNewColorName] = useState('');
   const [newColorHex, setNewColorHex] = useState('#0F4C3A');
   const [sizeOptions, setSizeOptions] = useState<string[]>([]);
+  const [variants, setVariants] = useState<ProductVariant[]>([]);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [customSizeInput, setCustomSizeInput] = useState('');
   const [keyFeatures, setKeyFeatures] = useState<string[]>(['', '', '']);
   const [routineVideoUrls, setRoutineVideoUrls] = useState<string[]>(['']);
@@ -212,6 +215,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         // Boosters
         setColorSwatches(productToEdit.colorSwatches || []);
         setSizeOptions(productToEdit.sizeOptions || []);
+        setVariants(Array.isArray((productToEdit as any).variants) ? (productToEdit as any).variants : []);
         setKeyFeatures(
           productToEdit.keyFeatures && productToEdit.keyFeatures.length > 0 
             ? [...productToEdit.keyFeatures, '', '', ''].slice(0, 3) 
@@ -229,6 +233,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         if (
           (productToEdit.colorSwatches && productToEdit.colorSwatches.length > 0) ||
           (productToEdit.sizeOptions && productToEdit.sizeOptions.length > 0) ||
+          ((productToEdit as any).variants && (productToEdit as any).variants.length > 0) ||
           (productToEdit.keyFeatures && productToEdit.keyFeatures.length > 0) ||
           (productToEdit.routineVideoUrls && productToEdit.routineVideoUrls.length > 0) ||
           (productToEdit.bundleProductIds && productToEdit.bundleProductIds.length > 0) ||
@@ -266,6 +271,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         // Reset boosters
         setColorSwatches([]);
         setSizeOptions([]);
+        setVariants([]);
         setKeyFeatures(['', '', '']);
         setRoutineVideoUrls(['']);
         setLiveLotBadge('');
@@ -346,36 +352,24 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     }
   };
 
-  // Compression Canvas automatique de la photo vers WebP côté client
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Compression WebP + Téléversement Cloud CDN (zéro base64 lourd en base quand en ligne)
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     playTapBeep();
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const MAX_SIZE = 1200;
-        const scale = Math.min(MAX_SIZE / Math.max(img.width, img.height), 1);
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          // Conversion stricte en WebP léger côté client
-          const compressedWebp = canvas.toDataURL('image/webp', 0.85);
-          setPhotoUrl(compressedWebp);
-          playValidationBeep();
-        }
-      };
-      if (typeof event.target?.result === 'string') {
-        img.src = event.target.result;
+    setIsUploadingPhoto(true);
+    try {
+      const { url } = await uploadProductImageToCloud(file, 1000);
+      if (url) {
+        setPhotoUrl(url);
+        playValidationBeep();
       }
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      console.warn('[AddProductModal] Erreur upload photo:', err);
+    } finally {
+      setIsUploadingPhoto(false);
+    }
   };
 
   const handleCopyFunnelLink = async () => {
@@ -586,6 +580,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         // Boosters Multi-Thèmes (Metafields Nanasore)
         colorSwatches: colorSwatches.length > 0 ? colorSwatches : undefined,
         sizeOptions: sizeOptions.length > 0 ? sizeOptions : undefined,
+        variants: variants.length > 0 ? variants : undefined,
         keyFeatures: cleanKeyFeatures.length > 0 ? cleanKeyFeatures : undefined,
         routineVideoUrls: cleanRoutineUrls.length > 0 ? cleanRoutineUrls : undefined,
         bundleProductIds: bundleProductIds.length > 0 ? bundleProductIds : undefined,
@@ -942,41 +937,25 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     accept="image/*"
                     multiple
                     className="hidden"
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const files = Array.from(e.target.files || []);
-                      if (files.length === 0) return;
-                      files.forEach((file) => {
-                        const reader = new FileReader();
-                        reader.onload = (ev) => {
-                          const dataUrl = ev.target?.result as string;
-                          if (!dataUrl) return;
-                          const img = new Image();
-                          img.onload = () => {
-                            const maxW = 900;
-                            let w = img.width;
-                            let h = img.height;
-                            if (w > maxW) {
-                              h = Math.round((h * maxW) / w);
-                              w = maxW;
-                            }
-                            const canvas = document.createElement('canvas');
-                            canvas.width = w;
-                            canvas.height = h;
-                            const ctx = canvas.getContext('2d');
-                            if (ctx) {
-                              ctx.drawImage(img, 0, 0, w, h);
-                              const compressed = canvas.toDataURL('image/jpeg', 0.78);
-                              setMediaSlides((prev) => [
-                                ...prev,
-                                { id: `cat_img_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type: 'image', url: compressed, title: file.name }
-                              ]);
-                            }
-                          };
-                          img.src = dataUrl;
-                        };
-                        reader.readAsDataURL(file);
-                      });
                       e.target.value = '';
+                      if (files.length === 0) return;
+                      setIsUploadingPhoto(true);
+                      try {
+                        for (const file of files) {
+                          const { url } = await uploadProductImageToCloud(file, 900);
+                          if (url) {
+                            setMediaSlides((prev) => [
+                              ...prev,
+                              { id: `cat_img_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type: 'image', url, title: file.name }
+                            ]);
+                          }
+                        }
+                        playValidationBeep();
+                      } finally {
+                        setIsUploadingPhoto(false);
+                      }
                     }}
                   />
                 </div>
@@ -1981,6 +1960,118 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       </div>
                     )}
                   </div>
+                </div>
+
+                {/* Sous-Bloc A2 : Matrice des Variantes (Prix, Stock & Image par variante) */}
+                <div className="space-y-2.5 p-3.5 rounded-xl bg-secondary/50 border border-theme">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <label className="font-bold text-xs text-body flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-sky-500" />
+                      <span>Matrice des Variantes (Prix, Stock & Photo par variante)</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setVariants((prev) => [
+                          ...prev,
+                          {
+                            id: `var_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                            label: `Variante ${prev.length + 1}`,
+                            colorName: colorSwatches[0]?.name || '',
+                            colorHex: colorSwatches[0]?.hex || '',
+                            size: sizeOptions[0] || '',
+                            price: Number(sellingPrice) || 0,
+                            stock: Number(stock) || 5,
+                            imageUrl: photoUrl || ''
+                          }
+                        ]);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Ajouter une variante</span>
+                    </button>
+                  </div>
+                  <p className="text-[10.5px] text-muted">
+                    Chaque variante possède son propre prix, son propre stock réel et sa propre image (comme sur Shopify/WooCommerce).
+                  </p>
+
+                  {variants.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      {variants.map((v, vIdx) => (
+                        <div key={v.id} className="p-2.5 rounded-xl bg-card border border-theme space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <input
+                              type="text"
+                              value={v.label}
+                              onChange={(e) =>
+                                setVariants((prev) => prev.map((it, i) => (i === vIdx ? { ...it, label: e.target.value } : it)))
+                              }
+                              placeholder="Nom (ex: Rouge / XL ou 100ml)"
+                              className="flex-1 px-2 py-1 rounded-lg border border-theme bg-secondary text-xs font-bold text-body outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setVariants((prev) => prev.filter((_, i) => i !== vIdx))}
+                              className="text-rose-500 hover:text-rose-400 p-1 cursor-pointer"
+                              title="Supprimer cette variante"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <div>
+                              <label className="text-[9.5px] text-muted block mb-0.5">Prix (FCFA)</label>
+                              <input
+                                type="number"
+                                value={v.price}
+                                onChange={(e) =>
+                                  setVariants((prev) => prev.map((it, i) => (i === vIdx ? { ...it, price: Number(e.target.value) || 0 } : it)))
+                                }
+                                className="w-full px-2 py-1 rounded-lg border border-theme bg-secondary text-xs font-bold text-body outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[9.5px] text-muted block mb-0.5">Stock réel</label>
+                              <input
+                                type="number"
+                                value={v.stock}
+                                onChange={(e) =>
+                                  setVariants((prev) => prev.map((it, i) => (i === vIdx ? { ...it, stock: Math.max(0, Number(e.target.value) || 0) } : it)))
+                                }
+                                className="w-full px-2 py-1 rounded-lg border border-theme bg-secondary text-xs font-bold text-body outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[9.5px] text-muted block mb-0.5">Couleur / Taille</label>
+                              <input
+                                type="text"
+                                value={v.size || v.colorName || ''}
+                                onChange={(e) =>
+                                  setVariants((prev) => prev.map((it, i) => (i === vIdx ? { ...it, size: e.target.value, colorName: e.target.value } : it)))
+                                }
+                                placeholder="ex: XL / 50ml"
+                                className="w-full px-2 py-1 rounded-lg border border-theme bg-secondary text-xs text-body outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[9.5px] text-muted block mb-0.5">URL Photo Variante</label>
+                              <input
+                                type="url"
+                                value={v.imageUrl || ''}
+                                onChange={(e) =>
+                                  setVariants((prev) => prev.map((it, i) => (i === vIdx ? { ...it, imageUrl: e.target.value } : it)))
+                                }
+                                placeholder="https://..."
+                                className="w-full px-2 py-1 rounded-lg border border-theme bg-secondary text-xs text-body font-mono outline-none"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Sous-Bloc B : Points Clés Techniques (keyFeatures) */}

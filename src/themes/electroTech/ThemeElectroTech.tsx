@@ -7,6 +7,7 @@ import {
   ExternalLink, SlidersHorizontal, ArrowUpRight, Flame, ArrowRight
 } from 'lucide-react';
 import { StoreThemeProps } from '../../types/theme';
+import { ProductGridSkeleton } from '../../components/common/ProductGridSkeleton';
 import { StoreProductItem } from '../../components/storeBuilder/types';
 import { AdminSectionEditTrigger } from '../../components/storeBuilder/AdminSectionEditTrigger';
 import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProductQuickBar';
@@ -1451,6 +1452,9 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
             </div>
 
             {/* GRILLE FOOL-PROOF DES CARTES PRODUITS (ASPECT-RATIO 4/3 & OBJECT-FIT CONTAIN) */}
+            {isPublicView && props.isLoadingProducts && displayProducts.length === 0 ? (
+              <ProductGridSkeleton count={4} />
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
               {displayProducts.map((product) => {
                 const productBadge = product.badge || 'Livraison express 24h';
@@ -1545,6 +1549,7 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
                 );
               })}
             </div>
+            )}
           </section>
 
           {/* =======================================================================

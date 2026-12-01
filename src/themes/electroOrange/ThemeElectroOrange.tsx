@@ -341,14 +341,18 @@ export const ThemeElectroOrange: React.FC<StoreThemeProps> = (props) => {
 
   // Colonnes gauche (2 produits) et droite (2 produits) du bloc vedette central
   const centerLeftProducts = useMemo(() => {
-    const list = displayProducts.length >= 4 ? displayProducts : [...displayProducts, ...ELECTRO_SHOWCASE_PRODUCTS];
+    const list = isPublicView
+      ? displayProducts
+      : (displayProducts.length >= 4 ? displayProducts : [...displayProducts, ...ELECTRO_SHOWCASE_PRODUCTS]);
     return list.slice(0, 2);
-  }, [displayProducts]);
+  }, [displayProducts, isPublicView]);
 
   const centerRightProducts = useMemo(() => {
-    const list = displayProducts.length >= 4 ? displayProducts : [...displayProducts, ...ELECTRO_SHOWCASE_PRODUCTS, ...ELECTRO_ADDITIONAL_PRODUCTS];
+    const list = isPublicView
+      ? displayProducts
+      : (displayProducts.length >= 4 ? displayProducts : [...displayProducts, ...ELECTRO_SHOWCASE_PRODUCTS, ...ELECTRO_ADDITIONAL_PRODUCTS]);
     return list.slice(2, 4);
-  }, [displayProducts]);
+  }, [displayProducts, isPublicView]);
 
   const currentHero = useMemo(() => {
     if (customConfig?.heroTitle || customConfig?.heroBannerImageUrl) {

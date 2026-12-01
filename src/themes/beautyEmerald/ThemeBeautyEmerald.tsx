@@ -12,6 +12,7 @@ import { EmeraldTrendingProducts } from './EmeraldTrendingProducts';
 import { BeautyPDP } from './BeautyPDP';
 import { BeautyTestimonialsSection } from './BeautyTestimonialsSection';
 import { BeautyLiveSalesPopup } from './BeautyLiveSalesPopup';
+import { ProductGridSkeleton } from '../../components/common/ProductGridSkeleton';
 import { BeautyEmeraldFooter } from './BeautyEmeraldFooter';
 import { AdaptiveHeaderEngine } from '../../components/storeBuilder/headers/AdaptiveHeaderEngine';
 import { AdaptiveFooterEngine } from '../../components/storeBuilder/footers/AdaptiveFooterEngine';
@@ -567,6 +568,11 @@ export const ThemeBeautyEmerald: React.FC<StoreThemeProps> = (props) => {
               isAdminPreview={isAdminPreview}
               position="top-right"
             />
+            {isPublicView && props.isLoadingProducts && effectiveProducts.length === 0 ? (
+              <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
+                <ProductGridSkeleton count={4} />
+              </div>
+            ) : (
             <EmeraldTrendingProducts
               realProducts={effectiveProducts}
               catalogSubtitle={customConfig?.catalogSubtitle}
@@ -600,6 +606,7 @@ export const ThemeBeautyEmerald: React.FC<StoreThemeProps> = (props) => {
                 }
               }}
             />
+            )}
           </div>
 
           {/* ================= ÉTAPE 4 : SECTION AVIS CLIENTS IMMERSIFS (50/50 AVANT/APRÈS) ================= */}

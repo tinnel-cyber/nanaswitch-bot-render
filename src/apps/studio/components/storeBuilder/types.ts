@@ -25,6 +25,18 @@ export interface StoreBlock {
   };
 }
 
+export interface ProductVariant {
+  id: string;
+  label: string;
+  colorName?: string;
+  colorHex?: string;
+  size?: string;
+  price: number;
+  stock: number;
+  imageUrl?: string;
+  sku?: string;
+}
+
 export interface StoreProductItem {
   id: string;
   name: string;
@@ -59,6 +71,7 @@ export interface StoreProductItem {
   // Boosters Multi-Thèmes (Metafields Nanasore)
   colorSwatches?: Array<{ name: string; hex: string }>;
   sizeOptions?: string[];
+  variants?: ProductVariant[];
   keyFeatures?: string[];
   routineVideoUrls?: string[];
   videoUrl?: string;

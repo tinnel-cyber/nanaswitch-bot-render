@@ -28,6 +28,7 @@ export interface StoreThemeProps {
   // Catalogue et filtrage
   allProducts: StoreProductItem[];
   filteredProducts: StoreProductItem[];
+  isLoadingProducts?: boolean;
   categories: string[];
   selectedCategory: string;
   onSelectCategory: (category: string) => void;

@@ -9,6 +9,7 @@ import {
 import { StudentAuthModal } from '../../components/lms/student/StudentAuthModal';
 import { getCurrentStudent, navigateToStudentDashboard, fetchStudentDashboardCloud } from '../../services/studentAuthService';
 import { StoreThemeProps } from '../../types/theme';
+import { ProductGridSkeleton } from '../../components/common/ProductGridSkeleton';
 import { StoreProductItem } from '../../components/storeBuilder/types';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../utils/audio';
 import { buildPublicShopUrl } from '../../config/domains';
@@ -1294,6 +1295,9 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
             </div>
 
             {/* Grille de Produits Indestructible (1 col mobile, 2 sm, 4 lg) */}
+            {isPublicView && props.isLoadingProducts && displayProducts.length === 0 ? (
+              <ProductGridSkeleton count={4} />
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {displayProducts.map((prod, idx) => {
                 const badgeText = getProductBadge(prod);
@@ -1424,6 +1428,7 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
                 );
               })}
             </div>
+            )}
 
           </section>
 
