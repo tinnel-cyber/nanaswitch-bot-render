@@ -305,7 +305,10 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
 
   // Résolution de l'URL vidéo (YouTube, Vimeo, MP4)
   const videoSource = useMemo(() => {
-    const candidate = product.routineVideoUrls?.[0] || product.videoUrl || '';
+    const slideVideo = Array.isArray((product as any).mediaSlides)
+      ? (product as any).mediaSlides.find((s: any) => s?.type === 'video' && s?.url)?.url
+      : '';
+    const candidate = product.routineVideoUrls?.[0] || product.videoUrl || slideVideo || '';
     if (!candidate) return null;
 
     // Détection YouTube
@@ -322,7 +325,7 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
 
     // MP4 ou direct video
     return { type: 'mp4', url: candidate };
-  }, [product.routineVideoUrls, product.videoUrl]);
+  }, [product.routineVideoUrls, product.videoUrl, (product as any).mediaSlides]);
 
   // Produits recommandés pour la section "You May Also Like"
   const relatedProducts = useMemo(() => {
@@ -545,7 +548,7 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
 
             {/* 🎬 GRANDE VIDÉO AVEC THUMBNAIL INTERNE = IMAGE DE L'AFFICHE 1080x1080 */}
             <div className="w-full rounded-2xl overflow-hidden border-2 border-blue-100 shadow-xl bg-slate-950 relative aspect-square max-h-[560px] flex items-center justify-center select-none group">
-              {isPlayingVideo ? (
+              {isPlayingVideo && Boolean((product as any).showDigitalVideoPreview) ? (
                 /* ÉTAT VIDÉO EN COURS DE LECTURE */
                 <div className="w-full h-full relative bg-slate-950 flex items-center justify-center">
                   {videoSource?.type === 'youtube' ? (
@@ -631,8 +634,8 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
                     </div>
                   )}
                 </div>
-              ) : (
-                /* 🔥 THUMBNAIL INTERNE : POSTER = AFFICHE DU PRODUIT */
+              ) : Boolean((product as any).showDigitalVideoPreview) ? (
+                /* 🔥 THUMBNAIL AVEC VIDÉO ACTIVÉE PAR LE MARCHAND */
                 <div 
                   onClick={() => {
                     playTapBeep();
@@ -663,6 +666,23 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
                       <span>Regarder la vidéo de présentation</span>
                     </div>
                   </div>
+
+                  {/* Badge en haut à droite */}
+                  <div className="absolute top-4 right-4 z-10">
+                    <span className="bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-md flex items-center gap-1.5">
+                      <GraduationCap className="w-3.5 h-3.5" />
+                      <span>{product.badge || 'Certifié Nanasore'}</span>
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                /* 🖼️ AFFICHE PRODUIT LARGE UNIQUEMENT (bouton vidéo non togglé : zéro clignotant / zéro signal vidéo) */
+                <div className="w-full h-full relative flex items-center justify-center bg-slate-100">
+                  <img
+                    src={selectedImage}
+                    alt={product.name}
+                    className="w-full h-full object-cover"
+                  />
 
                   {/* Badge en haut à droite */}
                   <div className="absolute top-4 right-4 z-10">

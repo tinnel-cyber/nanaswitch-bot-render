@@ -43,6 +43,7 @@ export interface StoreProductItem {
   flashPrice?: number;
   flashEndsAt?: number;
   hasLiveDemo?: boolean;
+  showDigitalVideoPreview?: boolean;
   rating?: number;
   reviewCount?: number;
   salesCount?: number;

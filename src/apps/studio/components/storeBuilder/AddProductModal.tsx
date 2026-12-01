@@ -95,6 +95,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const [badge, setBadge] = useState<string>('');
   const [photoUrl, setPhotoUrl] = useState<string>('');
   const [hasLiveDemo, setHasLiveDemo] = useState(false);
+  const [showDigitalVideoPreview, setShowDigitalVideoPreview] = useState(false);
   const [linkedToLiveCoaching, setLinkedToLiveCoaching] = useState(true);
   const [codOnly, setCodOnly] = useState(false);
   const [mediaSlides, setMediaSlides] = useState<Array<{ id: string; type: 'image' | 'video'; url: string; title?: string }>>([]);
@@ -192,6 +193,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         setBadge(productToEdit.badge || '');
         setPhotoUrl(productToEdit.photoUrl || '');
         setHasLiveDemo(Boolean(productToEdit.hasLiveDemo));
+        setShowDigitalVideoPreview(Boolean((productToEdit as any).showDigitalVideoPreview));
         setLinkedToLiveCoaching((productToEdit as any).linkedToLiveCoaching !== false);
         setCodOnly(Boolean((productToEdit as any).codOnly));
         setMediaSlides(Array.isArray((productToEdit as any).mediaSlides) ? (productToEdit as any).mediaSlides : []);
@@ -536,6 +538,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         shortDescription: (stripHtmlToPlainText(shortDescription) || cleanPlainDescription).slice(0, 160) || '',
         badge: badge.trim() || '',
         hasLiveDemo: Boolean(hasLiveDemo),
+        showDigitalVideoPreview: Boolean(showDigitalVideoPreview),
         linkedToLiveCoaching: Boolean(linkedToLiveCoaching),
         codOnly: Boolean(codOnly),
         mediaSlides,
@@ -1286,6 +1289,36 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 placeholder="Rédigez la description produit avec titres, puces, badges et mise en gras..."
                 minHeight="140px"
               />
+
+              {/* Toggle Vidéo Produit dans le Thème Digital Pro */}
+              <div className="mt-2.5 p-3 rounded-xl border border-blue-200 dark:border-blue-500/30 bg-blue-50/70 dark:bg-blue-950/30 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    🎬 Afficher la vidéo du produit (Thème Digital Pro)
+                  </p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
+                    Toggler ce bouton pour afficher une vidéo du produit dans le thème Digital Pro. Sinon, seule l&apos;image large du produit s&apos;affiche.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showDigitalVideoPreview}
+                  onClick={() => {
+                    playTapBeep();
+                    setShowDigitalVideoPreview((prev) => !prev);
+                  }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                    showDigitalVideoPreview ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
+                      showDigitalVideoPreview ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
 
             {/* 3. Module Slide / Carrousel Médias (Liens Images & Vidéos uniquement, sans upload) */}
