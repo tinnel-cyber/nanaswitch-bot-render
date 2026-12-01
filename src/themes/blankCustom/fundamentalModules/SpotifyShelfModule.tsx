@@ -99,13 +99,13 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
 ];
 
   const displayProducts = useMemo(() => {
-    if (products.length === 0) return DEMO_SHELF_PRODUCTS;
+    if (products.length === 0) return isPublicView ? [] : DEMO_SHELF_PRODUCTS;
     const list = products.filter(p => {
       if (activeCategory === 'Tous les produits') return true;
       return p.category === activeCategory;
     });
     return list.length > 0 ? list : products.slice(0, 8);
-  }, [products, activeCategory]);
+  }, [products, activeCategory, isPublicView]);
 
   const scroll = (direction: 'left' | 'right') => {
     playTapBeep();
@@ -216,7 +216,18 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
           className="flex gap-4 sm:gap-6 overflow-x-auto pb-5 scrollbar-none snap-x snap-mandatory focus:outline-none -mx-4 px-4 sm:mx-0 sm:px-0"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
-          {displayProducts.map((product, pIdx) => {
+          {displayProducts.length === 0 ? (
+            Array.from({ length: 4 }).map((_, sIdx) => (
+              <div
+                key={`shimmer-${sIdx}`}
+                className="shrink-0 w-[230px] sm:w-[250px] snap-start rounded-2xl p-3.5 bg-gradient-to-br from-slate-100 via-sky-50/70 to-slate-100 border border-sky-100 animate-pulse space-y-3"
+              >
+                <div className="w-full aspect-square rounded-xl bg-sky-100/80" />
+                <div className="h-3.5 w-3/4 rounded-full bg-slate-200" />
+                <div className="h-4 w-1/2 rounded-full bg-sky-200/70" />
+              </div>
+            ))
+          ) : displayProducts.map((product, pIdx) => {
             const hasDiscount = product.originalPrice && product.originalPrice > product.price;
             const discountPercent = hasDiscount 
               ? Math.round(((product.originalPrice! - product.price) / product.originalPrice!) * 100) 

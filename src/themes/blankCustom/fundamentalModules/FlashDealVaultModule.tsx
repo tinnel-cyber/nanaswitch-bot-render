@@ -60,8 +60,8 @@ const DEMO_FLASH_PRODUCT: StoreProductItem = {
       const discB = b.originalPrice ? (b.originalPrice - b.price) : 0;
       return discB - discA;
     });
-    return withDiscount[0] || products[0] || DEMO_FLASH_PRODUCT;
-  }, [products, cfg.productId]);
+    return withDiscount[0] || products[0] || (isPublicView ? null : DEMO_FLASH_PRODUCT);
+  }, [products, cfg.productId, isPublicView]);
 
   const title = section.title || cfg.title || "⚡ Vente Flash Exclusive du Jour";
   const subtitle = section.subtitle || cfg.subtitle || "Stock ultra-limité : Tarif promotionnel garanti jusqu'à épuisement";
@@ -115,6 +115,24 @@ const DEMO_FLASH_PRODUCT: StoreProductItem = {
       onSelectProduct(targetProduct);
     }
   };
+
+  if (!targetProduct) {
+    return (
+      <section className={`relative py-14 sm:py-20 ${moodStyle.sectionAltBg} border-b border-black/5`}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="rounded-3xl p-6 sm:p-10 bg-gradient-to-br from-slate-100 via-sky-50/70 to-slate-100 border border-sky-100 animate-pulse grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-5 aspect-square rounded-2xl bg-sky-100/80" />
+            <div className="lg:col-span-7 space-y-4">
+              <div className="h-5 w-36 rounded-full bg-sky-100" />
+              <div className="h-8 w-3/4 rounded-xl bg-slate-200" />
+              <div className="h-4 w-full rounded-full bg-slate-200/80" />
+              <div className="h-12 w-48 rounded-2xl bg-sky-200/70" />
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className={`relative py-14 sm:py-20 ${moodStyle.sectionAltBg} border-b border-black/5`}>

@@ -47,7 +47,7 @@ export const BeforeAfterSliderModule: React.FC<BeforeAfterSliderModuleProps> = (
   badge: "Résultat Prouvé"
 };
 
-  const targetProduct = products.find(p => p.id === cfg.productId) || products[0] || DEMO_TRANSFORMATION_PRODUCT;
+  const targetProduct = products.find(p => p.id === cfg.productId) || products[0] || (isPublicView ? null : DEMO_TRANSFORMATION_PRODUCT);
 
   const title = section.title || cfg.title || "La Preuve en Image : Avant vs Après";
   const subtitle = section.subtitle || cfg.subtitle || "RÉSULTATS VISIBLES • GLISSEZ POUR COMPARER";

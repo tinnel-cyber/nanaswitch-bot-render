@@ -47,7 +47,7 @@ export const LiveHaggleOfferModule: React.FC<LiveHaggleOfferModuleProps> = ({
   badge: "Négociable"
 };
 
-  const targetProduct = products.find(p => p.id === cfg.productId) || products[0] || DEMO_HAGGLE_PRODUCT;
+  const targetProduct = products.find(p => p.id === cfg.productId) || products[0] || (isPublicView ? null : DEMO_HAGGLE_PRODUCT);
 
   const title = section.title || cfg.title || "🤝 Faites Votre Offre au Vendeur !";
   const subtitle = section.subtitle || cfg.subtitle || "NÉGOCIATEUR FLASH IA • ACCORD IMMÉDIAT EN 1 CLIC";
@@ -148,6 +148,16 @@ export const LiveHaggleOfferModule: React.FC<LiveHaggleOfferModuleProps> = ({
         </div>
 
         {/* Bloc interactif Négociateur */}
+        {!targetProduct ? (
+          <div className="rounded-3xl p-6 sm:p-10 bg-gradient-to-br from-slate-100 via-sky-50/70 to-slate-100 border border-sky-100 animate-pulse grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-5 aspect-square rounded-2xl bg-sky-100/80" />
+            <div className="lg:col-span-7 space-y-4">
+              <div className="h-6 w-2/3 rounded-xl bg-slate-200" />
+              <div className="h-4 w-full rounded-full bg-slate-200/80" />
+              <div className="h-12 w-56 rounded-2xl bg-sky-200/70" />
+            </div>
+          </div>
+        ) : (
         <div className={`rounded-3xl p-6 sm:p-10 ${moodStyle.cardBg} border border-amber-500/30 shadow-2xl relative overflow-hidden backdrop-blur-md`}>
           <AdminProductQuickBar
             product={targetProduct}
@@ -356,6 +366,7 @@ export const LiveHaggleOfferModule: React.FC<LiveHaggleOfferModuleProps> = ({
             </div>
           </div>
         </div>
+        )}
       </div>
     </section>
   );
