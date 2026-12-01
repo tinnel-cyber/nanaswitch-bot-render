@@ -78,7 +78,7 @@ import { formatCFA, playTapBeep, playValidationBeep, playCancelSound, playCashCh
 import { incrementStoredFunnelsCount } from '../../utils/planFeatures';
 import { computeBlockContainerStyle, isBlockHiddenForDevice } from './funnelPixelEngine';
 import { FunnelPixelStyleTab, FunnelResponsiveTab } from './FunnelPixelInspectorTabs';
-import { StatsCountersProBlock, TabsToggleProBlock } from './FunnelProWidgets';
+import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock } from './FunnelProWidgets';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
 import {
   FUNNEL_PALETTES,
@@ -410,6 +410,38 @@ export const READY_TO_USE_BLOCKS = [
           description: 'Inclut tout le pack Standard + sessions de suivi personnalisées, bonus exclusifs et accès à vie.',
         },
       ],
+    },
+  },
+  {
+    type: 'popup_offer_pro',
+    category: 'cta',
+    name: 'Popup Offre & Exit-Intent',
+    badge: 'Elementor Pro',
+    description: 'Modale d’offre flash avec code promo copiable déclenchée au clic, après délai ou à la sortie.',
+    icon: Zap,
+    defaultData: {
+      badgeText: '🎁 OFFRE SECRÈTE',
+      headline: 'Attendez ! Profitez de -15% Aujourd’hui',
+      subheadline: 'Copiez ce code exclusif et validez votre commande avant la fermeture de la page.',
+      promoCode: 'VIP15',
+      ctaText: 'Appliquer et Commander 🚀',
+      triggerButtonText: '🎁 Débloquer mon Code -15%',
+      triggerMode: 'exit_intent',
+      delaySeconds: 5,
+    },
+  },
+  {
+    type: 'icon_feature_box_pro',
+    category: 'sections',
+    name: 'Boîte Icône + Texte',
+    badge: 'Atomique',
+    description: 'Bloc argument ou garantie avec icône, titre et texte en disposition horizontale ou centrée.',
+    icon: ShieldCheck,
+    defaultData: {
+      icon: '🛡️',
+      headline: 'Garantie Satisfait ou Remboursé 14 Jours',
+      subheadline: 'Testez sans aucun risque : nous vous remboursons intégralement si vous n’êtes pas convaincu.',
+      layout: 'horizontal',
     },
   },
 
@@ -3156,6 +3188,84 @@ export const UltimateFunnelBuilder = ({
                     </div>
                   )}
 
+                  {/* Éditeur Popup Offre & Exit-Intent (popup_offer_pro) */}
+                  {currentSelectedBlock.type === 'popup_offer_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-amber-400 block">
+                        🎁 Configuration Popup
+                      </span>
+                      <select
+                        value={currentSelectedBlock.data?.triggerMode || 'exit_intent'}
+                        onChange={(e) => updateSelectedBlock('triggerMode', e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-[11px] outline-none"
+                      >
+                        <option value="exit_intent">Déclencheur : Intention de sortie (Exit-Intent)</option>
+                        <option value="delay">Déclencheur : Après délai (secondes)</option>
+                        <option value="click">Déclencheur : Au clic uniquement</option>
+                      </select>
+                      {currentSelectedBlock.data?.triggerMode === 'delay' && (
+                        <input
+                          type="number"
+                          min={1}
+                          max={60}
+                          value={currentSelectedBlock.data?.delaySeconds ?? 5}
+                          onChange={(e) => updateSelectedBlock('delaySeconds', Number(e.target.value))}
+                          placeholder="Délai (secondes)"
+                          className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[11px] outline-none"
+                        />
+                      )}
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.triggerButtonText || ''}
+                        onChange={(e) => updateSelectedBlock('triggerButtonText', e.target.value)}
+                        placeholder="Bouton d'ouverture"
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[11px] outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.promoCode || ''}
+                          onChange={(e) => updateSelectedBlock('promoCode', e.target.value)}
+                          placeholder="Code promo (ex: VIP15)"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-amber-400 font-bold text-[11px] outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.ctaText || ''}
+                          onChange={(e) => updateSelectedBlock('ctaText', e.target.value)}
+                          placeholder="Bouton action popup"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[11px] outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Éditeur Boîte Icône + Texte (icon_feature_box_pro) */}
+                  {currentSelectedBlock.type === 'icon_feature_box_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-amber-400 block">
+                        🛡️ Icône & Disposition
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.icon || ''}
+                          onChange={(e) => updateSelectedBlock('icon', e.target.value)}
+                          placeholder="Emoji / Icône (ex: 🛡️)"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-xs outline-none"
+                        />
+                        <select
+                          value={currentSelectedBlock.data?.layout || 'horizontal'}
+                          onChange={(e) => updateSelectedBlock('layout', e.target.value)}
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[11px] outline-none"
+                        >
+                          <option value="horizontal">Horizontale</option>
+                          <option value="vertical">Centrée / Verticale</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
                     </>
                   )}
 
@@ -4816,6 +4926,39 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}) {
         <TabsToggleProBlock
           headline={d.headline}
           tabs={d.tabs}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'popup_offer_pro':
+      return (
+        <PopupOfferProBlock
+          badgeText={d.badgeText}
+          headline={d.headline}
+          subheadline={d.subheadline}
+          promoCode={d.promoCode}
+          ctaText={d.ctaText}
+          triggerButtonText={d.triggerButtonText}
+          triggerMode={d.triggerMode}
+          delaySeconds={d.delaySeconds}
+          isBuilderMode={true}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'icon_feature_box_pro':
+      return (
+        <IconFeatureBoxProBlock
+          icon={d.icon}
+          headline={d.headline}
+          subheadline={d.subheadline}
+          layout={d.layout}
           textColor={blk.text}
           accentColor={themePrimary}
           surfaceColor={blk.surface}

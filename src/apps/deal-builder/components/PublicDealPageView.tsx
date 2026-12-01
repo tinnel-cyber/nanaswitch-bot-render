@@ -21,7 +21,7 @@ import { getFunnelBySlug } from '../../../services/omniFunnelService';
 import { injectFunnelSeoMeta } from '../../../utils/seoMetaService';
 import { resolveFunnelTheme, resolveBlockTheme, resolveBlockButton, alpha } from '../../../lib/funnelColorLibrary';
 import { computeBlockContainerStyle } from '../../../components/storeBuilder/funnelPixelEngine';
-import { StatsCountersProBlock, TabsToggleProBlock } from '../../../components/storeBuilder/FunnelProWidgets';
+import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock } from '../../../components/storeBuilder/FunnelProWidgets';
 import { PublicPhysicalFunnelView } from '../../ultimate-funnel/components/PublicPhysicalFunnelView';
 
 const PublicModularTunnelView = React.lazy(() =>
@@ -538,6 +538,40 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
                 <TabsToggleProBlock
                   headline={blockProps.headline}
                   tabs={blockProps.tabs}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                />
+              );
+            }
+            if (block.type === 'popup_offer_pro') {
+              return (
+                <PopupOfferProBlock
+                  badgeText={blockProps.badgeText}
+                  headline={blockProps.headline}
+                  subheadline={blockProps.subheadline}
+                  promoCode={blockProps.promoCode}
+                  ctaText={blockProps.ctaText}
+                  triggerButtonText={blockProps.triggerButtonText}
+                  triggerMode={blockProps.triggerMode}
+                  delaySeconds={blockProps.delaySeconds}
+                  isBuilderMode={false}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                  onCtaClick={scrollToCheckout}
+                />
+              );
+            }
+            if (block.type === 'icon_feature_box_pro') {
+              return (
+                <IconFeatureBoxProBlock
+                  icon={blockProps.icon}
+                  headline={blockProps.headline}
+                  subheadline={blockProps.subheadline}
+                  layout={blockProps.layout}
                   textColor={blk.text}
                   accentColor={blkPrimary}
                   surfaceColor={blk.cardBg}
