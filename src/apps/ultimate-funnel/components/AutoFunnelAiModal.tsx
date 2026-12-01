@@ -206,10 +206,10 @@ export const AutoFunnelAiModal: React.FC<AutoFunnelAiModalProps> = ({
             title: 'Mini-Market Express (Auto-composition)',
             visible: true,
             props: {
-              buttonText: 'Explorer le Mini-Market',
+              buttonText: 'Acheter via le Mini-Market',
               badgeText: 'Auto-composition',
-              headline: 'Complétez votre commande avec le Mini-Market',
-              subheadline: 'Ajoutez des articles et accessoires complémentaires directement.',
+              headline: 'Achetez directement via le Mini-Market',
+              subheadline: 'Cochez les articles de votre choix, ajustez vos quantités, puis validez votre achat avec le bouton en bas.',
               floatingButtonEnabled: true
             }
           },

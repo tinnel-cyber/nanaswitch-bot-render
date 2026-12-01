@@ -534,10 +534,10 @@ export const PhysicalFunnelBuilder: React.FC<{
         maxWidth: 'max-w-4xl'
       },
       MINI_MARKET_DRAWER: {
-        buttonText: 'Explorer le Mini-Market',
+        buttonText: 'Acheter via le Mini-Market',
         badgeText: 'Auto-composition',
-        headline: 'Complétez votre commande avec le Mini-Market',
-        subheadline: 'Ajoutez des articles et accessoires complémentaires directement.',
+        headline: 'Achetez directement via le Mini-Market',
+        subheadline: 'Cochez les articles de votre choix, ajustez vos quantités, puis validez votre achat avec le bouton en bas.',
         floatingButtonEnabled: true
       }
     };
@@ -2232,7 +2232,7 @@ export const PhysicalFunnelBuilder: React.FC<{
                             type="text"
                             value={selectedBlock.props.buttonText || ''}
                             onChange={(e) => updateBlockProps(selectedBlock.id, { buttonText: e.target.value })}
-                            placeholder="Explorer le Mini-Market"
+                            placeholder="Acheter via le Mini-Market"
                             className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-white font-bold focus:outline-none focus:border-emerald-500"
                           />
                         </div>
@@ -2258,7 +2258,7 @@ export const PhysicalFunnelBuilder: React.FC<{
                             type="text"
                             value={selectedBlock.props.headline || ''}
                             onChange={(e) => updateBlockProps(selectedBlock.id, { headline: e.target.value })}
-                            placeholder="Complétez votre commande avec le Mini-Market"
+                            placeholder="Achetez directement via le Mini-Market"
                             className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-white font-bold focus:outline-none focus:border-emerald-500"
                           />
                         </div>
@@ -2271,7 +2271,7 @@ export const PhysicalFunnelBuilder: React.FC<{
                             type="text"
                             value={selectedBlock.props.subheadline || ''}
                             onChange={(e) => updateBlockProps(selectedBlock.id, { subheadline: e.target.value })}
-                            placeholder="Ajoutez des articles complémentaires sans frais de port supplémentaires."
+                            placeholder="Cochez les articles de votre choix, ajustez vos quantités, puis validez votre achat avec le bouton en bas."
                             className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 focus:outline-none focus:border-emerald-500"
                           />
                         </div>
@@ -2821,9 +2821,9 @@ export const PhysicalFunnelBuilder: React.FC<{
                 }
 
                 if (block.type === 'MINI_MARKET_DRAWER') {
-                  const headline = block.props.headline || 'Complétez votre commande avec le Mini-Market';
-                  const subheadline = block.props.subheadline || 'Ajoutez des articles et accessoires complémentaires directement.';
-                  const buttonText = block.props.buttonText || 'Explorer le Mini-Market';
+                  const headline = block.props.headline || 'Achetez directement via le Mini-Market';
+                  const subheadline = block.props.subheadline || 'Cochez les articles de votre choix, ajustez vos quantités, puis validez votre achat avec le bouton en bas.';
+                  const buttonText = block.props.buttonText || 'Acheter via le Mini-Market';
                   const badgeText = block.props.badgeText || 'Auto-composition';
 
                   return (

@@ -1034,9 +1034,9 @@ export const PublicPhysicalFunnelView: React.FC<PublicPhysicalFunnelViewProps> =
 
           // 2.11 MINI-MARKET EXPRESS (AUTO-COMPOSITION)
           if (block.type === 'MINI_MARKET_DRAWER') {
-            const headline = block.props.headline || 'Complétez votre commande avec le Mini-Market';
-            const subheadline = block.props.subheadline || 'Ajoutez des articles complémentaires sans frais de livraison supplémentaires.';
-            const buttonText = block.props.buttonText || 'Explorer le Mini-Market';
+            const headline = block.props.headline || 'Achetez directement via le Mini-Market';
+            const subheadline = block.props.subheadline || 'Cochez les articles de votre choix, ajustez vos quantités, puis validez votre achat avec le bouton en bas.';
+            const buttonText = block.props.buttonText || 'Acheter via le Mini-Market';
             const badgeText = block.props.badgeText || 'Auto-composition';
 
             return (
