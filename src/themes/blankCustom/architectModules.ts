@@ -2,7 +2,9 @@ import {
   CustomSectionType, 
   CustomSectionInstance, 
   HeaderStyleType, 
-  FooterStyleType 
+  FooterStyleType,
+  SectionChildBlock,
+  SectionChildBlockType
 } from '../../types';
 
 // Définition exhaustive des 15 Modules (8 Fondamentaux + 7 Exclusivités Mondiales)
@@ -375,3 +377,123 @@ export const ARCHITECT_RECOMMENDED_SECTIONS: CustomSectionInstance[] = [
 ];
 
 export const RECOMMENDED_DEFAULT_SECTIONS = ARCHITECT_RECOMMENDED_SECTIONS;
+
+export const AVAILABLE_PDP_CHILD_BLOCKS: Array<{
+  type: SectionChildBlockType;
+  title: string;
+  icon: string;
+  desc: string;
+  defaultSettings?: Record<string, any>;
+}> = [
+  { type: 'pdp_rating', title: 'Note & Avis Étoiles', icon: '⭐', desc: 'Affiche la note moyenne et le nombre d\'avis vérifiés' },
+  { type: 'pdp_title', title: 'Titre du Produit', icon: '🏷️', desc: 'Grand titre H1 du produit' },
+  { type: 'pdp_price', title: 'Prix & Remise', icon: '💰', desc: 'Prix dynamique (synchronisé avec la variante) et ancien prix barré' },
+  { type: 'pdp_short_desc', title: 'Accroche Courte', icon: '📝', desc: 'Description courte persuasive sous le titre ou le prix' },
+  { type: 'pdp_variants', title: 'Variantes (Prix/Stock/Photo)', icon: '🎨', desc: 'Sélecteur de variantes, couleurs et tailles' },
+  { type: 'pdp_stock_urgency', title: 'Jauge de Stock & Urgence', icon: '🔥', desc: 'Indique les unités restantes en stock réel' },
+  { type: 'pdp_buy_buttons', title: 'Quantité & Boutons d\'Achat', icon: '🛒', desc: 'Boutons Commander, Ajouter au panier et WhatsApp' },
+  { type: 'pdp_vendor_audio', title: 'Note Vocale Vendeur (Audio)', icon: '🎙️', desc: 'Lecteur audio bleuâtre style WhatsApp personnalisable', defaultSettings: { label: "Écoutez l'audio", audioUrl: '' } },
+  { type: 'pdp_trust_badges', title: 'Garanties & Livraison', icon: '🛡️', desc: 'Piliers de confiance (Livraison, Mobile Money, Authenticité)' },
+  { type: 'pdp_rich_description', title: 'Description Détaillée', icon: '📄', desc: 'Description longue complète du produit' },
+  { type: 'custom_text', title: 'Texte / Promo Libre', icon: '✍️', desc: 'Bloc texte ou bannière d\'information personnalisée', defaultSettings: { text: 'Livraison offerte dès 2 articles achetés !' } },
+  { type: 'custom_divider', title: 'Séparateur Visuel', icon: '➖', desc: 'Ligne de séparation épurée entre deux blocs' }
+];
+
+export const DEFAULT_PDP_CHILD_BLOCKS: SectionChildBlock[] = [
+  { id: 'blk_pdp_rating', type: 'pdp_rating', title: 'Note & Avis Étoiles', visible: true, visibility: 'all', settings: {} },
+  { id: 'blk_pdp_title', type: 'pdp_title', title: 'Titre du Produit', visible: true, visibility: 'all', settings: {} },
+  { id: 'blk_pdp_price', type: 'pdp_price', title: 'Prix & Remise', visible: true, visibility: 'all', settings: {} },
+  { id: 'blk_pdp_short', type: 'pdp_short_desc', title: 'Accroche Courte', visible: true, visibility: 'all', settings: {} },
+  { id: 'blk_pdp_variants', type: 'pdp_variants', title: 'Variantes (Prix/Stock/Photo)', visible: true, visibility: 'all', settings: {} },
+  { id: 'blk_pdp_stock', type: 'pdp_stock_urgency', title: 'Jauge de Stock & Urgence', visible: true, visibility: 'all', settings: {} },
+  { id: 'blk_pdp_cta', type: 'pdp_buy_buttons', title: 'Quantité & Boutons d\'Achat', visible: true, visibility: 'all', settings: { ctaLabel: 'Commander Maintenant' } },
+  { id: 'blk_pdp_trust', type: 'pdp_trust_badges', title: 'Garanties & Livraison', visible: true, visibility: 'all', settings: {} },
+  { id: 'blk_pdp_rich', type: 'pdp_rich_description', title: 'Description Détaillée', visible: true, visibility: 'all', settings: {} }
+];
+
+export const DEFAULT_PRODUCT_TEMPLATE_SECTIONS: CustomSectionInstance[] = [
+  {
+    id: 'sec_pdp_main_default',
+    type: 'pdp_main_showcase',
+    title: 'Fiche Produit Modulaire (Sous-Blocs)',
+    subtitle: 'Galerie & Colonne d\'Achat Réorganisable',
+    visible: true,
+    spacingTop: 'sm',
+    spacingBottom: 'md',
+    backgroundStyle: 'default',
+    settings: { galleryAspect: 'square' },
+    blocks: DEFAULT_PDP_CHILD_BLOCKS
+  },
+  {
+    id: 'sec_pdp_faq_default',
+    type: 'smart_faq_concierge',
+    title: 'Questions Fréquentes sur ce Produit',
+    subtitle: 'Réponses rapides avant commande',
+    visible: true,
+    spacingTop: 'md',
+    spacingBottom: 'md',
+    backgroundStyle: 'surface',
+    settings: {}
+  },
+  {
+    id: 'sec_pdp_related_default',
+    type: 'smart_masonry_grid',
+    title: 'Vous aimerez aussi',
+    subtitle: 'Articles complémentaires de la boutique',
+    visible: true,
+    spacingTop: 'md',
+    spacingBottom: 'md',
+    backgroundStyle: 'default',
+    settings: { columns: 4, showSearch: false, showCategories: false }
+  }
+];
+
+export const DEFAULT_COLLECTION_TEMPLATE_SECTIONS: CustomSectionInstance[] = [
+  {
+    id: 'sec_col_grid_default',
+    type: 'smart_masonry_grid',
+    title: 'Catalogue de la Collection',
+    subtitle: 'Filtrez et commandez en 1 clic',
+    visible: true,
+    spacingTop: 'md',
+    spacingBottom: 'md',
+    backgroundStyle: 'default',
+    settings: { columns: 4, showSearch: true, showCategories: true }
+  },
+  {
+    id: 'sec_col_trust_default',
+    type: 'interactive_trust_bar',
+    title: 'Garanties Boutique',
+    subtitle: 'Paiement sécurisé & livraison rapide',
+    visible: true,
+    spacingTop: 'md',
+    spacingBottom: 'md',
+    backgroundStyle: 'surface',
+    settings: {}
+  }
+];
+
+export const DEFAULT_CART_TEMPLATE_SECTIONS: CustomSectionInstance[] = [
+  {
+    id: 'sec_cart_shelf_default',
+    type: 'spotify_shelf',
+    title: 'Complétez votre panier',
+    subtitle: 'Ajouts rapides avant validation',
+    visible: true,
+    spacingTop: 'md',
+    spacingBottom: 'md',
+    backgroundStyle: 'default',
+    settings: { category: 'Tous les produits', showPlayPill: true }
+  },
+  {
+    id: 'sec_cart_trust_default',
+    type: 'interactive_trust_bar',
+    title: 'Paiement 100% Sécurisé',
+    subtitle: 'Wave, Orange Money, MTN, Moov & Paiement à la livraison',
+    visible: true,
+    spacingTop: 'md',
+    spacingBottom: 'md',
+    backgroundStyle: 'surface',
+    settings: {}
+  }
+];

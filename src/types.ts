@@ -2112,6 +2112,7 @@ export interface ThemeCustomizationConfig {
 
   // 5. Architecture Nanasore Architect OS (Partie 5A : Arborescence Drag & Drop & Design Tokens)
   customSections?: CustomSectionInstance[];
+  pageTemplates?: Partial<Record<StoreTemplateKey, CustomSectionInstance[]>>;
   customMood?: CustomThemeMood;
   customButtonStyle?: 'none' | 'md' | 'xl' | 'full' | 'rounded-xl' | 'rounded-full' | 'rounded-none';
   customFont?: 'modern-sans' | 'luxury-serif' | 'tech-mono' | 'sans' | 'display' | 'serif';
@@ -2252,6 +2253,31 @@ export interface CustomThemeMood {
   gradientStyle?: string;
 }
 
+export type StoreTemplateKey = 'home' | 'product' | 'collection' | 'cart';
+
+export type SectionChildBlockType =
+  | 'pdp_rating'
+  | 'pdp_title'
+  | 'pdp_price'
+  | 'pdp_short_desc'
+  | 'pdp_variants'
+  | 'pdp_stock_urgency'
+  | 'pdp_buy_buttons'
+  | 'pdp_vendor_audio'
+  | 'pdp_trust_badges'
+  | 'pdp_rich_description'
+  | 'custom_text'
+  | 'custom_divider';
+
+export interface SectionChildBlock {
+  id: string;
+  type: SectionChildBlockType;
+  title: string;
+  visible: boolean;
+  visibility?: 'all' | 'mobile' | 'desktop';
+  settings?: Record<string, any>;
+}
+
 export type CustomSectionType =
   // Les 8 Fondamentaux Réinventés (Partie 5B)
   | 'bento_hero'
@@ -2262,7 +2288,9 @@ export type CustomSectionType =
   | 'parallax_brand_story'
   | 'interactive_trust_bar'
   | 'smart_faq_concierge'
-  // Modules Dédiés Thématiques Shopify (Cosmétique, Beauté & Santé)
+  // Module Page Produit Modulaire (PDP à sous-blocs réorganisables)
+  | 'pdp_main_showcase'
+  // Modules Dédiés Thématiques (Cosmétique, Beauté & Santé)
   | 'glowing_cosmetics_grid'
   // Modules Dédiés Produits Numériques, Formations & Webinaires (1080x1080)
   | 'digital_square_grid'
@@ -2298,6 +2326,7 @@ export interface CustomSectionInstance {
   spacingBottom?: 'none' | 'sm' | 'md' | 'lg';
   backgroundStyle?: 'default' | 'surface' | 'accent_gradient' | 'dark_glass';
   settings?: Record<string, any>; // Paramètres propres à chaque module
+  blocks?: SectionChildBlock[]; // Sous-blocs enfants réorganisables (ex: PDP)
   // Compatibilité ascendante
   enabled?: boolean;
   config?: Record<string, any>;

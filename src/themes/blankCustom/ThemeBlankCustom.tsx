@@ -26,7 +26,7 @@ import {
   Layers
 } from 'lucide-react';
 import { StoreThemeProps } from '../../types/theme';
-import { CustomSectionInstance, CustomSectionType, StoreProductItem } from '../../types';
+import { CustomSectionInstance, CustomSectionType, StoreProductItem, StoreTemplateKey } from '../../types';
 import { 
   resolveCustomThemeMood, 
   getMoodCssVariables, 
@@ -37,7 +37,10 @@ import {
   ARCHITECT_MODULES, 
   ModuleDefinition, 
   ARCHITECT_RECOMMENDED_SECTIONS, 
-  RECOMMENDED_DEFAULT_SECTIONS 
+  RECOMMENDED_DEFAULT_SECTIONS,
+  DEFAULT_PRODUCT_TEMPLATE_SECTIONS,
+  DEFAULT_COLLECTION_TEMPLATE_SECTIONS,
+  DEFAULT_CART_TEMPLATE_SECTIONS
 } from './architectModules';
 import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProductQuickBar';
 import { AdminSectionEditTrigger } from '../../components/storeBuilder/AdminSectionEditTrigger';
@@ -55,7 +58,8 @@ import {
   SmartFaqConciergeModule,
   GlowingCosmeticsGrid,
   DigitalSquareGrid,
-  OmniLiveStudioModule
+  OmniLiveStudioModule,
+  ModularProductSection
 } from './fundamentalModules';
 import {
   VoiceNotePitchModule,
@@ -130,9 +134,36 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
   const cssVariables = useMemo(() => getMoodCssVariables(currentMood), [currentMood]);
   const buttonRadiusClass = useMemo(() => getButtonRadiusClass(currentMood.buttonRadius), [currentMood.buttonRadius]);
 
-  // État local d'ouverture de la Vue Produit Grande Largeur Shopify ("Derrière la Porte" du Module grid)
+  // État local d'ouverture de la Vue Produit Grande Largeur ("Derrière la Porte" du Module grid)
   const [activeDoorProduct, setActiveDoorProduct] = useState<StoreProductItem | null>(null);
   const [activeDoorViewType, setActiveDoorViewType] = useState<'shopify_standard' | 'glowing_cosmetics' | 'digital_square'>('shopify_standard');
+  const [activeTemplate, setActiveTemplate] = useState<StoreTemplateKey>('home');
+
+  // Écoute du sélecteur de template depuis CustomThemeBuilderSidebar (Accueil / Produit / Collection / Panier)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleTemplateSwitch = (e: Event) => {
+      const evt = e as CustomEvent<{ template: StoreTemplateKey }>;
+      const tpl = evt.detail?.template;
+      if (!tpl) return;
+      setActiveTemplate(tpl);
+      if (tpl === 'product') {
+        setActiveDoorProduct((prev) => prev || allProducts[0] || {
+          id: 'preview_pdp_1',
+          name: 'Produit Aperçu (Fiche Modulaire)',
+          price: 15000,
+          originalPrice: 22000,
+          category: 'Aperçu Studio',
+          stock: 8,
+          description: 'Aperçu en direct de votre Page Produit Modulaire. Personnalisez et réordonnez les sous-blocs dans la barre latérale.'
+        });
+      } else {
+        setActiveDoorProduct(null);
+      }
+    };
+    window.addEventListener('nana_studio_switch_template', handleTemplateSwitch);
+    return () => window.removeEventListener('nana_studio_switch_template', handleTemplateSwitch);
+  }, [allProducts]);
 
   // Moteur de Pixels Publicitaires (Meta, TikTok, Google)
   useEffect(() => {
@@ -149,7 +180,31 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
     storeConfig?.tiktokPixelId
   ]);
 
-  const rawSections: CustomSectionInstance[] = (customConfig?.customSections as any[]) || [];
+  const effectiveTemplateKey: StoreTemplateKey = activeDoorProduct ? 'product' : activeTemplate;
+
+  const rawSections: CustomSectionInstance[] = useMemo(() => {
+    const templates = customConfig?.pageTemplates;
+    if (effectiveTemplateKey === 'product') {
+      return (templates?.product && templates.product.length > 0)
+        ? templates.product
+        : DEFAULT_PRODUCT_TEMPLATE_SECTIONS;
+    }
+    if (effectiveTemplateKey === 'collection') {
+      return (templates?.collection && templates.collection.length > 0)
+        ? templates.collection
+        : DEFAULT_COLLECTION_TEMPLATE_SECTIONS;
+    }
+    if (effectiveTemplateKey === 'cart') {
+      return (templates?.cart && templates.cart.length > 0)
+        ? templates.cart
+        : DEFAULT_CART_TEMPLATE_SECTIONS;
+    }
+    const homeList = templates?.home && templates.home.length > 0
+      ? templates.home
+      : ((customConfig?.customSections as any[]) || []);
+    return homeList;
+  }, [customConfig?.pageTemplates, customConfig?.customSections, effectiveTemplateKey]);
+
   const hasSections = rawSections.length > 0;
 
   // Côté public : si vide, injecte le layout recommandé pour que la boutique soit toujours opérationnelle
@@ -395,9 +450,12 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
         </div>
       )}
 
-      {/* 3. Zone Centrale Interactive (Dropzone & Modules) OU Vue Produit Grande Largeur Shopify */}
+      {/* 3. Zone Centrale Interactive (Multi-Templates Accueil / Produit / Collection / Panier) */}
       <main className="w-full">
-        {activeDoorProduct ? (
+        {activeDoorProduct &&
+        activeTemplate !== 'product' &&
+        !(customConfig?.pageTemplates?.product && customConfig.pageTemplates.product.length > 0) &&
+        activeDoorViewType !== 'shopify_standard' ? (
           activeDoorViewType === 'digital_square' ? (
             /* VUE ARRIÈRE GRANDE LARGEUR PRODUITS NUMÉRIQUES & FORMATIONS 1080x1080 */
             <DigitalWideProductView
@@ -726,10 +784,17 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
                     moodStyle={moodStyle}
                     buttonRadiusClass={buttonRadiusClass}
                     products={allProducts}
+                    activeProduct={activeDoorProduct}
                     categories={categories}
                     storeSlug={storeSlug}
                     storeName={effectiveStoreName}
                     whatsappPhone={effectiveWhatsapp}
+                    onBack={handleCloseDoor}
+                    onAddToCart={(p: any, qty: number = 1) => {
+                      playValidationBeep();
+                      addToSmartCart(p, qty);
+                      props.onAddToCart?.(p, qty);
+                    }}
                     onBuyNow={onBuyNow || props.onBuyNow}
                     onOpenTunnel={onOpenTunnel || ((p) => triggerOpenFunnel(p.linkedFunnelId || p.id, p.name, p))}
                     onProductClick={handleProductTrigger}
@@ -826,10 +891,13 @@ interface RenderArchitectSectionProps {
   moodStyle: any;
   buttonRadiusClass: string;
   products: any[];
+  activeProduct?: StoreProductItem | null;
   categories: string[];
   storeSlug?: string;
   storeName?: string;
   whatsappPhone?: string;
+  onBack?: () => void;
+  onAddToCart?: (p: any, qty?: number) => void;
   onBuyNow?: (p: any, qty?: number) => void;
   onOpenTunnel?: (p: any) => void;
   onProductClick: (p: any, viewType?: 'shopify_standard' | 'glowing_cosmetics' | 'digital_square') => void;
@@ -845,10 +913,13 @@ const RenderArchitectSection: React.FC<RenderArchitectSectionProps> = ({
   moodStyle,
   buttonRadiusClass,
   products = [],
+  activeProduct = null,
   categories = [],
   storeSlug = 'boutique',
   storeName = 'Ma Boutique',
   whatsappPhone = '',
+  onBack,
+  onAddToCart,
   onBuyNow,
   onOpenTunnel,
   onProductClick,
@@ -859,9 +930,37 @@ const RenderArchitectSection: React.FC<RenderArchitectSectionProps> = ({
   isAdminPreview = false
 }) => {
   const cfg = section.settings || section.config || {};
-  const targetProduct = products.find(p => p.id === cfg.productId) || products[0];
+  const targetProduct = activeProduct || products.find(p => p.id === cfg.productId) || products[0];
 
   switch (section.type) {
+    // 0. Page Produit Modulaire (PDP à sous-blocs réorganisables)
+    case 'pdp_main_showcase':
+      return (
+        <ModularProductSection
+          section={section}
+          product={
+            targetProduct || {
+              id: 'preview_pdp_1',
+              name: 'Produit Aperçu (Fiche Modulaire)',
+              price: 15000,
+              originalPrice: 22000,
+              category: 'Boutique',
+              stock: 8,
+              description: 'Sélectionnez ou créez un produit pour visualiser sa fiche complète.'
+            }
+          }
+          moodStyle={moodStyle}
+          buttonRadiusClass={buttonRadiusClass}
+          storeName={storeName}
+          whatsappPhone={whatsappPhone}
+          onBack={onBack}
+          onAddToCart={onAddToCart}
+          onBuyNow={onBuyNow}
+          isPublicView={isPublicView}
+          isAdminPreview={isAdminPreview}
+        />
+      );
+
     // 1. Bento Hero
     case 'bento_hero':
     case 'hero_split_banner':

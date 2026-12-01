@@ -28,10 +28,20 @@ import {
   CustomThemeSection, 
   CustomThemeSectionType, 
   CustomThemeMood, 
-  CustomThemeButtonStyle 
+  CustomThemeButtonStyle,
+  StoreTemplateKey,
+  SectionChildBlock,
+  SectionChildBlockType
 } from '../../../../types';
 import { StoreProductItem } from './types';
 import { RECOMMENDED_DEFAULT_SECTIONS } from '../../../../themes/blankCustom/ThemeBlankCustom';
+import {
+  DEFAULT_PDP_CHILD_BLOCKS,
+  AVAILABLE_PDP_CHILD_BLOCKS,
+  DEFAULT_PRODUCT_TEMPLATE_SECTIONS,
+  DEFAULT_COLLECTION_TEMPLATE_SECTIONS,
+  DEFAULT_CART_TEMPLATE_SECTIONS
+} from '../../../../themes/blankCustom/architectModules';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 
 export interface CustomThemeBuilderSidebarProps {
@@ -143,17 +153,44 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
   isPublishing = false
 }) => {
   const [activeTab, setActiveTab] = useState<'sections' | 'mood' | 'identity'>('sections');
+  const [activeTemplate, setActiveTemplate] = useState<StoreTemplateKey>('home');
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
 
   if (!isOpen) return null;
 
-  const currentSections: CustomThemeSection[] = config.customSections || [];
+  const handleSwitchTemplate = (tpl: StoreTemplateKey) => {
+    playTapBeep();
+    setActiveTemplate(tpl);
+    setActiveTab('sections');
+    setEditingSectionId(null);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('nana_studio_switch_template', { detail: { template: tpl } }));
+    }
+  };
+
+  const currentSections: CustomThemeSection[] = (() => {
+    const tpls = config.pageTemplates;
+    if (activeTemplate === 'product') {
+      return (tpls?.product && tpls.product.length > 0) ? tpls.product : DEFAULT_PRODUCT_TEMPLATE_SECTIONS;
+    }
+    if (activeTemplate === 'collection') {
+      return (tpls?.collection && tpls.collection.length > 0) ? tpls.collection : DEFAULT_COLLECTION_TEMPLATE_SECTIONS;
+    }
+    if (activeTemplate === 'cart') {
+      return (tpls?.cart && tpls.cart.length > 0) ? tpls.cart : DEFAULT_CART_TEMPLATE_SECTIONS;
+    }
+    return (tpls?.home && tpls.home.length > 0) ? tpls.home : (config.customSections || []);
+  })();
 
   const handleUpdateSections = (next: CustomThemeSection[]) => {
     onChange({
       ...config,
-      customSections: next
+      ...(activeTemplate === 'home' ? { customSections: next } : {}),
+      pageTemplates: {
+        ...(config.pageTemplates || {}),
+        [activeTemplate]: next
+      }
     });
   };
 
@@ -322,6 +359,29 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
         {/* ========================================================================= */}
         {activeTab === 'sections' && (
           <div className="space-y-4">
+            {/* Sélecteur Multi-Templates (Accueil / Page Produit / Collection / Panier) */}
+            <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
+              {[
+                { key: 'home' as StoreTemplateKey, label: '🏠 Accueil' },
+                { key: 'product' as StoreTemplateKey, label: '📦 Produit' },
+                { key: 'collection' as StoreTemplateKey, label: '🗂️ Rayon' },
+                { key: 'cart' as StoreTemplateKey, label: '🛒 Panier' }
+              ].map((tpl) => (
+                <button
+                  key={tpl.key}
+                  type="button"
+                  onClick={() => handleSwitchTemplate(tpl.key)}
+                  className={`py-1.5 px-1 rounded-lg text-[10.5px] font-extrabold transition cursor-pointer truncate ${
+                    activeTemplate === tpl.key
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                  }`}
+                >
+                  {tpl.label}
+                </button>
+              ))}
+            </div>
+
             {/* Si un bloc précis est en cours d'édition */}
             {activeEditingSection ? (
               <div className="space-y-4 animate-in fade-in duration-150">
@@ -508,6 +568,222 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                       </div>
                     </div>
                   )}
+
+                  {/* Sous-Blocs Enfants Réorganisables (ex: Page Produit Modulaire) */}
+                  {(activeEditingSection.type === 'pdp_main_showcase' || (activeEditingSection.blocks && activeEditingSection.blocks.length > 0)) && (() => {
+                    const childBlocks: SectionChildBlock[] =
+                      activeEditingSection.blocks && activeEditingSection.blocks.length > 0
+                        ? activeEditingSection.blocks
+                        : DEFAULT_PDP_CHILD_BLOCKS;
+
+                    const updateBlocks = (nextBlocks: SectionChildBlock[]) => {
+                      handleUpdateSectionData(activeEditingSection.id, { blocks: nextBlocks });
+                    };
+
+                    return (
+                      <div className="space-y-3 pt-3 border-t border-slate-200">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-black text-blue-700 uppercase tracking-wider">
+                            🧩 Sous-Blocs Enfants ({childBlocks.length})
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-500">
+                          Déplacez, masquez ou ajoutez des blocs à l&apos;intérieur de cette section (ex: passer le prix sous le bouton).
+                        </p>
+
+                        <div className="space-y-1.5">
+                          {childBlocks.map((blk, bIdx) => (
+                            <div
+                              key={blk.id}
+                              className={`p-2 rounded-xl border bg-slate-50 space-y-1.5 ${
+                                blk.visible === false ? 'opacity-60 border-dashed border-slate-300' : 'border-slate-200'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[11px] font-bold text-slate-800 truncate flex-1">
+                                  {blk.title}
+                                </span>
+                                <div className="flex items-center gap-0.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={bIdx === 0}
+                                    onClick={() => {
+                                      if (bIdx === 0) return;
+                                      playTapBeep();
+                                      const next = [...childBlocks];
+                                      const [m] = next.splice(bIdx, 1);
+                                      next.splice(bIdx - 1, 0, m);
+                                      updateBlocks(next);
+                                    }}
+                                    className="p-1 rounded hover:bg-slate-200 text-slate-600 disabled:opacity-30 cursor-pointer"
+                                    title="Monter"
+                                  >
+                                    <ArrowUp className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={bIdx === childBlocks.length - 1}
+                                    onClick={() => {
+                                      if (bIdx === childBlocks.length - 1) return;
+                                      playTapBeep();
+                                      const next = [...childBlocks];
+                                      const [m] = next.splice(bIdx, 1);
+                                      next.splice(bIdx + 1, 0, m);
+                                      updateBlocks(next);
+                                    }}
+                                    className="p-1 rounded hover:bg-slate-200 text-slate-600 disabled:opacity-30 cursor-pointer"
+                                    title="Descendre"
+                                  >
+                                    <ArrowDown className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playTapBeep();
+                                      updateBlocks(
+                                        childBlocks.map((it, i) =>
+                                          i === bIdx ? { ...it, visible: it.visible === false ? true : false } : it
+                                        )
+                                      );
+                                    }}
+                                    className="p-1 rounded hover:bg-slate-200 text-slate-600 cursor-pointer"
+                                    title={blk.visible === false ? 'Afficher' : 'Masquer'}
+                                  >
+                                    {blk.visible === false ? <EyeOff className="w-3 h-3 text-amber-500" /> : <Eye className="w-3 h-3" />}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playTapBeep();
+                                      updateBlocks(childBlocks.filter((_, i) => i !== bIdx));
+                                    }}
+                                    className="p-1 rounded hover:bg-rose-100 text-rose-500 cursor-pointer"
+                                    title="Supprimer"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* Visibilité conditionnelle Mobile / Desktop + Réglages rapides */}
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <select
+                                  value={blk.visibility || 'all'}
+                                  onChange={(e) =>
+                                    updateBlocks(
+                                      childBlocks.map((it, i) =>
+                                        i === bIdx ? { ...it, visibility: e.target.value as any } : it
+                                      )
+                                    )
+                                  }
+                                  className="px-2 py-0.5 rounded border border-slate-200 bg-white text-[10px] font-bold text-slate-700 outline-none"
+                                >
+                                  <option value="all">📱💻 Tous écrans</option>
+                                  <option value="mobile">📱 Mobile uniquement</option>
+                                  <option value="desktop">💻 Desktop uniquement</option>
+                                </select>
+
+                                {blk.type === 'pdp_buy_buttons' && (
+                                  <input
+                                    type="text"
+                                    value={blk.settings?.ctaLabel || ''}
+                                    onChange={(e) =>
+                                      updateBlocks(
+                                        childBlocks.map((it, i) =>
+                                          i === bIdx ? { ...it, settings: { ...(it.settings || {}), ctaLabel: e.target.value } } : it
+                                        )
+                                      )
+                                    }
+                                    placeholder="Texte bouton (ex: Commander)"
+                                    className="flex-1 min-w-[110px] px-2 py-0.5 rounded border border-slate-200 bg-white text-[10.5px] outline-none"
+                                  />
+                                )}
+
+                                {blk.type === 'custom_text' && (
+                                  <input
+                                    type="text"
+                                    value={blk.settings?.text || ''}
+                                    onChange={(e) =>
+                                      updateBlocks(
+                                        childBlocks.map((it, i) =>
+                                          i === bIdx ? { ...it, settings: { ...(it.settings || {}), text: e.target.value } } : it
+                                        )
+                                      )
+                                    }
+                                    placeholder="Votre texte promo..."
+                                    className="flex-1 min-w-[120px] px-2 py-0.5 rounded border border-slate-200 bg-white text-[10.5px] outline-none"
+                                  />
+                                )}
+
+                                {blk.type === 'pdp_vendor_audio' && (
+                                  <div className="w-full grid grid-cols-2 gap-1 pt-1">
+                                    <input
+                                      type="text"
+                                      value={blk.settings?.label || ''}
+                                      onChange={(e) =>
+                                        updateBlocks(
+                                          childBlocks.map((it, i) =>
+                                            i === bIdx ? { ...it, settings: { ...(it.settings || {}), label: e.target.value } } : it
+                                          )
+                                        )
+                                      }
+                                      placeholder="Écoutez l'audio"
+                                      className="px-2 py-0.5 rounded border border-slate-200 bg-white text-[10.5px] outline-none"
+                                    />
+                                    <input
+                                      type="url"
+                                      value={blk.settings?.audioUrl || ''}
+                                      onChange={(e) =>
+                                        updateBlocks(
+                                          childBlocks.map((it, i) =>
+                                            i === bIdx ? { ...it, settings: { ...(it.settings || {}), audioUrl: e.target.value } } : it
+                                          )
+                                        )
+                                      }
+                                      placeholder="URL audio (.mp3/.ogg)"
+                                      className="px-2 py-0.5 rounded border border-slate-200 bg-white text-[10.5px] outline-none"
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Ajouter un nouveau sous-bloc */}
+                        <div>
+                          <select
+                            defaultValue=""
+                            onChange={(e) => {
+                              const chosenType = e.target.value as SectionChildBlockType;
+                              if (!chosenType) return;
+                              const meta = AVAILABLE_PDP_CHILD_BLOCKS.find((b) => b.type === chosenType);
+                              if (!meta) return;
+                              playValidationBeep();
+                              const newBlk: SectionChildBlock = {
+                                id: `blk_${chosenType}_${Date.now()}`,
+                                type: chosenType,
+                                title: meta.title,
+                                visible: true,
+                                visibility: 'all',
+                                settings: { ...(meta.defaultSettings || {}) }
+                              };
+                              updateBlocks([...childBlocks, newBlk]);
+                              e.target.value = '';
+                            }}
+                            className="w-full px-2.5 py-2 rounded-xl border border-dashed border-blue-400 bg-blue-50/70 text-blue-700 font-bold text-[11px] cursor-pointer outline-none"
+                          >
+                            <option value="">+ Ajouter un sous-bloc enfant...</option>
+                            {AVAILABLE_PDP_CHILD_BLOCKS.map((b) => (
+                              <option key={b.type} value={b.type}>
+                                {b.icon} {b.title}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             ) : (
