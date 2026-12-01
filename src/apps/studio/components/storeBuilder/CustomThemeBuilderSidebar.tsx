@@ -51,8 +51,9 @@ import {
   DEFAULT_CART_TEMPLATE_SECTIONS
 } from '../../../../themes/blankCustom/architectModules';
 import { ARCHITECT_BLUEPRINTS, ArchitectBlueprint } from '../../../../themes/blankCustom/blueprints';
-import { STORE_EXTENSIONS_CATALOG } from '../../../../themes/blankCustom/extensionsCatalog';
+import { STORE_EXTENSIONS_CATALOG, StoreExtensionDefinition } from '../../../../themes/blankCustom/extensionsCatalog';
 import { THEME_MOOD_PRESETS } from '../../../../themes/blankCustom/moodStyles';
+import { UltimateCheckout } from '../../../../components/payment/UltimateCheckout';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 
 export interface CustomThemeBuilderSidebarProps {
@@ -172,6 +173,7 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
   const [showBlueprintsModal, setShowBlueprintsModal] = useState<boolean>(false);
+  const [checkoutExt, setCheckoutExt] = useState<StoreExtensionDefinition | null>(null);
 
   if (!isOpen) return null;
 
@@ -1977,12 +1979,12 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                       <button
                         type="button"
                         onClick={() => {
-                          playValidationBeep();
-                          updateExt({ unlocked: true, enabled: true });
+                          playTapBeep();
+                          setCheckoutExt(ext);
                         }}
                         className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-extrabold cursor-pointer transition"
                       >
-                        Débloquer
+                        Payer & Débloquer
                       </button>
                     ) : (
                       <input
@@ -2187,6 +2189,41 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
             </div>
           </div>
         </div>
+      )}
+
+      {/* Checkout Fintech Ultime pour débloquer les Extensions Payantes */}
+      {checkoutExt && (
+        <UltimateCheckout
+          isModal={true}
+          isOpen={true}
+          onClose={() => setCheckoutExt(null)}
+          onCancel={() => setCheckoutExt(null)}
+          amount={checkoutExt.priceFcfa || 5000}
+          currency="FCFA"
+          orderDescription={`Déblocage Extension Boutique : ${checkoutExt.name}`}
+          product={{
+            id: `addon_${checkoutExt.id}`,
+            name: `Extension ${checkoutExt.name}`,
+            price: checkoutExt.priceFcfa || 5000,
+          }}
+          storeName="Nanasore App Store"
+          onSuccess={() => {
+            playValidationBeep();
+            const prevExt = config.installedExtensions?.[checkoutExt.id];
+            onChange({
+              ...config,
+              installedExtensions: {
+                ...(config.installedExtensions || {}),
+                [checkoutExt.id]: {
+                  enabled: true,
+                  unlocked: true,
+                  settings: { ...checkoutExt.defaultSettings, ...(prevExt?.settings || {}) },
+                },
+              },
+            });
+            setCheckoutExt(null);
+          }}
+        />
       )}
     </aside>
   );
