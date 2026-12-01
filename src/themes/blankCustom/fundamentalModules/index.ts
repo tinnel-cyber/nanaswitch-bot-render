@@ -11,3 +11,4 @@ export { DigitalSquareGrid } from '../../../components/storeBuilder/DigitalSquar
 export * from './OmniLiveStudioModule';
 export * from './ModularProductSection';
 export * from './CartTemplateSection';
+export * from './SectionChildBlocksWrapper';

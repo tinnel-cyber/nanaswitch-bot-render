@@ -44,6 +44,8 @@ import {
   AVAILABLE_HERO_CHILD_BLOCKS,
   DEFAULT_CART_CHILD_BLOCKS,
   AVAILABLE_CART_CHILD_BLOCKS,
+  DEFAULT_GENERIC_CHILD_BLOCKS,
+  AVAILABLE_GENERIC_CHILD_BLOCKS,
   DEFAULT_PRODUCT_TEMPLATE_SECTIONS,
   DEFAULT_COLLECTION_TEMPLATE_SECTIONS,
   DEFAULT_CART_TEMPLATE_SECTIONS
@@ -972,28 +974,29 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                     </select>
                   </div>
 
-                  {/* Sous-Blocs Enfants Réorganisables (PDP, Hero, Panier) */}
-                  {(activeEditingSection.type === 'pdp_main_showcase' ||
-                    activeEditingSection.type === 'bento_hero' ||
-                    activeEditingSection.type === 'hero_split_banner' ||
-                    activeEditingSection.type === 'cart_main_showcase' ||
-                    (activeEditingSection.blocks && activeEditingSection.blocks.length > 0)) && (() => {
+                  {/* Sous-Blocs Enfants Réorganisables (Tous les modules Architect OS) */}
+                  {(() => {
+                    const isPdpSec = activeEditingSection.type === 'pdp_main_showcase';
                     const isHeroSec =
                       activeEditingSection.type === 'bento_hero' ||
                       activeEditingSection.type === 'hero_split_banner';
                     const isCartSec = activeEditingSection.type === 'cart_main_showcase';
 
-                    const defaultChildBlocks = isHeroSec
-                      ? DEFAULT_HERO_CHILD_BLOCKS
-                      : isCartSec
-                        ? DEFAULT_CART_CHILD_BLOCKS
-                        : DEFAULT_PDP_CHILD_BLOCKS;
+                    const defaultChildBlocks = isPdpSec
+                      ? DEFAULT_PDP_CHILD_BLOCKS
+                      : isHeroSec
+                        ? DEFAULT_HERO_CHILD_BLOCKS
+                        : isCartSec
+                          ? DEFAULT_CART_CHILD_BLOCKS
+                          : DEFAULT_GENERIC_CHILD_BLOCKS;
 
-                    const availableChildBlocks = isHeroSec
-                      ? AVAILABLE_HERO_CHILD_BLOCKS
-                      : isCartSec
-                        ? AVAILABLE_CART_CHILD_BLOCKS
-                        : AVAILABLE_PDP_CHILD_BLOCKS;
+                    const availableChildBlocks = isPdpSec
+                      ? AVAILABLE_PDP_CHILD_BLOCKS
+                      : isHeroSec
+                        ? AVAILABLE_HERO_CHILD_BLOCKS
+                        : isCartSec
+                          ? AVAILABLE_CART_CHILD_BLOCKS
+                          : AVAILABLE_GENERIC_CHILD_BLOCKS;
 
                     const childBlocks: SectionChildBlock[] =
                       activeEditingSection.blocks && activeEditingSection.blocks.length > 0
@@ -1170,15 +1173,21 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                                   </div>
                                 )}
 
-                                {(blk.type === 'cart_promo_note' || blk.type === 'hero_badge' || blk.type === 'hero_heading' || blk.type === 'hero_subheading') && (
-                                  <div className="pt-1.5 mt-1.5 border-t border-slate-100 flex flex-col gap-1">
+                                {(blk.type === 'cart_promo_note' ||
+                                  blk.type === 'hero_badge' ||
+                                  blk.type === 'hero_heading' ||
+                                  blk.type === 'hero_subheading' ||
+                                  blk.type === 'section_badge' ||
+                                  blk.type === 'section_heading' ||
+                                  blk.type === 'section_subheading') && (
+                                  <div className="pt-1.5 mt-1.5 border-t border-slate-100 flex flex-col gap-1 w-full">
                                     <input
                                       type="text"
                                       value={blk.settings?.text || ''}
                                       onChange={(e) =>
                                         updateBlocks(
                                           childBlocks.map((b, i) =>
-                                            i === idx ? { ...b, settings: { ...b.settings, text: e.target.value } } : b
+                                            i === bIdx ? { ...b, settings: { ...(b.settings || {}), text: e.target.value } } : b
                                           )
                                         )
                                       }
@@ -1188,19 +1197,37 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                                   </div>
                                 )}
 
-                                {(blk.type === 'cart_checkout_cta' || blk.type === 'hero_cta') && (
-                                  <div className="pt-1.5 mt-1.5 border-t border-slate-100 flex flex-col gap-1">
+                                {(blk.type === 'cart_checkout_cta' || blk.type === 'hero_cta' || blk.type === 'custom_cta') && (
+                                  <div className="pt-1.5 mt-1.5 border-t border-slate-100 flex flex-col gap-1 w-full">
                                     <input
                                       type="text"
                                       value={blk.settings?.ctaLabel || ''}
                                       onChange={(e) =>
                                         updateBlocks(
                                           childBlocks.map((b, i) =>
-                                            i === idx ? { ...b, settings: { ...b.settings, ctaLabel: e.target.value } } : b
+                                            i === bIdx ? { ...b, settings: { ...(b.settings || {}), ctaLabel: e.target.value } } : b
                                           )
                                         )
                                       }
                                       placeholder="Libellé du bouton..."
+                                      className="px-2 py-0.5 rounded border border-slate-200 bg-white text-[10.5px] outline-none"
+                                    />
+                                  </div>
+                                )}
+
+                                {blk.type === 'custom_audio_note' && (
+                                  <div className="pt-1.5 mt-1.5 border-t border-slate-100 flex flex-col gap-1 w-full">
+                                    <input
+                                      type="url"
+                                      value={blk.settings?.audioUrl || ''}
+                                      onChange={(e) =>
+                                        updateBlocks(
+                                          childBlocks.map((b, i) =>
+                                            i === bIdx ? { ...b, settings: { ...(b.settings || {}), audioUrl: e.target.value } } : b
+                                          )
+                                        )
+                                      }
+                                      placeholder="URL audio (.mp3/.ogg)"
                                       className="px-2 py-0.5 rounded border border-slate-200 bg-white text-[10.5px] outline-none"
                                     />
                                   </div>

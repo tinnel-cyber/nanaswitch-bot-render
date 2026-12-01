@@ -60,7 +60,8 @@ import {
   DigitalSquareGrid,
   OmniLiveStudioModule,
   ModularProductSection,
-  CartTemplateSection
+  CartTemplateSection,
+  SectionChildBlocksWrapper
 } from './fundamentalModules';
 import {
   VoiceNotePitchModule,
@@ -1021,7 +1022,8 @@ const RenderArchitectSection: React.FC<RenderArchitectSectionProps> = ({
   const cfg = section.settings || section.config || {};
   const targetProduct = activeProduct || products.find(p => p.id === cfg.productId) || products[0];
 
-  switch (section.type) {
+  const renderInnerSection = () => {
+    switch (section.type) {
     // 0. Page Produit Modulaire (PDP à sous-blocs réorganisables)
     case 'pdp_main_showcase':
       return (
@@ -1389,7 +1391,37 @@ const RenderArchitectSection: React.FC<RenderArchitectSectionProps> = ({
 
     default:
       return null;
+    }
+  };
+
+  const innerContent = renderInnerSection();
+  if (!innerContent) return null;
+
+  const hasDedicatedBlocks =
+    section.type === 'pdp_main_showcase' ||
+    section.type === 'cart_main_showcase' ||
+    section.type === 'bento_hero' ||
+    section.type === 'hero_split_banner';
+
+  if (hasDedicatedBlocks) {
+    return innerContent;
   }
+
+  return (
+    <SectionChildBlocksWrapper
+      section={section}
+      mood={moodStyle}
+      onCtaClick={() => {
+        if (targetProduct && onProductClick) {
+          onProductClick(targetProduct);
+        } else if (typeof document !== 'undefined') {
+          document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+        }
+      }}
+    >
+      {innerContent}
+    </SectionChildBlocksWrapper>
+  );
 };
 
 export default ThemeBlankCustom;

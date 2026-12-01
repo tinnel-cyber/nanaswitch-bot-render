@@ -2292,6 +2292,12 @@ export type SectionChildBlockType =
   | 'cart_promo_note'
   | 'cart_checkout_cta'
   | 'cart_trust_badges'
+  | 'section_badge'
+  | 'section_heading'
+  | 'section_subheading'
+  | 'module_interactive_body'
+  | 'custom_cta'
+  | 'custom_audio_note'
   | 'custom_text'
   | 'custom_divider';
 

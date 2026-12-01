@@ -554,3 +554,23 @@ export const DEFAULT_CART_TEMPLATE_SECTIONS: CustomSectionInstance[] = [
     settings: {}
   }
 ];
+
+export const AVAILABLE_GENERIC_CHILD_BLOCKS: Array<{
+  type: SectionChildBlockType;
+  title: string;
+  icon: string;
+  defaultSettings?: Record<string, any>;
+}> = [
+  { type: 'section_badge', title: 'Badge / Étiquette Haut', icon: '🏷️', defaultSettings: { text: 'EXCLUSIVITÉ' } },
+  { type: 'section_heading', title: 'Titre du Module', icon: '🔤', defaultSettings: { text: '' } },
+  { type: 'section_subheading', title: 'Sous-titre du Module', icon: '📝', defaultSettings: { text: '' } },
+  { type: 'module_interactive_body', title: 'Corps Interactif du Module', icon: '⚡', defaultSettings: {} },
+  { type: 'custom_cta', title: 'Bouton Action Personnalisé', icon: '🔘', defaultSettings: { ctaLabel: 'Profiter de l\'offre' } },
+  { type: 'custom_audio_note', title: 'Note Vocale / Audio', icon: '🎙️', defaultSettings: { audioUrl: '' } },
+  { type: 'custom_text', title: 'Bloc Texte / Note Libre', icon: '💬', defaultSettings: { text: '✅ Livraison express 24h • Paiement à la réception' } },
+  { type: 'custom_divider', title: 'Séparateur Visuel', icon: '➖', defaultSettings: {} }
+];
+
+export const DEFAULT_GENERIC_CHILD_BLOCKS: SectionChildBlock[] = [
+  { id: 'blk_mod_body', type: 'module_interactive_body', title: 'Corps Interactif du Module', visible: true, visibility: 'all', settings: {} }
+];
