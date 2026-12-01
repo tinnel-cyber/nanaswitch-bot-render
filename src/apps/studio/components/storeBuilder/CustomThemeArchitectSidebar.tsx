@@ -41,18 +41,27 @@ import {
   HeaderStyleType,
   FooterStyleType,
   ThemeSavedPreset,
-  SavedThemePreset
+  SavedThemePreset,
+  StoreTemplateKey,
+  CustomProductTemplate,
+  CustomStorePage,
+  StoreCurrencyCode
 } from '../../../../types';
 import { StoreProductItem } from './types';
 import { THEME_MOOD_PRESETS, resolveCustomThemeMood } from '../../../../themes/blankCustom/moodStyles';
 import { GRADIENT_COMBINATIONS, adaptTextColorsForBg, readableTextOn } from '../../../../lib/funnelColorLibrary';
 import { ARCHITECT_BLUEPRINTS, ArchitectBlueprint } from '../../../../themes/blankCustom/blueprints';
+import { STORE_EXTENSIONS_CATALOG, StoreExtensionDefinition } from '../../../../themes/blankCustom/extensionsCatalog';
 import { 
   ARCHITECT_RECOMMENDED_SECTIONS, 
   ARCHITECT_MODULES, 
   ModuleDefinition, 
   HEADER_STYLES_LIST, 
-  FOOTER_STYLES_LIST 
+  FOOTER_STYLES_LIST,
+  DEFAULT_PRODUCT_TEMPLATE_SECTIONS,
+  DEFAULT_COLLECTION_TEMPLATE_SECTIONS,
+  DEFAULT_CART_TEMPLATE_SECTIONS,
+  DEFAULT_HERO_CHILD_BLOCKS
 } from '../../../../themes/blankCustom/architectModules';
 export { 
   ARCHITECT_RECOMMENDED_SECTIONS, 
@@ -63,6 +72,7 @@ export {
 export type { ModuleDefinition };
 import { CustomSectionInspector } from './CustomSectionInspector';
 import { ThemePresetsAndDraftManager } from './ThemePresetsAndDraftManager';
+import { UltimateCheckout } from '../../../../components/payment/UltimateCheckout';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 
 export interface CustomThemeArchitectSidebarProps {
@@ -99,7 +109,45 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
   storeSlug = 'boutique'
 }) => {
   const safeConfig = config || ({} as ThemeCustomizationConfig);
-  const currentSections = Array.isArray(safeConfig.customSections) ? safeConfig.customSections : [];
+  const [activeTemplate, setActiveTemplate] = useState<StoreTemplateKey | 'pages'>('home');
+  const [activeProductTemplateId, setActiveProductTemplateId] = useState<string | null>(null);
+  const [activeCustomPageId, setActiveCustomPageId] = useState<string | null>(null);
+  const [newPageTitle, setNewPageTitle] = useState<string>('');
+  const [newProductTplName, setNewProductTplName] = useState<string>('');
+  const [isAppsPanelExpanded, setIsAppsPanelExpanded] = useState<boolean>(false);
+  const [isCurrencyPanelExpanded, setIsCurrencyPanelExpanded] = useState<boolean>(false);
+  const [checkoutExt, setCheckoutExt] = useState<StoreExtensionDefinition | null>(null);
+
+  const productTemplates: CustomProductTemplate[] = safeConfig.customProductTemplates || [];
+  const customPages: CustomStorePage[] = safeConfig.customPages || [];
+  const selectedProductTemplate = activeProductTemplateId
+    ? productTemplates.find((t) => t.id === activeProductTemplateId) || null
+    : null;
+  const selectedCustomPage = activeCustomPageId
+    ? customPages.find((p) => p.id === activeCustomPageId) || customPages[0] || null
+    : customPages[0] || null;
+
+  const currentSections: CustomSectionInstance[] = useMemo(() => {
+    if (activeTemplate === 'pages') {
+      return selectedCustomPage?.sections || [];
+    }
+    const tpls = safeConfig.pageTemplates;
+    if (activeTemplate === 'product') {
+      if (selectedProductTemplate) {
+        return selectedProductTemplate.sections || [];
+      }
+      return (tpls?.product && tpls.product.length > 0) ? tpls.product : DEFAULT_PRODUCT_TEMPLATE_SECTIONS;
+    }
+    if (activeTemplate === 'collection') {
+      return (tpls?.collection && tpls.collection.length > 0) ? tpls.collection : DEFAULT_COLLECTION_TEMPLATE_SECTIONS;
+    }
+    if (activeTemplate === 'cart') {
+      return (tpls?.cart && tpls.cart.length > 0) ? tpls.cart : DEFAULT_CART_TEMPLATE_SECTIONS;
+    }
+    return (tpls?.home && tpls.home.length > 0)
+      ? tpls.home
+      : (Array.isArray(safeConfig.customSections) ? safeConfig.customSections : []);
+  }, [activeTemplate, selectedCustomPage, selectedProductTemplate, safeConfig.pageTemplates, safeConfig.customSections]);
 
   // Pile d'Historique pour Undo / Redo
   const [historyStack, setHistoryStack] = useState<CustomSectionInstance[][]>(() => [
@@ -149,14 +197,81 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
     setHistoryIndex(prev => prev + 1);
   }, [historyIndex]);
 
+  const dispatchTemplatePreview = useCallback((
+    tpl: StoreTemplateKey | 'pages',
+    opts?: { productTemplateId?: string | null; pageSlug?: string | null }
+  ) => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('nana_studio_switch_template', {
+          detail: {
+            template: tpl,
+            productTemplateId: opts?.productTemplateId ?? null,
+            pageSlug: opts?.pageSlug ?? null,
+          },
+        })
+      );
+    }
+  }, []);
+
+  const handleSwitchTemplate = useCallback((tpl: StoreTemplateKey | 'pages') => {
+    playTapBeep();
+    setActiveTemplate(tpl);
+    setActiveInspectSectionId(null);
+    if (tpl === 'pages') {
+      const targetPage = activeCustomPageId
+        ? customPages.find((p) => p.id === activeCustomPageId) || customPages[0]
+        : customPages[0];
+      if (targetPage && !activeCustomPageId) {
+        setActiveCustomPageId(targetPage.id);
+      }
+      dispatchTemplatePreview('pages', { pageSlug: targetPage?.slug || null });
+    } else if (tpl === 'product') {
+      dispatchTemplatePreview('product', { productTemplateId: activeProductTemplateId });
+    } else {
+      dispatchTemplatePreview(tpl);
+    }
+  }, [activeCustomPageId, activeProductTemplateId, customPages, dispatchTemplatePreview]);
+
   // Handler de mise à jour des sections avec historisation
   const updateSections = useCallback((nextSections: CustomSectionInstance[]) => {
     pushToHistory(nextSections);
+    if (activeTemplate === 'pages' && selectedCustomPage) {
+      onChange({
+        ...config,
+        customPages: customPages.map((p) =>
+          p.id === selectedCustomPage.id ? { ...p, sections: nextSections } : p
+        ),
+      });
+      return;
+    }
+    if (activeTemplate === 'product' && selectedProductTemplate) {
+      onChange({
+        ...config,
+        customProductTemplates: productTemplates.map((t) =>
+          t.id === selectedProductTemplate.id ? { ...t, sections: nextSections } : t
+        ),
+      });
+      return;
+    }
     onChange({
       ...config,
-      customSections: nextSections
+      ...(activeTemplate === 'home' ? { customSections: nextSections } : {}),
+      pageTemplates: {
+        ...(config.pageTemplates || {}),
+        [activeTemplate]: nextSections,
+      },
     });
-  }, [config, onChange, pushToHistory]);
+  }, [
+    activeTemplate,
+    config,
+    customPages,
+    onChange,
+    productTemplates,
+    pushToHistory,
+    selectedCustomPage,
+    selectedProductTemplate,
+  ]);
 
   // Undo (Ctrl+Z)
   const handleUndo = useCallback(() => {
@@ -1626,6 +1741,520 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
           )}
         </div>
 
+        {/* SÉLECTEUR MULTI-MODÈLES (ACCUEIL / PRODUIT / RAYON / PANIER / PAGES LIBRES) */}
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
+            {[
+              { key: 'home' as const, label: '🏠 Accueil' },
+              { key: 'product' as const, label: '📦 Produit' },
+              { key: 'collection' as const, label: '🗂️ Rayon' },
+              { key: 'cart' as const, label: '🛒 Panier' },
+              { key: 'pages' as const, label: '📄 Pages' },
+            ].map((tpl) => (
+              <button
+                key={tpl.key}
+                type="button"
+                onClick={() => handleSwitchTemplate(tpl.key)}
+                className={`py-1.5 px-1 rounded-lg text-[10px] font-extrabold transition cursor-pointer truncate ${
+                  activeTemplate === tpl.key
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                }`}
+              >
+                {tpl.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Panneau Multi-Modèles PDP (un modèle spécifique par produit) */}
+          {activeTemplate === 'product' && (
+            <div className="p-3 rounded-xl border border-indigo-500/30 bg-indigo-950/30 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-black text-indigo-300 uppercase tracking-wider">
+                  📦 Modèle PDP Actif
+                </span>
+                {selectedProductTemplate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      const remaining = productTemplates.filter((t) => t.id !== selectedProductTemplate.id);
+                      onChange({ ...config, customProductTemplates: remaining });
+                      setActiveProductTemplateId(null);
+                      dispatchTemplatePreview('product', { productTemplateId: null });
+                    }}
+                    className="text-[10px] font-bold text-rose-400 hover:underline cursor-pointer"
+                  >
+                    Supprimer
+                  </button>
+                )}
+              </div>
+
+              <select
+                value={activeProductTemplateId || ''}
+                onChange={(e) => {
+                  const nextId = e.target.value || null;
+                  playTapBeep();
+                  setActiveProductTemplateId(nextId);
+                  dispatchTemplatePreview('product', { productTemplateId: nextId });
+                }}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-[11px] font-bold text-white outline-none"
+              >
+                <option value="">Modèle Produit par défaut</option>
+                {productTemplates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    ✨ {t.name} ({t.assignedProductIds.length} produit{t.assignedProductIds.length > 1 ? 's' : ''})
+                  </option>
+                ))}
+              </select>
+
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={newProductTplName}
+                  onChange={(e) => setNewProductTplName(e.target.value)}
+                  placeholder="Ex: Fiche Longue VIP..."
+                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-[11px] outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const label = newProductTplName.trim() || `Modèle PDP #${productTemplates.length + 1}`;
+                    playValidationBeep();
+                    const baseSections = (
+                      safeConfig.pageTemplates?.product && safeConfig.pageTemplates.product.length > 0
+                        ? safeConfig.pageTemplates.product
+                        : DEFAULT_PRODUCT_TEMPLATE_SECTIONS
+                    ).map((s, idx) => ({ ...s, id: `sec_pdp_var_${Date.now()}_${idx}` }));
+                    const newTpl: CustomProductTemplate = {
+                      id: `pdp_tpl_${Date.now()}`,
+                      name: label,
+                      assignedProductIds: [],
+                      sections: baseSections,
+                    };
+                    onChange({ ...config, customProductTemplates: [...productTemplates, newTpl] });
+                    setNewProductTplName('');
+                    setActiveProductTemplateId(newTpl.id);
+                    dispatchTemplatePreview('product', { productTemplateId: newTpl.id });
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10.5px] font-bold cursor-pointer shrink-0"
+                >
+                  + Créer
+                </button>
+              </div>
+
+              {selectedProductTemplate && products.length > 0 && (
+                <div className="pt-2 border-t border-indigo-500/20 space-y-1">
+                  <span className="text-[10px] font-bold text-indigo-300 block">
+                    Produits assignés à « {selectedProductTemplate.name} » :
+                  </span>
+                  <div className="max-h-24 overflow-y-auto space-y-1 pr-1">
+                    {products.map((prod) => {
+                      const checked = selectedProductTemplate.assignedProductIds.includes(prod.id);
+                      return (
+                        <label
+                          key={prod.id}
+                          className="flex items-center gap-2 px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10.5px] cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              playTapBeep();
+                              const updated = productTemplates.map((t) => {
+                                if (t.id === selectedProductTemplate.id) {
+                                  const nextIds = checked
+                                    ? t.assignedProductIds.filter((id) => id !== prod.id)
+                                    : [...t.assignedProductIds, prod.id];
+                                  return { ...t, assignedProductIds: nextIds };
+                                }
+                                return checked
+                                  ? t
+                                  : { ...t, assignedProductIds: t.assignedProductIds.filter((id) => id !== prod.id) };
+                              });
+                              onChange({ ...config, customProductTemplates: updated });
+                            }}
+                            className="rounded text-indigo-500"
+                          />
+                          <span className="truncate font-semibold text-slate-200">{prod.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Panneau Pages Libres + SEO par Page */}
+          {activeTemplate === 'pages' && (
+            <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-black text-emerald-300 uppercase tracking-wider">
+                  📄 Pages Libres ({customPages.length})
+                </span>
+                {selectedCustomPage && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      const remaining = customPages.filter((p) => p.id !== selectedCustomPage.id);
+                      onChange({ ...config, customPages: remaining });
+                      const nextPage = remaining[0] || null;
+                      setActiveCustomPageId(nextPage?.id || null);
+                      dispatchTemplatePreview('pages', { pageSlug: nextPage?.slug || null });
+                    }}
+                    className="text-[10px] font-bold text-rose-400 hover:underline cursor-pointer"
+                  >
+                    Supprimer
+                  </button>
+                )}
+              </div>
+
+              {customPages.length > 0 && (
+                <select
+                  value={selectedCustomPage?.id || ''}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    const found = customPages.find((p) => p.id === nextId) || null;
+                    playTapBeep();
+                    setActiveCustomPageId(nextId || null);
+                    dispatchTemplatePreview('pages', { pageSlug: found?.slug || null });
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-[11px] font-bold text-white outline-none"
+                >
+                  {customPages.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.published ? '🟢' : '⚪'} {p.title} (?page={p.slug})
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {selectedCustomPage && (
+                <div className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="font-mono text-slate-400 truncate">?page={selectedCustomPage.slug}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                            navigator.clipboard.writeText(`?page=${selectedCustomPage.slug}`);
+                          }
+                          playValidationBeep();
+                        }}
+                        className="text-emerald-400 font-bold hover:underline cursor-pointer"
+                      >
+                        Copier lien
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapBeep();
+                          onChange({
+                            ...config,
+                            customPages: customPages.map((p) =>
+                              p.id === selectedCustomPage.id ? { ...p, published: !p.published } : p
+                            ),
+                          });
+                        }}
+                        className="font-bold text-slate-300 hover:text-white cursor-pointer"
+                      >
+                        {selectedCustomPage.published ? 'Publiée' : 'Brouillon'}
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    value={selectedCustomPage.seoTitle || ''}
+                    onChange={(e) =>
+                      onChange({
+                        ...config,
+                        customPages: customPages.map((p) =>
+                          p.id === selectedCustomPage.id ? { ...p, seoTitle: e.target.value } : p
+                        ),
+                      })
+                    }
+                    placeholder={`Titre SEO — ${selectedCustomPage.title}`}
+                    className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                  />
+                  <textarea
+                    rows={2}
+                    value={selectedCustomPage.seoDescription || ''}
+                    onChange={(e) =>
+                      onChange({
+                        ...config,
+                        customPages: customPages.map((p) =>
+                          p.id === selectedCustomPage.id ? { ...p, seoDescription: e.target.value } : p
+                        ),
+                      })
+                    }
+                    placeholder="Méta-description Google / WhatsApp..."
+                    className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none resize-none"
+                  />
+                  <input
+                    type="url"
+                    value={selectedCustomPage.ogImage || ''}
+                    onChange={(e) =>
+                      onChange({
+                        ...config,
+                        customPages: customPages.map((p) =>
+                          p.id === selectedCustomPage.id ? { ...p, ogImage: e.target.value } : p
+                        ),
+                      })
+                    }
+                    placeholder="URL image OpenGraph (optionnel)"
+                    className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                  />
+                </div>
+              )}
+
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={newPageTitle}
+                  onChange={(e) => setNewPageTitle(e.target.value)}
+                  placeholder="Ex: À propos, Livraison..."
+                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-[11px] outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const title = newPageTitle.trim() || `Page ${customPages.length + 1}`;
+                    const baseSlug = title
+                      .toLowerCase()
+                      .normalize('NFD')
+                      .replace(/[\u0300-\u036f]/g, '')
+                      .replace(/[^a-z0-9]+/g, '-')
+                      .replace(/^-+|-+$/g, '') || `page-${Date.now()}`;
+                    const uniqueSlug = customPages.some((p) => p.slug === baseSlug)
+                      ? `${baseSlug}-${customPages.length + 1}`
+                      : baseSlug;
+                    playValidationBeep();
+                    const newPage: CustomStorePage = {
+                      id: `page_${Date.now()}`,
+                      slug: uniqueSlug,
+                      title,
+                      published: true,
+                      sections: [
+                        {
+                          id: `sec_page_hero_${Date.now()}`,
+                          type: 'bento_hero',
+                          title,
+                          subtitle: 'PAGE PERSONNALISÉE',
+                          visible: true,
+                          spacingTop: 'md',
+                          spacingBottom: 'md',
+                          backgroundStyle: 'default',
+                          settings: { layout: 'center_minimal', ctaText: 'Découvrir' },
+                          blocks: DEFAULT_HERO_CHILD_BLOCKS.map((b) =>
+                            b.type === 'hero_heading' ? { ...b, settings: { ...b.settings, text: title } } : { ...b }
+                          ),
+                        },
+                      ],
+                    };
+                    onChange({ ...config, customPages: [...customPages, newPage] });
+                    setNewPageTitle('');
+                    setActiveCustomPageId(newPage.id);
+                    dispatchTemplatePreview('pages', { pageSlug: newPage.slug });
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold cursor-pointer shrink-0"
+                >
+                  + Créer
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ACCORDÉON MULTI-DEVISES VITRINE */}
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setIsCurrencyPanelExpanded(!isCurrencyPanelExpanded);
+            }}
+            className="w-full px-3 py-2.5 flex items-center justify-between text-left hover:bg-slate-800/60 transition cursor-pointer"
+          >
+            <span className="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
+              <span>💱 Multi-Devises Vitrine</span>
+              {safeConfig.multiCurrency?.enabled && (
+                <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-black">
+                  ACTIF
+                </span>
+              )}
+            </span>
+            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isCurrencyPanelExpanded ? 'rotate-180' : ''}`} />
+          </button>
+          {isCurrencyPanelExpanded && (
+            <div className="px-3 pb-3 pt-1 border-t border-slate-800 space-y-2">
+              <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer">
+                <span>Afficher le convertisseur client</span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(safeConfig.multiCurrency?.enabled)}
+                  onChange={(e) => {
+                    playTapBeep();
+                    onChange({
+                      ...config,
+                      multiCurrency: {
+                        ...(safeConfig.multiCurrency || {}),
+                        enabled: e.target.checked,
+                        defaultCurrency: safeConfig.multiCurrency?.defaultCurrency || 'FCFA',
+                      },
+                    });
+                  }}
+                  className="w-4 h-4 rounded text-blue-500"
+                />
+              </label>
+              {safeConfig.multiCurrency?.enabled && (
+                <select
+                  value={safeConfig.multiCurrency?.defaultCurrency || 'FCFA'}
+                  onChange={(e) =>
+                    onChange({
+                      ...config,
+                      multiCurrency: {
+                        ...(safeConfig.multiCurrency || {}),
+                        enabled: true,
+                        defaultCurrency: e.target.value as StoreCurrencyCode,
+                      },
+                    })
+                  }
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                >
+                  <option value="FCFA">🇨🇮 FCFA (Franc CFA)</option>
+                  <option value="EUR">🇪🇺 EUR (€)</option>
+                  <option value="USD">🇺🇸 USD ($)</option>
+                  <option value="GHS">🇬🇭 GHS (GH₵)</option>
+                  <option value="NGN">🇳🇬 NGN (₦)</option>
+                </select>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* ACCORDÉON MARKETPLACE D'EXTENSIONS (APPS) */}
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setIsAppsPanelExpanded(!isAppsPanelExpanded);
+            }}
+            className="w-full px-3 py-2.5 flex items-center justify-between text-left hover:bg-slate-800/60 transition cursor-pointer"
+          >
+            <span className="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
+              <span>⚡ Marketplace Extensions (Apps)</span>
+              <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-black">
+                {Object.values(safeConfig.installedExtensions || {}).filter((e) => e?.enabled).length} actives
+              </span>
+            </span>
+            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isAppsPanelExpanded ? 'rotate-180' : ''}`} />
+          </button>
+          {isAppsPanelExpanded && (
+            <div className="px-3 pb-3 pt-2 border-t border-slate-800 space-y-2">
+              {STORE_EXTENSIONS_CATALOG.map((ext) => {
+                const currentExt = safeConfig.installedExtensions?.[ext.id];
+                const isEnabled = Boolean(currentExt?.enabled);
+                const isPaidAddon = ext.pricingTier === 'paid_addon';
+                const isUnlocked = ext.pricingTier === 'free' || Boolean(currentExt?.unlocked);
+
+                const updateExt = (patch: { enabled?: boolean; unlocked?: boolean; settings?: Record<string, any> }) => {
+                  onChange({
+                    ...config,
+                    installedExtensions: {
+                      ...(safeConfig.installedExtensions || {}),
+                      [ext.id]: {
+                        enabled: currentExt?.enabled ?? false,
+                        unlocked: currentExt?.unlocked ?? false,
+                        settings: { ...ext.defaultSettings, ...(currentExt?.settings || {}) },
+                        ...patch,
+                      },
+                    },
+                  });
+                };
+
+                return (
+                  <div key={ext.id} className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span>{ext.icon}</span>
+                          <span className="text-[11px] font-bold text-white">{ext.name}</span>
+                          {ext.pricingTier === 'free' && (
+                            <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                              Gratuit
+                            </span>
+                          )}
+                          {ext.pricingTier === 'pro' && (
+                            <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
+                              Pro
+                            </span>
+                          )}
+                          {isPaidAddon && (
+                            <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">
+                              {(ext.priceFcfa || 5000).toLocaleString('fr-FR')} F
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-0.5 leading-snug">{ext.description}</p>
+                      </div>
+
+                      {isPaidAddon && !isUnlocked ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playTapBeep();
+                            setCheckoutExt(ext);
+                          }}
+                          className="shrink-0 px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-black cursor-pointer"
+                        >
+                          Payer
+                        </button>
+                      ) : (
+                        <input
+                          type="checkbox"
+                          checked={isEnabled}
+                          onChange={(e) => {
+                            playTapBeep();
+                            updateExt({ enabled: e.target.checked });
+                          }}
+                          className="w-4 h-4 rounded text-blue-500 cursor-pointer shrink-0 mt-0.5"
+                        />
+                      )}
+                    </div>
+
+                    {isEnabled && ext.settingFields && ext.settingFields.length > 0 && (
+                      <div className="pt-1.5 border-t border-slate-800 space-y-1">
+                        {ext.settingFields.map((field) => (
+                          <input
+                            key={field.key}
+                            type={field.type || 'text'}
+                            value={currentExt?.settings?.[field.key] ?? ext.defaultSettings[field.key] ?? ''}
+                            onChange={(e) =>
+                              updateExt({
+                                settings: {
+                                  ...ext.defaultSettings,
+                                  ...(currentExt?.settings || {}),
+                                  [field.key]: e.target.value,
+                                },
+                              })
+                            }
+                            placeholder={field.placeholder}
+                            className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10px] outline-none"
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 px-1 py-1">
           <span className="uppercase tracking-wider">
             Sections sur la page ({currentSections.length})
@@ -2331,6 +2960,41 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
             });
           }}
           storeSlug={storeSlug}
+        />
+      )}
+
+      {/* Checkout Fintech Ultime pour débloquer les Extensions Payantes */}
+      {checkoutExt && (
+        <UltimateCheckout
+          isModal={true}
+          isOpen={true}
+          onClose={() => setCheckoutExt(null)}
+          onCancel={() => setCheckoutExt(null)}
+          amount={checkoutExt.priceFcfa || 5000}
+          currency="FCFA"
+          orderDescription={`Déblocage Extension Boutique : ${checkoutExt.name}`}
+          product={{
+            id: `addon_${checkoutExt.id}`,
+            name: `Extension ${checkoutExt.name}`,
+            price: checkoutExt.priceFcfa || 5000,
+          }}
+          storeName="Nanasore App Store"
+          onSuccess={() => {
+            playValidationBeep();
+            const prevExt = safeConfig.installedExtensions?.[checkoutExt.id];
+            onChange({
+              ...config,
+              installedExtensions: {
+                ...(config.installedExtensions || {}),
+                [checkoutExt.id]: {
+                  enabled: true,
+                  unlocked: true,
+                  settings: { ...checkoutExt.defaultSettings, ...(prevExt?.settings || {}) },
+                },
+              },
+            });
+            setCheckoutExt(null);
+          }}
         />
       )}
     </aside>
