@@ -42,6 +42,9 @@ export interface FunnelPixelStyle {
   hideOnTablet?: boolean;
   hideOnMobile?: boolean;
 
+  // CSS Additionnel scopé (Elementor Pro : supporte `selector { ... }`)
+  customCss?: string;
+
   // Surcharges par appareil (Tablet / Mobile)
   responsiveOverrides?: {
     tablet?: Partial<FunnelPixelStyle>;
@@ -138,4 +141,19 @@ export function computeBlockContainerStyle(
   }
 
   return css;
+}
+
+export function compileScopedCustomCss(scopeSelector: string, rawCss?: string): string {
+  if (!rawCss || !rawCss.trim()) return '';
+  const cleaned = rawCss
+    .replace(/<\/?style[^>]*>/gi, '')
+    .replace(/<\/?script[^>]*>/gi, '')
+    .replace(/javascript:/gi, '')
+    .replace(/expression\s*\(/gi, '');
+
+  const hasBraces = cleaned.includes('{') && cleaned.includes('}');
+  if (!hasBraces) {
+    return `${scopeSelector} {\n${cleaned}\n}`;
+  }
+  return cleaned.replace(/\bselector\b/g, scopeSelector);
 }

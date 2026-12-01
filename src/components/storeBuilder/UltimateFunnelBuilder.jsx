@@ -76,7 +76,7 @@ import {
 } from 'lucide-react';
 import { formatCFA, playTapBeep, playValidationBeep, playCancelSound, playCashChime } from '../../utils/audio';
 import { incrementStoredFunnelsCount } from '../../utils/planFeatures';
-import { computeBlockContainerStyle, isBlockHiddenForDevice } from './funnelPixelEngine';
+import { computeBlockContainerStyle, isBlockHiddenForDevice, compileScopedCustomCss } from './funnelPixelEngine';
 import { FunnelPixelStyleTab, FunnelResponsiveTab } from './FunnelPixelInspectorTabs';
 import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock, FunnelHeaderProBlock, FunnelFooterProBlock } from './FunnelProWidgets';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
@@ -2332,11 +2332,16 @@ export const UltimateFunnelBuilder = ({
                       const blkTheme = resolveBlockTheme(block.data, canvasTheme);
                       const isHiddenOnDevice = isBlockHiddenForDevice(block.data?.pixelStyle, canvasDevice);
                       const pixelStyleCss = computeBlockContainerStyle(block.data?.pixelStyle, canvasDevice);
+                      const scopedCss = compileScopedCustomCss(
+                        `[data-funnel-block-id="${block.id}"]`,
+                        block.data?.pixelStyle?.customCss || block.data?.customCss
+                      );
 
                       return (
                         <React.Fragment key={block.id}>
                           <motion.div
                             layout
+                            data-funnel-block-id={block.id}
                             onClick={() => setSelectedBlockId(block.id)}
                             whileHover={{ scale: 1.002 }}
                             transition={{ duration: 0.15 }}
@@ -2353,6 +2358,7 @@ export const UltimateFunnelBuilder = ({
                               ...pixelStyleCss,
                             }}
                           >
+                            {scopedCss && <style>{scopedCss}</style>}
                             {isHiddenOnDevice && (
                               <div className="mb-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold">
                                 👁️ Masqué sur {canvasDevice}

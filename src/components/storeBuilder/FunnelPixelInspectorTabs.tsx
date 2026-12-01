@@ -326,6 +326,23 @@ export const FunnelPixelStyleTab: React.FC<FunnelPixelStyleTabProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 5. CSS Additionnel (Elementor Pro : selector { ... }) */}
+      <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-black uppercase tracking-wider text-amber-400">
+            🧑‍💻 CSS Additionnel
+          </span>
+          <span className="text-[9.5px] font-mono text-slate-400">selector &#123; ... &#125;</span>
+        </div>
+        <textarea
+          rows={4}
+          value={pixelStyle.customCss || ''}
+          onChange={(e) => onChange({ ...pixelStyle, customCss: e.target.value })}
+          placeholder={`selector {\n  backdrop-filter: blur(12px);\n}`}
+          className="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-emerald-300 font-mono text-[10.5px] outline-none resize-y"
+        />
+      </div>
     </div>
   );
 };

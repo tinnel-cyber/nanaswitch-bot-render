@@ -20,7 +20,7 @@ import { FunnelStep, OmniFunnelOrder } from '../../../types/omniFunnel';
 import { getFunnelBySlug } from '../../../services/omniFunnelService';
 import { injectFunnelSeoMeta } from '../../../utils/seoMetaService';
 import { resolveFunnelTheme, resolveBlockTheme, resolveBlockButton, alpha } from '../../../lib/funnelColorLibrary';
-import { computeBlockContainerStyle } from '../../../components/storeBuilder/funnelPixelEngine';
+import { computeBlockContainerStyle, compileScopedCustomCss } from '../../../components/storeBuilder/funnelPixelEngine';
 import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock, FunnelHeaderProBlock, FunnelFooterProBlock } from '../../../components/storeBuilder/FunnelProWidgets';
 import { PublicPhysicalFunnelView } from '../../ultimate-funnel/components/PublicPhysicalFunnelView';
 
@@ -1144,8 +1144,13 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
 
           const inner = renderBlockInner();
           if (!inner) return null;
+          const scopedCss = compileScopedCustomCss(
+            `[data-funnel-block-id="${block.id}"]`,
+            pxStyle.customCss || blockProps.customCss
+          );
           return (
-            <div key={block.id} className={visClass} style={computedPxCss}>
+            <div key={block.id} data-funnel-block-id={block.id} className={visClass} style={computedPxCss}>
+              {scopedCss && <style>{scopedCss}</style>}
               {inner}
             </div>
           );
