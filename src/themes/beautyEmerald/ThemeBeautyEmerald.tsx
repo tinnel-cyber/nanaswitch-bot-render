@@ -601,8 +601,12 @@ export const ThemeBeautyEmerald: React.FC<StoreThemeProps> = (props) => {
 
           {/* ================= ÉTAPE 4 : SECTION AVIS CLIENTS IMMERSIFS (50/50 AVANT/APRÈS) ================= */}
           <BeautyTestimonialsSection
+            testimonials={customConfig?.beautyTestimonials}
             title={customConfig?.testimonialsTitle || "Ce que disent nos clientes"}
             subtitle={customConfig?.testimonialsSubtitle || "Résultats Visibles & Avis Certifiés"}
+            isAdminPreview={isAdminPreview}
+            isPublicView={isPublicView}
+            onSelectCustomizerSection={onSelectCustomizerSection}
           />
 
           {/* Bandeau de réassurance universelle */}

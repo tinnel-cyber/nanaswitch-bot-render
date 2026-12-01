@@ -2066,6 +2066,21 @@ export interface ThemeCustomizationConfig {
   catalogTitle?: string;
   testimonialsSubtitle?: string;
   testimonialsTitle?: string;
+  beautyTestimonials?: {
+    id: string;
+    name: string;
+    location: string;
+    rating: number;
+    productName: string;
+    productImage: string;
+    image: string;
+    videoUrl?: string;
+    avatar: string;
+    quote: string;
+    tag: string;
+    badgeIcon?: string;
+    verified: boolean;
+  }[];
   reassurance1Title?: string;
   reassurance1Desc?: string;
   reassurance2Title?: string;

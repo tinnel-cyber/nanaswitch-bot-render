@@ -33,6 +33,7 @@ import { playTapBeep } from '../../../../utils/audio';
 import { SIX_PREMIUM_HEADERS } from './headers/AdaptiveHeaderEngine';
 import { THREE_PREMIUM_FOOTERS } from './footers/AdaptiveFooterEngine';
 import { GRADIENT_COMBINATIONS, FUNNEL_PALETTES, readableTextOn } from '../../../../lib/funnelColorLibrary';
+import { DEFAULT_BEAUTY_TESTIMONIALS } from '../../../../themes/beautyEmerald/BeautyTestimonialsSection';
 
 export interface ThemeCustomizerSidebarProps {
   isOpen: boolean;
@@ -1017,6 +1018,229 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
                   placeholder="Ex: Économisez 10.000 F ou -30% Aujourd'hui"
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                 />
+              </div>
+
+              {/* Témoignages Clients & Vidéos 9:16 (Beauté Émeraude) */}
+              <div className="pt-3 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold text-slate-800 flex items-center gap-1.5">
+                    <span>🎬</span>
+                    <span>Témoignages & Vidéos 9:16 (« Ce que disent nos clients »)</span>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Sous-titre Section :</label>
+                    <input
+                      type="text"
+                      value={config.testimonialsSubtitle || ''}
+                      onChange={(e) => updateField('testimonialsSubtitle', e.target.value)}
+                      placeholder="Résultats Visibles & Témoignages"
+                      className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:border-blue-500 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Titre Section :</label>
+                    <input
+                      type="text"
+                      value={config.testimonialsTitle || ''}
+                      onChange={(e) => updateField('testimonialsTitle', e.target.value)}
+                      placeholder="Ce que disent nos clientes"
+                      className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:border-blue-500 outline-none"
+                    />
+                  </div>
+                </div>
+
+                {(() => {
+                  const list = (config.beautyTestimonials && config.beautyTestimonials.length > 0)
+                    ? config.beautyTestimonials
+                    : DEFAULT_BEAUTY_TESTIMONIALS;
+
+                  const updateTestimonial = (idx: number, patch: Record<string, any>) => {
+                    const next = list.map((item, i) => (i === idx ? { ...item, ...patch } : item));
+                    updateField('beautyTestimonials', next);
+                  };
+
+                  return (
+                    <div className="space-y-3">
+                      {list.map((item, idx) => (
+                        <div key={item.id || idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10.5px] font-black text-emerald-800 uppercase">
+                              Témoignage #{idx + 1} • {item.name || 'Client'}
+                            </span>
+                            {list.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = list.filter((_, i) => i !== idx);
+                                  updateField('beautyTestimonials', next);
+                                }}
+                                className="text-[10px] font-bold text-rose-600 hover:underline flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>Supprimer</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {/* URL Vidéo 9:16 + URL Image principale */}
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+                              URL Vidéo Témoignage 9:16 (MP4, Shorts, TikTok, Reels) :
+                            </label>
+                            <input
+                              type="url"
+                              value={item.videoUrl || ''}
+                              onChange={(e) => updateTestimonial(idx, { videoUrl: e.target.value })}
+                              placeholder="https://... (mp4, youtube.com/shorts/..., tiktok.com/...)"
+                              className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white focus:border-blue-500 outline-none"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-1.5">
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+                                URL Image 9:16 (affichée si pas de vidéo ou poster) :
+                              </label>
+                              <input
+                                type="url"
+                                value={item.image || ''}
+                                onChange={(e) => updateTestimonial(idx, { image: e.target.value })}
+                                placeholder="https://..."
+                                className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white focus:border-blue-500 outline-none"
+                              />
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">URL Avatar Client :</label>
+                                <input
+                                  type="url"
+                                  value={item.avatar || ''}
+                                  onChange={(e) => updateTestimonial(idx, { avatar: e.target.value })}
+                                  placeholder="https://..."
+                                  className="w-full px-2 py-1.5 text-[10.5px] rounded-lg border border-slate-200 bg-white outline-none"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">URL Image Produit :</label>
+                                <input
+                                  type="url"
+                                  value={item.productImage || ''}
+                                  onChange={(e) => updateTestimonial(idx, { productImage: e.target.value })}
+                                  placeholder="https://..."
+                                  className="w-full px-2 py-1.5 text-[10.5px] rounded-lg border border-slate-200 bg-white outline-none"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Prénom, Ville, Produit, Badge */}
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={item.name || ''}
+                              onChange={(e) => updateTestimonial(idx, { name: e.target.value })}
+                              placeholder="Prénom (ex: Olivia)"
+                              className="w-full px-2 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white font-semibold outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={item.location || ''}
+                              onChange={(e) => updateTestimonial(idx, { location: e.target.value })}
+                              placeholder="Ville (ex: Abidjan, Cocody)"
+                              className="w-full px-2 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white outline-none"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={item.productName || ''}
+                              onChange={(e) => updateTestimonial(idx, { productName: e.target.value })}
+                              placeholder="Produit acheté"
+                              className="w-full px-2 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={item.tag || ''}
+                              onChange={(e) => updateTestimonial(idx, { tag: e.target.value })}
+                              placeholder="Badge (ex: Résultat 14 Jours)"
+                              className="w-full px-2 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white outline-none"
+                            />
+                          </div>
+
+                          {/* Insertion d'Icône */}
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-600 mb-1">Icône du Badge :</label>
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {['✨', '🌿', '💎', '🔥', '👑', '💖', '⭐', '✅', '🎬'].map((ico) => (
+                                <button
+                                  key={ico}
+                                  type="button"
+                                  onClick={() => updateTestimonial(idx, { badgeIcon: ico })}
+                                  className={`w-6 h-6 rounded-md text-xs flex items-center justify-center border cursor-pointer transition ${
+                                    item.badgeIcon === ico
+                                      ? 'bg-emerald-100 border-emerald-500 scale-110'
+                                      : 'bg-white border-slate-200 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  {ico}
+                                </button>
+                              ))}
+                              <input
+                                type="text"
+                                value={item.badgeIcon || ''}
+                                onChange={(e) => updateTestimonial(idx, { badgeIcon: e.target.value })}
+                                placeholder="Icône"
+                                className="w-12 px-1.5 py-1 text-[11px] text-center rounded-md border border-slate-200 bg-white outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Texte du témoignage */}
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Texte du Témoignage :</label>
+                            <textarea
+                              rows={2}
+                              value={item.quote || ''}
+                              onChange={(e) => updateTestimonial(idx, { quote: e.target.value })}
+                              placeholder="Écrivez le témoignage client..."
+                              className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white focus:border-blue-500 outline-none resize-none"
+                            />
+                          </div>
+                        </div>
+                      ))}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const fresh = {
+                            id: `t-${Date.now()}`,
+                            name: 'Nouveau Client',
+                            location: 'Abidjan',
+                            rating: 5,
+                            productName: 'Produit Phare',
+                            productImage: list[0]?.productImage || '',
+                            image: list[0]?.image || '',
+                            videoUrl: '',
+                            avatar: list[0]?.avatar || '',
+                            quote: 'Résultat exceptionnel dès les premiers jours !',
+                            tag: 'Avis Vérifié',
+                            badgeIcon: '✨',
+                            verified: true
+                          };
+                          updateField('beautyTestimonials', [...list, fresh]);
+                        }}
+                        className="w-full py-2 px-3 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Ajouter un témoignage</span>
+                      </button>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           )}
