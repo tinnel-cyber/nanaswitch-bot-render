@@ -76,7 +76,7 @@ export const StoreExtensionsRuntime: React.FC<StoreExtensionsRuntimeProps> = ({
         <div className="fixed top-0 left-0 right-0 h-1 z-50 pointer-events-none bg-transparent">
           <div
             className="h-full transition-all duration-150"
-            style={{ width: `${scrollPct}%`, backgroundColor: moodStyle.primaryColor }}
+            style={{ width: `${scrollPct}%`, backgroundColor: 'var(--theme-accent, #2563EB)' }}
           />
         </div>
       )}
@@ -84,8 +84,7 @@ export const StoreExtensionsRuntime: React.FC<StoreExtensionsRuntimeProps> = ({
       {/* Chrono expédition du jour */}
       {isDeliveryBarEnabled && (
         <div
-          className="w-full py-1.5 px-3 text-center text-[11px] font-bold text-white"
-          style={{ backgroundColor: moodStyle.accentColor || moodStyle.primaryColor }}
+          className={`w-full py-1.5 px-3 text-center text-[11px] font-bold ${moodStyle.accentButton}`}
         >
           ⏱️ {exts.delivery_countdown_bar?.settings?.text || 'Commandez avant 17h00 pour une expédition dès aujourd’hui !'}
         </div>

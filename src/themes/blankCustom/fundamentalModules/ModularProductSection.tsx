@@ -22,7 +22,7 @@ import { StoreProductItem } from '../../../apps/studio/components/storeBuilder/t
 import { MoodStyleTokens } from '../moodStyles';
 import { DEFAULT_PDP_CHILD_BLOCKS } from '../architectModules';
 import { resolveProductGalleryImages, resolveActiveVariant } from '../../../utils/productGallery';
-import { AdaptiveProductRichText, getSmartShortDescription } from '../../../components/storeBuilder/AdaptiveProductRichText';
+import { AdaptiveProductRichText, getSmartShortDescription, getSmartRichDescription } from '../../../components/storeBuilder/AdaptiveProductRichText';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../../utils/audio';
 import { useStoreCurrency, formatStorePrice } from '../../../utils/currencyEngine';
 
@@ -428,7 +428,7 @@ export const ModularProductSection: React.FC<ModularProductSectionProps> = ({
       case 'pdp_rich_description':
         return (
           <div key={block.id} className={`${visClass} pt-3 border-t border-slate-200/80`}>
-            <AdaptiveProductRichText product={product} />
+            <AdaptiveProductRichText html={getSmartRichDescription(product)} />
           </div>
         );
 

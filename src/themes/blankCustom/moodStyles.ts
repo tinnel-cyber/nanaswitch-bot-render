@@ -155,6 +155,8 @@ export interface MoodStyleConfig {
   ctaGradient?: string;
 }
 
+export type MoodStyleTokens = MoodStyleConfig;
+
 export const resolveCustomThemeMood = (moodInput?: CustomThemeMood | string): CustomThemeMood => {
   if (moodInput && typeof moodInput === 'object' && moodInput.presetId) {
     const base = THEME_MOOD_PRESETS[moodInput.presetId] || THEME_MOOD_PRESETS['nanasore-royal'];

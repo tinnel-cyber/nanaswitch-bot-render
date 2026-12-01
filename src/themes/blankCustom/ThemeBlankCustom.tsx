@@ -221,11 +221,12 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
   // SEO dynamique par page libre (title, meta description, OpenGraph)
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    const storeDisplayName = customConfig?.storeName || storeConfig?.storeName || 'Ma Boutique';
     const defaultTitle =
       customConfig?.siteSettings?.seoTitle ||
-      `${effectiveStoreName} — Boutique Officielle`;
+      `${storeDisplayName} — Boutique Officielle`;
     const nextTitle = activeCustomPage
-      ? (activeCustomPage.seoTitle?.trim() || `${activeCustomPage.title} — ${effectiveStoreName}`)
+      ? (activeCustomPage.seoTitle?.trim() || `${activeCustomPage.title} — ${storeDisplayName}`)
       : defaultTitle;
     document.title = nextTitle;
 
@@ -247,7 +248,7 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
     if (activeCustomPage?.ogImage?.trim()) {
       upsertMeta('property', 'og:image', activeCustomPage.ogImage.trim());
     }
-  }, [activeCustomPage, customConfig?.siteSettings?.seoTitle, customConfig?.siteSettings?.seoDescription, effectiveStoreName]);
+  }, [activeCustomPage, customConfig?.siteSettings?.seoTitle, customConfig?.siteSettings?.seoDescription, customConfig?.storeName, storeConfig?.storeName]);
 
   const matchedProductTemplate = useMemo(() => {
     const list = customConfig?.customProductTemplates || [];
