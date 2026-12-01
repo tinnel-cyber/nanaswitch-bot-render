@@ -139,15 +139,37 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
   const [activeDoorProduct, setActiveDoorProduct] = useState<StoreProductItem | null>(null);
   const [activeDoorViewType, setActiveDoorViewType] = useState<'shopify_standard' | 'glowing_cosmetics' | 'digital_square'>('shopify_standard');
   const [activeTemplate, setActiveTemplate] = useState<StoreTemplateKey>('home');
+  const [activeProductTemplateId, setActiveProductTemplateId] = useState<string | null>(null);
+  const [activeCustomPageSlug, setActiveCustomPageSlug] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const qPage = params.get('page');
+    if (qPage) return qPage;
+    const match = window.location.pathname.match(/\/pages\/([^/?#]+)/);
+    return match ? decodeURIComponent(match[1]) : null;
+  });
 
-  // Écoute du sélecteur de template depuis CustomThemeBuilderSidebar (Accueil / Produit / Collection / Panier)
+  // Écoute du sélecteur de template depuis CustomThemeBuilderSidebar (Accueil / Produit / Collection / Panier / Pages Libres)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handleTemplateSwitch = (e: Event) => {
-      const evt = e as CustomEvent<{ template: StoreTemplateKey }>;
+      const evt = e as CustomEvent<{
+        template: StoreTemplateKey | 'pages';
+        productTemplateId?: string | null;
+        pageSlug?: string | null;
+      }>;
       const tpl = evt.detail?.template;
       if (!tpl) return;
+      if (tpl === 'pages') {
+        setActiveCustomPageSlug(evt.detail?.pageSlug || null);
+        setActiveProductTemplateId(null);
+        setActiveDoorProduct(null);
+        setActiveTemplate('home');
+        return;
+      }
+      setActiveCustomPageSlug(null);
       setActiveTemplate(tpl);
+      setActiveProductTemplateId(evt.detail?.productTemplateId || null);
       if (tpl === 'product') {
         setActiveDoorProduct((prev) => prev || allProducts[0] || {
           id: 'preview_pdp_1',
@@ -183,9 +205,34 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
 
   const effectiveTemplateKey: StoreTemplateKey = activeDoorProduct ? 'product' : activeTemplate;
 
+  const activeCustomPage = useMemo(() => {
+    if (!activeCustomPageSlug) return null;
+    const found = customConfig?.customPages?.find((p) => p.slug === activeCustomPageSlug);
+    if (!found) return null;
+    if (isPublicView && !found.published) return null;
+    return found;
+  }, [activeCustomPageSlug, customConfig?.customPages, isPublicView]);
+
+  const matchedProductTemplate = useMemo(() => {
+    const list = customConfig?.customProductTemplates || [];
+    if (activeProductTemplateId) {
+      return list.find((t) => t.id === activeProductTemplateId) || null;
+    }
+    if (activeDoorProduct) {
+      return list.find((t) => t.assignedProductIds?.includes(activeDoorProduct.id)) || null;
+    }
+    return null;
+  }, [customConfig?.customProductTemplates, activeProductTemplateId, activeDoorProduct]);
+
   const rawSections: CustomSectionInstance[] = useMemo(() => {
+    if (activeCustomPage) {
+      return activeCustomPage.sections || [];
+    }
     const templates = customConfig?.pageTemplates;
     if (effectiveTemplateKey === 'product') {
+      if (matchedProductTemplate && matchedProductTemplate.sections.length > 0) {
+        return matchedProductTemplate.sections;
+      }
       return (templates?.product && templates.product.length > 0)
         ? templates.product
         : DEFAULT_PRODUCT_TEMPLATE_SECTIONS;
@@ -204,7 +251,13 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
       ? templates.home
       : ((customConfig?.customSections as any[]) || []);
     return homeList;
-  }, [customConfig?.pageTemplates, customConfig?.customSections, effectiveTemplateKey]);
+  }, [
+    activeCustomPage,
+    matchedProductTemplate,
+    customConfig?.pageTemplates,
+    customConfig?.customSections,
+    effectiveTemplateKey
+  ]);
 
   const hasSections = rawSections.length > 0;
 
@@ -444,6 +497,9 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
             onResetToHome={() => {
               playTapBeep();
               setActiveDoorProduct(null);
+              setActiveCustomPageSlug(null);
+              setActiveProductTemplateId(null);
+              setActiveTemplate('home');
             }}
             isPublicView={isPublicView}
             isAdminPreview={isAdminPreview}
@@ -451,10 +507,36 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
         </div>
       )}
 
-      {/* 3. Zone Centrale Interactive (Multi-Templates Accueil / Produit / Collection / Panier) */}
+      {/* Bandeau Page Libre (/pages/:slug) */}
+      {activeCustomPage && (
+        <div className="w-full px-4 sm:px-6 py-2.5 border-b border-[var(--theme-border)] bg-[var(--theme-surface)] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs font-black uppercase tracking-wider opacity-60">Page</span>
+            <span className="text-sm font-bold truncate">{activeCustomPage.title}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setActiveCustomPageSlug(null);
+              if (typeof window !== 'undefined' && window.location.search.includes('page=')) {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('page');
+                window.history.replaceState({}, '', url.toString());
+              }
+            }}
+            className="text-xs font-bold px-3 py-1.5 rounded-lg border border-[var(--theme-border)] hover:opacity-80 cursor-pointer shrink-0"
+          >
+            ← Retour à l&apos;accueil
+          </button>
+        </div>
+      )}
+
+      {/* 3. Zone Centrale Interactive (Multi-Templates Accueil / Produit / Collection / Panier / Pages) */}
       <main className="w-full">
         {activeDoorProduct &&
         activeTemplate !== 'product' &&
+        !matchedProductTemplate &&
         !(customConfig?.pageTemplates?.product && customConfig.pageTemplates.product.length > 0) &&
         activeDoorViewType !== 'shopify_standard' ? (
           activeDoorViewType === 'digital_square' ? (

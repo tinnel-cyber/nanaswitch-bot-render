@@ -2113,6 +2113,8 @@ export interface ThemeCustomizationConfig {
   // 5. Architecture Nanasore Architect OS (Partie 5A : Arborescence Drag & Drop & Design Tokens)
   customSections?: CustomSectionInstance[];
   pageTemplates?: Partial<Record<StoreTemplateKey, CustomSectionInstance[]>>;
+  customProductTemplates?: CustomProductTemplate[];
+  customPages?: CustomStorePage[];
   customMood?: CustomThemeMood;
   customButtonStyle?: 'none' | 'md' | 'xl' | 'full' | 'rounded-xl' | 'rounded-full' | 'rounded-none';
   customFont?: 'modern-sans' | 'luxury-serif' | 'tech-mono' | 'sans' | 'display' | 'serif';
@@ -2254,6 +2256,21 @@ export interface CustomThemeMood {
 }
 
 export type StoreTemplateKey = 'home' | 'product' | 'collection' | 'cart';
+
+export interface CustomProductTemplate {
+  id: string;
+  name: string;
+  assignedProductIds: string[];
+  sections: CustomSectionInstance[];
+}
+
+export interface CustomStorePage {
+  id: string;
+  slug: string;
+  title: string;
+  published: boolean;
+  sections: CustomSectionInstance[];
+}
 
 export type SectionChildBlockType =
   | 'pdp_rating'

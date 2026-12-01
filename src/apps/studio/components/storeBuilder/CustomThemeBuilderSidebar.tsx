@@ -30,6 +30,8 @@ import {
   CustomThemeMood, 
   CustomThemeButtonStyle,
   StoreTemplateKey,
+  CustomProductTemplate,
+  CustomStorePage,
   SectionChildBlock,
   SectionChildBlockType
 } from '../../../../types';
@@ -159,12 +161,25 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
   isPublishing = false
 }) => {
   const [activeTab, setActiveTab] = useState<'sections' | 'mood' | 'identity'>('sections');
-  const [activeTemplate, setActiveTemplate] = useState<StoreTemplateKey>('home');
+  const [activeTemplate, setActiveTemplate] = useState<StoreTemplateKey | 'pages'>('home');
+  const [activeProductTemplateId, setActiveProductTemplateId] = useState<string | null>(null);
+  const [activeCustomPageId, setActiveCustomPageId] = useState<string | null>(null);
+  const [newPageTitle, setNewPageTitle] = useState<string>('');
+  const [newProductTplName, setNewProductTplName] = useState<string>('');
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
   const [showBlueprintsModal, setShowBlueprintsModal] = useState<boolean>(false);
 
   if (!isOpen) return null;
+
+  const productTemplates: CustomProductTemplate[] = config.customProductTemplates || [];
+  const customPages: CustomStorePage[] = config.customPages || [];
+  const selectedProductTemplate = activeProductTemplateId
+    ? productTemplates.find((t) => t.id === activeProductTemplateId) || null
+    : null;
+  const selectedCustomPage = activeCustomPageId
+    ? customPages.find((p) => p.id === activeCustomPageId) || customPages[0] || null
+    : customPages[0] || null;
 
   const handleLoadBlueprint = (bp: ArchitectBlueprint) => {
     playValidationBeep();
@@ -208,19 +223,52 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
     setShowBlueprintsModal(false);
   };
 
-  const handleSwitchTemplate = (tpl: StoreTemplateKey) => {
+  const dispatchTemplatePreview = (
+    tpl: StoreTemplateKey | 'pages',
+    opts?: { productTemplateId?: string | null; pageSlug?: string | null }
+  ) => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('nana_studio_switch_template', {
+          detail: {
+            template: tpl,
+            productTemplateId: opts?.productTemplateId ?? null,
+            pageSlug: opts?.pageSlug ?? null,
+          },
+        })
+      );
+    }
+  };
+
+  const handleSwitchTemplate = (tpl: StoreTemplateKey | 'pages') => {
     playTapBeep();
     setActiveTemplate(tpl);
     setActiveTab('sections');
     setEditingSectionId(null);
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('nana_studio_switch_template', { detail: { template: tpl } }));
+    if (tpl === 'pages') {
+      const targetPage = activeCustomPageId
+        ? customPages.find((p) => p.id === activeCustomPageId) || customPages[0]
+        : customPages[0];
+      if (targetPage && !activeCustomPageId) {
+        setActiveCustomPageId(targetPage.id);
+      }
+      dispatchTemplatePreview('pages', { pageSlug: targetPage?.slug || null });
+    } else if (tpl === 'product') {
+      dispatchTemplatePreview('product', { productTemplateId: activeProductTemplateId });
+    } else {
+      dispatchTemplatePreview(tpl);
     }
   };
 
   const currentSections: CustomThemeSection[] = (() => {
+    if (activeTemplate === 'pages') {
+      return (selectedCustomPage?.sections as unknown as CustomThemeSection[]) || [];
+    }
     const tpls = config.pageTemplates;
     if (activeTemplate === 'product') {
+      if (selectedProductTemplate) {
+        return (selectedProductTemplate.sections as unknown as CustomThemeSection[]) || [];
+      }
       return (tpls?.product && tpls.product.length > 0) ? tpls.product : DEFAULT_PRODUCT_TEMPLATE_SECTIONS;
     }
     if (activeTemplate === 'collection') {
@@ -233,6 +281,24 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
   })();
 
   const handleUpdateSections = (next: CustomThemeSection[]) => {
+    if (activeTemplate === 'pages' && selectedCustomPage) {
+      onChange({
+        ...config,
+        customPages: customPages.map((p) =>
+          p.id === selectedCustomPage.id ? { ...p, sections: next as any } : p
+        ),
+      });
+      return;
+    }
+    if (activeTemplate === 'product' && selectedProductTemplate) {
+      onChange({
+        ...config,
+        customProductTemplates: productTemplates.map((t) =>
+          t.id === selectedProductTemplate.id ? { ...t, sections: next as any } : t
+        ),
+      });
+      return;
+    }
     onChange({
       ...config,
       ...(activeTemplate === 'home' ? { customSections: next } : {}),
@@ -408,19 +474,20 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
         {/* ========================================================================= */}
         {activeTab === 'sections' && (
           <div className="space-y-4">
-            {/* Sélecteur Multi-Templates (Accueil / Page Produit / Collection / Panier) */}
-            <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
+            {/* Sélecteur Multi-Templates (Accueil / Page Produit / Collection / Panier / Pages Libres) */}
+            <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
               {[
-                { key: 'home' as StoreTemplateKey, label: '🏠 Accueil' },
-                { key: 'product' as StoreTemplateKey, label: '📦 Produit' },
-                { key: 'collection' as StoreTemplateKey, label: '🗂️ Rayon' },
-                { key: 'cart' as StoreTemplateKey, label: '🛒 Panier' }
+                { key: 'home' as const, label: '🏠 Accueil' },
+                { key: 'product' as const, label: '📦 Produit' },
+                { key: 'collection' as const, label: '🗂️ Rayon' },
+                { key: 'cart' as const, label: '🛒 Panier' },
+                { key: 'pages' as const, label: '📄 Pages' }
               ].map((tpl) => (
                 <button
                   key={tpl.key}
                   type="button"
                   onClick={() => handleSwitchTemplate(tpl.key)}
-                  className={`py-1.5 px-1 rounded-lg text-[10.5px] font-extrabold transition cursor-pointer truncate ${
+                  className={`py-1.5 px-1 rounded-lg text-[10px] font-extrabold transition cursor-pointer truncate ${
                     activeTemplate === tpl.key
                       ? 'bg-blue-600 text-white shadow-sm'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
@@ -430,6 +497,275 @@ export const CustomThemeBuilderSidebar: React.FC<CustomThemeBuilderSidebarProps>
                 </button>
               ))}
             </div>
+
+            {/* Panneau Multi-Modèles PDP (un modèle spécifique par produit) */}
+            {activeTemplate === 'product' && !activeEditingSection && (
+              <div className="p-3 rounded-xl border border-indigo-200 bg-indigo-50/60 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-black text-indigo-800 uppercase tracking-wider">
+                    📦 Modèle PDP Actif
+                  </span>
+                  {selectedProductTemplate && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        const remaining = productTemplates.filter((t) => t.id !== selectedProductTemplate.id);
+                        onChange({ ...config, customProductTemplates: remaining });
+                        setActiveProductTemplateId(null);
+                        dispatchTemplatePreview('product', { productTemplateId: null });
+                      }}
+                      className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                    >
+                      Supprimer variante
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  value={activeProductTemplateId || ''}
+                  onChange={(e) => {
+                    const nextId = e.target.value || null;
+                    playTapBeep();
+                    setActiveProductTemplateId(nextId);
+                    dispatchTemplatePreview('product', { productTemplateId: nextId });
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-[11px] font-bold text-slate-800 outline-none"
+                >
+                  <option value="">Modèle Produit par défaut</option>
+                  {productTemplates.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      ✨ {t.name} ({t.assignedProductIds.length} produit{t.assignedProductIds.length > 1 ? 's' : ''})
+                    </option>
+                  ))}
+                </select>
+
+                {/* Créer une nouvelle variante PDP */}
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newProductTplName}
+                    onChange={(e) => setNewProductTplName(e.target.value)}
+                    placeholder="Ex: Fiche Longue VIP..."
+                    className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const label = newProductTplName.trim() || `Modèle PDP #${productTemplates.length + 1}`;
+                      playValidationBeep();
+                      const baseSections = (
+                        config.pageTemplates?.product && config.pageTemplates.product.length > 0
+                          ? config.pageTemplates.product
+                          : DEFAULT_PRODUCT_TEMPLATE_SECTIONS
+                      ).map((s, idx) => ({ ...s, id: `sec_pdp_var_${Date.now()}_${idx}` }));
+                      const newTpl: CustomProductTemplate = {
+                        id: `pdp_tpl_${Date.now()}`,
+                        name: label,
+                        assignedProductIds: [],
+                        sections: baseSections as any,
+                      };
+                      onChange({
+                        ...config,
+                        customProductTemplates: [...productTemplates, newTpl],
+                      });
+                      setNewProductTplName('');
+                      setActiveProductTemplateId(newTpl.id);
+                      dispatchTemplatePreview('product', { productTemplateId: newTpl.id });
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-bold cursor-pointer shrink-0"
+                  >
+                    + Créer
+                  </button>
+                </div>
+
+                {/* Assignation des produits à la variante sélectionnée */}
+                {selectedProductTemplate && products.length > 0 && (
+                  <div className="pt-2 border-t border-indigo-200/70 space-y-1.5">
+                    <span className="text-[10px] font-bold text-indigo-700 block">
+                      Produits utilisant « {selectedProductTemplate.name} » :
+                    </span>
+                    <div className="max-h-28 overflow-y-auto space-y-1 pr-1">
+                      {products.map((prod) => {
+                        const checked = selectedProductTemplate.assignedProductIds.includes(prod.id);
+                        return (
+                          <label
+                            key={prod.id}
+                            className="flex items-center gap-2 px-2 py-1 rounded bg-white border border-slate-200 text-[10.5px] cursor-pointer hover:border-indigo-300"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => {
+                                playTapBeep();
+                                const updated = productTemplates.map((t) => {
+                                  if (t.id === selectedProductTemplate.id) {
+                                    const nextIds = checked
+                                      ? t.assignedProductIds.filter((id) => id !== prod.id)
+                                      : [...t.assignedProductIds, prod.id];
+                                    return { ...t, assignedProductIds: nextIds };
+                                  }
+                                  // Un produit ne doit appartenir qu'à une variante à la fois
+                                  return checked
+                                    ? t
+                                    : { ...t, assignedProductIds: t.assignedProductIds.filter((id) => id !== prod.id) };
+                                });
+                                onChange({ ...config, customProductTemplates: updated });
+                              }}
+                              className="rounded text-indigo-600"
+                            />
+                            <span className="truncate font-semibold text-slate-700">{prod.name}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Panneau Pages Libres (/pages/:slug ou ?page=:slug) */}
+            {activeTemplate === 'pages' && !activeEditingSection && (
+              <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/60 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-black text-emerald-800 uppercase tracking-wider">
+                    📄 Pages Libres ({customPages.length})
+                  </span>
+                  {selectedCustomPage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        const remaining = customPages.filter((p) => p.id !== selectedCustomPage.id);
+                        onChange({ ...config, customPages: remaining });
+                        const nextPage = remaining[0] || null;
+                        setActiveCustomPageId(nextPage?.id || null);
+                        dispatchTemplatePreview('pages', { pageSlug: nextPage?.slug || null });
+                      }}
+                      className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                    >
+                      Supprimer page
+                    </button>
+                  )}
+                </div>
+
+                {customPages.length > 0 && (
+                  <select
+                    value={selectedCustomPage?.id || ''}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      const found = customPages.find((p) => p.id === nextId) || null;
+                      playTapBeep();
+                      setActiveCustomPageId(nextId || null);
+                      dispatchTemplatePreview('pages', { pageSlug: found?.slug || null });
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-white text-[11px] font-bold text-slate-800 outline-none"
+                  >
+                    {customPages.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.published ? '🟢' : '⚪'} {p.title} (?page={p.slug})
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {selectedCustomPage && (
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-emerald-200 text-[10.5px]">
+                    <span className="truncate font-mono text-slate-600">
+                      ?page={selectedCustomPage.slug}
+                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                            navigator.clipboard.writeText(`?page=${selectedCustomPage.slug}`);
+                          }
+                          playValidationBeep();
+                        }}
+                        className="text-emerald-700 font-bold hover:underline cursor-pointer"
+                      >
+                        Copier lien
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapBeep();
+                          onChange({
+                            ...config,
+                            customPages: customPages.map((p) =>
+                              p.id === selectedCustomPage.id ? { ...p, published: !p.published } : p
+                            ),
+                          });
+                        }}
+                        className="font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+                      >
+                        {selectedCustomPage.published ? 'Publiée' : 'Brouillon'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Créer une nouvelle page libre */}
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newPageTitle}
+                    onChange={(e) => setNewPageTitle(e.target.value)}
+                    placeholder="Ex: À propos, Livraison, Offre..."
+                    className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const title = newPageTitle.trim() || `Page ${customPages.length + 1}`;
+                      const baseSlug = title
+                        .toLowerCase()
+                        .normalize('NFD')
+                        .replace(/[\u0300-\u036f]/g, '')
+                        .replace(/[^a-z0-9]+/g, '-')
+                        .replace(/^-+|-+$/g, '') || `page-${Date.now()}`;
+                      const uniqueSlug = customPages.some((p) => p.slug === baseSlug)
+                        ? `${baseSlug}-${customPages.length + 1}`
+                        : baseSlug;
+                      playValidationBeep();
+                      const newPage: CustomStorePage = {
+                        id: `page_${Date.now()}`,
+                        slug: uniqueSlug,
+                        title,
+                        published: true,
+                        sections: [
+                          {
+                            id: `sec_page_hero_${Date.now()}`,
+                            type: 'bento_hero',
+                            title,
+                            subtitle: 'PAGE PERSONNALISÉE',
+                            visible: true,
+                            spacingTop: 'md',
+                            spacingBottom: 'md',
+                            backgroundStyle: 'default',
+                            settings: { layout: 'center_minimal', ctaText: 'Découvrir' },
+                            blocks: DEFAULT_HERO_CHILD_BLOCKS.map((b) =>
+                              b.type === 'hero_heading' ? { ...b, settings: { ...b.settings, text: title } } : { ...b }
+                            ),
+                          },
+                        ],
+                      };
+                      onChange({
+                        ...config,
+                        customPages: [...customPages, newPage],
+                      });
+                      setNewPageTitle('');
+                      setActiveCustomPageId(newPage.id);
+                      dispatchTemplatePreview('pages', { pageSlug: newPage.slug });
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-bold cursor-pointer shrink-0"
+                  >
+                    + Créer
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Si un bloc précis est en cours d'édition */}
             {activeEditingSection ? (
