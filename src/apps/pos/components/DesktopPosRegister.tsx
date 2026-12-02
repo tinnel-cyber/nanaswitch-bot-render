@@ -29,9 +29,11 @@ import {
   ZoomIn,
   Lock,
   Video,
-  Image as ImageIcon
+  Image as ImageIcon,
+  BookOpen
 } from 'lucide-react';
 import { ImageLightboxModal } from '../../../components/ImageLightboxModal';
+import { SyscohadaAccountingModal } from './SyscohadaAccountingModal';
 
 interface DesktopPosRegisterProps {
   cart: CartItem[];
@@ -93,6 +95,7 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('TOUS');
   const [lightboxImage, setLightboxImage] = useState<{ url: string; alt?: string; title?: string } | null>(null);
+  const [isSyscohadaOpen, setIsSyscohadaOpen] = useState<boolean>(false);
 
   // Liste des produits disponibles (inventaire ou fallback vente rapide)
   const productCatalog: InventoryProduct[] = useMemo(() => {
@@ -680,6 +683,21 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                 <span className="truncate">PDF</span>
               </button>
             )}
+
+            {/* Comptabilité SYSCOHADA & Clôture Z */}
+            <button
+              id="btn-desktop-syscohada"
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setIsSyscohadaOpen(true);
+              }}
+              className="py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 border bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-500/40 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 dark:text-emerald-300 dark:border-emerald-500/40 active:scale-95 transition-all cursor-pointer"
+              title="Ouvrir le journal comptable SYSCOHADA & Clôture de Caisse Z"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
+              <span className="truncate">SYSCOHADA</span>
+            </button>
           </div>
         </div>
       </div>
@@ -694,6 +712,14 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
           title={lightboxImage.title}
         />
       )}
+
+      {/* Modale Comptabilité SYSCOHADA & Clôture Z */}
+      <SyscohadaAccountingModal
+        isOpen={isSyscohadaOpen}
+        onClose={() => setIsSyscohadaOpen(false)}
+        storeId={currentUser?.storeName || currentUser?.storeId || 'default'}
+        storeName={currentUser?.storeName || 'Boutique Nanasore'}
+      />
     </div>
   );
 };

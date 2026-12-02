@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Printer,
   FileDown,
@@ -8,7 +8,8 @@ import {
   Receipt,
   FileText,
   Share2,
-  ChevronDown
+  ChevronDown,
+  Usb
 } from 'lucide-react';
 import {
   ReceiptData,
@@ -18,6 +19,11 @@ import {
 } from '../../../utils/receiptGenerator';
 import { playTapBeep, playValidationBeep } from '../../../utils/audio';
 import { NanasorePasserelleIcon } from '../../../components/common/NanasoreLogo';
+import {
+  printEscPosViaWebUsb,
+  printEscPosViaWebSerial
+} from '../../../services/escPosPrinterService';
+import { recordPosSaleInSyscohada } from '../../../services/syscohadaAccountingService';
 
 interface ThermalReceiptModalProps {
   isOpen: boolean;
@@ -35,7 +41,15 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   const [paperWidth, setPaperWidth] = useState<'80mm' | '58mm'>('80mm');
   const [pdfFormat, setPdfFormat] = useState<'thermal_80' | 'thermal_58' | 'a4'>('thermal_80');
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const [tpeFeedback, setTpeFeedback] = useState<string | null>(null);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+
+  // Comptabilisation automatique SYSCOHADA dès l'émission du ticket
+  useEffect(() => {
+    if (isOpen && receipt) {
+      recordPosSaleInSyscohada(receipt, receipt.storeName || 'default');
+    }
+  }, [isOpen, receipt]);
 
   if (!isOpen || !receipt) return null;
 
@@ -354,6 +368,53 @@ Merci de votre visite !`;
                 <span>{isDownloadingPdf ? 'Génération du PDF en cours...' : `Télécharger PDF`}</span>
               </button>
             </div>
+
+            {/* Impression Directe TPE / Thermique ESC/POS (USB & Série/BT) */}
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  playTapBeep();
+                  setTpeFeedback(null);
+                  const res = await printEscPosViaWebUsb(receipt, paperWidth, true);
+                  if (res.success) {
+                    playValidationBeep();
+                    setTpeFeedback(`✅ Imprimé sur ${res.deviceName}`);
+                  } else {
+                    setTpeFeedback(`⚠️ ${res.error}`);
+                  }
+                }}
+                className="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-200 font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                title="Impression directe sans boîte de dialogue sur imprimante USB / TPE"
+              >
+                <Usb className="w-3.5 h-3.5 text-cyan-400" />
+                <span>TPE Direct (USB)</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  playTapBeep();
+                  setTpeFeedback(null);
+                  const res = await printEscPosViaWebSerial(receipt, paperWidth, true);
+                  if (res.success) {
+                    playValidationBeep();
+                    setTpeFeedback('✅ Ticket envoyé au TPE (Série/BT)');
+                  } else {
+                    setTpeFeedback(`⚠️ ${res.error}`);
+                  }
+                }}
+                className="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-indigo-500/40 text-indigo-200 font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                title="Impression directe sur port Série / Bluetooth SPP"
+              >
+                <Printer className="w-3.5 h-3.5 text-indigo-400" />
+                <span>TPE Série / BT</span>
+              </button>
+            </div>
+            {tpeFeedback && (
+              <div className="text-[11px] font-semibold text-center text-cyan-200 bg-slate-900/90 border border-slate-700 rounded-lg py-1.5 px-2 mt-1">
+                {tpeFeedback}
+              </div>
+            )}
 
             
             {/* Boutons WhatsApp & SMS */}
