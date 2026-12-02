@@ -71,17 +71,17 @@ function extractYoutubeEmbedUrl(url?: string): string | null {
 function buildInlinePixelStyle(ps?: FunnelPixelStyle): string {
   if (!ps) return '';
   const styles: string[] = [];
-  if (ps.backgroundColor) styles.push(`background-color:${ps.backgroundColor}`);
+  if (ps.bgColor) styles.push(`background-color:${ps.bgColor}`);
   if (ps.textColor) styles.push(`color:${ps.textColor}`);
   if (ps.paddingTop !== undefined) styles.push(`padding-top:${ps.paddingTop}px`);
   if (ps.paddingBottom !== undefined) styles.push(`padding-bottom:${ps.paddingBottom}px`);
   if (ps.paddingLeft !== undefined) styles.push(`padding-left:${ps.paddingLeft}px`);
   if (ps.paddingRight !== undefined) styles.push(`padding-right:${ps.paddingRight}px`);
-  if (ps.borderRadius !== undefined) styles.push(`border-radius:${ps.borderRadius}px`);
-  if (ps.borderWidth && ps.borderColor) {
-    styles.push(`border:${ps.borderWidth}px solid ${ps.borderColor}`);
+  if (ps.borderRadiusPx !== undefined) styles.push(`border-radius:${ps.borderRadiusPx}px`);
+  if (ps.borderWidthPx && ps.borderColor) {
+    styles.push(`border:${ps.borderWidthPx}px ${ps.borderStyle || 'solid'} ${ps.borderColor}`);
   }
-  if (ps.fontSize) styles.push(`font-size:${ps.fontSize}px`);
+  if (ps.fontSizePx) styles.push(`font-size:${ps.fontSizePx}px`);
   if (ps.textAlign) styles.push(`text-align:${ps.textAlign}`);
   return styles.join(';');
 }
@@ -895,7 +895,7 @@ export function generateRichElementorJson(
         elType: 'section',
         settings: {
           background_background: 'classic',
-          background_color: block.data?.bgColor || block.pixelStyle?.backgroundColor || '#0a0e1a',
+          background_color: block.data?.bgColor || block.pixelStyle?.bgColor || '#0a0e1a',
           padding: { top: 45, bottom: 45, unit: 'px' },
           custom_css: block.pixelStyle?.customCss || ''
         },
