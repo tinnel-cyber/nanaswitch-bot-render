@@ -34,6 +34,14 @@ export const StoreExtensionsRuntime: React.FC<StoreExtensionsRuntimeProps> = ({
   const [helpOpen, setHelpOpen] = useState(false);
   const [wheelOpen, setWheelOpen] = useState(false);
   const [wheelWon, setWheelWon] = useState(false);
+  const [heatmapClicks, setHeatmapClicks] = useState(0);
+  const [abVariant, setAbVariant] = useState<'A' | 'B'>('A');
+  const [activeCurrency, setActiveCurrency] = useState<'FCFA' | 'EUR' | 'USD'>('FCFA');
+  const [isVoicePlaying, setIsVoicePlaying] = useState(false);
+  const [leadWarning, setLeadWarning] = useState<string | null>(null);
+  const [conciergeOpen, setConciergeOpen] = useState(false);
+  const [conciergeInput, setConciergeInput] = useState('');
+  const [conciergeMessages, setConciergeMessages] = useState<Array<{ from: 'bot' | 'user'; text: string }>>([]);
 
   const isScrollEnabled = Boolean(exts.scroll_progress_bar?.enabled);
   const isDeliveryBarEnabled = Boolean(exts.delivery_countdown_bar?.enabled);
@@ -48,10 +56,16 @@ export const StoreExtensionsRuntime: React.FC<StoreExtensionsRuntimeProps> = ({
   const isBackToTopEnabled = Boolean(exts.back_to_top_button?.enabled);
   const isSpinWheelEnabled = Boolean(exts.spin_wheel_popup?.enabled);
   const isFaqHelpdeskEnabled = Boolean(exts.faq_floating_helpdesk?.enabled);
+  const isHeatmapEnabled = Boolean(exts.live_click_heatmap_tracker?.enabled);
+  const isAbTestEnabled = Boolean(exts.ab_split_testing_engine?.enabled);
+  const isCurrencySwitcherEnabled = Boolean(exts.smart_locale_currency_switcher?.enabled);
+  const isVoicePitchEnabled = Boolean(exts.voice_pitch_bubble?.enabled);
+  const isLeadVerifierEnabled = Boolean(exts.whatsapp_lead_verifier?.enabled);
+  const isAiConciergeEnabled = Boolean(exts.ai_sales_concierge_widget?.enabled);
 
-  // 1. Scroll progress bar
+  // 1. Scroll progress bar / Sticky ATC / Back-to-top
   useEffect(() => {
-    if (!isScrollEnabled || typeof window === 'undefined') return;
+    if ((!isScrollEnabled && !isStickyAtcEnabled && !isBackToTopEnabled && !isHeatmapEnabled) || typeof window === 'undefined') return;
     const onScroll = () => {
       const doc = document.documentElement;
       const max = doc.scrollHeight - doc.clientHeight;
@@ -82,10 +96,254 @@ export const StoreExtensionsRuntime: React.FC<StoreExtensionsRuntimeProps> = ({
     return () => window.clearInterval(timer);
   }, [isSocialProofEnabled, products.length]);
 
+  // 4. Heatmap & Analyseur de clics natif
+  useEffect(() => {
+    if (!isHeatmapEnabled || typeof document === 'undefined') return;
+    const onDocClick = (e: MouseEvent) => {
+      setHeatmapClicks((c) => c + 1);
+      try {
+        const key = 'nana_ext_heatmap_stats';
+        const prev = JSON.parse(localStorage.getItem(key) || '{"clicks":0,"points":[]}');
+        const xPct = Math.round((e.clientX / Math.max(1, window.innerWidth)) * 100);
+        const yPct = Math.round((e.clientY / Math.max(1, window.innerHeight)) * 100);
+        const points = Array.isArray(prev.points) ? prev.points.slice(-49) : [];
+        points.push({ xPct, yPct, t: Date.now() });
+        localStorage.setItem(key, JSON.stringify({ clicks: (prev.clicks || 0) + 1, points }));
+      } catch {}
+    };
+    document.addEventListener('click', onDocClick, { passive: true });
+    return () => document.removeEventListener('click', onDocClick);
+  }, [isHeatmapEnabled]);
+
+  // 5. Moteur A/B Testing 1-Clic
+  useEffect(() => {
+    if (!isAbTestEnabled || typeof window === 'undefined') return;
+    const splitPct = Math.min(90, Math.max(10, Number(exts.ab_split_testing_engine?.settings?.splitPercent || 50)));
+    let chosen: 'A' | 'B' = 'A';
+    try {
+      const saved = localStorage.getItem('nana_ab_variant');
+      if (saved === 'A' || saved === 'B') {
+        chosen = saved;
+      } else {
+        chosen = Math.random() * 100 < splitPct ? 'B' : 'A';
+        localStorage.setItem('nana_ab_variant', chosen);
+      }
+      const stats = JSON.parse(localStorage.getItem('nana_ab_stats') || '{"A":0,"B":0}');
+      stats[chosen] = (stats[chosen] || 0) + 1;
+      localStorage.setItem('nana_ab_stats', JSON.stringify(stats));
+    } catch {}
+    setAbVariant(chosen);
+    if (chosen === 'B' && exts.ab_split_testing_engine?.settings?.variantBHeadline) {
+      const h1 = document.querySelector('h1');
+      if (h1) {
+        h1.textContent = String(exts.ab_split_testing_engine.settings.variantBHeadline);
+      }
+    }
+  }, [isAbTestEnabled, exts.ab_split_testing_engine?.settings?.splitPercent, exts.ab_split_testing_engine?.settings?.variantBHeadline]);
+
+  // 6. Anti-fausses commandes & validation numéro téléphone
+  useEffect(() => {
+    if (!isLeadVerifierEnabled || typeof document === 'undefined') return;
+    const minDigits = Math.max(6, Number(exts.whatsapp_lead_verifier?.settings?.minDigits || 8));
+    const onSubmit = (e: Event) => {
+      const form = e.target as HTMLFormElement | null;
+      if (!form) return;
+      const telInputs = form.querySelectorAll('input[type="tel"], input[name*="phone"], input[name*="tel"]');
+      for (const el of Array.from(telInputs)) {
+        const val = String((el as HTMLInputElement).value || '').replace(/\D/g, '');
+        if (!val) continue;
+        const isRepeated = /^(\d)\1+$/.test(val);
+        if (val.length < minDigits || isRepeated) {
+          e.preventDefault();
+          e.stopPropagation();
+          setLeadWarning(`⚠️ Numéro invalide (${minDigits} chiffres min, sans répétition).`);
+          setTimeout(() => setLeadWarning(null), 4000);
+          return;
+        }
+      }
+    };
+    document.addEventListener('submit', onSubmit, true);
+    return () => document.removeEventListener('submit', onSubmit, true);
+  }, [isLeadVerifierEnabled, exts.whatsapp_lead_verifier?.settings?.minDigits]);
+
+  const handleToggleVoicePitch = () => {
+    playTapBeep();
+    const audioUrl = exts.voice_pitch_bubble?.settings?.audioUrl;
+    if (isVoicePlaying) {
+      if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
+      setIsVoicePlaying(false);
+      return;
+    }
+    if (audioUrl && typeof Audio !== 'undefined') {
+      const audio = new Audio(audioUrl);
+      setIsVoicePlaying(true);
+      audio.onended = () => setIsVoicePlaying(false);
+      audio.onerror = () => setIsVoicePlaying(false);
+      audio.play().catch(() => setIsVoicePlaying(false));
+      return;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const text =
+        exts.voice_pitch_bubble?.settings?.fallbackText ||
+        'Bienvenue ! Découvrez notre offre exclusive avec livraison rapide et paiement sécurisé.';
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'fr-FR';
+      utter.onend = () => setIsVoicePlaying(false);
+      utter.onerror = () => setIsVoicePlaying(false);
+      setIsVoicePlaying(true);
+      window.speechSynthesis.speak(utter);
+    }
+  };
+
+  const handleSendConcierge = (questionText: string) => {
+    const q = questionText.trim();
+    if (!q) return;
+    playTapBeep();
+    const summary =
+      exts.ai_sales_concierge_widget?.settings?.offerSummary ||
+      'Livraison express 24h-48h, paiement sécurisé Wave, Orange Money, MTN MoMo ou à la livraison.';
+    const lower = q.toLowerCase();
+    let reply = `${summary} Vous pouvez cliquer sur le bouton de commande pour finaliser en 30 secondes.`;
+    if (lower.includes('prix') || lower.includes('coût') || lower.includes('combien')) {
+      reply = `Le tarif promotionnel actuel est affiché directement sur la page. ${summary}`;
+    } else if (lower.includes('livraison') || lower.includes('délai')) {
+      reply = `🚚 Nous livrons sous 24h en capitale et 48h-72h en régions, avec suivi direct.`;
+    } else if (lower.includes('paiement') || lower.includes('wave') || lower.includes('orange')) {
+      reply = `💳 Paiements acceptés : Wave, Orange Money, MTN MoMo, Carte Bancaire et Cash à la livraison.`;
+    }
+    setConciergeMessages((prev) => [...prev, { from: 'user', text: q }, { from: 'bot', text: reply }]);
+    setConciergeInput('');
+  };
+
   const cleanPhone = (whatsappPhone || '').replace(/[^\d]/g, '');
 
   return (
     <>
+      {/* Alerte Anti-Fausses Commandes */}
+      {leadWarning && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs shadow-2xl">
+          {leadWarning}
+        </div>
+      )}
+
+      {/* Badge discret Heatmap & A/B Variant (utile en mode preview/créateur) */}
+      {(isHeatmapEnabled || isAbTestEnabled) && (
+        <div className="fixed top-14 left-3 z-30 flex items-center gap-1.5 pointer-events-none">
+          {isHeatmapEnabled && (
+            <span className="px-2 py-0.5 rounded-full bg-slate-950/85 border border-slate-700 text-[10px] font-bold text-emerald-300">
+              🎯 {heatmapClicks} clics • {Math.round(scrollPct)}% scroll
+            </span>
+          )}
+          {isAbTestEnabled && (
+            <span className="px-2 py-0.5 rounded-full bg-slate-950/85 border border-indigo-500/40 text-[10px] font-bold text-indigo-300">
+              🧪 Variante {abVariant}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Sélecteur Multi-Devises & Langue flottant */}
+      {isCurrencySwitcherEnabled && (
+        <div className="fixed top-14 right-3 z-40 flex items-center gap-1 p-1 rounded-full bg-slate-950/90 border border-slate-700 shadow-lg text-[10px] font-black">
+          {(['FCFA', 'EUR', 'USD'] as const).map((cur) => (
+            <button
+              key={cur}
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setActiveCurrency(cur);
+              }}
+              className={`px-2 py-0.5 rounded-full cursor-pointer transition ${
+                activeCurrency === cur ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              {cur}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Bulle Pitch Vocal du Fondateur */}
+      {isVoicePitchEnabled && (
+        <button
+          type="button"
+          onClick={handleToggleVoicePitch}
+          className="fixed bottom-36 lg:bottom-20 left-4 z-40 px-3.5 py-2 rounded-full bg-slate-950/95 hover:bg-slate-900 border border-amber-500/40 text-white shadow-2xl flex items-center gap-2 text-xs font-bold cursor-pointer"
+        >
+          <span className={isVoicePlaying ? 'animate-pulse text-amber-400' : ''}>🎙️</span>
+          <span>{isVoicePlaying ? 'Lecture en cours...' : (exts.voice_pitch_bubble?.settings?.speakerName || 'Message Audio')}</span>
+        </button>
+      )}
+
+      {/* Concierge Commercial IA 24/7 */}
+      {isAiConciergeEnabled && (
+        <div className="fixed bottom-36 lg:bottom-20 right-4 z-40">
+          {conciergeOpen && (
+            <div className="mb-2 w-72 sm:w-80 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden text-xs text-white flex flex-col">
+              <div className="px-3.5 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+                <span className="font-black">🤖 {exts.ai_sales_concierge_widget?.settings?.botName || 'Assistant Commercial'}</span>
+                <button type="button" onClick={() => setConciergeOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">✕</button>
+              </div>
+              <div className="p-3 max-h-52 overflow-y-auto space-y-2">
+                <div className="p-2 rounded-xl bg-slate-800 text-slate-200">
+                  {exts.ai_sales_concierge_widget?.settings?.welcomeMessage ||
+                    'Bonjour 👋 Comment puis-je vous aider à finaliser votre commande ?'}
+                </div>
+                {conciergeMessages.map((m, i) => (
+                  <div
+                    key={i}
+                    className={`p-2 rounded-xl ${m.from === 'user' ? 'bg-amber-500 text-slate-950 font-bold ml-6' : 'bg-slate-800 text-slate-200 mr-4'}`}
+                  >
+                    {m.text}
+                  </div>
+                ))}
+              </div>
+              <div className="px-3 pb-2 flex flex-wrap gap-1">
+                {['Délais livraison ?', 'Paiement Wave ?', 'Garantie ?'].map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => handleSendConcierge(chip)}
+                    className="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-[10px] text-amber-300 cursor-pointer"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+              <div className="p-2 border-t border-slate-800 flex gap-1.5">
+                <input
+                  type="text"
+                  value={conciergeInput}
+                  onChange={(e) => setConciergeInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSendConcierge(conciergeInput);
+                  }}
+                  placeholder="Posez votre question..."
+                  className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white text-[11px] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleSendConcierge(conciergeInput)}
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black text-[11px] cursor-pointer"
+                >
+                  OK
+                </button>
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setConciergeOpen((v) => !v);
+            }}
+            className="px-3.5 py-2 rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500 text-white font-black text-xs shadow-2xl cursor-pointer flex items-center gap-1.5"
+          >
+            <span>🤖</span>
+            <span>Concierge IA</span>
+          </button>
+        </div>
+      )}
       {/* Barre de progression lecture */}
       {isScrollEnabled && (
         <div className="fixed top-0 left-0 right-0 h-1 z-50 pointer-events-none bg-transparent">

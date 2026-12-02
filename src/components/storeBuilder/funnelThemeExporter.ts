@@ -733,6 +733,25 @@ function renderExportedExtensionsBody(params: ThemeKitExportParams): { top: stri
   if (exts.cookie_consent_gdpr?.enabled) {
     bottomParts.push(`<div id="nf-cookie-bar" style="position:fixed;bottom:16px;left:16px;max-width:360px;z-index:85;padding:12px 14px;border-radius:14px;background:#0f172a;border:1px solid var(--nf-border);display:flex;align-items:center;gap:10px;font-size:12px;"><span>🍪 ${escapeHtml(exts.cookie_consent_gdpr?.settings?.message || 'Nous utilisons des cookies essentiels.')}</span><button type="button" onclick="document.getElementById('nf-cookie-bar').remove()" style="padding:6px 10px;border-radius:8px;border:none;background:var(--nf-primary);color:#090d16;font-weight:800;cursor:pointer;">${escapeHtml(exts.cookie_consent_gdpr?.settings?.acceptText || 'Accepter')}</button></div>`);
   }
+  if (exts.live_click_heatmap_tracker?.enabled) {
+    bottomParts.push(`<script>document.addEventListener('click',function(e){try{var k='nana_ext_heatmap_stats';var p=JSON.parse(localStorage.getItem(k)||'{"clicks":0}');localStorage.setItem(k,JSON.stringify({clicks:(p.clicks||0)+1,lastX:e.clientX,lastY:e.clientY,t:Date.now()}));}catch(err){}},{passive:true});</script>`);
+  }
+  if (exts.ab_split_testing_engine?.enabled && exts.ab_split_testing_engine?.settings?.variantBHeadline) {
+    const varB = JSON.stringify(String(exts.ab_split_testing_engine.settings.variantBHeadline));
+    bottomParts.push(`<script>(function(){try{var v=localStorage.getItem('nana_ab_variant')||(Math.random()<0.5?'B':'A');localStorage.setItem('nana_ab_variant',v);if(v==='B'){var h=document.querySelector('h1');if(h)h.textContent=${varB};}}catch(e){}})();</script>`);
+  }
+  if (exts.whatsapp_lead_verifier?.enabled) {
+    const minD = Math.max(6, Number(exts.whatsapp_lead_verifier?.settings?.minDigits || 8));
+    bottomParts.push(`<script>document.addEventListener('submit',function(e){var f=e.target;if(!f||!f.querySelectorAll)return;var ins=f.querySelectorAll('input[type="tel"],input[name*="phone"]');for(var i=0;i<ins.length;i++){var v=(ins[i].value||'').replace(/\\D/g,'');if(v&& (v.length<${minD}||/^(\\d)\\1+$/.test(v))){e.preventDefault();alert('Numéro de téléphone invalide.');return;}}},true);</script>`);
+  }
+  if (exts.voice_pitch_bubble?.enabled) {
+    const txt = JSON.stringify(String(exts.voice_pitch_bubble?.settings?.fallbackText || 'Bienvenue ! Découvrez notre offre exclusive.'));
+    bottomParts.push(`<button type="button" onclick="if('speechSynthesis' in window){var u=new SpeechSynthesisUtterance(${txt});u.lang='fr-FR';window.speechSynthesis.speak(u);}" style="position:fixed;bottom:78px;left:20px;z-index:80;padding:8px 14px;border-radius:999px;background:#0f172a;color:#fff;border:1px solid var(--nf-primary);font-weight:700;font-size:12px;cursor:pointer;">🎙️ ${escapeHtml(exts.voice_pitch_bubble?.settings?.speakerName || 'Message Audio')}</button>`);
+  }
+  if (exts.ai_sales_concierge_widget?.enabled) {
+    const summary = escapeHtml(exts.ai_sales_concierge_widget?.settings?.offerSummary || 'Livraison express 24h-48h, paiement sécurisé Wave, Orange Money ou à la livraison.');
+    bottomParts.push(`<button type="button" onclick="alert('${summary}')" style="position:fixed;bottom:78px;right:20px;z-index:80;padding:8px 14px;border-radius:999px;background:linear-gradient(90deg,#4f46e5,#06b6d4);color:#fff;border:none;font-weight:800;font-size:12px;cursor:pointer;">🤖 Concierge IA</button>`);
+  }
   return { top: topParts.join('\n'), bottom: bottomParts.join('\n') };
 }
 
