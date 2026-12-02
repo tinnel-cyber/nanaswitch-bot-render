@@ -185,7 +185,7 @@ export const STORE_EXTENSIONS_CATALOG: StoreExtensionDefinition[] = [
   },
   {
     id: 'faq_floating_helpdesk',
-    name: 'Bulle Aide & FAQ Rapide',
+    name: 'Bulle Aide & FAQ Rapide (HelpScout)',
     description: 'Bouton d’assistance instantanée avec réponses aux questions fréquentes avant achat.',
     icon: '❓',
     category: 'Confiance',
@@ -201,7 +201,7 @@ export const STORE_EXTENSIONS_CATALOG: StoreExtensionDefinition[] = [
   },
   {
     id: 'seo_schema_opengraph',
-    name: 'Booster SEO & Schema.org',
+    name: 'Booster SEO & Schema.org (Yoast / RankMath)',
     description: 'Injecte automatiquement les données structurées JSON-LD Google Rich Snippets dans vos pages publiées et exportées.',
     icon: '🔍',
     category: 'UX',
