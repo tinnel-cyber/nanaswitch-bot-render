@@ -327,13 +327,21 @@ const PixelPromoBanner: React.FC<{ data: any; blk: BlockTheme; resolvedBtn: Reso
 
 export function renderModularProBlock(
   block: any,
-  blk: BlockTheme,
+  rawBlk: BlockTheme,
   resolvedBtn: ResolvedBtn,
   canvasDevice: 'desktop' | 'tablet' | 'mobile' = 'desktop',
   renderChildBlock?: (childBlock: any, nextDepth: number) => React.ReactNode,
   depth = 0
 ): React.ReactNode | null {
   const d = block.data || {};
+  const ps = d.pixelStyle || {};
+  const blk: BlockTheme = {
+    ...rawBlk,
+    text: ps.textColor || rawBlk.text,
+    bodyText: ps.textColor || rawBlk.bodyText,
+    cardBg: ps.bgType === 'solid' && ps.bgColor ? ps.bgColor : rawBlk.cardBg,
+    border: ps.borderColor || rawBlk.border,
+  };
   const btnStyle = { background: resolvedBtn.gradient || resolvedBtn.bg, color: resolvedBtn.text };
 
   switch (block.type) {
