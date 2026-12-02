@@ -2011,15 +2011,15 @@ export const UltimateFunnelBuilder = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] h-screen h-[100dvh] max-h-screen w-screen max-w-[100vw] overflow-hidden bg-[#040711] flex flex-col font-sans select-none text-slate-100 animate-in fade-in duration-300">
+    <div className="fixed inset-0 z-[200] h-[100dvh] w-full overflow-hidden bg-[#040711] flex flex-col font-sans select-none text-slate-100">
       
       {/* ================================================================== */}
       {/* 1. LE MENU SUPÉRIEUR FIXE (NAVIGATION & HUB DE PUBLICATION)       */}
       {/* ================================================================== */}
-      <header className="sticky top-0 z-40 h-16 w-full px-4 bg-slate-900/95 border-b border-slate-800/80 flex items-center justify-between shrink-0 backdrop-blur-xl shadow-2xl select-none">
+      <header className="sticky top-0 z-40 h-14 sm:h-16 w-full px-2.5 sm:px-4 bg-slate-900/95 border-b border-slate-800/80 flex items-center justify-between gap-2 shrink-0 backdrop-blur-xl shadow-2xl select-none">
         
         {/* Identité & Données reçues du Cours/Webinaire */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0 lg:min-w-0">
           {/* Bouton de Retour */}
           <button
             type="button"
@@ -2034,11 +2034,11 @@ export const UltimateFunnelBuilder = ({
             <span className="hidden md:inline text-xs font-bold">Retour</span>
           </button>
 
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-amber-400 flex items-center justify-center shadow-lg shadow-amber-500/25 text-slate-950 font-black shrink-0">
+          <div className="hidden lg:flex w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-amber-400 items-center justify-center shadow-lg shadow-amber-500/25 text-slate-950 font-black shrink-0">
             <Zap className="w-4 h-4 sm:w-5 sm:h-5 fill-slate-950" />
           </div>
 
-          <div className="truncate">
+          <div className="hidden lg:block truncate">
             <div className="flex items-center gap-2">
               <h1 className="text-xs sm:text-base font-black text-white tracking-tight flex items-center gap-1.5 truncate">
                 <span className="truncate">Ultimate Funnel</span>
@@ -2329,6 +2329,22 @@ export const UltimateFunnelBuilder = ({
               )}
             </AnimatePresence>
           </div>
+
+          {/* Bouton Voir le Rendu en Direct (1 tap) */}
+          <a
+            href={publicFunnelUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => {
+              try { playTapBeep(); } catch (e) {}
+              void handleSave();
+            }}
+            className="p-2 sm:px-3 sm:py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0"
+            title="Voir le rendu en direct"
+          >
+            <Eye className="w-4 h-4" />
+            <span className="hidden md:inline">Voir</span>
+          </a>
 
           {/* Bouton Sauvegarder */}
           <button
@@ -2792,7 +2808,7 @@ export const UltimateFunnelBuilder = ({
           {/* Espace de Rendu du Canvas - Pleine largeur bord à bord sur Mobile, centré sur Desktop */}
           <div
             ref={canvasScrollRef}
-            className="flex-1 overflow-y-auto h-full min-h-0 overscroll-contain p-0 lg:p-8 flex flex-col items-center custom-scrollbar relative"
+            className="flex-1 overflow-y-auto h-full min-h-0 overscroll-contain p-0 pb-24 lg:p-8 flex flex-col items-center custom-scrollbar relative"
           >
             {/* Bannière flottante d'aide au drop en cours de manipulation */}
             {isDraggingActive && (
@@ -3039,11 +3055,9 @@ export const UltimateFunnelBuilder = ({
                     handleDropAtIndex(e, currentStepBlocks.length);
                   }}
                   onClick={() => {
-                    const firstTool = READY_TO_USE_BLOCKS[0];
-                    if (firstTool) {
-                      addNewBlock(firstTool);
-                      try { playValidationBeep(); } catch (err) {}
-                    }
+                    try { playTapBeep(); } catch (err) {}
+                    setIsModulesOpen(true);
+                    setIsSettingsOpen(false);
                   }}
                   className={`w-full min-h-[140px] sm:min-h-[160px] rounded-3xl border-2 border-dashed transition-all duration-200 flex flex-col items-center justify-center p-6 text-center cursor-pointer group select-none ${
                     dropTargetZone === 'bottom'
@@ -4364,7 +4378,7 @@ export const UltimateFunnelBuilder = ({
       {/* ================================================================== */}
       {/* BARRE INFÉRIEURE FIXE STYLE ELEMENTOR (MOBILE — SANS SUPERPOSITION) */}
       {/* ================================================================== */}
-      <div className="lg:hidden shrink-0 w-full bg-slate-950/98 border-t border-slate-800 px-2 py-1.5 flex items-center justify-around gap-1 z-40">
+      <div className="fixed bottom-0 left-0 right-0 z-[210] lg:hidden w-full bg-slate-950/98 backdrop-blur-xl border-t border-slate-800 px-2 py-1.5 flex items-center justify-around gap-1 shadow-[0_-8px_30px_rgba(0,0,0,0.75)]">
         <button
           type="button"
           onClick={() => {
