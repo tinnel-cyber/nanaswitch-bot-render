@@ -38,7 +38,8 @@ export type ProFeatureKey =
   | 'AI_PRODUCT_DESCRIPTION'
   | 'AI_IMAGE_GENERATION'
   | 'AI_VIDEO_AVATAR'
-  | 'AI_GRADING_ENGINE';
+  | 'AI_GRADING_ENGINE'
+  | 'PWA_WEBAPP_EXPORT';
 
 export type LimiterKey =
   | 'PRODUCTS'
@@ -212,6 +213,13 @@ export const PRO_FEATURES_CATALOG: Record<ProFeatureKey, ProFeatureMetadata> = {
     category: 'LMS',
     recommendedPlan: 'pro',
     description: 'Évaluez automatiquement les devoirs et quiz de vos étudiants selon vos critères pédagogiques personnalisés via Google AI Studio.'
+  },
+  PWA_WEBAPP_EXPORT: {
+    key: 'PWA_WEBAPP_EXPORT',
+    label: 'Export Application Web Installable (PWA + Manifest + Service Worker)',
+    category: 'MARKETING',
+    recommendedPlan: 'pro',
+    description: 'Transformez et exportez votre site ou tunnel en véritable Application Web installable sur iOS, Android et Desktop avec manifest.webmanifest et sw.js hors-ligne.'
   }
 };
 

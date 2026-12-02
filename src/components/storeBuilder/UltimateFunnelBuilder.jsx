@@ -75,7 +75,7 @@ import {
   Columns
 } from 'lucide-react';
 import { formatCFA, playTapBeep, playValidationBeep, playCancelSound, playCashChime } from '../../utils/audio';
-import { incrementStoredFunnelsCount } from '../../utils/planFeatures';
+import { incrementStoredFunnelsCount, isFeatureUnlocked, triggerProFeatureUpsell } from '../../utils/planFeatures';
 import { computeBlockContainerStyle, isBlockHiddenForDevice, compileScopedCustomCss } from './funnelPixelEngine';
 import { FunnelPixelStyleTab, FunnelResponsiveTab } from './FunnelPixelInspectorTabs';
 import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock, FunnelHeaderProBlock, FunnelFooterProBlock } from './FunnelProWidgets';
@@ -86,6 +86,7 @@ import {
   generateStandaloneSiteHtml,
   generateRichElementorJson,
   generateThemeZipBlob,
+  generatePwaWebAppZipBlob,
   downloadTextFile,
   downloadBlobFile
 } from './funnelThemeExporter';
@@ -662,6 +663,7 @@ export const THEME_PRESETS = FUNNEL_PALETTES;
 export const UltimateFunnelBuilder = ({
   initialData = null,
   sourceType = 'course', // 'course' | 'webinar' | 'product'
+  subscription = null,
   isOpen = true,
   onClose = () => {},
   onSave = () => {},
@@ -5509,6 +5511,32 @@ export const UltimateFunnelBuilder = ({
                           >
                             <Download className="w-4 h-4" />
                             <span>Télécharger Pack ZIP Multi-Fichiers (.zip)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const subTarget = subscription || initialData?.subscription || initialData?.plan;
+                              const unlocked = isFeatureUnlocked(subTarget, 'PWA_WEBAPP_EXPORT');
+                              if (!unlocked) {
+                                triggerProFeatureUpsell('PWA_WEBAPP_EXPORT');
+                                triggerToast('🔒 L’export Application Web (PWA + Manifest + Service Worker) est réservé au plan Pro.');
+                                return;
+                              }
+                              const pwaZipBlob = generatePwaWebAppZipBlob({
+                                ...exporterParams,
+                                faviconUrl: customizationSettings?.faviconUrl || '',
+                              });
+                              downloadBlobFile(`${safeSlug}-webapp-pwa.zip`, pwaZipBlob);
+                              triggerToast('📱 Application Web PWA exportée (manifest.webmanifest + sw.js + icône injectés) !');
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg border border-indigo-400/40 cursor-pointer"
+                            title="Exporte votre site en Application Web installable (manifest.webmanifest + Service Worker sw.js) — Fonctionnalité Pro"
+                          >
+                            <Smartphone className="w-4 h-4" />
+                            <span>Exporter en Application Web (PWA)</span>
+                            <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[9px] font-black uppercase">
+                              {isFeatureUnlocked(subscription || initialData?.subscription || initialData?.plan, 'PWA_WEBAPP_EXPORT') ? 'PRO' : '🔒 PRO'}
+                            </span>
                           </button>
                           <button
                             type="button"

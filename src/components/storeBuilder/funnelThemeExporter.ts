@@ -1158,6 +1158,157 @@ ${getInteractiveRuntimeScript()}
   return buildZipBlob(files);
 }
 
+export function generatePwaManifestJson(params: ThemeKitExportParams): string {
+  const appName = (params.title || 'Mon Application Web').trim();
+  const shortName = appName.slice(0, 18).trim() || 'NaNaApp';
+  const themeColor = params.primaryColor || '#f59e0b';
+  const bgColor = params.bgColor || '#0f172a';
+  const iconHref = (params as any).faviconUrl?.trim() || './icon-192.svg';
+
+  return JSON.stringify(
+    {
+      name: appName,
+      short_name: shortName,
+      description: params.subtitle || `Application Web créée avec NaNaSwitch Funnels & Sites Builder`,
+      start_url: './index.html',
+      scope: './',
+      display: 'standalone',
+      orientation: 'portrait-primary',
+      theme_color: themeColor,
+      background_color: bgColor,
+      icons: [
+        {
+          src: iconHref,
+          sizes: '192x192 512x512',
+          type: iconHref.endsWith('.svg') ? 'image/svg+xml' : 'image/png',
+          purpose: 'any maskable',
+        },
+      ],
+    },
+    null,
+    2
+  );
+}
+
+export function generatePwaIconSvg(params: ThemeKitExportParams): string {
+  const primary = params.primaryColor || '#f59e0b';
+  const bg = params.bgColor || '#0f172a';
+  const letter = escapeHtml(((params.title || 'N').trim()[0] || 'N').toUpperCase());
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${primary}" />
+      <stop offset="100%" stop-color="${bg}" />
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="42" fill="url(#g)" />
+  <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="96" font-weight="900">${letter}</text>
+</svg>`;
+}
+
+export function generatePwaServiceWorkerJs(params: ThemeKitExportParams): string {
+  const cacheName = `nana-pwa-${(params.slug || 'app').replace(/[^a-z0-9-]/gi, '').toLowerCase() || 'v1'}-v1`;
+  const pageFiles = params.pages.map((p, idx) => `'./${getPageFileName(p, idx)}'`);
+  const precacheList = ["'./'", "'./index.html'", "'./theme.css'", "'./manifest.webmanifest'", "'./icon-192.svg'", ...pageFiles];
+
+  return `const CACHE_NAME = '${cacheName}';
+const PRECACHE_URLS = ${JSON.stringify(Array.from(new Set(precacheList)), null, 2)};
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+        return res;
+      })
+      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+  );
+});
+`;
+}
+
+export function generatePwaWebAppZipBlob(params: ThemeKitExportParams): Blob {
+  const files: Array<{ name: string; content: string }> = [
+    { name: 'theme.css', content: generateThemeCss(params) },
+    { name: 'theme-kit.json', content: generateThemeKitJson(params) },
+    { name: 'manifest.webmanifest', content: generatePwaManifestJson(params) },
+    { name: 'sw.js', content: generatePwaServiceWorkerJs(params) },
+    { name: 'icon-192.svg', content: generatePwaIconSvg(params) },
+  ];
+
+  const extParts = renderExportedExtensionsBody(params);
+  const extHead = renderExportedExtensionsHead(params);
+  const themeColor = escapeHtml(params.primaryColor || '#f59e0b');
+  const iconHref = escapeHtml((params as any).faviconUrl?.trim() || './icon-192.svg');
+
+  params.pages.forEach((page, idx) => {
+    const fileName = getPageFileName(page, idx);
+    const blocks = params.stepsData[page.id] || [];
+    const blocksHtml = blocks.map((b) => renderBlockHtml(b, params, 'file')).join('\n');
+    const navBar =
+      params.pages.length > 1
+        ? `<nav class="nf-multipage-bar" aria-label="Navigation des pages">
+  ${params.pages
+    .map(
+      (p, pIdx) =>
+        `<a href="./${escapeHtml(getPageFileName(p, pIdx))}" class="nf-multipage-pill${p.id === page.id ? ' is-active' : ''}">${escapeHtml(p.name)}</a>`
+    )
+    .join('\n  ')}
+</nav>`
+        : '';
+
+    const pageHtml = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(page.name)} — ${escapeHtml(params.title || 'Mon Application Web')}</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="${iconHref}" />
+  <meta name="theme-color" content="${themeColor}" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  ${extHead}
+  <link rel="stylesheet" href="./theme.css" />
+</head>
+<body>
+${extParts.top}
+${navBar}
+${blocksHtml}
+${extParts.bottom}
+${getInteractiveRuntimeScript()}
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>`;
+
+    files.push({ name: fileName, content: pageHtml });
+  });
+
+  return buildZipBlob(files);
+}
+
 export function downloadTextFile(filename: string, content: string, mimeType = 'text/plain;charset=utf-8'): void {
   if (typeof window === 'undefined') return;
   const blob = new Blob([content], { type: mimeType });
