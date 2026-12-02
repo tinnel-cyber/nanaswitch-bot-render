@@ -1078,25 +1078,46 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
                           settings: { layout: 'grid_3' },
                         },
                       ];
-                  handleConfigChange({
+                  const nextConvertedConfig = {
                     ...draftThemeConfig,
                     customSections: existingCustom,
                     pageTemplates: {
                       ...(draftThemeConfig.pageTemplates || {}),
                       home: existingCustom,
                     },
+                  };
+                  handleConfigChange(nextConvertedConfig);
+                  setStoreConfig((prev) => {
+                    const nextStore = {
+                      ...prev,
+                      active_theme_id: 'theme-blank-custom',
+                      activeThemeId: 'theme-blank-custom',
+                    };
+                    try {
+                      localStorage.setItem(`nana_tenant_${targetStoreId}_active_theme`, 'theme-blank-custom');
+                      localStorage.setItem(`nana_tenant_${targetStoreId}_store_config`, JSON.stringify(nextStore));
+                      localStorage.setItem(`nana_studio_${targetStoreId}_theme_customization`, JSON.stringify(nextConvertedConfig));
+                    } catch {}
+                    return nextStore;
                   });
-                  setStoreConfig((prev) => ({
-                    ...prev,
-                    active_theme_id: 'theme-blank-custom',
-                    activeThemeId: 'theme-blank-custom',
-                  }));
-                  try {
-                    localStorage.setItem(`nana_tenant_${targetStoreId}_active_theme`, 'theme-blank-custom');
-                  } catch {}
+                  void supabase.from('app_registry').upsert({
+                    key: `theme_config_${targetStoreId}`,
+                    name: 'theme_config',
+                    tenant_id: targetStoreId,
+                    module_key: 'theme_config',
+                    theme_key: 'theme-blank-custom',
+                    config_json: {
+                      activeThemeId: 'theme-blank-custom',
+                      active_theme_id: 'theme-blank-custom',
+                      storeSlug: effectiveStoreSlug,
+                      customConfig: nextConvertedConfig,
+                      updated_at: new Date().toISOString(),
+                    },
+                    updated_at: new Date().toISOString(),
+                  }, { onConflict: 'key' }).then(() => {}, () => {});
                   setIsCustomizerOpen(true);
                   setMobileActiveSlide('editor');
-                  showToast('🧱 Thème converti en Modules Architect OS ! Chaque bloc est modifiable et supprimable.');
+                  showToast('🧱 Thème converti et persisté en Modules Architect OS !');
                 }}
               />
             )}
@@ -1240,10 +1261,14 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
               }}
               onOpenQuickCatalog={() => setIsQuickCatalogOpen(true)}
               onUpdateCustomSections={(sections) => {
-                setDraftThemeConfig(prev => ({
-                  ...prev,
-                  customSections: sections
-                }));
+                handleConfigChange({
+                  ...draftThemeConfig,
+                  customSections: sections,
+                  pageTemplates: {
+                    ...(draftThemeConfig.pageTemplates || {}),
+                    home: sections,
+                  },
+                });
               }}
               onAddCustomSection={(type) => {
                 const next = [
@@ -1257,10 +1282,14 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
                     config: {}
                   }
                 ];
-                setDraftThemeConfig(prev => ({
-                  ...prev,
-                  customSections: next
-                }));
+                handleConfigChange({
+                  ...draftThemeConfig,
+                  customSections: next,
+                  pageTemplates: {
+                    ...(draftThemeConfig.pageTemplates || {}),
+                    home: next,
+                  },
+                });
                 showToast("➕ Nouvelle section ajoutée !");
               }}
               displayBanners={[

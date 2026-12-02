@@ -292,6 +292,35 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
     selectedProductTemplate,
   ]);
 
+  const applySectionsWithoutHistory = useCallback((targetSections: CustomSectionInstance[]) => {
+    if (activeTemplate === 'pages' && selectedCustomPage) {
+      onChange({
+        ...config,
+        customPages: customPages.map((p) =>
+          p.id === selectedCustomPage.id ? { ...p, sections: targetSections } : p
+        ),
+      });
+      return;
+    }
+    if (activeTemplate === 'product' && selectedProductTemplate) {
+      onChange({
+        ...config,
+        customProductTemplates: productTemplates.map((t) =>
+          t.id === selectedProductTemplate.id ? { ...t, sections: targetSections } : t
+        ),
+      });
+      return;
+    }
+    onChange({
+      ...config,
+      ...(activeTemplate === 'home' ? { customSections: targetSections } : {}),
+      pageTemplates: {
+        ...(config.pageTemplates || {}),
+        [activeTemplate]: targetSections,
+      },
+    });
+  }, [activeTemplate, config, customPages, onChange, productTemplates, selectedCustomPage, selectedProductTemplate]);
+
   // Undo (Ctrl+Z)
   const handleUndo = useCallback(() => {
     if (historyIndex > 0) {
@@ -299,12 +328,9 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
       const targetIndex = historyIndex - 1;
       const targetSections = historyStack[targetIndex];
       setHistoryIndex(targetIndex);
-      onChange({
-        ...config,
-        customSections: targetSections
-      });
+      applySectionsWithoutHistory(targetSections);
     }
-  }, [historyIndex, historyStack, config, onChange]);
+  }, [historyIndex, historyStack, applySectionsWithoutHistory]);
 
   // Redo (Ctrl+Y / Ctrl+Shift+Z)
   const handleRedo = useCallback(() => {
@@ -313,12 +339,9 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
       const targetIndex = historyIndex + 1;
       const targetSections = historyStack[targetIndex];
       setHistoryIndex(targetIndex);
-      onChange({
-        ...config,
-        customSections: targetSections
-      });
+      applySectionsWithoutHistory(targetSections);
     }
-  }, [historyIndex, historyStack, config, onChange]);
+  }, [historyIndex, historyStack, applySectionsWithoutHistory]);
 
   // 3 Presets d'Excellence par Défaut
   const defaultPresets: ThemeSavedPreset[] = useMemo(() => [
@@ -2175,6 +2198,47 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
                         onChange={(e) => onChange({ ...config, footerAboutText: e.target.value })}
                         className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white resize-none"
                       />
+                      <div className="pt-2 border-t border-slate-800 space-y-2">
+                        <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider block">📧 Newsletter VIP</span>
+                        <input
+                          type="text"
+                          value={config.footerNewsletterTitle || ''}
+                          placeholder="Titre Newsletter (ex: Rejoignez le Cercle Privé VIP)"
+                          onChange={(e) => onChange({ ...config, footerNewsletterTitle: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                        <input
+                          type="text"
+                          value={config.footerNewsletterSubtitle || ''}
+                          placeholder="Promesse Newsletter (ex: -15% avec le code VIP15)"
+                          onChange={(e) => onChange({ ...config, footerNewsletterSubtitle: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                      </div>
+                      <div className="pt-2 border-t border-slate-800 space-y-2">
+                        <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider block">📱 Réseaux Sociaux</span>
+                        <input
+                          type="text"
+                          value={config.socialLinks?.tiktok || ''}
+                          placeholder="TikTok (https://tiktok.com/@...)"
+                          onChange={(e) => onChange({ ...config, socialLinks: { ...(config.socialLinks || {}), tiktok: e.target.value } })}
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                        <input
+                          type="text"
+                          value={config.socialLinks?.facebook || ''}
+                          placeholder="Facebook (https://facebook.com/...)"
+                          onChange={(e) => onChange({ ...config, socialLinks: { ...(config.socialLinks || {}), facebook: e.target.value } })}
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                        <input
+                          type="text"
+                          value={config.socialLinks?.instagram || ''}
+                          placeholder="Instagram (https://instagram.com/...)"
+                          onChange={(e) => onChange({ ...config, socialLinks: { ...(config.socialLinks || {}), instagram: e.target.value } })}
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
@@ -2375,6 +2439,28 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
                               />
                             )}
                           </div>
+                          {isEnabled && ext.settingFields && ext.settingFields.length > 0 && (
+                            <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                              {ext.settingFields.map((field) => (
+                                <input
+                                  key={field.key}
+                                  type={field.type || 'text'}
+                                  value={currentExt?.settings?.[field.key] ?? ext.defaultSettings[field.key] ?? ''}
+                                  onChange={(e) =>
+                                    updateExt({
+                                      settings: {
+                                        ...ext.defaultSettings,
+                                        ...(currentExt?.settings || {}),
+                                        [field.key]: e.target.value,
+                                      },
+                                    })
+                                  }
+                                  placeholder={field.placeholder}
+                                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                                />
+                              ))}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
