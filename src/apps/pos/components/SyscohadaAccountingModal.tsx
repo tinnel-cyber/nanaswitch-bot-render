@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   BookOpen,
@@ -22,6 +22,7 @@ import {
   computeSyscohadaSummary,
   generateSealedZReport,
   downloadSyscohadaCsv,
+  syncSyscohadaFromServer,
   SYSCOHADA_JOURNAL_LABELS,
   SyscohadaJournalCode,
   SyscohadaJournalEntry,
@@ -48,6 +49,27 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
   const [zReports, setZReports] = useState<SyscohadaZClosureReport[]>(() => getSyscohadaZReports(storeId));
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [isSealing, setIsSealing] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    setLedger(getSyscohadaLedger(storeId));
+    setPlan(getFullSyscohadaPlan(storeId));
+    setZReports(getSyscohadaZReports(storeId));
+
+    syncSyscohadaFromServer(storeId)
+      .then((synced) => {
+        if (!active) return;
+        setLedger(synced.ledger);
+        setPlan(synced.plan);
+        setZReports(synced.zReports);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, storeId]);
 
   // Saisie d'écriture manuelle façon Sage 100
   const [journalFilter, setJournalFilter] = useState<string>('ALL');

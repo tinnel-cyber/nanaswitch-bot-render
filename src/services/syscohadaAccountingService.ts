@@ -9,6 +9,7 @@
  */
 
 import type { ReceiptData } from '../utils/receiptGenerator';
+import { fetchLiveApiWithFailover } from '../config/liveStreamConfig';
 
 export type SyscohadaAccountCode = string;
 export type SyscohadaJournalCode = 'VE' | 'AC' | 'BQ' | 'CA' | 'OD';
@@ -154,6 +155,7 @@ export function addCustomSyscohadaAccount(
     try {
       localStorage.setItem(`${CUSTOM_PLAN_KEY_PREFIX}${storeId}`, JSON.stringify(next));
     } catch {}
+    void pushSyscohadaToServer(storeId);
   }
   return getFullSyscohadaPlan(storeId);
 }
@@ -187,6 +189,71 @@ export function getSyscohadaZReports(storeId = 'default'): SyscohadaZClosureRepo
     }
   } catch {}
   return [];
+}
+
+function applyMergedServerState(
+  storeId: string,
+  payload: {
+    ledger?: SyscohadaJournalEntry[];
+    customPlan?: SyscohadaPlanAccount[];
+    zReports?: SyscohadaZClosureReport[];
+  }
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (Array.isArray(payload.ledger)) {
+      localStorage.setItem(`${LEDGER_KEY_PREFIX}${storeId}`, JSON.stringify(payload.ledger.slice(0, 3000)));
+    }
+    if (Array.isArray(payload.customPlan)) {
+      localStorage.setItem(`${CUSTOM_PLAN_KEY_PREFIX}${storeId}`, JSON.stringify(payload.customPlan));
+    }
+    if (Array.isArray(payload.zReports)) {
+      localStorage.setItem(`${Z_REPORTS_KEY_PREFIX}${storeId}`, JSON.stringify(payload.zReports.slice(0, 100)));
+    }
+  } catch {}
+}
+
+/**
+ * Synchronise (bidirectionnellement avec fusion serveur) les écritures, le plan personnalisé et les clôtures Z.
+ */
+export async function pushSyscohadaToServer(storeId = 'default'): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const res = await fetchLiveApiWithFailover(
+      '/api/accounting/syscohada/sync',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          storeId,
+          ledger: getSyscohadaLedger(storeId),
+          customPlan: getCustomSyscohadaAccounts(storeId),
+          zReports: getSyscohadaZReports(storeId),
+        }),
+      },
+      { attachAuth: true, timeoutMs: 7000 }
+    );
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.ok) {
+      applyMergedServerState(storeId, data);
+    }
+  } catch {
+    // Mode hors-ligne toléré : localStorage conserve les écritures jusqu'à la prochaine synchro
+  }
+}
+
+export async function syncSyscohadaFromServer(storeId = 'default'): Promise<{
+  ledger: SyscohadaJournalEntry[];
+  plan: SyscohadaPlanAccount[];
+  zReports: SyscohadaZClosureReport[];
+}> {
+  await pushSyscohadaToServer(storeId);
+  return {
+    ledger: getSyscohadaLedger(storeId),
+    plan: getFullSyscohadaPlan(storeId),
+    zReports: getSyscohadaZReports(storeId),
+  };
 }
 
 /**
@@ -245,6 +312,7 @@ export function recordManualSyscohadaEntry(params: {
   const existing = getSyscohadaLedger(params.storeId);
   const next = [...newRows, ...existing];
   saveSyscohadaLedger(params.storeId, next);
+  void pushSyscohadaToServer(params.storeId);
   return next;
 }
 
@@ -330,6 +398,7 @@ export function recordPosSaleInSyscohada(
 
   const next = [...newRows, ...existing];
   saveSyscohadaLedger(storeId, next);
+  void pushSyscohadaToServer(storeId);
   return next;
 }
 
@@ -470,6 +539,7 @@ export async function generateSealedZReport(storeId = 'default'): Promise<Syscoh
     try {
       localStorage.setItem(`${Z_REPORTS_KEY_PREFIX}${storeId}`, JSON.stringify([report, ...previous].slice(0, 100)));
     } catch {}
+    void pushSyscohadaToServer(storeId);
   }
 
   return report;

@@ -70,6 +70,7 @@ import { attachLmsEnterpriseRoutes } from './src/server/lmsEnterpriseController'
 import { attachCampaignsRoutes } from './src/server/campaignsController';
 import { attachLiveRelayRoutes } from './src/server/liveRelayController';
 import { attachEscrowRoutes } from './src/server/escrowController';
+import { attachSyscohadaRoutes } from './src/server/syscohadaController';
 import {
   createPaymentSecurity,
   deterministicId,
@@ -10451,6 +10452,9 @@ async function startServer() {
 
   // Moteur Escrow P2P Wameet (/api/escrow/initiate, /api/escrow/release, /api/escrow/webhook)
   attachEscrowRoutes(app);
+
+  // Comptabilité SYSCOHADA Révisé persistante (/api/accounting/syscohada)
+  attachSyscohadaRoutes(app);
 
   // Rate-limiter dédié strict sur les routes IA & Lambda GPU (max 20 requêtes / min / IP)
   const aiRateLimitMap = new Map<string, { count: number; resetAt: number }>();
