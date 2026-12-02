@@ -12,8 +12,7 @@ import { trackPixelConversion } from '../../../../utils/pixelTracking';
 import { isLimitReached, triggerLimitReachedUpsell, getStoredFunnelsCount, isFreePlan } from '../../../../utils/planFeatures';
 import { ProductRichDescription } from './RichTextEditor';
 import { BuyerLiveCallButton } from '../../../../components/live/BuyerLiveCallButton';
-import { FunnelBuilder } from '../../../../components/storeBuilder/FunnelBuilder';
-import { UltimateFunnelBuilder } from '../../../../components/storeBuilder/UltimateFunnelBuilder';
+import { UltimateFunnelBuilder as FunnelBuilder, UltimateFunnelBuilder } from '../../../../components/storeBuilder/UltimateFunnelBuilder';
 import { Interactive3dLoupeImage } from './Interactive3dLoupeImage';
 import {
   saveFunnelConfig,
@@ -454,7 +453,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         setShowUltimateFunnelBuilder(true);
                       }}
                       className="text-[10.5px] font-black px-2.5 py-1 rounded-xl flex items-center gap-1 transition cursor-pointer shadow-sm active:scale-95 border bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-300 border-indigo-500/30"
-                      title="Ultimate Funnel Builder Drag & Drop 🚀"
+                      title="Funnels & Sites Builder Drag & Drop 🚀"
                     >
                       <Layers className="w-3 h-3 text-indigo-500" />
                       <span>Ultimate Builder</span>

@@ -68,7 +68,7 @@ import {
   serverTimestamp 
 } from '../../lib/supabaseBridge';
 
-const FunnelBuilder = React.lazy(() => import('../storeBuilder/FunnelBuilder'));
+const FunnelBuilder = React.lazy(() => import('../storeBuilder/UltimateFunnelBuilder'));
 const UltimateFunnelBuilder = React.lazy(() => import('../storeBuilder/UltimateFunnelBuilder'));
 const PhysicalFunnelBuilder = React.lazy(() => import('../storeBuilder/PhysicalFunnelBuilder'));
 
@@ -2769,7 +2769,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
             fallback={
               <div className="flex flex-col items-center justify-center h-full bg-[#070b14] text-white gap-3">
                 <Loader2 className="w-8 h-8 animate-spin text-orange-400" />
-                <p className="text-sm font-bold">Chargement d'Ultimate Funnel Builder...</p>
+                <p className="text-sm font-bold">Chargement de Funnels & Sites Builder...</p>
               </div>
             }
           >
@@ -4813,7 +4813,7 @@ const OFFICIAL_PRODUCTION_MODULES: ServiceModuleDefinition[] = [
   },
   {
     id: 'ultimate-funnel',
-    name: 'Ultimate Funnel Builder',
+    name: 'Funnels & Sites Builder',
     category: 'Tunnels de Vente',
     description: 'Constructeur de tunnels haute conversion avec upsells 1-clic, downsells et order bumps intégrés.',
     route: '/dashboard/funnel/ultimate',

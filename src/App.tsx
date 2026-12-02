@@ -98,7 +98,7 @@ const HighTechFunnelPage = React.lazy(() => import('./components/lms/promo/HighT
 const HubBuilderPage = React.lazy(() => import('./pages/admin/HubBuilder').then(m => ({ default: m.HubBuilderPage || m.default })));
 const UltimateFunnelBuilder = React.lazy(() => import('./components/storeBuilder/UltimateFunnelBuilder').then(m => ({ default: m.UltimateFunnelBuilder || m.default })));
 const PhysicalFunnelBuilder = React.lazy(() => import('./components/storeBuilder/PhysicalFunnelBuilder').then(m => ({ default: m.PhysicalFunnelBuilder || m.default })));
-const FunnelBuilder = React.lazy(() => import('./components/storeBuilder/FunnelBuilder').then(m => ({ default: m.FunnelBuilder || m.default })));
+const FunnelBuilder = React.lazy(() => import('./components/storeBuilder/UltimateFunnelBuilder').then(m => ({ default: m.UltimateFunnelBuilder || m.default })));
 const CreateWebinarModal = React.lazy(() => import('./components/CreateWebinarModal').then(m => ({ default: m.CreateWebinarModal })));
 const ExcelImporterModal = React.lazy(() => import('./components/inventory/ExcelImporterModal').then(m => ({ default: m.ExcelImporterModal })));
 const MerchantFlashAlert = React.lazy(() => import('./components/flashLive/MerchantFlashAlert').then(m => ({ default: m.MerchantFlashAlert })));

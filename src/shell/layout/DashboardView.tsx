@@ -35,7 +35,7 @@ import { KycVerificationModal } from '../../components/storeBuilder/KycVerificat
 import { AddProductModal } from '../../components/storeBuilder/AddProductModal';
 import { TickerEditModal } from '../../components/storeBuilder/TickerEditModal';
 import { ProductDetailModal } from '../../components/storeBuilder/ProductDetailModal';
-import { FunnelBuilder } from '../../components/storeBuilder/FunnelBuilder';
+import { UltimateFunnelBuilder as FunnelBuilder } from '../../components/storeBuilder/UltimateFunnelBuilder';
 import { MerchantFlashAlert } from '../../components/flashLive/MerchantFlashAlert';
 import { CreateWebinarModal } from '../../apps/webinar/components/CreateWebinarModal';
 import { getStoreKycRequest } from '../../utils/kycService';

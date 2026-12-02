@@ -145,10 +145,10 @@ export const APPLICATIONS_BLOCK: CanonicalModule[] = [
   {
     id: 'ultimate-funnel',
     slug: 'ultimate-funnel',
-    name: 'Ultimate Funnel Builder',
+    name: 'Funnels & Sites Builder',
     route: '/dashboard/funnel/ultimate',
     category: 'Tunnels de Vente',
-    description: 'Constructeur de tunnels haute conversion avec upsells et paiements express.',
+    description: 'Constructeur de sites multi-pages & tunnels haute conversion avec IA, Marketplace et paiements express.',
     type: 'APPLICATION',
     taxonomy: 'APPLICATION',
     defaultActive: false,

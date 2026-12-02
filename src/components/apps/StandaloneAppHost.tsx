@@ -39,7 +39,7 @@ const MarketDirectory = lazy(() => import('../directory/MarketDirectory'));
 const DocuSignHub = lazy(() => import('../DocuSignHub').then(m => ({ default: (m as any).DocuSignHub || m.default })));
 const SettingsExtensionsView = lazy(() => import('../SettingsExtensionsView').then(m => ({ default: m.SettingsExtensionsView })));
 const NanaSwitchApp = lazy(() => import('../nanaSwitch/NanaSwitchApp').then(m => ({ default: m.NanaSwitchApp || m.default })));
-const FunnelBuilder = lazy(() => import('../storeBuilder/FunnelBuilder').then(m => ({ default: (m as any).FunnelBuilder || m.default })));
+const FunnelBuilder = lazy(() => import('../storeBuilder/UltimateFunnelBuilder').then(m => ({ default: (m as any).UltimateFunnelBuilder || m.default })));
 const UltimateFunnelBuilder = lazy(() => import('../storeBuilder/UltimateFunnelBuilder').then(m => ({ default: (m as any).UltimateFunnelBuilder || m.default })));
 const PhysicalFunnelBuilder = lazy(() => import('../storeBuilder/PhysicalFunnelBuilder').then(m => ({ default: (m as any).PhysicalFunnelBuilder || m.default })));
 
