@@ -2084,30 +2084,50 @@ export const UltimateFunnelBuilder = ({
 
         {/* Actions & Hub de Publication */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Undo / Redo rapides sur Mobile */}
+          <div className="flex lg:hidden items-center gap-0.5 bg-slate-950 p-0.5 rounded-xl border border-slate-800 shrink-0">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={undoHistory.length === 0}
+              title="Annuler"
+              className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 disabled:opacity-25 cursor-pointer"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={redoHistory.length === 0}
+              title="Rétablir"
+              className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 disabled:opacity-25 cursor-pointer"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
           
-          {/* Bouton Paramètres & Personnalisation (Visible & accessible sur mobile et desktop) */}
+          {/* Bouton Paramètres & Personnalisation (Desktop — sur mobile dans la barre Elementor en bas) */}
           <button
             type="button"
             onClick={() => {
               try { playTapBeep(); } catch (e) {}
               setIsCustomizationModalOpen(true);
             }}
-            className="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-amber-300 hover:text-white border border-amber-500/40 hover:border-amber-400 font-bold text-xs flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm group shrink-0"
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-amber-300 hover:text-white border border-amber-500/40 hover:border-amber-400 font-bold text-xs items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm group shrink-0"
             title="Paramètres généraux, branding, design et personnalisation du tunnel"
           >
             <Settings className="w-3.5 h-3.5 text-amber-400 group-hover:rotate-90 transition-transform duration-300" />
-            <span className="hidden sm:inline">Paramètres & Personnalisation</span>
-            <span className="sm:hidden text-[11px] font-bold">Paramètres</span>
+            <span>Paramètres &amp; Personnalisation</span>
           </button>
 
-          {/* Bouton IA Canvas Builder (Chat Aïcha avec Crédits IA) */}
+          {/* Bouton IA Canvas Builder (Desktop — sur mobile dans la barre Elementor en bas) */}
           <button
             type="button"
             onClick={() => {
               try { playTapBeep(); } catch (e) {}
               setIsAiChatOpen(true);
             }}
-            className="flex px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600/90 to-amber-500/90 hover:from-indigo-500 hover:to-amber-400 text-white text-xs font-black items-center gap-1.5 transition cursor-pointer shadow-md shrink-0"
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600/90 to-amber-500/90 hover:from-indigo-500 hover:to-amber-400 text-white text-xs font-black items-center gap-1.5 transition cursor-pointer shadow-md shrink-0"
             title="Construire ou modifier votre site avec Aïcha IA"
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -2121,7 +2141,7 @@ export const UltimateFunnelBuilder = ({
               try { playTapBeep(); } catch (e) {}
               setIsThemeKitsModalOpen(true);
             }}
-            className="hidden md:flex px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-amber-300 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-amber-500/30 shadow-sm shrink-0"
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-amber-300 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-amber-500/30 shadow-sm shrink-0"
             title="Explorer la Marketplace de Thèmes ou vendre votre création (80% créateur)"
           >
             <Palette className="w-3.5 h-3.5 text-amber-400" />
@@ -2135,7 +2155,7 @@ export const UltimateFunnelBuilder = ({
               try { playTapBeep(); } catch (e) {}
               setIsElementorModalOpen(true);
             }}
-            className="hidden md:flex px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-slate-700/60 shadow-sm shrink-0"
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-slate-700/60 shadow-sm shrink-0"
             title="Exporter en HTML/CSS autonome, CSS global, Thème Kit JSON ou Structure Page JSON"
           >
             <FileCode2 className="w-3.5 h-3.5 text-indigo-400" />
@@ -2152,12 +2172,13 @@ export const UltimateFunnelBuilder = ({
                 try { playTapBeep(); } catch (e) {}
                 setIsPublishDropdownOpen(!isPublishDropdownOpen);
               }}
-              className="relative px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-400 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs flex items-center gap-1.5 transition cursor-pointer shadow-lg shadow-amber-500/30 active:scale-95 group overflow-hidden"
+              className="relative px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-400 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs flex items-center gap-1.5 transition cursor-pointer shadow-lg shadow-amber-500/30 active:scale-95 group overflow-hidden"
             >
               {/* Effet clignotant / palpitant Silicon Valley */}
               <span className="absolute -inset-1 rounded-xl bg-amber-400/30 animate-pulse pointer-events-none" />
               <Rocket className="w-4 h-4 text-slate-950 relative z-10 group-hover:rotate-12 transition-transform" />
-              <span className="relative z-10">Publier le Funnel 🚀</span>
+              <span className="relative z-10 hidden sm:inline">Publier le Funnel 🚀</span>
+              <span className="relative z-10 sm:hidden">Publier</span>
               <ChevronDown className={`w-3.5 h-3.5 relative z-10 transition-transform ${isPublishDropdownOpen ? 'rotate-180' : ''}`} />
             </button>
 
@@ -2485,8 +2506,8 @@ export const UltimateFunnelBuilder = ({
             </button>
           </div>
 
-          {/* Barre d'Outils du Canvas (Sélecteur d'Écran Responsive) - Fixe en haut */}
-          <div className="h-12 px-6 bg-slate-900/60 border-b border-slate-800/80 flex items-center justify-between shrink-0 backdrop-blur-sm z-20">
+          {/* Barre d'Outils du Canvas (Sélecteur d'Écran Responsive) - Desktop uniquement (Mobile a Undo/Redo en haut) */}
+          <div className="hidden lg:flex h-12 px-6 bg-slate-900/60 border-b border-slate-800/80 items-center justify-between shrink-0 backdrop-blur-sm z-20">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>Canvas WYSIWYG :</span>
@@ -2555,7 +2576,7 @@ export const UltimateFunnelBuilder = ({
           {/* Espace de Rendu du Canvas - Défilement indépendant façon macOS */}
           <div
             ref={canvasScrollRef}
-            className="flex-1 overflow-y-auto h-full min-h-0 overscroll-contain p-4 sm:p-8 flex flex-col items-center custom-scrollbar relative"
+            className="flex-1 overflow-y-auto h-full min-h-0 overscroll-contain p-2.5 sm:p-8 flex flex-col items-center custom-scrollbar relative"
           >
             {/* Bannière flottante d'aide au drop en cours de manipulation */}
             {isDraggingActive && (
@@ -2670,49 +2691,71 @@ export const UltimateFunnelBuilder = ({
                                 👁️ Masqué sur {canvasDevice}
                               </div>
                             )}
-                            {/* Barre d'actions contextuelle au survol */}
+                            {/* Poignée Elementor non-superposée AU-DESSUS du bloc (ne cache jamais le contenu) */}
                             <div
-                              className={`absolute top-2 right-3 z-30 flex items-center gap-1 bg-slate-900/95 border border-slate-700 px-2.5 py-1 rounded-xl shadow-xl backdrop-blur-md transition-opacity duration-200 ${
-                                isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                              className={`mb-2 flex items-center justify-between gap-2 bg-slate-900/95 border border-slate-700/90 px-2.5 py-1.5 rounded-xl shadow-lg text-white transition-all ${
+                                isSelected ? 'flex' : 'hidden group-hover:flex'
                               }`}
                             >
-                              <span className="text-[10px] font-bold text-amber-400 mr-1.5 truncate max-w-[110px]">
-                                {block.name}
+                              <span className="text-[10.5px] font-black text-amber-400 truncate">
+                                #{index + 1} · {block.name}
                               </span>
 
-                              <button
-                                onClick={(e) => { e.stopPropagation(); moveBlock(index, 'up'); }}
-                                disabled={index === 0}
-                                className="p-1 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-30 cursor-pointer"
-                                title="Monter"
-                              >
-                                <ArrowUp className="w-3 h-3" />
-                              </button>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedBlockId(block.id);
+                                    setIsSettingsOpen(true);
+                                    setIsModulesOpen(false);
+                                    try { playTapBeep(); } catch {}
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px] flex items-center gap-1 cursor-pointer"
+                                  title="Éditer ce module"
+                                >
+                                  <Sliders className="w-3 h-3" />
+                                  <span>Éditer</span>
+                                </button>
 
-                              <button
-                                onClick={(e) => { e.stopPropagation(); moveBlock(index, 'down'); }}
-                                disabled={index === currentStepBlocks.length - 1}
-                                className="p-1 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-30 cursor-pointer"
-                                title="Descendre"
-                              >
-                                <ArrowDown className="w-3 h-3" />
-                              </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); moveBlock(index, 'up'); }}
+                                  disabled={index === 0}
+                                  className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 disabled:opacity-30 cursor-pointer"
+                                  title="Monter"
+                                >
+                                  <ArrowUp className="w-3.5 h-3.5" />
+                                </button>
 
-                              <button
-                                onClick={(e) => { e.stopPropagation(); duplicateBlock(index); }}
-                                className="p-1 rounded hover:bg-slate-800 text-indigo-300 cursor-pointer"
-                                title="Dupliquer ce bloc"
-                              >
-                                <DuplicateIcon className="w-3 h-3" />
-                              </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); moveBlock(index, 'down'); }}
+                                  disabled={index === currentStepBlocks.length - 1}
+                                  className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 disabled:opacity-30 cursor-pointer"
+                                  title="Descendre"
+                                >
+                                  <ArrowDown className="w-3.5 h-3.5" />
+                                </button>
 
-                              <button
-                                onClick={(e) => { e.stopPropagation(); deleteBlock(index); }}
-                                className="p-1 rounded hover:bg-rose-950/60 text-rose-400 cursor-pointer"
-                                title="Supprimer ce bloc"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); duplicateBlock(index); }}
+                                  className="p-1.5 rounded-lg hover:bg-slate-800 text-indigo-300 cursor-pointer"
+                                  title="Dupliquer ce bloc"
+                                >
+                                  <DuplicateIcon className="w-3.5 h-3.5" />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); deleteBlock(index); }}
+                                  className="p-1.5 rounded-lg hover:bg-rose-950/60 text-rose-400 cursor-pointer"
+                                  title="Supprimer ce bloc"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </div>
 
                             {/* Composant Visuel de Rendu WYSIWYG */}
@@ -4103,9 +4146,9 @@ export const UltimateFunnelBuilder = ({
       </div>
 
       {/* ================================================================== */}
-      {/* BOUTONS FLOTTANTS (FAB) MOBILE : ACCÈS RAPIDE TIROIRS (lg:hidden)  */}
+      {/* BARRE INFÉRIEURE FIXE STYLE ELEMENTOR (MOBILE — SANS SUPERPOSITION) */}
       {/* ================================================================== */}
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] lg:hidden flex items-center gap-3 bg-slate-900/95 backdrop-blur-xl p-2 rounded-2xl border border-slate-700/80 shadow-[0_12px_40px_rgba(0,0,0,0.85)]">
+      <div className="lg:hidden shrink-0 w-full bg-slate-950/98 border-t border-slate-800 px-2 py-1.5 flex items-center justify-around gap-1 z-40">
         <button
           type="button"
           onClick={() => {
@@ -4113,7 +4156,7 @@ export const UltimateFunnelBuilder = ({
             setIsSettingsOpen(false);
             try { playTapBeep(); } catch (e) {}
           }}
-          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg shadow-amber-500/30 active:scale-95 transition cursor-pointer"
+          className="flex-1 py-2 px-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-[11px] flex flex-col items-center justify-center gap-0.5 shadow-md active:scale-95 transition cursor-pointer"
         >
           <Plus className="w-4 h-4 stroke-[3]" />
           <span>Modules</span>
@@ -4126,10 +4169,46 @@ export const UltimateFunnelBuilder = ({
             setIsModulesOpen(false);
             try { playTapBeep(); } catch (e) {}
           }}
-          className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-xs flex items-center gap-1.5 border border-slate-700 active:scale-95 transition cursor-pointer shadow-md"
+          className="flex-1 py-2 px-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] flex flex-col items-center justify-center gap-0.5 border border-slate-800 active:scale-95 transition cursor-pointer"
         >
           <Sliders className="w-4 h-4 text-indigo-400" />
           <span>Éditer</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setIsThemeKitsModalOpen(true);
+            try { playTapBeep(); } catch (e) {}
+          }}
+          className="flex-1 py-2 px-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-[11px] flex flex-col items-center justify-center gap-0.5 border border-slate-800 active:scale-95 transition cursor-pointer"
+        >
+          <Palette className="w-4 h-4 text-amber-400" />
+          <span>Thèmes</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setIsAiChatOpen(true);
+            try { playTapBeep(); } catch (e) {}
+          }}
+          className="flex-1 py-2 px-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-indigo-300 font-bold text-[11px] flex flex-col items-center justify-center gap-0.5 border border-slate-800 active:scale-95 transition cursor-pointer"
+        >
+          <Sparkles className="w-4 h-4 text-indigo-400" />
+          <span>IA</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setIsCustomizationModalOpen(true);
+            try { playTapBeep(); } catch (e) {}
+          }}
+          className="flex-1 py-2 px-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 font-bold text-[11px] flex flex-col items-center justify-center gap-0.5 border border-slate-800 active:scale-95 transition cursor-pointer"
+        >
+          <Settings className="w-4 h-4 text-slate-300" />
+          <span>Réglages</span>
         </button>
       </div>
 
