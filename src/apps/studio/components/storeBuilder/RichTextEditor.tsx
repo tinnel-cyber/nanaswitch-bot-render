@@ -188,8 +188,9 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   // Synchronisation initiale du contenu
   useEffect(() => {
     if (editorRef.current && !isUpdatingFromProps) {
-      if (editorRef.current.innerHTML !== value) {
-        editorRef.current.innerHTML = value || '';
+      const safeHtml = sanitizeRichHtml(value || '');
+      if (editorRef.current.innerHTML !== safeHtml) {
+        editorRef.current.innerHTML = safeHtml;
       }
     }
   }, [value, isUpdatingFromProps]);
