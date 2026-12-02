@@ -47,6 +47,7 @@ const ExternalIntegrationsHub = React.lazy(() =>
   import('./integrations/ExternalIntegrationsHub').then(m => ({ default: m.ExternalIntegrationsHub }))
 );
 import { CertificatePreviewModal } from './CertificatePreviewModal';
+import { EnterpriseStandardsModal } from './enterprise/EnterpriseStandardsModal';
 
 export interface InstructorHubViewProps {
   currentUser?: StoreUser | null;
@@ -99,6 +100,7 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
   const [selectedSubmission, setSelectedSubmission] = useState<AssignmentSubmission | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isCertificatePreviewOpen, setIsCertificatePreviewOpen] = useState(false);
+  const [isEnterpriseStandardsOpen, setIsEnterpriseStandardsOpen] = useState(false);
 
   // Calcul dynamique des KPIs réels
   const pendingCount = useMemo(() => {
@@ -229,6 +231,20 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
             <Award className="w-3.5 h-3.5 text-amber-400" />
             <span className="hidden sm:inline">Tester le Certificat</span>
             <span className="sm:hidden">Certificat</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setIsEnterpriseStandardsOpen(true);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 font-bold text-xs border border-indigo-500/40 transition flex items-center gap-1.5 cursor-pointer shadow-sm min-h-[38px]"
+            title="Standards Enterprise LMS : SCORM 1.2/2004, xAPI LRS & LTI 1.3 (Moodle/Canvas)"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="hidden sm:inline">SCORM / xAPI / LTI</span>
+            <span className="sm:hidden">Enterprise</span>
           </button>
 
           {onViewAsStudent && (
@@ -1135,6 +1151,13 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
       <CertificatePreviewModal
         isOpen={isCertificatePreviewOpen}
         onClose={() => setIsCertificatePreviewOpen(false)}
+      />
+
+      {/* Modale Standards Enterprise LMS (SCORM 1.2/2004, xAPI LRS, LTI 1.3) */}
+      <EnterpriseStandardsModal
+        isOpen={isEnterpriseStandardsOpen}
+        onClose={() => setIsEnterpriseStandardsOpen(false)}
+        studentId={currentUser?.id || currentUser?.email || 'instructor-preview'}
       />
     </div>
   );

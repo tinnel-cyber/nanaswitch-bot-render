@@ -66,6 +66,7 @@ import {
   compressVideoTo480p
 } from './src/server/videoProcessingService';
 import { attachGrowthAdvisorRoutes } from './src/server/growthAdvisorController';
+import { attachLmsEnterpriseRoutes } from './src/server/lmsEnterpriseController';
 import { attachCampaignsRoutes } from './src/server/campaignsController';
 import { attachLiveRelayRoutes } from './src/server/liveRelayController';
 import {
@@ -10419,6 +10420,7 @@ async function startServer() {
 
   // Moteur de Croissance Commerciale & Conseiller d'Élite Agent Nsore (29 Modules & Closing)
   attachGrowthAdvisorRoutes(app);
+  attachLmsEnterpriseRoutes(app);
 
   // Moteur d'E-mailing Pro Marchand & Relais Brevo API v3 (Campagnes Ciblées & Quotas)
   attachCampaignsRoutes(app);
