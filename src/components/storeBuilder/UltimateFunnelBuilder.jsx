@@ -107,6 +107,9 @@ import {
 import { saveTenantCustomDomain, cleanDomain } from '../../services/tenantDomainService';
 import { AutoplayVideoBlock, DEFAULT_AUTOPLAY_VIDEO_DATA } from '../cro/AutoplayVideoBlock';
 import { ImageUploadInput } from '../common/ImageUploadInput';
+import { MODULAR_PRO_CATEGORIES, MODULAR_PRO_BLOCKS } from './FunnelModularProCatalog';
+import { renderModularProBlock } from './FunnelModularProRenderer';
+import { FunnelModularProInspector } from './FunnelModularProInspector';
 export { extractYouTubeVideoId } from './FunnelBuilder';
 
 // ============================================================================
@@ -166,7 +169,8 @@ export const BLOCK_CATEGORIES = [
   { id: 'forms', label: 'Formulaires', icon: MessageSquare },
   { id: 'cta', label: 'Boutons & CTA', icon: MousePointer },
   { id: 'animations', label: 'Animations', icon: Zap },
-  { id: 'third_party', label: 'Outils Tiers', icon: Globe }
+  { id: 'third_party', label: 'Outils Tiers', icon: Globe },
+  ...MODULAR_PRO_CATEGORIES
 ];
 
 export const READY_TO_USE_BLOCKS = [
@@ -640,7 +644,8 @@ export const READY_TO_USE_BLOCKS = [
       text: 'Plateforme certifiée • Transactions 100% sécurisées • Accréditation NaNa Academy',
       badges: ['Cryptage SSL 256-Bit', 'Paiement Wave Direct', 'Orange Money', 'Certificat Agréé']
     }
-  }
+  },
+  ...MODULAR_PRO_BLOCKS
 ];
 
 // Étapes standards du Funnel
@@ -3926,6 +3931,10 @@ export const UltimateFunnelBuilder = ({
                     </div>
                   )}
 
+                    <FunnelModularProInspector
+                      block={currentSelectedBlock}
+                      updateField={updateSelectedBlock}
+                    />
                     </>
                   )}
 
@@ -6347,7 +6356,9 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}) {
         </div>
       );
 
-    default:
+    default: {
+      const modularProRendered = renderModularProBlock(block, blk, resolvedBtn);
+      if (modularProRendered) return modularProRendered;
       return (
         <div
           className="p-4 rounded-xl text-center text-xs border"
@@ -6356,6 +6367,7 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}) {
           Bloc : {block.name}
         </div>
       );
+    }
   }
 }
 
