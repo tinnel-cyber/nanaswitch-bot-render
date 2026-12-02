@@ -48,6 +48,7 @@ export interface ThemeCustomizerSidebarProps {
   isPublishing?: boolean;
   activeThemeId?: string;
   initialOpenAccordion?: number | null;
+  onConvertToArchitect?: () => void;
 }
 
 const PRESET_ACCENT_COLORS = FUNNEL_PALETTES.map((p) => ({
@@ -74,7 +75,8 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
   onPublish,
   isPublishing = false,
   activeThemeId,
-  initialOpenAccordion
+  initialOpenAccordion,
+  onConvertToArchitect
 }) => {
   // Gestion de l'accordéon ouvert (1 seul à la fois pour un workflow fluide)
   const [openAccordion, setOpenAccordion] = useState<number | null>(initialOpenAccordion ?? 1);
@@ -205,39 +207,103 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
 
   return (
     <aside 
-      className="w-full md:w-[360px] lg:w-[380px] shrink-0 h-[calc(100vh-64px)] bg-white border-r border-slate-200 flex flex-col shadow-2xl z-40 transition-all select-none text-slate-900 animate-in slide-in-from-left duration-200"
+      className="w-full md:w-[360px] lg:w-[380px] shrink-0 h-full bg-white border-r border-slate-200 flex flex-col shadow-2xl z-40 transition-all select-none text-slate-900"
       aria-label="Studio de personnalisation de la vitrine"
     >
-      {/* 1. En-tête du Panneau */}
-      <div className="h-16 px-5 border-b border-slate-200/80 bg-slate-50/70 flex items-center justify-between shrink-0">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="p-1 rounded-lg bg-blue-100 text-blue-700">
-              <Palette className="w-4 h-4" />
-            </span>
-            <h2 className="text-sm font-black text-slate-900 tracking-tight">
-              Studio de Personnalisation
-            </h2>
+      {/* 1. En-tête Compact Mobile-First du Panneau */}
+      <div className="px-4 py-3 border-b border-slate-200/80 bg-slate-50/90 flex flex-col gap-2.5 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="p-1 rounded-lg bg-blue-100 text-blue-700 shrink-0">
+                <Palette className="w-4 h-4" />
+              </span>
+              <h2 className="text-sm font-black text-slate-900 tracking-tight truncate">
+                Studio Thème
+              </h2>
+            </div>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[10.5px] font-bold text-emerald-700">
+                Temps réel (0ms)
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[11px] font-bold text-emerald-700">
-              Modifications en temps réel (0ms)
-            </span>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                onPublish();
+              }}
+              disabled={isPublishing}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-black text-white flex items-center gap-1 shadow-sm cursor-pointer transition ${
+                isPublishing
+                  ? 'bg-blue-400 cursor-wait'
+                  : hasUnsavedChanges
+                    ? 'bg-emerald-600 hover:bg-emerald-500 animate-pulse'
+                    : 'bg-blue-600 hover:bg-blue-500'
+              }`}
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{isPublishing ? '...' : 'Publier'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                onClose();
+              }}
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 transition cursor-pointer"
+              title="Fermer le Customizer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            playTapBeep();
-            onClose();
-          }}
-          className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 transition cursor-pointer"
-          title="Fermer le Customizer"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        {/* Barre rapide de sections + Passage en Mode Modulaire Architect OS */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {[
+            { id: 1, label: '👑 En-tête' },
+            { id: 2, label: '🖼️ Hero' },
+            { id: 3, label: '🛍️ Grille' },
+            { id: 4, label: '🛡️ Confiance' },
+            { id: 5, label: '⚓ Footer' },
+          ].map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => toggleAccordion(sec.id)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 cursor-pointer transition ${
+                openAccordion === sec.id
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {sec.label}
+            </button>
+          ))}
+        </div>
+
+        {onConvertToArchitect && (
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              onConvertToArchitect();
+            }}
+            className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-slate-900 to-blue-900 hover:from-slate-800 hover:to-blue-800 text-white text-[11px] font-black flex items-center justify-between gap-2 shadow-sm cursor-pointer active:scale-98 transition"
+          >
+            <span className="flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-blue-300" />
+              <span>Éditer / Supprimer chaque module (Architect OS)</span>
+            </span>
+            <span className="text-[10px] text-blue-300">Ouvrir →</span>
+          </button>
+        )}
       </div>
 
       {/* 2. Corps Scrollable structuré en Accordéons */}

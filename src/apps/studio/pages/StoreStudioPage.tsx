@@ -1034,6 +1034,70 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
                 isPublishing={isPublishing}
                 activeThemeId={activeThemeId}
                 initialOpenAccordion={activeCustomizerAccordion}
+                onConvertToArchitect={() => {
+                  const nowTs = Date.now();
+                  const existingCustom = Array.isArray(draftThemeConfig.customSections) && draftThemeConfig.customSections.length > 0
+                    ? draftThemeConfig.customSections
+                    : [
+                        {
+                          id: `sec_hero_${nowTs}`,
+                          type: 'bento_hero' as const,
+                          title: draftThemeConfig.heroTitle || draftThemeConfig.storeName || storeConfig.storeName || 'Bienvenue',
+                          subtitle: draftThemeConfig.heroBadgeText || 'COLLECTION OFFICIELLE',
+                          visible: true,
+                          spacingTop: 'md' as const,
+                          spacingBottom: 'md' as const,
+                          backgroundStyle: 'default' as const,
+                          settings: {
+                            layout: 'split',
+                            ctaText: draftThemeConfig.heroCtaText || 'Découvrir la boutique',
+                            imageUrl: draftThemeConfig.heroBannerImageUrl || storeConfig.bannerImage || '',
+                            description: draftThemeConfig.heroDescription || '',
+                          },
+                        },
+                        {
+                          id: `sec_catalog_${nowTs + 1}`,
+                          type: 'mega_hub_marketplace' as const,
+                          title: draftThemeConfig.catalogTitle || 'Catalogue & Offres du Moment',
+                          subtitle: 'SÉLECTION BOUTIQUE',
+                          visible: true,
+                          spacingTop: 'md' as const,
+                          spacingBottom: 'md' as const,
+                          backgroundStyle: 'default' as const,
+                          settings: { columns: 2, showSearch: true, showCategoryFilter: true },
+                        },
+                        {
+                          id: `sec_trust_${nowTs + 2}`,
+                          type: 'trust_badges' as const,
+                          title: 'Garanties & Paiement Sécurisé',
+                          subtitle: 'CONFIANCE',
+                          visible: true,
+                          spacingTop: 'sm' as const,
+                          spacingBottom: 'sm' as const,
+                          backgroundStyle: 'default' as const,
+                          settings: { layout: 'grid_3' },
+                        },
+                      ];
+                  handleConfigChange({
+                    ...draftThemeConfig,
+                    customSections: existingCustom,
+                    pageTemplates: {
+                      ...(draftThemeConfig.pageTemplates || {}),
+                      home: existingCustom,
+                    },
+                  });
+                  setStoreConfig((prev) => ({
+                    ...prev,
+                    active_theme_id: 'theme-blank-custom',
+                    activeThemeId: 'theme-blank-custom',
+                  }));
+                  try {
+                    localStorage.setItem(`nana_tenant_${targetStoreId}_active_theme`, 'theme-blank-custom');
+                  } catch {}
+                  setIsCustomizerOpen(true);
+                  setMobileActiveSlide('editor');
+                  showToast('🧱 Thème converti en Modules Architect OS ! Chaque bloc est modifiable et supprimable.');
+                }}
               />
             )}
           </ConstructorErrorBoundary>
@@ -1122,13 +1186,14 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
               }}
               onSelectCustomizerSection={(sectionIndex) => {
                 setIsCustomizerOpen(true);
-                setActiveCustomizerAccordion(sectionIndex);
-                if (draftThemeConfig.customSections && draftThemeConfig.customSections[sectionIndex]) {
-                  setSelectedSectionId(draftThemeConfig.customSections[sectionIndex].id);
+                setMobileActiveSlide('editor');
+                if (activeThemeId !== 'theme-blank-custom') {
+                  setActiveCustomizerAccordion(sectionIndex);
                 }
               }}
               onConfigureCustomSection={(sectionId) => {
                 setIsCustomizerOpen(true);
+                setMobileActiveSlide('editor');
                 setSelectedSectionId(sectionId);
               }}
               onDeployBlueprint={(blueprint) => {

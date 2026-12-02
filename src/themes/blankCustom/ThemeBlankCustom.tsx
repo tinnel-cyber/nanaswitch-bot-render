@@ -531,7 +531,12 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
           <AdminSectionEditTrigger
             label="✏️ En-tête & Barre de Navigation"
             targetAccordion={1}
-            onSelectSection={onSelectCustomizerSection}
+            onSelectSection={(acc) => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('nana_architect_open_popup', { detail: { popup: 'header', tab: 'options' } }));
+              }
+              onSelectCustomizerSection?.(acc);
+            }}
             isPublicView={isPublicView}
             isAdminPreview={isAdminPreview}
           />
@@ -864,7 +869,7 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
             >
               {/* Séparateur d'insertion "➕ Insérer un module ici" entre sections (Studio uniquement) */}
               {isAdminPreview && (
-                <div className="h-6 -my-3 relative z-30 opacity-0 group-hover/section:opacity-100 transition-opacity flex items-center justify-center pointer-events-auto">
+                <div className="h-6 -my-3 relative z-30 opacity-95 md:opacity-0 md:group-hover/section:opacity-100 transition-opacity flex items-center justify-center pointer-events-auto">
                   <button
                     type="button"
                     onClick={() => handleInsertAt(idx)}
@@ -881,76 +886,78 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
                 className={`relative transition-all duration-150 ${maxWidthClass} ${shadowClass} ${
                   radiusPx && radiusPx > 0 ? 'overflow-hidden' : ''
                 } ${
-                  isAdminPreview ? 'group-hover/section:ring-2 group-hover/section:ring-blue-500 group-hover/section:shadow-xl' : ''
+                  isAdminPreview ? 'ring-1 ring-blue-500/30 md:ring-0 md:group-hover/section:ring-2 md:group-hover/section:ring-blue-500 md:group-hover/section:shadow-xl' : ''
                 }`}
                 style={{
                   ...(radiusPx !== undefined && radiusPx > 0 ? { borderRadius: `${radiusPx}px` } : {}),
                 }}
               >
-                {/* Barre d'outils flottante supérieure droite (Studio uniquement) */}
+                {/* Barre d'outils flottante supérieure (Toujours visible sur mobile/tactile, au survol sur desktop) */}
                 {isAdminPreview && (
-                  <div className="absolute top-3 right-3 z-30 opacity-0 group-hover/section:opacity-100 transition-opacity flex items-center gap-1 bg-slate-950/95 backdrop-blur-md border border-slate-700 rounded-xl p-1 shadow-2xl text-white select-none">
-                    <span className="text-[10px] font-black text-blue-400 px-2 py-0.5 rounded bg-blue-950/60 border border-blue-800/40 font-mono">
+                  <div className="md:absolute md:top-3 md:right-3 relative z-30 opacity-100 md:opacity-0 md:group-hover/section:opacity-100 transition-opacity flex flex-wrap items-center justify-between md:justify-end gap-1 bg-slate-950/95 backdrop-blur-md border-b md:border border-slate-700 md:rounded-xl px-2 py-1.5 md:p-1 shadow-xl text-white select-none">
+                    <span className="text-[10px] font-black text-blue-400 px-2 py-0.5 rounded bg-blue-950/60 border border-blue-800/40 font-mono truncate max-w-[160px]">
                       #{idx + 1} {meta?.icon || '📦'} {meta?.title || sec.type}
                     </span>
 
-                    <button
-                      type="button"
-                      disabled={isFirst}
-                      onClick={() => handleMove(idx, 'up')}
-                      title="Monter ce module"
-                      className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
-                        isFirst ? 'text-slate-600 opacity-40 cursor-not-allowed' : 'text-slate-300 hover:text-white hover:bg-slate-800'
-                      }`}
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={isFirst}
+                        onClick={() => handleMove(idx, 'up')}
+                        title="Monter ce module"
+                        className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
+                          isFirst ? 'text-slate-600 opacity-40 cursor-not-allowed' : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                        }`}
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={isLast}
-                      onClick={() => handleMove(idx, 'down')}
-                      title="Descendre ce module"
-                      className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
-                        isLast ? 'text-slate-600 opacity-40 cursor-not-allowed' : 'text-slate-300 hover:text-white hover:bg-slate-800'
-                      }`}
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isLast}
+                        onClick={() => handleMove(idx, 'down')}
+                        title="Descendre ce module"
+                        className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
+                          isLast ? 'text-slate-600 opacity-40 cursor-not-allowed' : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                        }`}
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleDuplicate(idx)}
-                      title="Dupliquer ce module"
-                      className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDuplicate(idx)}
+                        title="Dupliquer ce module"
+                        className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (props.onConfigureCustomSection) {
-                          props.onConfigureCustomSection(sec.id);
-                        } else {
-                          onSelectCustomizerSection?.(idx);
-                        }
-                      }}
-                      title="Personnaliser ce bloc"
-                      className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] flex items-center gap-1 transition cursor-pointer shadow-md active:scale-95"
-                    >
-                      <Settings className="w-3 h-3" />
-                      <span>Modifier</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (props.onConfigureCustomSection) {
+                            props.onConfigureCustomSection(sec.id);
+                          } else {
+                            onSelectCustomizerSection?.(idx);
+                          }
+                        }}
+                        title="Personnaliser ce bloc"
+                        className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] flex items-center gap-1 transition cursor-pointer shadow-md active:scale-95"
+                      >
+                        <Settings className="w-3 h-3" />
+                        <span>Modifier</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(idx)}
-                      title="Supprimer ce module"
-                      className="p-1.5 rounded-lg text-rose-400 hover:text-rose-200 hover:bg-rose-950/60 transition cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(idx)}
+                        title="Supprimer ce module"
+                        className="p-1.5 rounded-lg text-rose-400 hover:text-rose-200 hover:bg-rose-950/60 transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -996,7 +1003,12 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
           <AdminSectionEditTrigger
             label="✏️ Pied de page & Contact"
             targetAccordion={5}
-            onSelectSection={onSelectCustomizerSection}
+            onSelectSection={(acc) => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('nana_architect_open_popup', { detail: { popup: 'footer', tab: 'options' } }));
+              }
+              onSelectCustomizerSection?.(acc);
+            }}
             isPublicView={isPublicView}
             isAdminPreview={isAdminPreview}
           />
