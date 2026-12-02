@@ -752,6 +752,10 @@ function renderExportedExtensionsBody(params: ThemeKitExportParams): { top: stri
     const summary = escapeHtml(exts.ai_sales_concierge_widget?.settings?.offerSummary || 'Livraison express 24h-48h, paiement sécurisé Wave, Orange Money ou à la livraison.');
     bottomParts.push(`<button type="button" onclick="alert('${summary}')" style="position:fixed;bottom:78px;right:20px;z-index:80;padding:8px 14px;border-radius:999px;background:linear-gradient(90deg,#4f46e5,#06b6d4);color:#fff;border:none;font-weight:800;font-size:12px;cursor:pointer;">🤖 Concierge IA</button>`);
   }
+  if (exts.whatsapp_status_share_kit?.enabled) {
+    const shareMsg = escapeHtml(exts.whatsapp_status_share_kit?.settings?.shareText || '🔥 Découvrez notre site :');
+    bottomParts.push(`<button type="button" onclick="window.open('https://wa.me/?text='+encodeURIComponent('${shareMsg} '+window.location.href),'_blank')" style="position:fixed;bottom:130px;right:20px;z-index:80;padding:8px 14px;border-radius:999px;background:#059669;color:#fff;border:none;font-weight:800;font-size:12px;cursor:pointer;">📲 Statut WA</button>`);
+  }
   return { top: topParts.join('\n'), bottom: bottomParts.join('\n') };
 }
 

@@ -42,6 +42,8 @@ export const StoreExtensionsRuntime: React.FC<StoreExtensionsRuntimeProps> = ({
   const [conciergeOpen, setConciergeOpen] = useState(false);
   const [conciergeInput, setConciergeInput] = useState('');
   const [conciergeMessages, setConciergeMessages] = useState<Array<{ from: 'bot' | 'user'; text: string }>>([]);
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [statusCopied, setStatusCopied] = useState(false);
 
   const isScrollEnabled = Boolean(exts.scroll_progress_bar?.enabled);
   const isDeliveryBarEnabled = Boolean(exts.delivery_countdown_bar?.enabled);
@@ -62,6 +64,7 @@ export const StoreExtensionsRuntime: React.FC<StoreExtensionsRuntimeProps> = ({
   const isVoicePitchEnabled = Boolean(exts.voice_pitch_bubble?.enabled);
   const isLeadVerifierEnabled = Boolean(exts.whatsapp_lead_verifier?.enabled);
   const isAiConciergeEnabled = Boolean(exts.ai_sales_concierge_widget?.enabled);
+  const isStatusShareEnabled = Boolean(exts.whatsapp_status_share_kit?.enabled);
 
   // 1. Scroll progress bar / Sticky ATC / Back-to-top
   useEffect(() => {
@@ -213,6 +216,97 @@ export const StoreExtensionsRuntime: React.FC<StoreExtensionsRuntimeProps> = ({
     }
     setConciergeMessages((prev) => [...prev, { from: 'user', text: q }, { from: 'bot', text: reply }]);
     setConciergeInput('');
+  };
+
+  const buildStatusPosterBlob = async (): Promise<Blob | null> => {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
+    grad.addColorStop(0, '#070b14');
+    grad.addColorStop(0.5, '#0f172a');
+    grad.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1080, 1920);
+
+    // Badge promo
+    const badge = String(exts.whatsapp_status_share_kit?.settings?.promoBadge || 'OFFRE EXCLUSIVE • DISPONIBLE');
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(190, 340, 700, 84);
+    ctx.fillStyle = '#090d16';
+    ctx.font = 'bold 34px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(badge.slice(0, 34), 540, 394);
+
+    // Titre du site
+    const siteTitle = (document.title || 'Mon Site Web').slice(0, 48);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 74px Inter, sans-serif';
+    ctx.fillText(siteTitle.slice(0, 24), 540, 660);
+    if (siteTitle.length > 24) {
+      ctx.fillText(siteTitle.slice(24), 540, 760);
+    }
+
+    // Accroche
+    const shareMsg = String(exts.whatsapp_status_share_kit?.settings?.shareText || 'Découvrez notre site et commandez en ligne :');
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '40px Inter, sans-serif';
+    ctx.fillText(shareMsg.slice(0, 40), 540, 940);
+
+    // Carte lien
+    const currentUrl = typeof window !== 'undefined' ? window.location.href : 'https://nsore.shop';
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(120, 1280, 840, 200);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 34px monospace';
+    ctx.fillText('🔗 ' + currentUrl.replace(/^https?:\/\//, '').slice(0, 34), 540, 1395);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '30px Inter, sans-serif';
+    ctx.fillText('Cliquez sur le lien ci-dessous dans le Statut 👆', 540, 1620);
+
+    return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
+  };
+
+  const handleDownloadStatusPoster = async () => {
+    playTapBeep();
+    const blob = await buildStatusPosterBlob();
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'statut-whatsapp-9x16.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    playValidationBeep();
+  };
+
+  const handleNativeShareStatus = async () => {
+    playTapBeep();
+    const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
+    const shareText = String(exts.whatsapp_status_share_kit?.settings?.shareText || '🔥 Découvrez notre site :');
+    const blob = await buildStatusPosterBlob();
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        const files = blob ? [new File([blob], 'statut-whatsapp.png', { type: 'image/png' })] : undefined;
+        await navigator.share({
+          title: document.title || 'Mon Site',
+          text: `${shareText} ${currentUrl}`,
+          url: currentUrl,
+          ...(files && (navigator as any).canShare?.({ files }) ? { files } : {})
+        });
+        return;
+      } catch {}
+    }
+    if (typeof window !== 'undefined') {
+      window.open(`https://wa.me/?text=${encodeURIComponent(`${shareText} ${currentUrl}`)}`, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const cleanPhone = (whatsappPhone || '').replace(/[^\d]/g, '');
@@ -570,6 +664,70 @@ export const StoreExtensionsRuntime: React.FC<StoreExtensionsRuntimeProps> = ({
             {exts.cookie_consent_gdpr?.settings?.acceptText || 'Accepter'}
           </button>
         </div>
+      )}
+
+      {/* Kit Statut WhatsApp & Affiche 9:16 */}
+      {isStatusShareEnabled && (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setStatusModalOpen(true);
+            }}
+            className="fixed bottom-52 lg:bottom-36 right-4 z-40 px-3 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-2xl flex items-center gap-1.5 cursor-pointer"
+            title="Insérer ce site dans un Statut WhatsApp"
+          >
+            <span>📲</span>
+            <span>Statut WA</span>
+          </button>
+
+          {statusModalOpen && (
+            <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm">
+              <div className="w-full max-w-sm rounded-3xl bg-slate-900 border border-emerald-500/40 p-5 text-white space-y-3.5 shadow-2xl">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-black">📲 Kit Statut WhatsApp (9:16)</h4>
+                  <button type="button" onClick={() => setStatusModalOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">✕</button>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Téléchargez l’affiche 9:16 générée aux couleurs du site ou partagez directement le lien vers votre Statut WhatsApp :
+                </p>
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={handleNativeShareStatus}
+                    className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer"
+                  >
+                    📲 Partager vers Statut WhatsApp
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadStatusPoster}
+                    className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer"
+                  >
+                    🖼️ Télécharger Affiche 9:16 (.png)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
+                      const shareText = String(exts.whatsapp_status_share_kit?.settings?.shareText || '🔥 Découvrez notre site :');
+                      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                        navigator.clipboard.writeText(`${shareText} ${currentUrl}`);
+                      }
+                      playValidationBeep();
+                      setStatusCopied(true);
+                      setTimeout(() => setStatusCopied(false), 2000);
+                    }}
+                    className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer border border-slate-700"
+                  >
+                    {statusCopied ? '✓ Lien + Texte copiés !' : '🔗 Copier Lien + Texte Statut'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </>
   );

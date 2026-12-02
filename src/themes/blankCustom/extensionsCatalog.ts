@@ -311,4 +311,20 @@ export const STORE_EXTENSIONS_CATALOG: StoreExtensionDefinition[] = [
       { key: 'offerSummary', label: 'Résumé offre & livraison', placeholder: 'Livraison express...' },
     ],
   },
+  {
+    id: 'whatsapp_status_share_kit',
+    name: 'Kit Statut WhatsApp & Affiche 9:16',
+    description: 'Génère une affiche verticale 9:16 prête pour votre Statut WhatsApp avec lien cliquable et bouton de partage mobile en 1 clic.',
+    icon: '📲',
+    category: 'Conversion',
+    pricingTier: 'free',
+    defaultSettings: {
+      promoBadge: 'OFFRE EXCLUSIVE • DISPONIBLE',
+      shareText: '🔥 Découvrez notre nouveau site et commandez directement en ligne :',
+    },
+    settingFields: [
+      { key: 'promoBadge', label: 'Badge sur l’affiche 9:16', placeholder: 'OFFRE EXCLUSIVE' },
+      { key: 'shareText', label: 'Texte d’accompagnement WhatsApp', placeholder: '🔥 Découvrez...' },
+    ],
+  },
 ];
