@@ -339,21 +339,35 @@ export function renderModularProBlock(
     case 'scrollytelling':
       return (
         <div className="rounded-2xl overflow-hidden" style={{ color: blk.text }}>
-          <ScrollytellingBlock data={d} isPreview={true} onUpdate={() => {}} />
+          <ScrollytellingBlock
+            data={{ ...d, bgColor: d.bgColor || blk.cardBg, accentColor: d.accentColor || blk.primaryText }}
+            isBuilderMode={true}
+          />
         </div>
       );
 
     case 'dynamic_heading':
       return (
         <div className="rounded-2xl overflow-hidden" style={{ color: blk.text }}>
-          <DynamicHeadingBlock data={d} isPreview={true} onUpdate={() => {}} />
+          <DynamicHeadingBlock
+            data={{ ...d, bgColor: d.bgColor || blk.cardBg, accentColor: d.accentColor || blk.primaryText }}
+            isBuilderMode={true}
+          />
         </div>
       );
 
     case 'quiz_funnel':
       return (
         <div className="rounded-2xl overflow-hidden" style={{ color: blk.text }}>
-          <QuizFunnelBlock data={d} isPreview={true} onUpdate={() => {}} />
+          <QuizFunnelBlock
+            data={{
+              ...d,
+              bgColor: d.bgColor || blk.cardBg,
+              cardBgColor: d.cardBgColor || blk.cardBg,
+              accentColor: d.accentColor || blk.primaryText,
+            }}
+            isBuilderMode={true}
+          />
         </div>
       );
 
@@ -608,7 +622,7 @@ export function renderModularProBlock(
           )}
           <div className="max-w-xl mx-auto rounded-2xl overflow-hidden border aspect-video bg-black/80" style={{ borderColor: blk.border }}>
             {ytId ? (
-              <StealthYouTubePlayer videoId={ytId} title={d.title || 'VSL'} />
+              <StealthYouTubePlayer videoUrl={d.videoUrl} title={d.title || 'VSL'} />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-xs text-slate-400">
                 <Play className="w-8 h-8 mr-2" /> Aperçu Vidéo VSL
@@ -882,7 +896,7 @@ export function renderModularProBlock(
           )}
           <div className="rounded-2xl overflow-hidden border aspect-video bg-black" style={{ borderColor: blk.border }}>
             {vid ? (
-              <StealthYouTubePlayer videoId={vid} title={d.title || 'YouTube'} />
+              <StealthYouTubePlayer videoUrl={d.embedUrl} title={d.title || 'YouTube'} />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-xs text-slate-400">
                 Collez une URL YouTube dans l’inspecteur
