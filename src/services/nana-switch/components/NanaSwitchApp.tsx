@@ -1597,7 +1597,7 @@ export const NanaSwitchApp: React.FC<NanaSwitchAppProps> = ({
             fallback={
               <div className="flex flex-col items-center justify-center h-full bg-[#070b14] text-white gap-3">
                 <RefreshCw className="w-8 h-8 animate-spin text-orange-400" />
-                <p className="text-sm font-bold">Chargement de Funnels & Sites Builder...</p>
+                <p className="text-sm font-bold">Chargement de Funnels & Sites Builder Pro...</p>
               </div>
             }
           >

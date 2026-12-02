@@ -1169,7 +1169,7 @@ export function generatePwaManifestJson(params: ThemeKitExportParams): string {
     {
       name: appName,
       short_name: shortName,
-      description: params.subtitle || `Application Web créée avec NaNaSwitch Funnels & Sites Builder`,
+      description: params.subtitle || `Application Web créée avec NaNaSwitch Funnels & Sites Builder Pro`,
       start_url: './index.html',
       scope: './',
       display: 'standalone',

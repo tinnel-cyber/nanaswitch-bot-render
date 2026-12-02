@@ -145,7 +145,7 @@ export const APPLICATIONS_BLOCK: CanonicalModule[] = [
   {
     id: 'ultimate-funnel',
     slug: 'ultimate-funnel',
-    name: 'Funnels & Sites Builder',
+    name: 'Funnels & Sites Builder Pro',
     route: '/dashboard/funnel/ultimate',
     category: 'Tunnels de Vente',
     description: 'Constructeur de sites multi-pages & tunnels haute conversion avec IA, Marketplace et paiements express.',

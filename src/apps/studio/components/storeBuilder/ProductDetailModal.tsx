@@ -453,7 +453,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         setShowUltimateFunnelBuilder(true);
                       }}
                       className="text-[10.5px] font-black px-2.5 py-1 rounded-xl flex items-center gap-1 transition cursor-pointer shadow-sm active:scale-95 border bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-300 border-indigo-500/30"
-                      title="Funnels & Sites Builder Drag & Drop 🚀"
+                      title="Funnels & Sites Builder Pro Drag & Drop 🚀"
                     >
                       <Layers className="w-3 h-3 text-indigo-500" />
                       <span>Ultimate Builder</span>

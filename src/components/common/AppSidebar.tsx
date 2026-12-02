@@ -108,7 +108,7 @@ export const ALL_SOLUTIONS_CATALOG: CatalogItem[] = [
   },
   {
     id: 'app-ultimate-funnel',
-    name: 'Funnels & Sites Builder',
+    name: 'Funnels & Sites Builder Pro',
     taxonomy: 'APPLICATION',
     category: 'Tunnels de Vente',
     description: 'Constructeur de tunnels haute conversion avec upsells et paiements express.',
