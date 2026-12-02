@@ -2,6 +2,7 @@ import { doc, updateDoc, getDoc } from '../lib/supabaseBridge';
 import { supabase } from '../lib/supabase';
 import { db } from '../lib/supabaseBridge';
 import { EscrowStatus } from '../components/wameet/EscrowMessageBubble';
+import { fetchLiveApiWithFailover } from '../config/liveStreamConfig';
 
 // ============================================================================
 // 1. MODÈLE DE DONNÉES DU MESSAGE SMART ESCROW (PRODUCTION)
@@ -62,25 +63,29 @@ export async function handlePaymentClick(
   try {
     console.log(`[SMART ESCROW] Initiation du paiement pour ${params.itemTitle} (${params.amount} FCFA)...`);
 
-    const response = await fetch(`${PAYMENT_API_BASE_URL}/api/escrow/initiate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
+    const response = await fetchLiveApiWithFailover(
+      '/api/escrow/initiate',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          chatId: params.chatId,
+          messageId: params.messageId,
+          transactionId: params.transactionId,
+          itemTitle: params.itemTitle,
+          amount: params.amount,
+          currency: params.currency || 'XOF',
+          buyerPhone: params.buyerPhone,
+          buyerName: params.buyerName || 'Client Wameet',
+          buyerId: params.buyerId,
+          sellerId: params.sellerId,
+          operator: params.operator || 'MOMO'
+        })
       },
-      body: JSON.stringify({
-        chatId: params.chatId,
-        messageId: params.messageId,
-        transactionId: params.transactionId,
-        itemTitle: params.itemTitle,
-        amount: params.amount,
-        currency: params.currency || 'XOF',
-        buyerPhone: params.buyerPhone,
-        buyerName: params.buyerName || 'Client Wameet',
-        buyerId: params.buyerId,
-        sellerId: params.sellerId,
-        operator: params.operator || 'MOMO'
-      })
-    });
+      { attachAuth: true }
+    );
 
     const data = await response.json();
 
@@ -178,18 +183,22 @@ export async function releaseFunds(
   try {
     console.log(`[SMART ESCROW] Déblocage des fonds pour la transaction ${params.transactionId}...`);
 
-    const response = await fetch(`${PAYMENT_API_BASE_URL}/api/escrow/release`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
+    const response = await fetchLiveApiWithFailover(
+      '/api/escrow/release',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          transactionId: params.transactionId,
+          chatId: params.chatId,
+          messageId: params.messageId,
+          buyerId: params.buyerId
+        })
       },
-      body: JSON.stringify({
-        transactionId: params.transactionId,
-        chatId: params.chatId,
-        messageId: params.messageId,
-        buyerId: params.buyerId
-      })
-    });
+      { attachAuth: true }
+    );
 
     const data = await response.json();
 

@@ -69,6 +69,7 @@ import { attachGrowthAdvisorRoutes } from './src/server/growthAdvisorController'
 import { attachLmsEnterpriseRoutes } from './src/server/lmsEnterpriseController';
 import { attachCampaignsRoutes } from './src/server/campaignsController';
 import { attachLiveRelayRoutes } from './src/server/liveRelayController';
+import { attachEscrowRoutes } from './src/server/escrowController';
 import {
   createPaymentSecurity,
   deterministicId,
@@ -10447,6 +10448,9 @@ async function startServer() {
 
   // Moteur de Live Streaming WebRTC WHIP / HLS & Relais RTMP MediaMTX (Northflank)
   attachLiveRelayRoutes(app);
+
+  // Moteur Escrow P2P Wameet (/api/escrow/initiate, /api/escrow/release, /api/escrow/webhook)
+  attachEscrowRoutes(app);
 
   // Rate-limiter dédié strict sur les routes IA & Lambda GPU (max 20 requêtes / min / IP)
   const aiRateLimitMap = new Map<string, { count: number; resetAt: number }>();
