@@ -728,7 +728,8 @@ export const UltimateFunnelBuilder = ({
       googleAnalyticsId: passed.googleAnalyticsId || '',
       tiktokPixelId: passed.tiktokPixelId || '',
       webhookUrl: passed.webhookUrl || '',
-      redirectAfterPayment: passed.redirectAfterPayment || 'auto'
+      redirectAfterPayment: passed.redirectAfterPayment || 'auto',
+      installedExtensions: passed.installedExtensions || initialData?.installedExtensions || {}
     };
     try {
       // Le brouillon local ne s'applique QUE pour un nouveau tunnel (sans données passées),
@@ -1210,6 +1211,7 @@ export const UltimateFunnelBuilder = ({
       products: activeSource ? [activeSource] : [],
       source: activeSource,
       pages: allPages.map(({ id, name, isCustom }) => ({ id, name, slug: id, isCustom: Boolean(isCustom) })),
+      installedExtensions: updatedSettings.installedExtensions || {},
       steps: computedSteps,
       // La vue en ligne affiche toujours la page de vente (et non l'étape ouverte dans l'éditeur)
       blocks: salesBlocks,
@@ -1866,7 +1868,8 @@ export const UltimateFunnelBuilder = ({
         funnelSubtitle: parsed.themeMeta.subtitle || prev.funnelSubtitle,
         primaryColor: parsed.themeMeta.primaryColor || prev.primaryColor,
         accentColor: parsed.themeMeta.accentColor || prev.accentColor,
-        bgColor: parsed.themeMeta.bgColor || prev.bgColor
+        bgColor: parsed.themeMeta.bgColor || prev.bgColor,
+        installedExtensions: parsed.installedExtensions || prev.installedExtensions || {}
       }));
     }
     if (parsed.pages[0]?.id) {
@@ -1920,7 +1923,9 @@ export const UltimateFunnelBuilder = ({
       salePrice: customizationSettings?.salePrice || activeSource?.price,
       currency: customizationSettings?.currency || 'FCFA',
       activePageId: activeStepId,
-      webhookUrl: customizationSettings?.webhookUrl || ''
+      webhookUrl: customizationSettings?.webhookUrl || '',
+      whatsappPhone: customizationSettings?.merchantWhatsapp || '',
+      installedExtensions: customizationSettings?.installedExtensions || {}
     }),
     [customizationSettings, activeSource, allPages, funnelCanvasData, activeStepId]
   );
@@ -5478,6 +5483,45 @@ export const UltimateFunnelBuilder = ({
         defaultAuthorName={customizationSettings?.instructorName || activeSource?.instructor || 'Mon Studio'}
         onInstallTheme={handleApplyPresetThemeKit}
         onNotify={triggerToast}
+        installedExtensions={customizationSettings?.installedExtensions || {}}
+        onToggleExtension={(ext, enabled) => {
+          setCustomizationSettings((prev) => {
+            const currentExts = prev.installedExtensions || {};
+            return {
+              ...prev,
+              installedExtensions: {
+                ...currentExts,
+                [ext.id]: {
+                  enabled,
+                  installedAt: currentExts[ext.id]?.installedAt || new Date().toISOString(),
+                  settings: { ...ext.defaultSettings, ...(currentExts[ext.id]?.settings || {}) }
+                }
+              }
+            };
+          });
+          try { playValidationBeep(); } catch (e) {}
+          triggerToast(
+            enabled
+              ? `🧩 Extension "${ext.name}" activée !`
+              : `Extension "${ext.name}" désactivée.`
+          );
+        }}
+        onUpdateExtensionSetting={(extId, key, value) => {
+          setCustomizationSettings((prev) => {
+            const currentExts = prev.installedExtensions || {};
+            const target = currentExts[extId] || { enabled: true, settings: {} };
+            return {
+              ...prev,
+              installedExtensions: {
+                ...currentExts,
+                [extId]: {
+                  ...target,
+                  settings: { ...(target.settings || {}), [key]: value }
+                }
+              }
+            };
+          });
+        }}
       />
 
       {/* ================================================================== */}

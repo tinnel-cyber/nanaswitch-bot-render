@@ -6,26 +6,34 @@ import { playTapBeep, playValidationBeep } from '../../utils/audio';
 
 interface StoreExtensionsRuntimeProps {
   config?: ThemeCustomizationConfig;
-  moodStyle: MoodStyleTokens;
+  installedExtensions?: Record<string, any>;
+  moodStyle?: Partial<MoodStyleTokens>;
   whatsappPhone?: string;
   products?: StoreProductItem[];
   isPublicView?: boolean;
+  onCtaClick?: () => void;
 }
 
 const SAMPLE_BUYERS = ['Aminata K.', 'Moussa T.', 'Fatou D.', 'Jean-Marc B.', 'Aïcha S.'];
 
 export const StoreExtensionsRuntime: React.FC<StoreExtensionsRuntimeProps> = ({
   config,
-  moodStyle,
+  installedExtensions,
+  moodStyle = {},
   whatsappPhone,
   products = [],
   isPublicView = false,
+  onCtaClick,
 }) => {
-  const exts = config?.installedExtensions || {};
+  const exts = installedExtensions || config?.installedExtensions || {};
   const [scrollPct, setScrollPct] = useState(0);
   const [promoDismissed, setPromoDismissed] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [socialToastIdx, setSocialToastIdx] = useState<number | null>(null);
+  const [cookiesAccepted, setCookiesAccepted] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [wheelOpen, setWheelOpen] = useState(false);
+  const [wheelWon, setWheelWon] = useState(false);
 
   const isScrollEnabled = Boolean(exts.scroll_progress_bar?.enabled);
   const isDeliveryBarEnabled = Boolean(exts.delivery_countdown_bar?.enabled);
@@ -33,6 +41,13 @@ export const StoreExtensionsRuntime: React.FC<StoreExtensionsRuntimeProps> = ({
   const isSocialProofEnabled = Boolean(exts.live_social_proof_toast?.enabled);
   const isAntiCopyEnabled = Boolean(exts.anti_copy_shield?.enabled);
   const isPromoBannerEnabled = Boolean(exts.exit_intent_promo_banner?.enabled);
+  const isStickyAtcEnabled = Boolean(exts.sticky_atc_bar?.enabled);
+  const isMarqueeEnabled = Boolean(exts.announcement_marquee?.enabled);
+  const isTrustStripEnabled = Boolean(exts.trust_payment_strip?.enabled);
+  const isCookieEnabled = Boolean(exts.cookie_consent_gdpr?.enabled);
+  const isBackToTopEnabled = Boolean(exts.back_to_top_button?.enabled);
+  const isSpinWheelEnabled = Boolean(exts.spin_wheel_popup?.enabled);
+  const isFaqHelpdeskEnabled = Boolean(exts.faq_floating_helpdesk?.enabled);
 
   // 1. Scroll progress bar
   useEffect(() => {
@@ -152,6 +167,151 @@ export const StoreExtensionsRuntime: React.FC<StoreExtensionsRuntimeProps> = ({
         >
           💬
         </a>
+      )}
+
+      {/* Bandeau Annonce Défilant (Shopify Marquee) */}
+      {isMarqueeEnabled && (
+        <div className="w-full py-1.5 px-4 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-slate-950 text-[11px] font-black text-center tracking-wide">
+          {exts.announcement_marquee?.settings?.text ||
+            '🔥 LIVRAISON EXPRESS 24H • PAIEMENT WAVE, ORANGE MONEY & CARTE • GARANTIE SATISFAIT OU REMBOURSÉ'}
+        </div>
+      )}
+
+      {/* Badges Paiement & Sécurité */}
+      {isTrustStripEnabled && (
+        <div className="w-full py-2 px-4 bg-slate-950/90 border-y border-slate-800 text-center text-[11px] font-bold text-slate-300">
+          🔒 {exts.trust_payment_strip?.settings?.label || 'Paiements 100% sécurisés : Wave • Orange Money • MTN MoMo • Visa • SSL'}
+        </div>
+      )}
+
+      {/* Barre Achat Rapide Sticky (Shopify Sticky ATC) */}
+      {isStickyAtcEnabled && scrollPct > 15 && (
+        <div className="fixed bottom-0 left-0 right-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-4 py-2.5 flex items-center justify-between gap-3 shadow-2xl">
+          <span className="text-xs font-black text-amber-300 truncate">
+            🛒 {exts.sticky_atc_bar?.settings?.badgeText || 'Offre Spéciale'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              if (onCtaClick) onCtaClick();
+              else if (typeof window !== 'undefined') window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+            }}
+            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shrink-0"
+          >
+            {exts.sticky_atc_bar?.settings?.ctaText || 'Commander maintenant 🚀'}
+          </button>
+        </div>
+      )}
+
+      {/* Bouton Retour en Haut */}
+      {isBackToTopEnabled && scrollPct > 20 && (
+        <button
+          type="button"
+          onClick={() => {
+            playTapBeep();
+            if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className="fixed bottom-36 lg:bottom-20 right-4 z-40 w-10 h-10 rounded-full bg-slate-900 hover:bg-slate-800 text-white border border-slate-700 shadow-xl flex items-center justify-center text-sm cursor-pointer"
+          title="Retour en haut"
+        >
+          ⬆️
+        </button>
+      )}
+
+      {/* Bulle Aide & FAQ Rapide */}
+      {isFaqHelpdeskEnabled && (
+        <div className="fixed bottom-20 lg:bottom-5 left-4 z-40">
+          {helpOpen && (
+            <div className="mb-2 w-64 p-3.5 rounded-2xl bg-slate-900 border border-slate-700 text-white shadow-2xl text-xs space-y-1.5">
+              <div className="flex items-center justify-between font-black">
+                <span>❓ {exts.faq_floating_helpdesk?.settings?.title || 'Besoin d’aide ?'}</span>
+                <button type="button" onClick={() => setHelpOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">✕</button>
+              </div>
+              <p className="text-slate-300 leading-relaxed">
+                {exts.faq_floating_helpdesk?.settings?.answer ||
+                  'Livraison express sous 24h-48h. Paiement sécurisé Wave, Orange Money ou à la livraison.'}
+              </p>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setHelpOpen((v) => !v);
+            }}
+            className="px-3.5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-xl cursor-pointer flex items-center gap-1.5"
+          >
+            <span>❓</span>
+            <span>Aide</span>
+          </button>
+        </div>
+      )}
+
+      {/* Widget Roue Cadeau / Code Surprise */}
+      {isSpinWheelEnabled && (
+        <div className="fixed top-24 right-4 z-40">
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setWheelOpen(true);
+            }}
+            className="px-3.5 py-2 rounded-full bg-gradient-to-r from-rose-500 to-amber-500 text-white font-black text-xs shadow-xl cursor-pointer animate-bounce"
+          >
+            {exts.spin_wheel_popup?.settings?.buttonLabel || '🎁 Gagner -15%'}
+          </button>
+          {wheelOpen && (
+            <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+              <div className="w-full max-w-xs p-5 rounded-3xl bg-slate-900 border border-amber-500/40 text-center text-white space-y-3 shadow-2xl">
+                <div className="text-4xl">🎡</div>
+                <h4 className="text-base font-black">Tentez votre chance !</h4>
+                {!wheelWon ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playValidationBeep();
+                      setWheelWon(true);
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs cursor-pointer"
+                  >
+                    Tourner la Roue 🎯
+                  </button>
+                ) : (
+                  <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs">
+                    <p className="font-bold text-emerald-300">Bravo ! Code débloqué :</p>
+                    <p className="text-lg font-black text-white mt-1">
+                      {exts.spin_wheel_popup?.settings?.rewardCode || 'CHANCE15'}
+                    </p>
+                  </div>
+                )}
+                <button type="button" onClick={() => setWheelOpen(false)} className="text-xs text-slate-400 hover:text-white cursor-pointer">
+                  Fermer
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bannière Cookies & RGPD */}
+      {isCookieEnabled && !cookiesAccepted && (
+        <div className="fixed bottom-16 lg:bottom-4 left-4 right-4 sm:left-auto sm:max-w-md z-40 p-3.5 rounded-2xl bg-slate-950/95 border border-slate-700 text-white shadow-2xl flex items-center justify-between gap-3 text-xs">
+          <p className="text-slate-300 text-[11px] leading-snug">
+            🍪 {exts.cookie_consent_gdpr?.settings?.message ||
+              'Nous utilisons des cookies essentiels pour améliorer votre expérience.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              playValidationBeep();
+              setCookiesAccepted(true);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-black text-[11px] shrink-0 cursor-pointer"
+          >
+            {exts.cookie_consent_gdpr?.settings?.acceptText || 'Accepter'}
+          </button>
+        </div>
       )}
     </>
   );

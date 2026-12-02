@@ -22,6 +22,7 @@ import { injectFunnelSeoMeta } from '../../../utils/seoMetaService';
 import { resolveFunnelTheme, resolveBlockTheme, resolveBlockButton, alpha } from '../../../lib/funnelColorLibrary';
 import { computeBlockContainerStyle, compileScopedCustomCss } from '../../../components/storeBuilder/funnelPixelEngine';
 import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock, FunnelHeaderProBlock, FunnelFooterProBlock } from '../../../components/storeBuilder/FunnelProWidgets';
+import { StoreExtensionsRuntime } from '../../../themes/blankCustom/StoreExtensionsRuntime';
 import { PublicPhysicalFunnelView } from '../../ultimate-funnel/components/PublicPhysicalFunnelView';
 
 const PublicModularTunnelView = React.lazy(() =>
@@ -426,6 +427,13 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
       }}
       className={`min-h-screen w-full flex flex-col font-sans overflow-x-hidden ${className}`}
     >
+      <StoreExtensionsRuntime
+        installedExtensions={(funnel as any)?.installedExtensions || (funnel as any)?.settings?.installedExtensions || {}}
+        whatsappPhone={(funnel as any)?.merchantWhatsapp || (funnel as any)?.settings?.merchantWhatsapp || ''}
+        isPublicView={true}
+        onCtaClick={scrollToCheckout}
+      />
+
       {/* Barre de navigation Multi-Pages (affichée si le site contient des pages personnalisées) */}
       {hasPublicCustomPages && (
         <nav

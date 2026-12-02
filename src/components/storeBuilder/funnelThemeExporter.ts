@@ -28,6 +28,8 @@ export interface ThemeKitExportParams {
   currency?: string;
   activePageId?: string;
   webhookUrl?: string;
+  whatsappPhone?: string;
+  installedExtensions?: Record<string, any>;
 }
 
 function escapeHtml(value: unknown): string {
@@ -690,6 +692,50 @@ function getInteractiveRuntimeScript(firstPageId?: string): string {
 </script>`;
 }
 
+function renderExportedExtensionsHead(params: ThemeKitExportParams): string {
+  const exts = params.installedExtensions || {};
+  if (!exts.seo_schema_opengraph?.enabled) return '';
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': exts.seo_schema_opengraph?.settings?.schemaType || 'Product',
+    name: params.title || 'Site Web',
+    description: params.subtitle || ''
+  };
+  return `<script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`;
+}
+
+function renderExportedExtensionsBody(params: ThemeKitExportParams): { top: string; bottom: string } {
+  const exts = params.installedExtensions || {};
+  const topParts: string[] = [];
+  const bottomParts: string[] = [];
+
+  if (exts.scroll_progress_bar?.enabled) {
+    topParts.push(`<div id="nf-scroll-bar" style="position:fixed;top:0;left:0;height:4px;width:0;background:var(--nf-primary);z-index:99;transition:width .1s;"></div>
+<script>window.addEventListener('scroll',function(){var d=document.documentElement,m=d.scrollHeight-d.clientHeight;var el=document.getElementById('nf-scroll-bar');if(el)el.style.width=(m>0?Math.min(100,(window.scrollY/m)*100):0)+'%';},{passive:true});</script>`);
+  }
+  if (exts.announcement_marquee?.enabled) {
+    topParts.push(`<div style="width:100%;padding:6px 14px;background:linear-gradient(90deg,var(--nf-primary),var(--nf-accent));color:#090d16;font-size:12px;font-weight:900;text-align:center;">${escapeHtml(exts.announcement_marquee?.settings?.text || '🔥 LIVRAISON EXPRESS 24H • PAIEMENT SÉCURISÉ')}</div>`);
+  }
+  if (exts.delivery_countdown_bar?.enabled) {
+    topParts.push(`<div style="width:100%;padding:6px 14px;background:#0f172a;color:#fbbf24;font-size:12px;font-weight:700;text-align:center;border-bottom:1px solid var(--nf-border);">⏱️ ${escapeHtml(exts.delivery_countdown_bar?.settings?.text || 'Commandez avant 17h00 pour une expédition dès aujourd’hui !')}</div>`);
+  }
+  if (exts.trust_payment_strip?.enabled) {
+    bottomParts.push(`<div style="width:100%;padding:10px 16px;background:#050811;border-top:1px solid var(--nf-border);text-align:center;font-size:12px;color:#cbd5e1;">🔒 ${escapeHtml(exts.trust_payment_strip?.settings?.label || 'Paiements 100% sécurisés : Wave • Orange Money • MTN MoMo • Visa • SSL')}</div>`);
+  }
+  const cleanPhone = (params.whatsappPhone || '').replace(/[^\d]/g, '');
+  if (exts.whatsapp_floating_bubble?.enabled && cleanPhone) {
+    const msg = encodeURIComponent(exts.whatsapp_floating_bubble?.settings?.prefillText || 'Bonjour, j’ai une question.');
+    bottomParts.push(`<a href="https://wa.me/${escapeHtml(cleanPhone)}?text=${msg}" target="_blank" rel="noopener noreferrer" style="position:fixed;bottom:20px;right:20px;z-index:80;width:48px;height:48px;border-radius:999px;background:#10b981;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 10px 25px rgba(0,0,0,.4);" title="WhatsApp">💬</a>`);
+  }
+  if (exts.back_to_top_button?.enabled) {
+    bottomParts.push(`<button type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})" style="position:fixed;bottom:78px;right:20px;z-index:80;width:40px;height:40px;border-radius:999px;background:#0f172a;color:#fff;border:1px solid var(--nf-border);cursor:pointer;" title="Haut de page">⬆️</button>`);
+  }
+  if (exts.cookie_consent_gdpr?.enabled) {
+    bottomParts.push(`<div id="nf-cookie-bar" style="position:fixed;bottom:16px;left:16px;max-width:360px;z-index:85;padding:12px 14px;border-radius:14px;background:#0f172a;border:1px solid var(--nf-border);display:flex;align-items:center;gap:10px;font-size:12px;"><span>🍪 ${escapeHtml(exts.cookie_consent_gdpr?.settings?.message || 'Nous utilisons des cookies essentiels.')}</span><button type="button" onclick="document.getElementById('nf-cookie-bar').remove()" style="padding:6px 10px;border-radius:8px;border:none;background:var(--nf-primary);color:#090d16;font-weight:800;cursor:pointer;">${escapeHtml(exts.cookie_consent_gdpr?.settings?.acceptText || 'Accepter')}</button></div>`);
+  }
+  return { top: topParts.join('\n'), bottom: bottomParts.join('\n') };
+}
+
 export function generateStandaloneSiteHtml(
   params: ThemeKitExportParams,
   options?: { singlePageId?: string }
@@ -701,6 +747,7 @@ export function generateStandaloneSiteHtml(
   const isMultiPage = pagesToRender.length > 1;
   const linkMode = isMultiPage ? 'hash' : 'single';
   const css = generateThemeCss(params);
+  const extParts = renderExportedExtensionsBody(params);
 
   const multipageSwitcherHtml = isMultiPage
     ? `<nav class="nf-multipage-bar" aria-label="Navigation des pages">
@@ -732,13 +779,16 @@ ${blocksHtml}
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(params.title || 'Mon Site Web')}</title>
+  ${renderExportedExtensionsHead(params)}
   <style>
 ${css}
   </style>
 </head>
 <body>
+${extParts.top}
 ${multipageSwitcherHtml}
 ${pagesHtml}
+${extParts.bottom}
 ${getInteractiveRuntimeScript(firstPageId)}
 </body>
 </html>`;
@@ -757,6 +807,7 @@ export function generateThemeKitJson(params: ThemeKitExportParams): string {
       accentColor: params.accentColor || '#fb923c',
       bgColor: params.bgColor || '#070b14'
     },
+    installedExtensions: params.installedExtensions || {},
     pages: params.pages.map((p) => ({
       id: p.id,
       name: p.name,
@@ -772,6 +823,7 @@ export function parseThemeKitJson(rawJson: string): {
   pages: ExportablePage[];
   stepsData: Record<string, ExportableBlock[]>;
   themeMeta?: Record<string, any>;
+  installedExtensions?: Record<string, any>;
 } | null {
   try {
     const parsed = JSON.parse(rawJson);
@@ -791,7 +843,12 @@ export function parseThemeKitJson(rawJson: string): {
       stepsData[String(p.id)] = Array.isArray(p.blocks) ? p.blocks : [];
     }
     if (pages.length === 0) return null;
-    return { pages, stepsData, themeMeta: parsed.themeMeta };
+    return {
+      pages,
+      stepsData,
+      themeMeta: parsed.themeMeta,
+      installedExtensions: parsed.installedExtensions
+    };
   } catch {
     return null;
   }
@@ -1011,6 +1068,9 @@ export function generateThemeZipBlob(params: ThemeKitExportParams): Blob {
     { name: 'theme-kit.json', content: generateThemeKitJson(params) }
   ];
 
+  const extParts = renderExportedExtensionsBody(params);
+  const extHead = renderExportedExtensionsHead(params);
+
   params.pages.forEach((page, idx) => {
     const fileName = getPageFileName(page, idx);
     const blocks = params.stepsData[page.id] || [];
@@ -1033,11 +1093,14 @@ export function generateThemeZipBlob(params: ThemeKitExportParams): Blob {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(page.name)} — ${escapeHtml(params.title || 'Mon Site Web')}</title>
+  ${extHead}
   <link rel="stylesheet" href="./theme.css" />
 </head>
 <body>
+${extParts.top}
 ${navBar}
 ${blocksHtml}
+${extParts.bottom}
 ${getInteractiveRuntimeScript()}
 </body>
 </html>`;

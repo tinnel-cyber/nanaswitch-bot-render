@@ -10,8 +10,13 @@ import {
   X,
   Check,
   Download,
-  ShieldCheck
+  ShieldCheck,
+  Puzzle
 } from 'lucide-react';
+import {
+  STORE_EXTENSIONS_CATALOG,
+  StoreExtensionDefinition
+} from '../../themes/blankCustom/extensionsCatalog';
 import {
   MarketplaceThemeItem,
   listMarketplaceThemes,
@@ -33,6 +38,9 @@ interface ThemeMarketplaceModalProps {
   defaultAuthorName?: string;
   onInstallTheme: (theme: MarketplaceThemeItem) => void;
   onNotify?: (msg: string) => void;
+  installedExtensions?: Record<string, any>;
+  onToggleExtension?: (ext: StoreExtensionDefinition, enabled: boolean) => void;
+  onUpdateExtensionSetting?: (extId: string, key: string, value: any) => void;
 }
 
 const CATEGORIES = [
@@ -52,9 +60,13 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
   currentProject,
   defaultAuthorName = 'Mon Studio',
   onInstallTheme,
-  onNotify
+  onNotify,
+  installedExtensions = {},
+  onToggleExtension,
+  onUpdateExtensionSetting
 }) => {
-  const [activeTab, setActiveTab] = useState<'explore' | 'publish' | 'earnings'>('explore');
+  const [activeTab, setActiveTab] = useState<'explore' | 'extensions' | 'publish' | 'earnings'>('explore');
+  const [extCategory, setExtCategory] = useState<string>('Tous');
   const [themes, setThemes] = useState<MarketplaceThemeItem[]>(() => listMarketplaceThemes());
   const [purchasedIds, setPurchasedIds] = useState<string[]>(() => getPurchasedThemeIds());
 
@@ -216,6 +228,16 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Explorer ({themes.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('extensions')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
+              activeTab === 'extensions' ? 'bg-cyan-500 text-slate-950 font-black' : 'text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            <Puzzle className="w-3.5 h-3.5" />
+            <span>Extensions Shopify / WP ({STORE_EXTENSIONS_CATALOG.length})</span>
           </button>
           <button
             type="button"
@@ -504,6 +526,116 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
                 })}
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB 4: EXTENSIONS SHOPIFY & WORDPRESS */}
+        {activeTab === 'extensions' && (
+          <div className="flex-1 flex flex-col min-h-0 mt-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {['Tous', 'Conversion', 'Confiance', 'UX', 'Sécurité'].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setExtCategory(cat)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer border transition ${
+                      extCategory === cat
+                        ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                        : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[11px] text-slate-400">
+                Inclus automatiquement en ligne & dans vos exports HTML/ZIP
+              </span>
+            </div>
+
+            <div className="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-3 pr-1">
+              {STORE_EXTENSIONS_CATALOG.filter(
+                (ext) => extCategory === 'Tous' || ext.category === extCategory
+              ).map((ext) => {
+                const currentExt = installedExtensions[ext.id];
+                const isActive = Boolean(currentExt?.enabled);
+                const priceLabel =
+                  ext.pricingTier === 'free'
+                    ? 'GRATUIT'
+                    : ext.pricingTier === 'pro'
+                    ? 'PRO'
+                    : `${(ext.priceFcfa || 5000).toLocaleString('fr-FR')} F`;
+
+                return (
+                  <div
+                    key={ext.id}
+                    className={`p-4 rounded-2xl border transition flex flex-col justify-between gap-3 ${
+                      isActive
+                        ? 'bg-slate-950 border-cyan-500/50 shadow-lg shadow-cyan-500/5'
+                        : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-2xl">{ext.icon}</span>
+                          <div>
+                            <h4 className="text-xs font-black text-white">{ext.name}</h4>
+                            <span className="text-[10px] font-bold text-slate-400">{ext.category}</span>
+                          </div>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                            ext.pricingTier === 'free'
+                              ? 'bg-emerald-500/15 text-emerald-300'
+                              : 'bg-amber-500/15 text-amber-300'
+                          }`}
+                        >
+                          {priceLabel}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 leading-relaxed">{ext.description}</p>
+
+                      {isActive && ext.settingFields && ext.settingFields.length > 0 && (
+                        <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+                          {ext.settingFields.map((field) => (
+                            <div key={field.key}>
+                              <label className="text-[10px] font-bold text-slate-400 block mb-0.5">
+                                {field.label}
+                              </label>
+                              <input
+                                type={field.type || 'text'}
+                                value={currentExt?.settings?.[field.key] ?? ext.defaultSettings[field.key] ?? ''}
+                                onChange={(e) => onUpdateExtensionSetting?.(ext.id, field.key, e.target.value)}
+                                placeholder={field.placeholder}
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-white focus:outline-none focus:border-cyan-500"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onToggleExtension?.(ext, !isActive)}
+                      className={`w-full py-2 rounded-xl text-xs font-black cursor-pointer transition ${
+                        isActive
+                          ? 'bg-cyan-500/20 hover:bg-rose-500/20 text-cyan-300 hover:text-rose-300 border border-cyan-500/40'
+                          : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                      }`}
+                    >
+                      {isActive
+                        ? '✓ Activée (Cliquer pour désactiver)'
+                        : ext.pricingTier === 'free'
+                        ? 'Activer gratuitement ⚡'
+                        : `Acheter & Activer (${priceLabel})`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
