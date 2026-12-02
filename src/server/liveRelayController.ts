@@ -47,6 +47,24 @@ const MEDIAMTX_HLS_BASE =
   process.env.PUBLIC_LIVE_HLS_URL ||
   'https://p02--nanasore-live--p8yx28yyjhbx.code.run';
 
+const GCORE_API_KEY =
+  process.env.GCORE_API_KEY ||
+  process.env.GCORE_PERMANENT_TOKEN ||
+  '';
+
+const GCORE_API_BASE = (
+  process.env.GCORE_API_BASE ||
+  'https://api.gcore.com/streaming'
+).replace(/\/+$/, '');
+
+const DAILY_API_KEY = process.env.DAILY_API_KEY || '';
+
+const DEFAULT_JITSI_DOMAIN = (
+  process.env.JITSI_DOMAIN ||
+  process.env.VITE_JITSI_DOMAIN ||
+  'meet.ffmuc.net'
+).replace(/^https?:\/\//, '').replace(/\/+$/, '');
+
 const LIVE_HMAC_SECRET =
   process.env.LIVE_TOKEN_SECRET ||
   process.env.PAYMENT_WEBHOOK_SECRET ||
@@ -1064,8 +1082,175 @@ export async function handleGetLiveRelayStatus(req: Request, res: Response): Pro
   });
 }
 
+type LiveRouterProvider = 'MEDIAMTX' | 'GCORE' | 'YOUTUBE' | 'JITSI' | 'DAILY';
+
+function extractYouTubeIdForLive(rawUrlOrId?: string): string {
+  const clean = String(rawUrlOrId || '').trim();
+  if (!clean) return '';
+  if (/^[a-zA-Z0-9_-]{11}$/.test(clean)) return clean;
+  const m = clean.match(/(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  return m?.[1] || '';
+}
+
+async function createGcoreLiveStream(params: { title: string; cleanSlug: string }): Promise<{
+  streamId: string;
+  whipUrl?: string;
+  rtmpUrl?: string;
+  srtUrl?: string;
+  backupPushUrl?: string;
+  hlsUrl: string;
+  dashUrl?: string;
+  iframeUrl?: string;
+}> {
+  if (!GCORE_API_KEY) {
+    throw new Error('GCORE_API_KEY non configurée');
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const resp = await fetch(`${GCORE_API_BASE}/streams`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `APIKey ${GCORE_API_KEY}`,
+      },
+      body: JSON.stringify({
+        name: `${params.cleanSlug} - ${params.title}`.slice(0, 120),
+        active: true,
+        record: true,
+        pull: false,
+      }),
+      signal: controller.signal,
+    });
+    if (!resp.ok) {
+      const errTxt = await resp.text().catch(() => resp.statusText);
+      throw new Error(`Gcore API ${resp.status}: ${errTxt.slice(0, 160)}`);
+    }
+    const data: any = await resp.json();
+    const hlsUrl = String(data.hls_cmaf_url || data.hls_mpegts_url || '').trim();
+    if (!hlsUrl && !data.iframe_url) {
+      throw new Error('Gcore API: aucune URL de lecture retournée');
+    }
+    return {
+      streamId: String(data.id || ''),
+      whipUrl: data.push_url_whip || undefined,
+      rtmpUrl: data.push_url || undefined,
+      srtUrl: data.push_url_srt || undefined,
+      backupPushUrl: data.backup_push_url || undefined,
+      hlsUrl: hlsUrl || String(data.iframe_url || ''),
+      dashUrl: data.dash_url || undefined,
+      iframeUrl: data.iframe_url || undefined,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function createDailyLiveRoom(params: { cleanSlug: string; isPaid?: boolean }): Promise<{
+  roomName: string;
+  roomUrl: string;
+  embedUrl: string;
+  privacy: string;
+}> {
+  if (!DAILY_API_KEY) {
+    throw new Error('DAILY_API_KEY non configurée');
+  }
+  const roomName = `nanasore-${params.cleanSlug}-${Date.now()}`.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 64);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const resp = await fetch('https://api.daily.co/v1/rooms', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${DAILY_API_KEY}`,
+      },
+      body: JSON.stringify({
+        name: roomName,
+        privacy: params.isPaid ? 'private' : 'public',
+        properties: {
+          exp: Math.floor(Date.now() / 1000) + 6 * 3600,
+          enable_chat: true,
+          enable_screenshare: true,
+        },
+      }),
+      signal: controller.signal,
+    });
+    if (!resp.ok) {
+      const errTxt = await resp.text().catch(() => resp.statusText);
+      throw new Error(`Daily API ${resp.status}: ${errTxt.slice(0, 160)}`);
+    }
+    const data: any = await resp.json();
+    const roomUrl = String(data.url || '');
+    if (!roomUrl) throw new Error('Daily API: URL de salle absente');
+    return {
+      roomName: String(data.name || roomName),
+      roomUrl,
+      embedUrl: roomUrl,
+      privacy: String(data.privacy || 'public'),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function handleGetLiveProvidersStatus(_req: Request, res: Response): Promise<void> {
+  const activeRelays = countActiveRunningRelays();
+  res.json({
+    success: true,
+    activeRelays,
+    maxRelays: MAX_TOTAL_CONCURRENT_RELAYS,
+    providers: [
+      {
+        provider: 'MEDIAMTX',
+        configured: true,
+        active: activeRelays < MAX_TOTAL_CONCURRENT_RELAYS,
+        role: 'Solo / Faible audience (WHIP -> LL-HLS, 0 $)',
+      },
+      {
+        provider: 'GCORE',
+        configured: Boolean(GCORE_API_KEY),
+        active: Boolean(GCORE_API_KEY),
+        role: 'Multistreaming & Forte audience (CDN 210+ PoPs, ABR)',
+      },
+      {
+        provider: 'YOUTUBE',
+        configured: true,
+        active: true,
+        role: 'Lives publics gratuits illimités',
+      },
+      {
+        provider: 'JITSI',
+        configured: true,
+        active: true,
+        role: `Classes interactives gratuites (${DEFAULT_JITSI_DOMAIN})`,
+      },
+      {
+        provider: 'DAILY',
+        configured: Boolean(DAILY_API_KEY),
+        active: Boolean(DAILY_API_KEY),
+        role: 'Masterclass VIP & Co-hosting WebRTC haute stabilité',
+      },
+    ],
+  });
+}
+
 export async function handleStartLiveSession(req: Request, res: Response): Promise<void> {
-  const { storeId = 'nanasore_central_hub', title = 'Live Shopping Wameet 🔥', description, hostName, hostAvatar } = req.body || {};
+  const {
+    storeId = 'nanasore_central_hub',
+    title = 'Live Shopping Wameet 🔥',
+    description,
+    hostName,
+    hostAvatar,
+    forceProvider,
+    roomMode,
+    multistreamEnabled,
+    expectedViewers,
+    isPaid,
+    youtubeVideoId,
+    youtubeUrl,
+  } = req.body || {};
+
   const cleanSlug = sanitizeSlug(storeId) || 'nanasore_central_hub';
 
   const allowed = await canUserManageLiveSlug(req, cleanSlug);
@@ -1077,13 +1262,130 @@ export async function handleStartLiveSession(req: Request, res: Response): Promi
   const liveId = `live_${cleanSlug}_${Date.now()}`;
   const whipUrl = `${MEDIAMTX_WHIP_BASE.replace(/\/+$/, '')}/${cleanSlug}/whip`;
   const hlsUrl = `${MEDIAMTX_HLS_BASE.replace(/\/+$/, '')}/${cleanSlug}/index.m3u8`;
+  const activeRelays = countActiveRunningRelays();
+  const ytId = extractYouTubeIdForLive(youtubeVideoId || youtubeUrl);
+  const requested = String(forceProvider || '').toUpperCase() as LiveRouterProvider | '';
 
+  // Détermination de l'ordre de priorité intelligent (Routeur + Failover)
+  let targetProvider: LiveRouterProvider = 'MEDIAMTX';
+  let routingReason = 'Marchand seul / faible charge -> MediaMTX (0 $)';
+
+  if (requested && ['MEDIAMTX', 'GCORE', 'YOUTUBE', 'JITSI', 'DAILY'].includes(requested)) {
+    targetProvider = requested;
+    routingReason = `Fournisseur forcé (${requested})`;
+  } else if (roomMode === 'CLASSROOM') {
+    targetProvider = DAILY_API_KEY ? 'DAILY' : 'JITSI';
+    routingReason = DAILY_API_KEY
+      ? 'Mode interactif -> Daily.co VIP'
+      : 'Mode interactif -> Jitsi gratuit (sans DAILY_API_KEY)';
+  } else if (
+    multistreamEnabled === true ||
+    roomMode === 'MULTISTREAM' ||
+    Number(expectedViewers || 0) >= 100 ||
+    activeRelays >= Math.max(1, MAX_TOTAL_CONCURRENT_RELAYS - 1)
+  ) {
+    if (GCORE_API_KEY) {
+      targetProvider = 'GCORE';
+      routingReason = 'Multistream / forte charge -> Gcore CDN';
+    } else if (ytId) {
+      targetProvider = 'YOUTUBE';
+      routingReason = 'Forte charge sans GCORE_API_KEY -> YouTube Live';
+    } else {
+      targetProvider = 'MEDIAMTX';
+      routingReason = 'MediaMTX (GCORE_API_KEY non configurée)';
+    }
+  } else if (ytId) {
+    targetProvider = 'YOUTUBE';
+    routingReason = 'Flux YouTube Live fourni -> YouTube Live (gratuit illimité)';
+  }
+
+  // Notification Push aux abonnés (non bloquante)
   import('./webPushService').then(({ sendLiveShoppingPushToStoreSubscribers }) => {
     sendLiveShoppingPushToStoreSubscribers({
       storeSlug: cleanSlug,
       storeName: hostName || title || cleanSlug
     }).catch(pushErr => console.warn('[LIVE START PUSH ERROR]', pushErr));
   }).catch(() => {});
+
+  let finalProvider: LiveRouterProvider = targetProvider;
+  let isFallback = false;
+  let failoverReason: string | null = null;
+  let extraPayload: Record<string, any> = {};
+  let finalEmbedUrl = hlsUrl;
+  let finalStreamUrl = hlsUrl;
+  let finalWhipUrl: string | undefined = whipUrl;
+  let finalHlsUrl: string | undefined = hlsUrl;
+
+  // Exécution du routage avec repli automatique en cas d'indisponibilité
+  if (targetProvider === 'GCORE') {
+    try {
+      const gcore = await createGcoreLiveStream({ title, cleanSlug });
+      extraPayload = { gcore };
+      finalWhipUrl = gcore.whipUrl || whipUrl;
+      finalHlsUrl = gcore.hlsUrl;
+      finalStreamUrl = gcore.hlsUrl;
+      finalEmbedUrl = gcore.iframeUrl || gcore.hlsUrl;
+    } catch (err: any) {
+      isFallback = true;
+      failoverReason = err?.message || 'Gcore indisponible';
+      finalProvider = ytId ? 'YOUTUBE' : 'MEDIAMTX';
+      routingReason = `Repli automatique depuis Gcore -> ${finalProvider}`;
+    }
+  } else if (targetProvider === 'DAILY') {
+    try {
+      const daily = await createDailyLiveRoom({ cleanSlug, isPaid: Boolean(isPaid) });
+      extraPayload = { daily };
+      finalWhipUrl = undefined;
+      finalHlsUrl = undefined;
+      finalStreamUrl = daily.roomUrl;
+      finalEmbedUrl = daily.embedUrl;
+    } catch (err: any) {
+      isFallback = true;
+      failoverReason = err?.message || 'Daily indisponible';
+      finalProvider = 'JITSI';
+      routingReason = 'Repli automatique depuis Daily -> Jitsi';
+    }
+  }
+
+  if (finalProvider === 'YOUTUBE') {
+    if (ytId) {
+      const watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
+      const embedUrl = `https://www.youtube.com/embed/${ytId}?autoplay=1`;
+      extraPayload = {
+        youtube: {
+          videoId: ytId,
+          watchUrl,
+          embedUrl,
+        },
+      };
+      finalWhipUrl = undefined;
+      finalHlsUrl = undefined;
+      finalStreamUrl = watchUrl;
+      finalEmbedUrl = embedUrl;
+    } else {
+      isFallback = true;
+      failoverReason = failoverReason || 'Aucun ID YouTube Live fourni';
+      finalProvider = 'MEDIAMTX';
+      routingReason = 'Repli automatique depuis YouTube -> MediaMTX';
+    }
+  }
+
+  if (finalProvider === 'JITSI') {
+    const roomName = `Nanasore_${cleanSlug}_${Date.now()}`.replace(/[^a-zA-Z0-9_-]/g, '');
+    const joinUrl = `https://${DEFAULT_JITSI_DOMAIN}/${roomName}`;
+    extraPayload = {
+      jitsi: {
+        domain: DEFAULT_JITSI_DOMAIN,
+        roomName,
+        joinUrl,
+        embedUrl: joinUrl,
+      },
+    };
+    finalWhipUrl = undefined;
+    finalHlsUrl = undefined;
+    finalStreamUrl = joinUrl;
+    finalEmbedUrl = joinUrl;
+  }
 
   res.json({
     success: true,
@@ -1093,13 +1395,16 @@ export async function handleStartLiveSession(req: Request, res: Response): Promi
     description,
     hostName: hostName || 'Vendeur Wameet',
     hostAvatar,
-    provider: 'MEDIAMTX',
-    providerType: 'MEDIAMTX',
-    isFallback: false,
-    whipUrl,
-    hlsUrl,
-    streamUrl: hlsUrl,
-    embedUrl: hlsUrl,
+    provider: finalProvider,
+    providerType: finalProvider,
+    isFallback,
+    failoverReason,
+    routingReason,
+    whipUrl: finalWhipUrl,
+    hlsUrl: finalHlsUrl,
+    streamUrl: finalStreamUrl,
+    embedUrl: finalEmbedUrl,
+    ...extraPayload,
     stopToken: createRelayStopToken(cleanSlug),
     status: 'live',
     startedAt: new Date().toISOString()
@@ -1531,6 +1836,7 @@ export function attachLiveRelayRoutes(app: any): void {
       quotaExceeded: countActiveRunningRelays() >= MAX_TOTAL_CONCURRENT_RELAYS
     });
   });
+  app.get('/api/lives/providers', handleGetLiveProvidersStatus);
   app.post('/api/lives/:liveId/stop', requireLiveMerchantAuth, async (req: Request, res: Response) => {
     const storeSlug = sanitizeSlug(req.body?.storeSlug || req.params.liveId);
     const allowed = await canUserManageLiveSlug(req, storeSlug);
