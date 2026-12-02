@@ -10,6 +10,7 @@ import {
   updateDoc 
 } from '../lib/supabaseBridge';
 import { supabase } from '../lib/supabase';
+import { fetchLiveApiWithFailover } from '../config/liveStreamConfig';
 import { 
   EscrowProject, 
   EscrowStatus, 
@@ -227,24 +228,45 @@ export async function recordClientEscrowPayment(
   return updateEscrowStatus(projectId, storeId, 'funds_locked', { paymentDetails });
 }
 
+async function verifyServerEscrowKyc(storeId: string, amount: number, action: 'release' | 'withdraw'): Promise<void> {
+  const res = await fetchLiveApiWithFailover(
+    '/api/escrow/projects/release-check',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ storeId, amount, action }),
+    },
+    { attachAuth: true }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.error || 'Vérification KYC serveur requise pour libérer ou retirer ces fonds.');
+  }
+}
+
 /**
- * Validation de la livraison par le client -> statut completed_released
+ * Validation de la livraison par le client -> statut completed_released (contrôle serveur + KYC)
  */
 export async function confirmProjectDelivery(
   projectId: string,
   storeId: string
 ): Promise<void> {
+  const proj = await getEscrowProject(projectId, storeId);
+  await verifyServerEscrowKyc(storeId, Number(proj?.totalAmount || 0), 'release');
   return updateEscrowStatus(projectId, storeId, 'completed_released');
 }
 
 /**
- * Demande de retrait des fonds par le prestataire -> statut funds_withdrawn
+ * Demande de retrait des fonds par le prestataire -> statut funds_withdrawn (contrôle serveur + KYC)
  */
 export async function requestEscrowWithdrawal(
   projectId: string,
   storeId: string,
   withdrawalDetails: EscrowWithdrawalDetails
 ): Promise<void> {
+  const proj = await getEscrowProject(projectId, storeId);
+  const withdrawAmt = Number(withdrawalDetails?.amount || proj?.totalAmount || 0);
+  await verifyServerEscrowKyc(storeId, withdrawAmt, 'withdraw');
   return updateEscrowStatus(projectId, storeId, 'funds_withdrawn', { withdrawalDetails });
 }
 

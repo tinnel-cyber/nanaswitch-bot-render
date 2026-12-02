@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { Express, Request, Response } from 'express';
 import { createClient } from '@supabase/supabase-js';
 
@@ -17,6 +19,8 @@ const supabaseAdmin = supabaseKey
       auth: { persistSession: false, autoRefreshToken: false },
     })
   : null;
+
+const ESCROW_KYC_THRESHOLD_XOF = Math.max(0, Number(process.env.ESCROW_KYC_MIN_XOF ?? 10000));
 
 interface EscrowTxRecord {
   transactionId: string;
@@ -46,6 +50,62 @@ async function resolveEscrowAuthUid(req: Request): Promise<string | null> {
     if (!error && data?.user?.id) return data.user.id;
   } catch {}
   return null;
+}
+
+/**
+ * Vérifie côté serveur que le vendeur/prestataire possède un dossier KYC validé
+ * (dans `merchants`, `merchant_universes`, ou `data/kyc_submissions.json`).
+ */
+async function isSellerKycVerified(sellerOrStoreId: string): Promise<{ verified: boolean; level: string }> {
+  const cleanId = String(sellerOrStoreId || '').trim();
+  if (!cleanId) return { verified: false, level: 'none' };
+
+  const VALID_KYC = new Set(['full', 'verified', 'approved']);
+
+  // 1. Vérification Supabase (merchants + merchant_universes)
+  if (supabaseAdmin) {
+    try {
+      const { data: merchantRow } = await supabaseAdmin
+        .from('merchants')
+        .select('kyc_status')
+        .or(`id.eq.${cleanId},user_id.eq.${cleanId},store_id.eq.${cleanId}`)
+        .limit(1)
+        .maybeSingle();
+      const mStatus = String(merchantRow?.kyc_status || '').toLowerCase();
+      if (VALID_KYC.has(mStatus)) {
+        return { verified: true, level: mStatus };
+      }
+
+      const { data: univRow } = await supabaseAdmin
+        .from('merchant_universes')
+        .select('kyc_status')
+        .or(`id.eq.${cleanId},owner_id.eq.${cleanId}`)
+        .limit(1)
+        .maybeSingle();
+      const uStatus = String(univRow?.kyc_status || '').toLowerCase();
+      if (VALID_KYC.has(uStatus)) {
+        return { verified: true, level: uStatus };
+      }
+    } catch {}
+  }
+
+  // 2. Vérification registre local kyc_submissions.json
+  try {
+    const kycFile = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), 'data'), 'kyc_submissions.json');
+    if (fs.existsSync(kycFile)) {
+      const list = JSON.parse(fs.readFileSync(kycFile, 'utf8'));
+      if (Array.isArray(list)) {
+        const match = list.find(
+          (s: any) =>
+            (String(s.storeId || '') === cleanId || String(s.userId || '') === cleanId) &&
+            VALID_KYC.has(String(s.status || '').toLowerCase())
+        );
+        if (match) return { verified: true, level: String(match.status) };
+      }
+    }
+  } catch {}
+
+  return { verified: false, level: 'unverified' };
 }
 
 async function generateGatewayCheckoutUrl(params: {
@@ -157,16 +217,33 @@ export function attachEscrowRoutes(app: Express): void {
     };
     ESCROW_TX_STORE.set(transactionId, record);
 
-    if (supabaseAdmin && messageId) {
+    if (supabaseAdmin) {
       try {
-        await supabaseAdmin
-          .from('wameet_messages')
-          .update({
-            transaction_id: transactionId,
-            escrow_status: 'pending',
-          })
-          .eq('id', String(messageId));
+        await supabaseAdmin.from('escrow_transactions').upsert({
+          transaction_id: transactionId,
+          chat_id: String(chatId),
+          message_id: String(messageId),
+          item_title: record.itemTitle,
+          amount: numericAmount,
+          currency: record.currency,
+          buyer_id: cleanBuyerId,
+          seller_id: cleanSellerId,
+          status: 'pending',
+          payment_url: paymentUrl,
+        });
       } catch {}
+
+      if (messageId) {
+        try {
+          await supabaseAdmin
+            .from('wameet_messages')
+            .update({
+              transaction_id: transactionId,
+              escrow_status: 'pending',
+            })
+            .eq('id', String(messageId));
+        } catch {}
+      }
     }
 
     res.json({
@@ -177,7 +254,7 @@ export function attachEscrowRoutes(app: Express): void {
     });
   });
 
-  // 2. POST /api/escrow/release — Libère les fonds séquestrés vers le vendeur (atomique + anti-double-libération)
+  // 2. POST /api/escrow/release — Libère les fonds séquestrés vers le vendeur (JWT + Verrou + Contrôle KYC vendeur)
   app.post('/api/escrow/release', async (req: Request, res: Response) => {
     const authUid = await resolveEscrowAuthUid(req);
     if (!authUid) {
@@ -185,7 +262,7 @@ export function attachEscrowRoutes(app: Express): void {
       return;
     }
 
-    const { transactionId, chatId = '', messageId = '', buyerId } = req.body || {};
+    const { transactionId, chatId = '', messageId = '', buyerId, sellerId } = req.body || {};
     const cleanTx = String(transactionId || '').trim();
     const cleanMsgId = String(messageId || '').trim();
     const lockKey = cleanTx || cleanMsgId;
@@ -203,6 +280,9 @@ export function attachEscrowRoutes(app: Express): void {
     ESCROW_RELEASE_LOCKS.add(lockKey);
     try {
       const existing = cleanTx ? ESCROW_TX_STORE.get(cleanTx) : undefined;
+      let resolvedSellerId = String(sellerId || existing?.sellerId || '').trim();
+      let resolvedAmount = Number(existing?.amount || 0);
+
       if (existing) {
         if (existing.status === 'released') {
           res.json({ success: true, transactionId: cleanTx, status: 'released', deduplicated: true });
@@ -212,14 +292,12 @@ export function attachEscrowRoutes(app: Express): void {
           res.status(403).json({ success: false, error: 'Seul l’acheteur peut confirmer la réception.' });
           return;
         }
-        existing.status = 'released';
-        existing.releasedAt = new Date().toISOString();
       }
 
       if (supabaseAdmin && cleanMsgId) {
         const { data: msgRow } = await supabaseAdmin
           .from('wameet_messages')
-          .select('id, escrow_status, buyer_id')
+          .select('id, escrow_status, buyer_id, seller_id, amount')
           .eq('id', cleanMsgId)
           .maybeSingle();
 
@@ -231,14 +309,47 @@ export function attachEscrowRoutes(app: Express): void {
           res.status(403).json({ success: false, error: 'Non autorisé à libérer cette transaction.' });
           return;
         }
+        if (msgRow?.seller_id) resolvedSellerId = String(msgRow.seller_id);
+        if (msgRow?.amount) resolvedAmount = Number(msgRow.amount);
+      }
 
-        await supabaseAdmin
-          .from('wameet_messages')
-          .update({
-            escrow_status: 'released',
-            released_at: new Date().toISOString(),
-          })
-          .eq('id', cleanMsgId);
+      // Contrôle KYC vendeur obligatoire au-dessus du seuil configuré
+      if (resolvedSellerId && resolvedAmount >= ESCROW_KYC_THRESHOLD_XOF) {
+        const kyc = await isSellerKycVerified(resolvedSellerId);
+        if (!kyc.verified) {
+          res.status(403).json({
+            success: false,
+            code: 'KYC_REQUIRED',
+            error: `Vérification KYC requise pour le vendeur avant de libérer ${resolvedAmount.toLocaleString('fr-FR')} FCFA (seuil : ${ESCROW_KYC_THRESHOLD_XOF.toLocaleString('fr-FR')} FCFA).`,
+          });
+          return;
+        }
+      }
+
+      if (existing) {
+        existing.status = 'released';
+        existing.releasedAt = new Date().toISOString();
+      }
+
+      if (supabaseAdmin) {
+        if (cleanMsgId) {
+          await supabaseAdmin
+            .from('wameet_messages')
+            .update({
+              escrow_status: 'released',
+              released_at: new Date().toISOString(),
+            })
+            .eq('id', cleanMsgId);
+        }
+        if (cleanTx) {
+          await supabaseAdmin
+            .from('escrow_transactions')
+            .update({
+              status: 'released',
+              released_at: new Date().toISOString(),
+            })
+            .eq('transaction_id', cleanTx);
+        }
       }
 
       res.json({
@@ -247,7 +358,8 @@ export function attachEscrowRoutes(app: Express): void {
         chatId,
         messageId: cleanMsgId,
         status: 'released',
-        message: 'Fonds libérés avec succès au vendeur.',
+        kycVerified: true,
+        message: 'Fonds libérés avec succès au vendeur (contrôle KYC validé).',
       });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Erreur lors de la libération des fonds.' });
@@ -256,7 +368,35 @@ export function attachEscrowRoutes(app: Express): void {
     }
   });
 
-  // 3. POST /api/escrow/webhook — Passe le séquestre de pending -> locked sur confirmation passerelle
+  // 3. POST /api/escrow/projects/release-check — Validation serveur + KYC pour Escrow Devis Pro (libération / retrait)
+  app.post('/api/escrow/projects/release-check', async (req: Request, res: Response) => {
+    const authUid = await resolveEscrowAuthUid(req);
+    if (!authUid) {
+      res.status(401).json({ success: false, error: 'Authentification requise.' });
+      return;
+    }
+    const { storeId, amount = 0, action = 'withdraw' } = req.body || {};
+    const numericAmount = Math.round(Number(amount) || 0);
+    const kyc = await isSellerKycVerified(String(storeId || authUid));
+
+    if (numericAmount >= ESCROW_KYC_THRESHOLD_XOF && !kyc.verified) {
+      res.status(403).json({
+        success: false,
+        code: 'KYC_REQUIRED',
+        error: `Dossier KYC requis pour ${action === 'withdraw' ? 'retirer' : 'libérer'} ${numericAmount.toLocaleString('fr-FR')} FCFA. Soumettez votre pièce d'identité dans Paramètres > KYC.`,
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      kycVerified: kyc.verified,
+      kycLevel: kyc.level,
+      authorizedAt: new Date().toISOString(),
+    });
+  });
+
+  // 4. POST /api/escrow/webhook — Passe le séquestre de pending -> locked sur confirmation passerelle
   app.post('/api/escrow/webhook', async (req: Request, res: Response) => {
     const txId = String(req.body?.cpm_trans_id || req.body?.transactionId || '').trim();
     if (!txId) {
@@ -280,6 +420,15 @@ export function attachEscrowRoutes(app: Express): void {
           })
           .eq('transaction_id', txId)
           .eq('escrow_status', 'pending');
+
+        await supabaseAdmin
+          .from('escrow_transactions')
+          .update({
+            status: 'locked',
+            locked_at: new Date().toISOString(),
+          })
+          .eq('transaction_id', txId)
+          .eq('status', 'pending');
       } catch {}
     }
 
