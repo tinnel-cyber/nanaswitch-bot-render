@@ -738,6 +738,10 @@ export const UltimateFunnelBuilder = ({
       googleSheetsWebhookUrl: passed.googleSheetsWebhookUrl || '',
       webhookUrl: passed.webhookUrl || '',
       redirectAfterPayment: passed.redirectAfterPayment || 'auto',
+      redirectUrl: passed.redirectUrl || '',
+      faviconUrl: passed.faviconUrl || '',
+      customHeadScripts: passed.customHeadScripts || '',
+      customGlobalCss: passed.customGlobalCss || '',
       installedExtensions: passed.installedExtensions || initialData?.installedExtensions || {}
     };
     try {
@@ -4868,6 +4872,56 @@ export const UltimateFunnelBuilder = ({
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
                     />
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                        Devise d'affichage & facturation
+                      </label>
+                      <select
+                        value={tempSettings.currency || 'F CFA'}
+                        onChange={(e) => setTempSettings(prev => ({ ...prev, currency: e.target.value }))}
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400 font-bold"
+                      >
+                        <option value="F CFA">F CFA (XOF - Afrique de l'Ouest)</option>
+                        <option value="FCFA">FCFA (XAF - Afrique Centrale)</option>
+                        <option value="€">Euro (€)</option>
+                        <option value="$">Dollar US ($)</option>
+                        <option value="MAD">Dirham Marocain (MAD)</option>
+                        <option value="GNF">Franc Guinéen (GNF)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                        Redirection après paiement
+                      </label>
+                      <select
+                        value={tempSettings.redirectAfterPayment || 'auto'}
+                        onChange={(e) => setTempSettings(prev => ({ ...prev, redirectAfterPayment: e.target.value }))}
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400 font-bold"
+                      >
+                        <option value="auto">Page de remerciement automatique</option>
+                        <option value="whatsapp">Rediriger vers WhatsApp Marchand</option>
+                        <option value="custom_url">URL personnalisée</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {tempSettings.redirectAfterPayment === 'custom_url' && (
+                    <div>
+                      <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                        URL de redirection après paiement
+                      </label>
+                      <input
+                        type="url"
+                        value={tempSettings.redirectUrl || ''}
+                        onChange={(e) => setTempSettings(prev => ({ ...prev, redirectUrl: e.target.value }))}
+                        placeholder="https://votresite.com/merci"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -5091,6 +5145,19 @@ export const UltimateFunnelBuilder = ({
                     />
                   </div>
 
+                  <div>
+                    <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                      Icône d'onglet / Favicon (URL PNG ou ICO)
+                    </label>
+                    <input
+                      type="url"
+                      value={tempSettings.faviconUrl || ''}
+                      onChange={(e) => setTempSettings(prev => ({ ...prev, faviconUrl: e.target.value }))}
+                      placeholder="https://votresite.com/favicon.png"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+                    />
+                  </div>
+
                   {/* Prévisualisation Carte WhatsApp */}
                   <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2">
                     <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -5244,6 +5311,35 @@ export const UltimateFunnelBuilder = ({
                           onChange={(e) => setTempSettings(prev => ({ ...prev, googleSheetsWebhookUrl: e.target.value }))}
                           placeholder="https://script.google.com/macros/s/..."
                           className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 font-mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+                    <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                      <Code2 className="w-4 h-4 text-amber-400" />
+                      <span>Scripts &lt;head&gt; &amp; CSS Global du Site / Tunnel</span>
+                    </h4>
+                    <div className="space-y-3">
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-bold block mb-1">Scripts personnalisés (&lt;head&gt; — Clarity, Crisp, Hotjar, etc.)</label>
+                        <textarea
+                          rows={3}
+                          value={tempSettings.customHeadScripts || ''}
+                          onChange={(e) => setTempSettings(prev => ({ ...prev, customHeadScripts: e.target.value }))}
+                          placeholder="<!-- Collez votre script de suivi ici -->"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-amber-200 placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono resize-y"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-bold block mb-1">CSS Global Personnalisé</label>
+                        <textarea
+                          rows={3}
+                          value={tempSettings.customGlobalCss || ''}
+                          onChange={(e) => setTempSettings(prev => ({ ...prev, customGlobalCss: e.target.value }))}
+                          placeholder=".mon-bouton { letter-spacing: 0.05em; }"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-emerald-200 placeholder-slate-500 focus:outline-none focus:border-emerald-400 font-mono resize-y"
                         />
                       </div>
                     </div>
