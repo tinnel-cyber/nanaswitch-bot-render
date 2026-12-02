@@ -17,9 +17,11 @@ import {
   ExternalLink, 
   RefreshCw,
   Copy,
-  FileText
+  FileText,
+  LayoutTemplate
 } from 'lucide-react';
 import { sendBrevoEmail, BrevoSendResult } from '../../services/brevoEmailService';
+import { EmailBlockBuilder } from './EmailBlockBuilder';
 import { playTapBeep, playValidationBeep } from '../../utils/audio';
 
 interface BrevoEmailComposerModalProps {
@@ -55,7 +57,7 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
 <p style="font-size:12px;color:#64748b;">Cordialement,<br/><strong>L'équipe Nanasore & Nanasore</strong><br/>Support : contact@nanasore.com</p>`);
 
   // Modes d'affichage
-  const [viewMode, setViewMode] = useState<'EDIT' | 'PREVIEW'>('EDIT');
+  const [viewMode, setViewMode] = useState<'BUILDER' | 'EDIT' | 'PREVIEW'>('BUILDER');
   const [editorTab, setEditorTab] = useState<'VISUAL' | 'HTML'>('VISUAL');
   const [isSending, setIsSending] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ success: boolean; message: string; messageId?: string } | null>(null);
@@ -148,8 +150,20 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
     const recipients = rawEmails.map(email => ({ email, name: email.split('@')[0] }));
 
     try {
-      // Construction du gabarit HTML final stylisé @nanasore.com
-      const fullWrappedHtml = `<!DOCTYPE html>
+      const isTableCompiled = htmlContent.trim().toLowerCase().startsWith('<table');
+      const fullWrappedHtml = isTableCompiled
+        ? `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${subject}</title>
+</head>
+<body style="margin:0;padding:24px 12px;background-color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1E293B;">
+  ${htmlContent}
+</body>
+</html>`
+        : `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -219,7 +233,7 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
       role="dialog"
       aria-modal="true"
     >
-      <div className="relative w-full max-w-4xl bg-[#0d1527] border border-blue-500/40 rounded-3xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200 text-slate-100">
+      <div className="relative w-full max-w-6xl bg-[#0d1527] border border-blue-500/40 rounded-3xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200 text-slate-100">
         
         {/* =========================================================================
             HEADER DE LA MODALE
@@ -387,15 +401,27 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
 
           {/* 3. SECTION ÉDITEUR DU CORPS DU MESSAGE */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2 flex-wrap gap-2">
               <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-blue-400" />
-                <span>Corps du Message (HTML / Markdown Enrichi)</span>
+                <span>Studio de Création d'E-mail (Blocs Drag &amp; Drop / HTML)</span>
               </label>
 
-              {/* Bascules Mode Rendu / Source */}
+              {/* Bascules Mode Constructeur / Source HTML / Aperçu */}
               <div className="flex items-center gap-2">
                 <div className="flex items-center bg-slate-900 rounded-xl p-0.5 border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('BUILDER')}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
+                      viewMode === 'BUILDER' 
+                        ? 'bg-blue-600 text-white shadow-xs' 
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <LayoutTemplate className="w-3 h-3" />
+                    <span>Blocs Drag &amp; Drop</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setViewMode('EDIT')}
@@ -406,7 +432,7 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
                     }`}
                   >
                     <Code className="w-3 h-3" />
-                    <span>Éditeur</span>
+                    <span>Code HTML</span>
                   </button>
                   <button
                     type="button"
@@ -424,7 +450,7 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
               </div>
             </div>
 
-            {/* Barre d'outils de formatage rapide */}
+            {/* Barre d'outils de formatage rapide (uniquement en mode Code HTML) */}
             {viewMode === 'EDIT' && (
               <div className="flex items-center gap-1.5 flex-wrap p-2 bg-slate-900/90 rounded-xl border border-slate-800">
                 <button
@@ -478,8 +504,10 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
               </div>
             )}
 
-            {/* Zone de saisie OU Aperçu */}
-            {viewMode === 'EDIT' ? (
+            {/* Constructeur Drag & Drop OU Éditeur HTML OU Aperçu */}
+            {viewMode === 'BUILDER' ? (
+              <EmailBlockBuilder onChangeHtml={setHtmlContent} />
+            ) : viewMode === 'EDIT' ? (
               <textarea
                 value={htmlContent}
                 onChange={(e) => setHtmlContent(e.target.value)}
