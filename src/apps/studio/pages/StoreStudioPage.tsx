@@ -1358,34 +1358,110 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
               },
             }));
           }}
-          onInstallTheme={(theme) => {
+          onInstallTheme={async (theme) => {
             const kitSettings: any = theme.themeKit?.settings || {};
-            const targetThemeId = kitSettings.nativeThemeId || activeThemeId || 'theme-blank-custom';
+            const targetThemeId = kitSettings.nativeThemeId || activeThemeId || 'theme-default';
             const prefix = getThemeRoutePrefix(targetThemeId);
+
+            // Convertir les pages/blocs du ThemeKit en customPages & customSections si Architect OS est utilisé
+            const kitPages = Array.isArray(theme.themeKit?.pages) ? theme.themeKit.pages : [];
+            const kitSteps = theme.themeKit?.stepsData || {};
+            const firstPageBlocks = kitPages[0]?.id && Array.isArray(kitSteps[kitPages[0].id])
+              ? kitSteps[kitPages[0].id]
+              : [];
+
+            const mappedSections = firstPageBlocks.length > 0
+              ? firstPageBlocks.map((b: any, idx: number) => ({
+                  id: b.id || `mkt_sec_${Date.now()}_${idx}`,
+                  type: (b.type === 'hero' || b.type === 'hero_live_masterclass' || b.type === 'hero_studio_showcase_3d')
+                    ? 'bento_hero'
+                    : b.type === 'faq' || b.type === 'faq_webinar'
+                      ? 'smart_faq_concierge'
+                      : 'smart_masonry_grid',
+                  title: b.data?.title || b.name || `Section ${idx + 1}`,
+                  subtitle: b.data?.subtitle || b.data?.description || '',
+                  visible: true,
+                  spacingTop: 'md' as const,
+                  spacingBottom: 'md' as const,
+                  backgroundStyle: 'default' as const,
+                  settings: { ...(b.data || {}) },
+                }))
+              : undefined;
+
+            const mappedCustomPages = kitPages.length > 1
+              ? kitPages.slice(1).map((p: any, pIdx: number) => ({
+                  id: p.id || `mkt_page_${Date.now()}_${pIdx}`,
+                  title: p.name || `Page ${pIdx + 2}`,
+                  slug: String(p.name || `page-${pIdx + 2}`).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+                  visibleInNav: true,
+                  sections: [],
+                }))
+              : undefined;
 
             setDraftThemeConfig((prev: any) => ({
               ...prev,
+              storeName: kitSettings.funnelTitle || prev.storeName,
+              heroTitle: kitSettings.funnelTitle || prev.heroTitle,
+              heroSubtitle: kitSettings.funnelSubtitle || prev.heroSubtitle,
               primaryColor: kitSettings.primaryColor || prev.primaryColor,
               accentColor: kitSettings.accentColor || prev.accentColor,
               bgColor: kitSettings.bgColor || prev.bgColor,
+              headerStyle: kitSettings.headerStyle || prev.headerStyle,
+              footerStyle: kitSettings.footerStyle || prev.footerStyle,
+              ...(mappedSections && targetThemeId === 'theme-blank-custom' ? { customSections: mappedSections } : {}),
+              ...(mappedCustomPages && targetThemeId === 'theme-blank-custom' ? { customPages: mappedCustomPages } : {}),
               installedExtensions: {
                 ...(prev.installedExtensions || {}),
                 ...(kitSettings.installedExtensions || {}),
               },
             }));
 
-            if (targetThemeId !== activeThemeId) {
-              optimisticThemeRef.current = { themeId: targetThemeId, timestamp: Date.now() };
-              setStoreConfig((prev) => ({
-                ...prev,
-                active_theme_id: targetThemeId,
-                activeThemeId: targetThemeId,
-                activeThemePrefix: prefix,
-              }));
-            }
+            optimisticThemeRef.current = { themeId: targetThemeId, timestamp: Date.now() };
+            setStoreConfig((prev) => ({
+              ...prev,
+              active_theme_id: targetThemeId,
+              activeThemeId: targetThemeId,
+              activeThemePrefix: prefix,
+            }));
+
+            try {
+              if (typeof window !== 'undefined') {
+                (window as any).activeThemeId = targetThemeId;
+                (window as any).activeThemePrefix = prefix;
+                localStorage.setItem('nana_active_theme_id', targetThemeId);
+                localStorage.setItem('nana_boutique_theme_id', targetThemeId);
+                if (targetStoreId) localStorage.setItem(`nana_boutique_theme_id_${targetStoreId}`, targetThemeId);
+              }
+              if (targetStoreId) {
+                const finalSlug = ensureMandatoryStoreSlug(
+                  storeConfig.slug || storeConfig.storeName || targetStoreId,
+                  storeConfig.storeName,
+                  currentUser?.email || currentUser?.displayName,
+                  currentUser?.uid || targetStoreId
+                );
+                const publicShopUrl = buildPublicShopUrl(finalSlug, { themeId: targetThemeId });
+                await ensureAndPersistTenantSlug(
+                  targetStoreId,
+                  {
+                    ...storeConfig,
+                    slug: finalSlug,
+                    storeSlug: finalSlug,
+                    activeThemeId: targetThemeId,
+                    active_theme_id: targetThemeId,
+                    themeId: targetThemeId,
+                    activeThemePrefix: prefix,
+                    publicShopUrl,
+                  },
+                  currentUser?.uid || targetStoreId,
+                  { themeId: targetThemeId }
+                );
+              }
+            } catch {}
 
             setShowMarketplaceModal(false);
-            showToast(`🏪 Thème "${theme.name}" installé et activé dans Thème Studio !`);
+            setIsCustomizerOpen(true);
+            setMobileActiveSlide('editor');
+            showToast(`🏪 Thème "${theme.name}" activé et prêt à être personnalisé !`);
           }}
           onNotify={(msg) => showToast(msg)}
         />
