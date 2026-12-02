@@ -2573,10 +2573,10 @@ export const UltimateFunnelBuilder = ({
             </div>
           </div>
 
-          {/* Espace de Rendu du Canvas - Défilement indépendant façon macOS */}
+          {/* Espace de Rendu du Canvas - Pleine largeur bord à bord sur Mobile, centré sur Desktop */}
           <div
             ref={canvasScrollRef}
-            className="flex-1 overflow-y-auto h-full min-h-0 overscroll-contain p-2.5 sm:p-8 flex flex-col items-center custom-scrollbar relative"
+            className="flex-1 overflow-y-auto h-full min-h-0 overscroll-contain p-0 lg:p-8 flex flex-col items-center custom-scrollbar relative"
           >
             {/* Bannière flottante d'aide au drop en cours de manipulation */}
             {isDraggingActive && (
@@ -2597,19 +2597,19 @@ export const UltimateFunnelBuilder = ({
                     borderColor: canvasTheme.surfaceBorder,
                     fontFamily: customizationSettings?.fontFamily ? `${customizationSettings.fontFamily}, sans-serif` : undefined
                   }}
-                  className={`transition-all duration-300 h-fit min-h-full pb-56 sm:pb-72 relative ${
+                  className={`transition-all duration-300 h-fit min-h-full pb-10 lg:pb-32 relative w-full ${
                     canvasDevice === 'mobile'
-                      ? 'w-[380px] rounded-[44px] border-[8px] border-slate-800 shadow-[0_30px_90px_rgba(0,0,0,0.45)] ring-1 ring-slate-700/60'
+                      ? 'lg:w-[380px] lg:rounded-[44px] lg:border-[8px] lg:border-slate-800 lg:shadow-[0_30px_90px_rgba(0,0,0,0.45)] lg:ring-1 lg:ring-slate-700/60'
                       : canvasDevice === 'tablet'
-                      ? 'w-[640px] rounded-3xl border-2 shadow-2xl'
-                      : 'w-full max-w-4xl rounded-3xl border shadow-2xl'
+                      ? 'lg:w-[640px] lg:rounded-3xl lg:border-2 lg:shadow-2xl'
+                      : 'lg:max-w-4xl lg:rounded-3xl lg:border lg:shadow-2xl'
                   } ${
                     isDraggingActive ? 'ring-2 ring-amber-500/40 shadow-[0_0_50px_rgba(245,158,11,0.1)]' : ''
                   }`}
                 >
-                  {/* Encoche smartphone si mode mobile */}
+                  {/* Encoche smartphone uniquement sur Desktop en simulation Mobile */}
                   {canvasDevice === 'mobile' && (
-                    <div className="h-6 bg-slate-900 flex items-center justify-center border-b border-slate-800/60">
+                    <div className="hidden lg:flex h-6 bg-slate-900 items-center justify-center border-b border-slate-800/60">
                       <div className="w-24 h-3.5 bg-slate-950 rounded-full" />
                     </div>
                   )}
@@ -2652,7 +2652,7 @@ export const UltimateFunnelBuilder = ({
                   </div>
 
                   {/* Rendu des blocs avec micro-animations Framer Motion au survol */}
-                  <div className="pb-40" style={{ borderColor: canvasTheme.surfaceBorder }}>
+                  <div className="pb-8 lg:pb-24" style={{ borderColor: canvasTheme.surfaceBorder }}>
                     {currentStepBlocks.map((block, index) => {
                       const isSelected = block.id === selectedBlockId;
                       const isHoveredDropZone = dropTargetZone === index + 1;
@@ -2672,7 +2672,7 @@ export const UltimateFunnelBuilder = ({
                             onClick={() => setSelectedBlockId(block.id)}
                             whileHover={{ scale: 1.002 }}
                             transition={{ duration: 0.15 }}
-                            className={`relative group p-6 transition-all duration-200 cursor-pointer border-b ${
+                            className={`relative group p-2.5 sm:p-6 transition-all duration-200 cursor-pointer border-b ${
                               isSelected
                                 ? 'ring-2 ring-amber-500 shadow-lg'
                                 : ''
