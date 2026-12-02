@@ -19,11 +19,13 @@ import {
   Copy,
   FileText,
   LayoutTemplate,
-  Zap
+  Zap,
+  Flame
 } from 'lucide-react';
 import { sendBrevoEmail, BrevoSendResult } from '../../services/brevoEmailService';
 import { EmailBlockBuilder, CatalogProductItem, resolveEmailPersonalization } from './EmailBlockBuilder';
 import { EmailAutomationBuilder } from './EmailAutomationBuilder';
+import { EmailAbHeatmapPanel } from './EmailAbHeatmapPanel';
 import { playTapBeep, playValidationBeep } from '../../utils/audio';
 
 interface BrevoEmailComposerModalProps {
@@ -61,7 +63,7 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
 <p style="font-size:12px;color:#64748b;">Cordialement,<br/><strong>L'équipe Nanasore & Nanasore</strong><br/>Support : contact@nanasore.com</p>`);
 
   // Modes d'affichage
-  const [viewMode, setViewMode] = useState<'BUILDER' | 'AUTOMATIONS' | 'EDIT' | 'PREVIEW'>('BUILDER');
+  const [viewMode, setViewMode] = useState<'BUILDER' | 'AUTOMATIONS' | 'AB_HEATMAP' | 'EDIT' | 'PREVIEW'>('BUILDER');
   const [editorTab, setEditorTab] = useState<'VISUAL' | 'HTML'>('VISUAL');
   const [isSending, setIsSending] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ success: boolean; message: string; messageId?: string } | null>(null);
@@ -466,6 +468,18 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
                   </button>
                   <button
                     type="button"
+                    onClick={() => setViewMode('AB_HEATMAP')}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
+                      viewMode === 'AB_HEATMAP' 
+                        ? 'bg-purple-600 text-white shadow-xs' 
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Flame className="w-3 h-3" />
+                    <span>A/B &amp; Heatmap</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setViewMode('EDIT')}
                     className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
                       viewMode === 'EDIT' 
@@ -553,6 +567,15 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
               <EmailAutomationBuilder
                 tenantId={currentUser?.id || currentUser?.storeId || 'default'}
                 testRecipientEmail={recipientInput.split(/[,;\n]/)[0] || currentUser?.email || ''}
+              />
+            ) : viewMode === 'AB_HEATMAP' ? (
+              <EmailAbHeatmapPanel
+                tenantId={currentUser?.id || currentUser?.storeId || 'default'}
+                subjectA={subject}
+                htmlA={htmlContent}
+                recipientsRaw={recipientInput}
+                senderName={senderName}
+                senderEmail={senderEmail}
               />
             ) : viewMode === 'EDIT' ? (
               <textarea

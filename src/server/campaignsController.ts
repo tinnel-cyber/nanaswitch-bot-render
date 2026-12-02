@@ -1165,4 +1165,243 @@ export function attachCampaignsRoutes(app: Express): void {
       brevoConfigured: Boolean(brevoApiKey),
     });
   });
+
+  // =========================================================================
+  // A/B TESTING & HEATMAP DE CLICS E-MAIL
+  // =========================================================================
+  const AB_HEATMAP_FILE = path.resolve(
+    process.env.DATA_DIR || path.join(process.cwd(), 'data'),
+    'email_ab_heatmaps.json'
+  );
+
+  const readAbStore = (): Record<string, any[]> => {
+    try {
+      if (fs.existsSync(AB_HEATMAP_FILE)) {
+        const parsed = JSON.parse(fs.readFileSync(AB_HEATMAP_FILE, 'utf8'));
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {}
+    return {};
+  };
+
+  const writeAbStore = (store: Record<string, any[]>) => {
+    try {
+      fs.mkdirSync(path.dirname(AB_HEATMAP_FILE), { recursive: true });
+      fs.writeFileSync(AB_HEATMAP_FILE, JSON.stringify(store, null, 2), 'utf8');
+    } catch (err) {
+      console.warn('[EMAIL AB STORE WARN]', err);
+    }
+  };
+
+  const TRANSPARENT_GIF = Buffer.from(
+    'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+    'base64'
+  );
+
+  function instrumentEmailForAbAndHeatmap(
+    rawHtml: string,
+    campaignId: string,
+    variant: 'A' | 'B'
+  ): { html: string; links: { id: string; url: string; label: string }[] } {
+    const links: { id: string; url: string; label: string }[] = [];
+    let linkCounter = 0;
+
+    const rewritten = String(rawHtml || '').replace(
+      /<a\b([^>]*?)href=["']([^"']+)["']([^>]*)>([\s\S]*?)<\/a>/gi,
+      (full, pre, href, post, inner) => {
+        const cleanHref = String(href || '').trim();
+        if (!cleanHref || cleanHref.startsWith('#') || cleanHref.startsWith('mailto:') || cleanHref.startsWith('{{')) {
+          return full;
+        }
+        if (!/^https?:\/\//i.test(cleanHref)) return full;
+
+        linkCounter += 1;
+        const lid = `L${linkCounter}`;
+        const plainLabel = String(inner || '').replace(/<[^>]+>/g, '').trim() || `Lien #${linkCounter}`;
+        links.push({ id: lid, url: cleanHref, label: plainLabel.slice(0, 60) });
+        const trackUrl = `${PUBLIC_API_BASE}/api/email/track/click?cid=${encodeURIComponent(campaignId)}&v=${variant}&lid=${encodeURIComponent(lid)}&url=${encodeURIComponent(cleanHref)}`;
+        return `<a${pre}href="${trackUrl}"${post}>${inner}</a>`;
+      }
+    );
+
+    const openPixel = `<img src="${PUBLIC_API_BASE}/api/email/track/open?cid=${encodeURIComponent(campaignId)}&v=${variant}" width="1" height="1" alt="" style="display:none;border:0;" />`;
+    const htmlWithPixel = rewritten.includes('</body>')
+      ? rewritten.replace('</body>', `${openPixel}</body>`)
+      : `${rewritten}\n${openPixel}`;
+
+    return { html: htmlWithPixel, links };
+  }
+
+  app.get('/api/email/ab-heatmap', async (req: Request, res: Response) => {
+    const auth = await resolveAuthenticatedTenant(req);
+    if (!auth.authorized) {
+      res.status(401).json({ success: false, error: 'Authentification requise.' });
+      return;
+    }
+    const tenantKey = String(req.query.tenantId || auth.userId || 'default').trim();
+    const store = readAbStore();
+    res.json({ success: true, campaigns: store[tenantKey] || [] });
+  });
+
+  app.post('/api/email/ab-send', async (req: Request, res: Response) => {
+    const auth = await resolveAuthenticatedTenant(req);
+    if (!auth.authorized) {
+      res.status(401).json({ success: false, error: 'Authentification requise.' });
+      return;
+    }
+    const {
+      tenantId,
+      name = 'Campagne A/B',
+      recipients = [],
+      splitRatio = 50,
+      winningMetric = 'CLICK',
+      subjectA,
+      htmlA,
+      subjectB,
+      htmlB,
+      senderName = 'Nanasore Team',
+      senderEmail = 'contact@nanasore.com',
+    } = req.body || {};
+
+    if (!Array.isArray(recipients) || recipients.length === 0 || !subjectA || !subjectB || !htmlA) {
+      res.status(400).json({ success: false, error: 'Destinataires, Sujet A, Sujet B et contenu A requis.' });
+      return;
+    }
+
+    const tenantKey = String(tenantId || auth.userId || 'default').trim();
+    const campaignId = `ab_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`;
+    const ratio = Math.min(90, Math.max(10, Number(splitRatio) || 50)) / 100;
+
+    const cleanRecipients = recipients
+      .map((r: any) => (typeof r === 'string' ? { email: r.trim(), name: r.trim().split('@')[0] } : r))
+      .filter((r: any) => r?.email && String(r.email).includes('@'));
+
+    if (cleanRecipients.length === 0) {
+      res.status(400).json({ success: false, error: 'Aucune adresse e-mail valide.' });
+      return;
+    }
+
+    const splitIdx = Math.max(1, Math.round(cleanRecipients.length * ratio));
+    const groupA = cleanRecipients.slice(0, splitIdx);
+    const groupB = cleanRecipients.slice(splitIdx).length > 0 ? cleanRecipients.slice(splitIdx) : [];
+
+    const instA = instrumentEmailForAbAndHeatmap(htmlA, campaignId, 'A');
+    const instB = instrumentEmailForAbAndHeatmap(htmlB || htmlA, campaignId, 'B');
+
+    const brevoApiKey = process.env.BREVO_API_KEY || process.env.BREVO_SMTP_KEY || '';
+    const sendGroup = async (list: any[], subj: string, html: string) => {
+      if (!brevoApiKey || list.length === 0) return;
+      for (let i = 0; i < list.length; i += BATCH_SIZE) {
+        const batch = list.slice(i, i + BATCH_SIZE);
+        await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            accept: 'application/json',
+            'content-type': 'application/json',
+            'api-key': brevoApiKey,
+          },
+          body: JSON.stringify({
+            sender: { name: senderName, email: senderEmail },
+            to: batch,
+            subject: subj,
+            htmlContent: html,
+          }),
+        }).catch(() => {});
+      }
+    };
+
+    await Promise.all([
+      sendGroup(groupA, subjectA, instA.html),
+      sendGroup(groupB, subjectB, instB.html),
+    ]);
+
+    const linkMap: Record<string, { id: string; url: string; label: string; clicksA: number; clicksB: number }> = {};
+    for (const l of instA.links) {
+      linkMap[l.id] = { ...l, clicksA: 0, clicksB: 0 };
+    }
+    for (const l of instB.links) {
+      if (!linkMap[l.id]) linkMap[l.id] = { ...l, clicksA: 0, clicksB: 0 };
+    }
+
+    const record = {
+      id: campaignId,
+      tenantId: tenantKey,
+      name: String(name).slice(0, 120),
+      createdAt: new Date().toISOString(),
+      winningMetric: winningMetric === 'OPEN' ? 'OPEN' : 'CLICK',
+      splitRatio: Math.round(ratio * 100),
+      subjectA,
+      subjectB,
+      sentA: groupA.length,
+      sentB: groupB.length,
+      opensA: 0,
+      opensB: 0,
+      clicksA: 0,
+      clicksB: 0,
+      links: Object.values(linkMap),
+    };
+
+    const store = readAbStore();
+    store[tenantKey] = [record, ...(store[tenantKey] || [])].slice(0, 25);
+    writeAbStore(store);
+
+    res.json({
+      success: true,
+      campaign: record,
+      brevoConfigured: Boolean(brevoApiKey),
+    });
+  });
+
+  app.get('/api/email/track/open', (req: Request, res: Response) => {
+    const cid = String(req.query.cid || '').trim();
+    const variant = String(req.query.v || 'A').toUpperCase() === 'B' ? 'B' : 'A';
+    if (cid) {
+      const store = readAbStore();
+      let updated = false;
+      for (const list of Object.values(store)) {
+        const item = list.find((c: any) => c.id === cid);
+        if (item) {
+          if (variant === 'B') item.opensB = Number(item.opensB || 0) + 1;
+          else item.opensA = Number(item.opensA || 0) + 1;
+          updated = true;
+          break;
+        }
+      }
+      if (updated) writeAbStore(store);
+    }
+    res.setHeader('Content-Type', 'image/gif');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.send(TRANSPARENT_GIF);
+  });
+
+  app.get('/api/email/track/click', (req: Request, res: Response) => {
+    const cid = String(req.query.cid || '').trim();
+    const variant = String(req.query.v || 'A').toUpperCase() === 'B' ? 'B' : 'A';
+    const lid = String(req.query.lid || '').trim();
+    const rawTarget = String(req.query.url || 'https://nanasore.com').trim();
+    const safeTarget = /^https?:\/\//i.test(rawTarget) ? rawTarget : 'https://nanasore.com';
+
+    if (cid) {
+      const store = readAbStore();
+      let updated = false;
+      for (const list of Object.values(store)) {
+        const item = list.find((c: any) => c.id === cid);
+        if (item) {
+          if (variant === 'B') item.clicksB = Number(item.clicksB || 0) + 1;
+          else item.clicksA = Number(item.clicksA || 0) + 1;
+          if (lid && Array.isArray(item.links)) {
+            const linkObj = item.links.find((l: any) => l.id === lid);
+            if (linkObj) {
+              if (variant === 'B') linkObj.clicksB = Number(linkObj.clicksB || 0) + 1;
+              else linkObj.clicksA = Number(linkObj.clicksA || 0) + 1;
+            }
+          }
+          updated = true;
+          break;
+        }
+      }
+      if (updated) writeAbStore(store);
+    }
+    res.redirect(302, safeTarget);
+  });
 }
