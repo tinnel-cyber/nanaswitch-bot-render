@@ -76,7 +76,9 @@ import {
   duplicateClipInTimeline,
   moveClipInTimeline,
   updateClipInTimeline,
-  exportTimelineToVideoBlob
+  exportTimelineToVideoBlob,
+  detectActiveSpeechSegments,
+  autoCutSilencesOnClip
 } from '../../../services/videoTimelineService';
 import {
   ProScreenRecorderSession,
@@ -757,6 +759,49 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
     playTapBeep();
     const nextClips = moveClipInTimeline(timelineClips, selectedClip.id, dir);
     pushTimelineState(nextClips, selectedClip.id);
+  };
+
+  const [isCuttingSilences, setIsCuttingSilences] = useState(false);
+  const handleAutoCutSilences = async () => {
+    const target = selectedClip || timelineClips[0];
+    if (!target || isCuttingSilences) return;
+    const source = target.sourceFile || target.sourceUrl;
+    if (!source) {
+      setTimelineNotice('⚠️ Aucune source vidéo détectée pour couper les silences.');
+      playCancelSound();
+      return;
+    }
+
+    setIsCuttingSilences(true);
+    setTimelineNotice('🔍 Analyse audio en cours pour détecter les silences...');
+    try {
+      const { segments, removedSec } = await detectActiveSpeechSegments(source, {
+        thresholdDb: -38,
+        minSilenceSec: 0.45,
+        paddingSec: 0.08,
+        clipStartSec: target.startSec,
+        clipEndSec: target.endSec,
+      });
+
+      if (removedSec < 0.3 || (segments.length <= 1 && removedSec < 0.4)) {
+        setTimelineNotice('✅ Aucun silence prolongé (> 0.45s) détecté sur ce segment.');
+        playTapBeep();
+        return;
+      }
+
+      const { clips: nextClips, firstNewClipId } = autoCutSilencesOnClip(timelineClips, target.id, segments);
+      playValidationBeep();
+      pushTimelineState(
+        nextClips,
+        firstNewClipId,
+        `⚡ ${removedSec.toFixed(1)}s de silences supprimées (${segments.length} passage${segments.length > 1 ? 's' : ''} actif${segments.length > 1 ? 's' : ''} conservé${segments.length > 1 ? 's' : ''}).`
+      );
+    } catch (err: any) {
+      playCancelSound();
+      setTimelineNotice(`⚠️ Analyse impossible : ${err?.message || 'piste audio non décodable'}`);
+    } finally {
+      setIsCuttingSilences(false);
+    }
   };
 
   // =========================================================================
@@ -4297,6 +4342,16 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
                     >
                       {isExtractingAudio ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <AudioWaveform className="w-3.5 h-3.5" />}
                       <span>{isExtractingAudio ? 'Extraction...' : 'Extraire l\'audio'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAutoCutSilences}
+                      disabled={isCuttingSilences || timelineClips.length === 0}
+                      className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 disabled:opacity-35 text-amber-200 border border-amber-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      title="Détecter et supprimer automatiquement les silences (> 0.45s)"
+                    >
+                      {isCuttingSilences ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                      <span>{isCuttingSilences ? 'Analyse...' : 'Couper silences'}</span>
                     </button>
                     <button
                       type="button"

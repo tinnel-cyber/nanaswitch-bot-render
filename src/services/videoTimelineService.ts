@@ -532,3 +532,181 @@ export async function exportTimelineToVideoBlob(
   options.onProgress?.(100);
   return { blob, mimeType, extension, durationSec: totalDuration };
 }
+
+export interface SpeechSegment {
+  startSec: number;
+  endSec: number;
+}
+
+/**
+ * Analyse l'énergie audio d'un fichier/URL vidéo ou audio via Web Audio API
+ * et retourne uniquement les segments actifs (hors silences prolongés).
+ */
+export async function detectActiveSpeechSegments(
+  source: File | Blob | string,
+  options: {
+    thresholdDb?: number;
+    minSilenceSec?: number;
+    paddingSec?: number;
+    clipStartSec?: number;
+    clipEndSec?: number;
+  } = {}
+): Promise<{
+  segments: SpeechSegment[];
+  removedSec: number;
+  analyzedDurationSec: number;
+}> {
+  const thresholdDb = options.thresholdDb ?? -38;
+  const minSilenceSec = options.minSilenceSec ?? 0.45;
+  const paddingSec = options.paddingSec ?? 0.08;
+
+  let arrayBuffer: ArrayBuffer;
+  if (typeof source === 'string') {
+    const resp = await fetch(source);
+    if (!resp.ok) throw new Error('Impossible de charger la piste audio pour analyse.');
+    arrayBuffer = await resp.arrayBuffer();
+  } else {
+    arrayBuffer = await source.arrayBuffer();
+  }
+
+  const AudioCtx = (window.AudioContext || (window as any).webkitAudioContext) as typeof AudioContext;
+  if (!AudioCtx) {
+    throw new Error('Web Audio API non supportée par ce navigateur.');
+  }
+
+  const ctx = new AudioCtx();
+  try {
+    const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+    const channelData = audioBuffer.getChannelData(0);
+    const sampleRate = audioBuffer.sampleRate;
+    const totalDuration = audioBuffer.duration;
+
+    const rangeStart = Math.max(0, options.clipStartSec ?? 0);
+    const rangeEnd = Math.min(totalDuration, options.clipEndSec ?? totalDuration);
+    if (rangeEnd - rangeStart < 0.6) {
+      return {
+        segments: [{ startSec: rangeStart, endSec: rangeEnd }],
+        removedSec: 0,
+        analyzedDurationSec: Math.max(0, rangeEnd - rangeStart),
+      };
+    }
+
+    const windowSec = 0.05; // 50 ms
+    const samplesPerWin = Math.max(1, Math.floor(sampleRate * windowSec));
+    const thresholdLin = Math.pow(10, thresholdDb / 20);
+
+    const startSample = Math.floor(rangeStart * sampleRate);
+    const endSample = Math.min(channelData.length, Math.floor(rangeEnd * sampleRate));
+
+    const activeFlags: boolean[] = [];
+    for (let i = startSample; i < endSample; i += samplesPerWin) {
+      const limit = Math.min(endSample, i + samplesPerWin);
+      let sumSq = 0;
+      for (let j = i; j < limit; j++) {
+        const s = channelData[j];
+        sumSq += s * s;
+      }
+      const rms = Math.sqrt(sumSq / Math.max(1, limit - i));
+      activeFlags.push(rms >= thresholdLin);
+    }
+
+    // Regrouper les fenêtres actives en segments
+    const rawSegments: SpeechSegment[] = [];
+    let segStartIdx: number | null = null;
+    for (let idx = 0; idx < activeFlags.length; idx++) {
+      if (activeFlags[idx] && segStartIdx === null) {
+        segStartIdx = idx;
+      } else if (!activeFlags[idx] && segStartIdx !== null) {
+        rawSegments.push({
+          startSec: rangeStart + segStartIdx * windowSec,
+          endSec: Math.min(rangeEnd, rangeStart + idx * windowSec),
+        });
+        segStartIdx = null;
+      }
+    }
+    if (segStartIdx !== null) {
+      rawSegments.push({
+        startSec: rangeStart + segStartIdx * windowSec,
+        endSec: rangeEnd,
+      });
+    }
+
+    if (rawSegments.length === 0) {
+      return {
+        segments: [{ startSec: rangeStart, endSec: rangeEnd }],
+        removedSec: 0,
+        analyzedDurationSec: rangeEnd - rangeStart,
+      };
+    }
+
+    // Ajouter le padding et fusionner les segments séparés par un silence < minSilenceSec
+    const padded = rawSegments.map((seg) => ({
+      startSec: Math.max(rangeStart, Number((seg.startSec - paddingSec).toFixed(2))),
+      endSec: Math.min(rangeEnd, Number((seg.endSec + paddingSec).toFixed(2))),
+    }));
+
+    const merged: SpeechSegment[] = [padded[0]];
+    for (let i = 1; i < padded.length; i++) {
+      const prev = merged[merged.length - 1];
+      const curr = padded[i];
+      if (curr.startSec - prev.endSec < minSilenceSec) {
+        prev.endSec = Math.max(prev.endSec, curr.endSec);
+      } else {
+        merged.push(curr);
+      }
+    }
+
+    // Filtrer les micro-segments < 0.25s
+    const cleanSegments = merged.filter((s) => s.endSec - s.startSec >= 0.25);
+    if (cleanSegments.length === 0) {
+      return {
+        segments: [{ startSec: rangeStart, endSec: rangeEnd }],
+        removedSec: 0,
+        analyzedDurationSec: rangeEnd - rangeStart,
+      };
+    }
+
+    const keptSec = cleanSegments.reduce((acc, s) => acc + (s.endSec - s.startSec), 0);
+    const analyzedDurationSec = rangeEnd - rangeStart;
+    const removedSec = Math.max(0, Number((analyzedDurationSec - keptSec).toFixed(2)));
+
+    return { segments: cleanSegments, removedSec, analyzedDurationSec };
+  } finally {
+    await ctx.close().catch(() => {});
+  }
+}
+
+/**
+ * Remplace un clip de la timeline par les sous-clips actifs (sans silences).
+ */
+export function autoCutSilencesOnClip(
+  clips: TimelineClip[],
+  clipId: string,
+  segments: SpeechSegment[]
+): { clips: TimelineClip[]; firstNewClipId: string } {
+  const idx = clips.findIndex((c) => c.id === clipId);
+  if (idx === -1 || segments.length === 0) {
+    return { clips, firstNewClipId: clipId };
+  }
+
+  const target = clips[idx];
+  const baseLabel = target.label.replace(/\s*\(Actif #\d+\)$/i, '');
+  const replacementClips: TimelineClip[] = segments.map((seg, i) => ({
+    ...target,
+    id: `${target.id}_ns_${i}_${Date.now().toString(36)}`,
+    label: segments.length > 1 ? `${baseLabel} (Actif #${i + 1})` : target.label,
+    startSec: Number(Math.max(target.startSec, seg.startSec).toFixed(2)),
+    endSec: Number(Math.min(target.endSec, seg.endSec).toFixed(2)),
+  }));
+
+  const next = [
+    ...clips.slice(0, idx),
+    ...replacementClips,
+    ...clips.slice(idx + 1),
+  ];
+
+  return {
+    clips: next,
+    firstNewClipId: replacementClips[0]?.id || clipId,
+  };
+}

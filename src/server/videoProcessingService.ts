@@ -207,4 +207,146 @@ export function attachVideoProcessingRoutes(app: express.Express) {
       return res.status(status).json({ success: false, error: err?.message || "Erreur lors du traitement vidéo 480p" });
     }
   });
+
+  // =========================================================================
+  // RENDU SERVEUR ASYNCHRONE POUR VIDÉOS LONGUES (> 3 MIN)
+  // =========================================================================
+  interface AsyncRenderJob {
+    jobId: string;
+    status: "queued" | "processing" | "completed" | "failed";
+    preset: "480p" | "720p" | "1080p";
+    outputFileName?: string;
+    error?: string;
+    createdAt: number;
+    finishedAt?: number;
+  }
+
+  const asyncRenderJobs = new Map<string, AsyncRenderJob>();
+  const MAX_ASYNC_JOBS = 100;
+
+  const resolveFfmpegBin = (): string => {
+    if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH;
+    if (fs.existsSync("C:\\ffmpeg\\bin\\ffmpeg.exe")) return "C:\\ffmpeg\\bin\\ffmpeg.exe";
+    try {
+      return require("ffmpeg-static");
+    } catch {
+      return "ffmpeg";
+    }
+  };
+
+  app.post("/api/video/render-async", async (req, res) => {
+    try {
+      const authorized = await isAuthorizedVideoCaller(req);
+      if (!authorized) {
+        return res.status(401).json({ success: false, error: "Authentification requise." });
+      }
+
+      const { inputFilePath, outputFilePath, preset = "720p", trimStartSec, trimEndSec } = req.body || {};
+      if (!inputFilePath || typeof inputFilePath !== "string") {
+        return res.status(400).json({ success: false, error: "inputFilePath requis" });
+      }
+
+      const safeInput = validateSafeVideoInputPath(inputFilePath);
+      const safePreset: "480p" | "720p" | "1080p" =
+        preset === "480p" || preset === "1080p" ? preset : "720p";
+      const targetWidth = safePreset === "480p" ? 480 : safePreset === "1080p" ? 1080 : 720;
+
+      const defaultOut = path.join(
+        path.dirname(safeInput),
+        `${path.basename(safeInput, path.extname(safeInput)).replace(/[^a-zA-Z0-9._-]/g, "_")}_${safePreset}_${Date.now()}.mp4`
+      );
+      const finalOutput = resolveSafeVideoOutputPath(
+        safeInput,
+        typeof outputFilePath === "string" ? outputFilePath : defaultOut
+      );
+
+      if (asyncRenderJobs.size >= MAX_ASYNC_JOBS) {
+        const oldestKey = asyncRenderJobs.keys().next().value;
+        if (oldestKey) asyncRenderJobs.delete(oldestKey);
+      }
+
+      const jobId = `vjob_${Date.now().toString(36)}_${crypto.randomBytes(3).toString("hex")}`;
+      const job: AsyncRenderJob = {
+        jobId,
+        status: "queued",
+        preset: safePreset,
+        createdAt: Date.now(),
+      };
+      asyncRenderJobs.set(jobId, job);
+
+      const args: string[] = ["-nostdin"];
+      const startNum = Number(trimStartSec);
+      const endNum = Number(trimEndSec);
+      if (Number.isFinite(startNum) && startNum > 0) {
+        args.push("-ss", startNum.toFixed(2));
+      }
+      if (Number.isFinite(endNum) && endNum > (Number.isFinite(startNum) ? startNum : 0)) {
+        args.push("-to", endNum.toFixed(2));
+      }
+      args.push(
+        "-i",
+        safeInput,
+        "-vf",
+        `scale='min(${targetWidth},iw)':-2`,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "24",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-movflags",
+        "+faststart",
+        "-y",
+        finalOutput
+      );
+
+      job.status = "processing";
+      execFile(
+        resolveFfmpegBin(),
+        args,
+        { timeout: 10 * 60_000, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
+        (error) => {
+          job.finishedAt = Date.now();
+          if (error) {
+            job.status = "failed";
+            job.error = "Échec du rendu serveur FFmpeg.";
+            console.error(`[ASYNC VIDEO RENDER ${jobId}] Erreur:`, error.message);
+          } else {
+            job.status = "completed";
+            job.outputFileName = path.basename(finalOutput);
+            console.log(`[ASYNC VIDEO RENDER ${jobId}] Terminé:`, job.outputFileName);
+          }
+        }
+      );
+
+      return res.status(202).json({ success: true, jobId, status: job.status, preset: safePreset });
+    } catch (err: any) {
+      const status = err?.statusCode || 400;
+      return res.status(status).json({ success: false, error: err?.message || "Erreur lancement rendu asynchrone" });
+    }
+  });
+
+  app.get("/api/video/render-status/:jobId", async (req, res) => {
+    const authorized = await isAuthorizedVideoCaller(req);
+    if (!authorized) {
+      return res.status(401).json({ success: false, error: "Authentification requise." });
+    }
+    const job = asyncRenderJobs.get(String(req.params.jobId || "").trim());
+    if (!job) {
+      return res.status(404).json({ success: false, error: "Tâche de rendu introuvable." });
+    }
+    return res.json({
+      success: true,
+      jobId: job.jobId,
+      status: job.status,
+      preset: job.preset,
+      outputFileName: job.outputFileName,
+      elapsedMs: (job.finishedAt || Date.now()) - job.createdAt,
+      error: job.error,
+    });
+  });
 }

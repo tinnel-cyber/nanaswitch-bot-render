@@ -7,6 +7,7 @@
  */
 
 import { encodeVideoOptimized, formatBytes } from './videoCompressionService';
+import { fetchLiveApiWithFailover } from '../config/liveStreamConfig';
 
 export { formatBytes };
 
@@ -85,4 +86,47 @@ export async function encodeVideo(file: File | Blob, options: VideoEncodeOptions
     elapsedMs: res.elapsedMs,
     engine: res.engineUsed === 'passthrough' ? 'passthrough' : 'webcodecs-hardware'
   };
+}
+
+export interface AsyncServerRenderStatus {
+  success: boolean;
+  jobId: string;
+  status: 'queued' | 'processing' | 'completed' | 'failed';
+  preset?: '480p' | '720p' | '1080p';
+  outputFileName?: string;
+  elapsedMs?: number;
+  error?: string;
+}
+
+/**
+ * Démarre un rendu serveur FFmpeg asynchrone pour les vidéos longues (> 3-5 min).
+ */
+export async function startAsyncServerVideoRender(params: {
+  inputFilePath: string;
+  preset?: '480p' | '720p' | '1080p';
+  trimStartSec?: number;
+  trimEndSec?: number;
+}): Promise<AsyncServerRenderStatus> {
+  const res = await fetchLiveApiWithFailover(
+    '/api/video/render-async',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    },
+    { attachAuth: true }
+  );
+  return await res.json();
+}
+
+/**
+ * Interroge l'avancement d'une tâche de rendu serveur FFmpeg asynchrone.
+ */
+export async function getAsyncServerVideoRenderStatus(jobId: string): Promise<AsyncServerRenderStatus> {
+  const res = await fetchLiveApiWithFailover(
+    `/api/video/render-status/${encodeURIComponent(jobId)}`,
+    { method: 'GET' },
+    { attachAuth: true }
+  );
+  return await res.json();
 }
