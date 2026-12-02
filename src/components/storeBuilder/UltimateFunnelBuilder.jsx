@@ -90,6 +90,7 @@ import {
   downloadBlobFile
 } from './funnelThemeExporter';
 import { PRESET_THEME_KITS } from './funnelThemeKits';
+import { ThemeMarketplaceModal } from './ThemeMarketplaceModal';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
 import {
   FUNNEL_PALETTES,
@@ -2068,7 +2069,7 @@ export const UltimateFunnelBuilder = ({
             <span className="sm:hidden text-[11px] font-bold">Paramètres</span>
           </button>
 
-          {/* Bouton Bibliothèque de Kits de Sites / Thèmes (1-Clic) */}
+          {/* Bouton Marketplace de Thèmes & Sites Web (Explorer, Vendre, Activer) */}
           <button
             type="button"
             onClick={() => {
@@ -2076,10 +2077,10 @@ export const UltimateFunnelBuilder = ({
               setIsThemeKitsModalOpen(true);
             }}
             className="hidden md:flex px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-amber-300 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-amber-500/30 shadow-sm shrink-0"
-            title="Charger un Kit de Site Web ou Thème pré-fait en 1 clic"
+            title="Explorer la Marketplace de Thèmes ou vendre votre création (80% créateur)"
           >
             <Palette className="w-3.5 h-3.5 text-amber-400" />
-            <span>Kits Thèmes</span>
+            <span>Marketplace Thèmes</span>
           </button>
 
           {/* Bouton Studio d'Exportation HTML / CSS / JSON */}
@@ -5468,75 +5469,16 @@ export const UltimateFunnelBuilder = ({
       )}
 
       {/* ================================================================== */}
-      {/* MODALE : BIBLIOTHÈQUE DE KITS DE SITES & THÈMES (1-CLIC)           */}
+      {/* MODALE : MARKETPLACE DE THÈMES & SITES WEB                         */}
       {/* ================================================================== */}
-      {isThemeKitsModalOpen && (
-        <div className="fixed inset-0 z-[135] bg-black/85 flex items-center justify-center p-4 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col max-h-[90vh]">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
-                  <Palette className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-white">Bibliothèque de Kits de Sites & Thèmes (1-Clic) 🎨</h3>
-                  <p className="text-xs text-slate-400">
-                    Démarrez immédiatement avec un site multi-pages complet, personnalisable et exportable en ZIP / HTML / JSON
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsThemeKitsModalOpen(false)}
-                className="p-2 rounded-full hover:bg-slate-800 text-slate-400 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4 overflow-y-auto">
-              {PRESET_THEME_KITS.map((kit) => (
-                <div
-                  key={kit.id}
-                  className="rounded-2xl bg-slate-950 border border-slate-800 hover:border-amber-500/50 overflow-hidden flex flex-col transition group"
-                >
-                  <div className={`h-24 bg-gradient-to-r ${kit.previewGradient} p-4 flex items-end justify-between`}>
-                    <span className="px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-black text-white border border-white/20">
-                      {kit.badge}
-                    </span>
-                    <span className="text-[11px] font-bold text-white/90 bg-black/35 px-2 py-0.5 rounded-lg">
-                      {kit.category}
-                    </span>
-                  </div>
-                  <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                    <div>
-                      <h4 className="text-sm font-black text-white">{kit.name}</h4>
-                      <p className="text-xs text-slate-400 mt-1 leading-relaxed">{kit.description}</p>
-                      <div className="flex flex-wrap gap-1 mt-2.5">
-                        {kit.pages.map((p) => (
-                          <span
-                            key={p.id}
-                            className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-[10px] font-semibold text-slate-300"
-                          >
-                            {p.name}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleApplyPresetThemeKit(kit)}
-                      className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer transition shadow-md"
-                    >
-                      Installer ce Kit en 1 Clic ⚡
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      <ThemeMarketplaceModal
+        isOpen={isThemeKitsModalOpen}
+        onClose={() => setIsThemeKitsModalOpen(false)}
+        currentProject={exporterParams}
+        defaultAuthorName={customizationSettings?.instructorName || activeSource?.instructor || 'Mon Studio'}
+        onInstallTheme={handleApplyPresetThemeKit}
+        onNotify={triggerToast}
+      />
 
       {/* ================================================================== */}
       {/* MODALE : IMPORTER DES OUTILS PERSONNALISÉS                         */}
