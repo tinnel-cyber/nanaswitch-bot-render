@@ -30,6 +30,7 @@ import { QuizFunnelBlock } from '../cro/QuizFunnelBlock';
 import { DynamicHeadingBlock } from '../cro/DynamicHeadingBlock';
 import { ScrollytellingBlock } from '../cro/ScrollytellingBlock';
 import StealthYouTubePlayer, { extractYouTubeVideoId } from '../lms/video/StealthYouTubePlayer';
+import { computeBlockContainerStyle, compileScopedCustomCss } from './funnelPixelEngine';
 
 interface BlockTheme {
   text: string;
@@ -328,14 +329,16 @@ export function renderModularProBlock(
   block: any,
   blk: BlockTheme,
   resolvedBtn: ResolvedBtn,
-  canvasDevice: 'desktop' | 'tablet' | 'mobile' = 'desktop'
+  canvasDevice: 'desktop' | 'tablet' | 'mobile' = 'desktop',
+  renderChildBlock?: (childBlock: any, nextDepth: number) => React.ReactNode,
+  depth = 0
 ): React.ReactNode | null {
   const d = block.data || {};
   const btnStyle = { background: resolvedBtn.gradient || resolvedBtn.bg, color: resolvedBtn.text };
 
   switch (block.type) {
     // ------------------------------------------------------------------------
-    // CONTENEUR FLEXBOX PRO (ELEMENTOR / WEBFLOW STYLE)
+    // CONTENEUR FLEXBOX PRO (ELEMENTOR / WEBFLOW STYLE - IMBRICATION RÉCURSIVE)
     // ------------------------------------------------------------------------
     case 'flex_container': {
       const items = Array.isArray(d.flexItems) ? d.flexItems : [];
@@ -365,6 +368,7 @@ export function renderModularProBlock(
             {items.map((item: any, idx: number) => {
               const itemOrder = isMobile && typeof item.mobileOrder === 'number' ? item.mobileOrder : item.order ?? idx + 1;
               const basis = isMobile ? '100%' : item.basisPercent || 'auto';
+              const nestedChildren = Array.isArray(item.children) ? item.children : [];
               return (
                 <div
                   key={item.id || idx}
@@ -388,7 +392,7 @@ export function renderModularProBlock(
                       className="w-full h-44 object-cover rounded-xl"
                     />
                   )}
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     {item.title && (
                       <h4 className="text-base font-black" style={{ color: blk.text }}>
                         {item.title}
@@ -410,6 +414,28 @@ export function renderModularProBlock(
                             {pill}
                           </span>
                         ))}
+                      </div>
+                    )}
+                    {nestedChildren.length > 0 && depth < 12 && renderChildBlock && (
+                      <div className="space-y-3 pt-1">
+                        {nestedChildren.map((child: any, cIdx: number) => {
+                          const childPixelCss = computeBlockContainerStyle(child.data?.pixelStyle, canvasDevice);
+                          const childScopedCss = compileScopedCustomCss(
+                            `[data-funnel-block-id="${child.id || cIdx}"]`,
+                            child.data?.pixelStyle?.customCss
+                          );
+                          return (
+                            <div
+                              key={child.id || cIdx}
+                              data-funnel-block-id={child.id || cIdx}
+                              className="rounded-xl"
+                              style={childPixelCss}
+                            >
+                              {childScopedCss && <style>{childScopedCss}</style>}
+                              {renderChildBlock(child, depth + 1)}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>

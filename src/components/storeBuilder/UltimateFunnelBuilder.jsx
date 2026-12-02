@@ -5723,7 +5723,7 @@ export const UltimateFunnelBuilder = ({
 // ============================================================================
 // 5. MOTEUR DE RENDU DES BLOCS DU CANVAS (WYSIWYG RENDERER)
 // ============================================================================
-function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}, canvasDevice = 'desktop') {
+function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}, canvasDevice = 'desktop', depth = 0) {
   const d = block.data || {};
   const resolvedTheme = resolveFunnelTheme({ settings: customizationSettings });
   const blk = resolveBlockTheme(d, resolvedTheme);
@@ -6357,7 +6357,14 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}, can
       );
 
     default: {
-      const modularProRendered = renderModularProBlock(block, blk, resolvedBtn, canvasDevice);
+      const modularProRendered = renderModularProBlock(
+        block,
+        blk,
+        resolvedBtn,
+        canvasDevice,
+        (childBlock, nextDepth) => renderWYSIWYGBlock(childBlock, activeSource, customizationSettings, canvasDevice, nextDepth),
+        depth
+      );
       if (modularProRendered) return modularProRendered;
       return (
         <div

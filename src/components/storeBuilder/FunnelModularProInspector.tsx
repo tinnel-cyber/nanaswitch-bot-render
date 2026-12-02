@@ -1,16 +1,18 @@
-import React from 'react';
-import { MODULAR_PRO_BLOCK_TYPES } from './FunnelModularProCatalog';
+import React, { useState } from 'react';
+import { MODULAR_PRO_BLOCK_TYPES, MODULAR_PRO_BLOCKS } from './FunnelModularProCatalog';
 
 interface Props {
   block: any;
   updateField: (field: string, value: any) => void;
+  depth?: number;
 }
 
 const INPUT_CLASS =
   'w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs outline-none focus:border-amber-500';
 const LABEL_CLASS = 'block text-[10px] font-bold text-slate-400 uppercase mb-1';
 
-export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField }) => {
+export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField, depth = 0 }) => {
+  const [expandedChildKey, setExpandedChildKey] = useState<string | null>(null);
   if (!block || !MODULAR_PRO_BLOCK_TYPES.has(block.type)) return null;
   const d = block.data || {};
 
@@ -295,6 +297,95 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField 
                     className={INPUT_CLASS}
                   />
                 </div>
+
+                {depth < 10 && (
+                  <div className="pt-2 mt-1 border-t border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[9.5px] font-black uppercase text-emerald-400">
+                        ↳ Blocs imbriqués ({Array.isArray(item.children) ? item.children.length : 0})
+                      </span>
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          const chosenType = e.target.value;
+                          if (!chosenType) return;
+                          const tpl = MODULAR_PRO_BLOCKS.find((b) => b.type === chosenType);
+                          if (!tpl) return;
+                          const newChild = {
+                            id: `nest_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                            type: tpl.type,
+                            name: tpl.name,
+                            data: JSON.parse(JSON.stringify(tpl.defaultData || {})),
+                          };
+                          const next = (d.flexItems || []).map((it: any, i: number) =>
+                            i === idx ? { ...it, children: [...(it.children || []), newChild] } : it
+                          );
+                          updateField('flexItems', next);
+                          setExpandedChildKey(newChild.id);
+                        }}
+                        className="px-2 py-1 rounded bg-slate-950 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold outline-none cursor-pointer max-w-[165px]"
+                      >
+                        <option value="">+ Imbriquer un bloc...</option>
+                        {MODULAR_PRO_BLOCKS.map((tpl) => (
+                          <option key={tpl.type} value={tpl.type}>
+                            {tpl.type === 'flex_container' ? '📐 ' : ''}
+                            {tpl.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {(item.children || []).map((child: any, cIdx: number) => {
+                      const cKey = child.id || `${idx}_${cIdx}`;
+                      const isExpanded = expandedChildKey === cKey;
+                      return (
+                        <div key={cKey} className="rounded-lg border border-slate-700/80 bg-slate-950/90 p-2 space-y-2">
+                          <div className="flex items-center justify-between gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedChildKey(isExpanded ? null : cKey)}
+                              className="text-left text-[10px] font-bold text-slate-200 hover:text-amber-400 truncate flex-1 cursor-pointer"
+                            >
+                              {isExpanded ? '▼' : '▶'} {child.name || child.type}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = (d.flexItems || []).map((it: any, i: number) =>
+                                  i === idx
+                                    ? { ...it, children: (it.children || []).filter((_: any, j: number) => j !== cIdx) }
+                                    : it
+                                );
+                                updateField('flexItems', next);
+                              }}
+                              className="text-[9.5px] text-rose-400 hover:text-rose-300 cursor-pointer shrink-0"
+                            >
+                              Retirer
+                            </button>
+                          </div>
+                          {isExpanded && (
+                            <div className="pl-2 border-l border-amber-500/40">
+                              <FunnelModularProInspector
+                                block={child}
+                                depth={depth + 1}
+                                updateField={(field, value) => {
+                                  const next = (d.flexItems || []).map((it: any, i: number) => {
+                                    if (i !== idx) return it;
+                                    const nextChildren = (it.children || []).map((ch: any, j: number) =>
+                                      j === cIdx ? { ...ch, data: { ...(ch.data || {}), [field]: value } } : ch
+                                    );
+                                    return { ...it, children: nextChildren };
+                                  });
+                                  updateField('flexItems', next);
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             ))}
           </div>

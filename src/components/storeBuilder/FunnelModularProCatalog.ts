@@ -72,6 +72,7 @@ export const MODULAR_PRO_BLOCKS = [
           mobileOrder: 2,
           alignSelf: 'auto',
           subPills: ['Responsive Auto', 'Ordre Mobile', 'Flex-Grow'],
+          children: [],
         },
         {
           id: 'fx_2',
@@ -85,6 +86,7 @@ export const MODULAR_PRO_BLOCKS = [
           mobileOrder: 1,
           alignSelf: 'center',
           subPills: [],
+          children: [],
         },
       ],
     },
