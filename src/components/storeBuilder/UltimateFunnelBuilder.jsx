@@ -72,7 +72,10 @@ import {
   Rocket,
   Undo2,
   Redo2,
-  Columns
+  Columns,
+  Image as ImageIcon,
+  BarChart3,
+  Sparkles
 } from 'lucide-react';
 import { formatCFA, playTapBeep, playValidationBeep, playCancelSound, playCashChime } from '../../utils/audio';
 import { incrementStoredFunnelsCount, isFeatureUnlocked, triggerProFeatureUpsell } from '../../utils/planFeatures';
@@ -662,6 +665,7 @@ export const THEME_PRESETS = FUNNEL_PALETTES;
 
 export const UltimateFunnelBuilder = ({
   initialData = null,
+  product = null,
   sourceType = 'course', // 'course' | 'webinar' | 'product'
   subscription = null,
   isOpen = true,
@@ -670,13 +674,15 @@ export const UltimateFunnelBuilder = ({
   onPublish = () => {},
   onDelete = () => {}
 }) => {
+  const resolvedInitialData = initialData || product;
+
   // Source active (avec détection automatique ou simulation)
   const [currentSourceKey, setCurrentSourceKey] = useState(
-    initialData?.type || sourceType || 'course'
+    resolvedInitialData?.type || sourceType || 'course'
   );
 
   // Fusion des données de l'enseignant reçues avec le fallback
-  const activeSource = initialData || SIMULATED_SOURCES[currentSourceKey] || SIMULATED_SOURCES.course;
+  const activeSource = resolvedInitialData || SIMULATED_SOURCES[currentSourceKey] || SIMULATED_SOURCES.course;
 
   // 1. Navigation du Parcours (Capture -> Vente -> Upsell -> Downsell)
   const [activeStepId, setActiveStepId] = useState('sales');
