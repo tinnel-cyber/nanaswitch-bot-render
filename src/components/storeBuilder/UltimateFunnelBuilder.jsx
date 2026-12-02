@@ -824,6 +824,7 @@ export const UltimateFunnelBuilder = ({
   // Recherche et filtrage dans la banque d'outils
   const [toolSearchQuery, setToolSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [toolboxTab, setToolboxTab] = useState('elements'); // 'elements' (Elementor Outils) | 'sections' (Sections Pro)
 
   // Bloc sélectionné sur le Canvas
   const [selectedBlockId, setSelectedBlockId] = useState(null);
@@ -2360,6 +2361,38 @@ export const UltimateFunnelBuilder = ({
               </div>
             </div>
 
+            {/* Onglets Elementor : Outils de Base vs Sections Pré-faites */}
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setToolboxTab('elements');
+                  try { playTapBeep(); } catch {}
+                }}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                  toolboxTab === 'elements'
+                    ? 'bg-amber-500 text-slate-950 shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                🧰 Outils (Elementor)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setToolboxTab('sections');
+                  try { playTapBeep(); } catch {}
+                }}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                  toolboxTab === 'sections'
+                    ? 'bg-amber-500 text-slate-950 shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                📦 Sections Pro
+              </button>
+            </div>
+
             {/* Recherche de blocs */}
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-500" />
@@ -2367,85 +2400,180 @@ export const UltimateFunnelBuilder = ({
                 type="text"
                 value={toolSearchQuery}
                 onChange={(e) => setToolSearchQuery(e.target.value)}
-                placeholder="Chercher (Hero, Programme, WhatsApp...)"
+                placeholder={toolboxTab === 'elements' ? 'Chercher un outil (Flexbox, Titre, Image...)' : 'Chercher une section (Hero, CRO, Paiement...)'}
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 transition"
               />
             </div>
 
-            {/* Filtres par Catégorie */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none">
-              {BLOCK_CATEGORIES.map(cat => (
-                <button
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold shrink-0 transition cursor-pointer ${
-                    selectedCategory === cat.id
-                      ? 'bg-amber-500 text-slate-950'
-                      : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
+            {/* Filtres par Catégorie (onglet Sections Pro) */}
+            {toolboxTab === 'sections' && (
+              <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none">
+                {BLOCK_CATEGORIES.map(cat => (
+                  <button
+                    key={cat.id}
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold shrink-0 transition cursor-pointer ${
+                      selectedCategory === cat.id
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Liste des blocs déplaçables - Défilement indépendant façon macOS */}
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-2.5 custom-scrollbar">
-            <p className="text-[11px] text-slate-400 font-medium px-1 flex items-center gap-1">
-              <MousePointer className="w-3 h-3 text-amber-400" />
-              <span>Glissez-déposez vers le Canvas :</span>
-            </p>
+          {/* Contenu du Tiroir */}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-4 custom-scrollbar">
+            {toolboxTab === 'elements' ? (
+              (() => {
+                const q = toolSearchQuery.trim().toLowerCase();
+                const structureTypes = ['flex_container', 'grid_row_container', 'atomic_spacer'];
+                const basicTypes = [
+                  'atomic_heading',
+                  'atomic_text',
+                  'atomic_image',
+                  'autoplay_video',
+                  'neon_pulse_cta',
+                  'icon_feature_box_pro',
+                  'webinar_registration_form',
+                  'multistep_form',
+                  'countdown_timer',
+                  'accordion_pro',
+                  'tabs_toggle_pro',
+                  'html_shortcode_pro',
+                  'funnel_header_pro',
+                  'funnel_footer_pro',
+                ];
+                const matchQuery = (b) =>
+                  !q || b.name.toLowerCase().includes(q) || b.description.toLowerCase().includes(q);
+                const structureBlocks = structureTypes
+                  .map((t) => READY_TO_USE_BLOCKS.find((b) => b.type === t))
+                  .filter((b) => b && matchQuery(b));
+                const basicBlocks = basicTypes
+                  .map((t) => READY_TO_USE_BLOCKS.find((b) => b.type === t))
+                  .filter((b) => b && matchQuery(b));
 
-            {READY_TO_USE_BLOCKS
-              .filter(b => (selectedCategory === 'all' || b.category === selectedCategory) &&
-                           (b.name.toLowerCase().includes(toolSearchQuery.toLowerCase()) || b.description.toLowerCase().includes(toolSearchQuery.toLowerCase())))
-              .map((block) => {
-                const Icon = block.icon;
-                return (
-                  <div
-                    key={block.type}
-                    draggable
-                    onDragStart={(e) => handleDragStart(e, block)}
-                    onDragEnd={handleDragEnd}
-                    className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 hover:border-amber-500/50 hover:bg-slate-800/40 transition-all duration-200 cursor-grab active:cursor-grabbing group shadow-sm flex flex-col gap-1.5 select-none relative overflow-hidden"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-                          <Icon className="w-3.5 h-3.5" />
-                        </div>
-                        <h4 className="font-bold text-xs text-white group-hover:text-amber-300 transition">
-                          {block.name}
-                        </h4>
+                const renderTile = (block) => {
+                  const Icon = block.icon;
+                  return (
+                    <button
+                      key={block.type}
+                      type="button"
+                      draggable
+                      onDragStart={(e) => handleDragStart(e, block)}
+                      onDragEnd={handleDragEnd}
+                      onClick={() => {
+                        addNewBlock(block);
+                        try { playValidationBeep(); } catch (e) {}
+                        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                          setIsModulesOpen(false);
+                        }
+                      }}
+                      className="p-3 rounded-2xl bg-slate-950/90 border border-slate-800 hover:border-amber-500/70 hover:bg-slate-900 active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-2 cursor-pointer group shadow-sm"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <Icon className="w-4 h-4" />
                       </div>
-                      {block.badge && (
-                        <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                          {block.badge}
+                      <span className="text-[11px] font-bold text-slate-100 leading-tight line-clamp-2">
+                        {block.name}
+                      </span>
+                    </button>
+                  );
+                };
+
+                return (
+                  <>
+                    {structureBlocks.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between px-1">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-amber-400">
+                            🧱 Structure (Mise en page)
+                          </span>
+                          <span className="text-[9.5px] text-slate-500">Tap = Ajouter</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {structureBlocks.map(renderTile)}
+                        </div>
+                      </div>
+                    )}
+
+                    {basicBlocks.length > 0 && (
+                      <div className="space-y-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1 block">
+                          ✨ Éléments de base
                         </span>
-                      )}
-                    </div>
-
-                    <p className="text-[10.5px] text-slate-400 leading-relaxed line-clamp-2">
-                      {block.description}
-                    </p>
-
-                    <div className="pt-1.5 flex items-center justify-between border-t border-slate-800/60 text-[10px] text-slate-500">
-                      <span>Glisser vers le centre</span>
-                      <button
-                        onClick={() => {
-                          addNewBlock(block);
-                          try { playValidationBeep(); } catch (e) {}
-                        }}
-                        className="text-amber-400 hover:text-amber-300 font-bold flex items-center gap-0.5 cursor-pointer"
-                      >
-                        <Plus className="w-3 h-3" />
-                        <span>Ajouter</span>
-                      </button>
-                    </div>
-                  </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {basicBlocks.map(renderTile)}
+                        </div>
+                      </div>
+                    )}
+                  </>
                 );
-              })}
+              })()
+            ) : (
+              <>
+                <p className="text-[11px] text-slate-400 font-medium px-1 flex items-center gap-1">
+                  <MousePointer className="w-3 h-3 text-amber-400" />
+                  <span>Glissez ou appuyez sur + Ajouter :</span>
+                </p>
+
+                {READY_TO_USE_BLOCKS
+                  .filter(b => (selectedCategory === 'all' || b.category === selectedCategory) &&
+                               (b.name.toLowerCase().includes(toolSearchQuery.toLowerCase()) || b.description.toLowerCase().includes(toolSearchQuery.toLowerCase())))
+                  .map((block) => {
+                    const Icon = block.icon;
+                    return (
+                      <div
+                        key={block.type}
+                        draggable
+                        onDragStart={(e) => handleDragStart(e, block)}
+                        onDragEnd={handleDragEnd}
+                        className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 hover:border-amber-500/50 hover:bg-slate-800/40 transition-all duration-200 cursor-grab active:cursor-grabbing group shadow-sm flex flex-col gap-1.5 select-none relative overflow-hidden"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                              <Icon className="w-3.5 h-3.5" />
+                            </div>
+                            <h4 className="font-bold text-xs text-white group-hover:text-amber-300 transition">
+                              {block.name}
+                            </h4>
+                          </div>
+                          {block.badge && (
+                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                              {block.badge}
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="text-[10.5px] text-slate-400 leading-relaxed line-clamp-2">
+                          {block.description}
+                        </p>
+
+                        <div className="pt-1.5 flex items-center justify-between border-t border-slate-800/60 text-[10px] text-slate-500">
+                          <span>Glisser vers le centre</span>
+                          <button
+                            onClick={() => {
+                              addNewBlock(block);
+                              try { playValidationBeep(); } catch (e) {}
+                              if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                                setIsModulesOpen(false);
+                              }
+                            }}
+                            className="text-amber-400 hover:text-amber-300 font-bold flex items-center gap-0.5 cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Ajouter</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </>
+            )}
           </div>
 
           {/* Bouton fixe en bas : "Importer des Outils Personnalisés" */}
