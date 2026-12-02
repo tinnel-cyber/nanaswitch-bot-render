@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { Express, Request, Response } from 'express';
 import { createClient } from '@supabase/supabase-js';
 
@@ -1003,5 +1005,152 @@ export function attachCampaignsRoutes(app: Express): void {
     } catch (err: any) {
       res.status(500).json({ error: err?.message || 'Erreur serveur lors de la recharge.' });
     }
+  });
+
+  // =========================================================================
+  // SÉQUENCES D'AUTOMATISATION E-MAIL (WORKFLOWS PANIER ABANDONNÉ, ONBOARDING, DETTE)
+  // =========================================================================
+  const AUTOMATIONS_FILE = path.resolve(
+    process.env.DATA_DIR || path.join(process.cwd(), 'data'),
+    'email_automations.json'
+  );
+
+  const readAutomationsStore = (): Record<string, any[]> => {
+    try {
+      if (fs.existsSync(AUTOMATIONS_FILE)) {
+        const raw = fs.readFileSync(AUTOMATIONS_FILE, 'utf8');
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {}
+    return {};
+  };
+
+  const writeAutomationsStore = (store: Record<string, any[]>) => {
+    try {
+      fs.mkdirSync(path.dirname(AUTOMATIONS_FILE), { recursive: true });
+      fs.writeFileSync(AUTOMATIONS_FILE, JSON.stringify(store, null, 2), 'utf8');
+    } catch (err) {
+      console.warn('[EMAIL AUTOMATIONS SAVE WARN]', err);
+    }
+  };
+
+  app.get('/api/email/automations', async (req: Request, res: Response) => {
+    const auth = await resolveAuthenticatedTenant(req);
+    if (!auth.authorized) {
+      res.status(401).json({ success: false, error: 'Authentification requise.' });
+      return;
+    }
+    const tenantKey = String(req.query.tenantId || auth.userId || 'default').trim();
+    const store = readAutomationsStore();
+    res.json({ success: true, tenantId: tenantKey, automations: store[tenantKey] || [] });
+  });
+
+  app.post('/api/email/automations', async (req: Request, res: Response) => {
+    const auth = await resolveAuthenticatedTenant(req);
+    if (!auth.authorized) {
+      res.status(401).json({ success: false, error: 'Authentification requise.' });
+      return;
+    }
+    const { tenantId, automations } = req.body || {};
+    const tenantKey = String(tenantId || auth.userId || 'default').trim();
+    if (!Array.isArray(automations)) {
+      res.status(400).json({ success: false, error: 'Tableau automations requis.' });
+      return;
+    }
+    const sanitized = automations.slice(0, 25).map((seq: any) => ({
+      id: String(seq.id || `seq_${Date.now()}`),
+      name: String(seq.name || 'Séquence Automatique').slice(0, 120),
+      trigger: String(seq.trigger || 'ABANDONED_CART'),
+      active: Boolean(seq.active),
+      sentCount: Number(seq.sentCount || 0),
+      updatedAt: new Date().toISOString(),
+      steps: Array.isArray(seq.steps)
+        ? seq.steps.slice(0, 10).map((st: any, idx: number) => ({
+            id: String(st.id || `st_${idx}`),
+            delayHours: Math.max(0, Math.min(720, Number(st.delayHours) || 0)),
+            subject: String(st.subject || 'Suivi de votre commande').slice(0, 180),
+            htmlBody: String(st.htmlBody || '').slice(0, 50_000),
+          }))
+        : [],
+    }));
+    const store = readAutomationsStore();
+    store[tenantKey] = sanitized;
+    writeAutomationsStore(store);
+    res.json({ success: true, tenantId: tenantKey, automations: sanitized });
+  });
+
+  app.post('/api/email/automations/trigger', async (req: Request, res: Response) => {
+    const auth = await resolveAuthenticatedTenant(req);
+    if (!auth.authorized) {
+      res.status(401).json({ success: false, error: 'Authentification requise.' });
+      return;
+    }
+    const { tenantId, trigger, recipientEmail, recipientName = 'Client', variables = {} } = req.body || {};
+    const cleanEmail = String(recipientEmail || '').trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      res.status(400).json({ success: false, error: 'recipientEmail valide requis.' });
+      return;
+    }
+
+    const tenantKey = String(tenantId || auth.userId || 'default').trim();
+    const store = readAutomationsStore();
+    const list = store[tenantKey] || [];
+    const matching = list.filter((s: any) => s.active && s.trigger === String(trigger || ''));
+    if (matching.length === 0) {
+      res.json({ success: true, triggered: 0, message: 'Aucune séquence active pour ce déclencheur.' });
+      return;
+    }
+
+    const brevoApiKey = process.env.BREVO_API_KEY || process.env.BREVO_SMTP_KEY || '';
+    const applyVars = (raw: string) =>
+      String(raw || '')
+        .replace(/\{\{\s*first_name\s*\}\}/gi, String(recipientName || 'Client'))
+        .replace(/\{\{\s*store_name\s*\}\}/gi, String(variables.store_name || 'NaNa Store'))
+        .replace(/\{\{\s*promo_code\s*\}\}/gi, String(variables.promo_code || 'FLASH10'))
+        .replace(/\{\{\s*order_total\s*\}\}/gi, String(variables.order_total || '15 000 FCFA'));
+
+    let scheduledCount = 0;
+    for (const seq of matching) {
+      for (const step of seq.steps || []) {
+        scheduledCount += 1;
+        const delayMs = Math.min(24 * 3600 * 1000, Math.max(0, Number(step.delayHours || 0) * 3600 * 1000));
+        const dispatchStep = async () => {
+          if (!brevoApiKey) return;
+          try {
+            await fetch('https://api.brevo.com/v3/smtp/email', {
+              method: 'POST',
+              headers: {
+                accept: 'application/json',
+                'content-type': 'application/json',
+                'api-key': brevoApiKey,
+              },
+              body: JSON.stringify({
+                sender: { name: String(variables.store_name || 'Nanasore Team'), email: 'contact@nanasore.com' },
+                to: [{ email: cleanEmail, name: recipientName }],
+                subject: applyVars(step.subject),
+                htmlContent: applyVars(step.htmlBody),
+              }),
+            });
+          } catch (e) {
+            console.warn('[EMAIL AUTOMATION STEP ERR]', e);
+          }
+        };
+        if (delayMs === 0) {
+          void dispatchStep();
+        } else {
+          setTimeout(() => void dispatchStep(), delayMs);
+        }
+      }
+      seq.sentCount = Number(seq.sentCount || 0) + 1;
+    }
+    writeAutomationsStore(store);
+
+    res.json({
+      success: true,
+      triggered: matching.length,
+      scheduledSteps: scheduledCount,
+      brevoConfigured: Boolean(brevoApiKey),
+    });
   });
 }

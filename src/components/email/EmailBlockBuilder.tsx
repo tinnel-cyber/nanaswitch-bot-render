@@ -18,7 +18,8 @@ import {
   GripVertical,
   Monitor,
   Smartphone,
-  Plus
+  Plus,
+  ShoppingBag
 } from 'lucide-react';
 import { playTapBeep } from '../../utils/audio';
 
@@ -29,11 +30,22 @@ export type EmailBlockType =
   | 'image'
   | 'button'
   | 'coupon'
+  | 'product'
   | 'columns2'
   | 'callout'
   | 'divider'
   | 'spacer'
   | 'footer';
+
+export interface CatalogProductItem {
+  id: string;
+  name: string;
+  price: number | string;
+  oldPrice?: number | string;
+  image?: string;
+  description?: string;
+  url?: string;
+}
 
 export interface EmailBlock {
   id: string;
@@ -123,6 +135,23 @@ export const EMAIL_BLOCK_PALETTE: PaletteItem[] = [
       code: 'FLASH30',
       note: 'Utilisez ce code lors du paiement Mobile Money pour profiter de -30%.',
       accentColor: '#059669',
+    },
+  },
+  {
+    type: 'product',
+    label: 'Produit E-commerce',
+    description: 'Fiche produit catalogue + prix + CTA',
+    icon: ShoppingBag,
+    defaultData: {
+      badge: 'MEILLEURE VENTE',
+      title: 'Montre Connectée Ultra Pro',
+      description: 'Autonomie 7 jours, étanche IP68 et livraison express 24h avec paiement Mobile Money.',
+      price: '25 000 FCFA',
+      oldPrice: '35 000 FCFA',
+      image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80',
+      ctaLabel: 'Commander en 1 clic',
+      ctaUrl: 'https://nanasore.com',
+      accentColor: '#2563EB',
     },
   },
   {
@@ -302,6 +331,31 @@ export function compileEmailBlocksToHtml(blocks: EmailBlock[]): string {
     </table>
   </td>
 </tr>`;
+        case 'product':
+          return `
+<tr>
+  <td style="padding:12px 24px;">
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;">
+      <tr>
+        <td width="42%" valign="top" style="padding:14px;">
+          <a href="${escHtml(d.ctaUrl || '#')}" target="_blank" style="text-decoration:none;">
+            <img src="${escHtml(d.image)}" alt="${escHtml(d.title)}" style="width:100%;height:auto;max-height:175px;object-fit:cover;border-radius:10px;display:block;border:0;" />
+          </a>
+        </td>
+        <td width="58%" valign="top" style="padding:16px 16px 16px 4px;">
+          ${d.badge ? `<span style="display:inline-block;background-color:${escHtml(d.accentColor || '#2563EB')};color:#FFFFFF;font-size:10px;font-weight:bold;padding:3px 8px;border-radius:999px;letter-spacing:0.6px;text-transform:uppercase;margin-bottom:6px;">${escHtml(d.badge)}</span>` : ''}
+          <div style="font-size:16px;font-weight:900;color:#0F172A;line-height:1.25;margin-bottom:6px;">${escHtml(d.title)}</div>
+          ${d.description ? `<div style="font-size:12px;color:#475569;line-height:1.5;margin-bottom:10px;">${escHtml(d.description)}</div>` : ''}
+          <div style="margin-bottom:12px;">
+            <span style="font-size:18px;font-weight:900;color:${escHtml(d.accentColor || '#2563EB')};">${escHtml(d.price)}</span>
+            ${d.oldPrice ? `<span style="font-size:12px;color:#94A3B8;text-decoration:line-through;margin-left:8px;">${escHtml(d.oldPrice)}</span>` : ''}
+          </div>
+          <a href="${escHtml(d.ctaUrl || '#')}" target="_blank" style="display:inline-block;background-color:${escHtml(d.accentColor || '#2563EB')};color:#FFFFFF;padding:10px 18px;border-radius:9px;font-size:12px;font-weight:bold;text-decoration:none;">${escHtml(d.ctaLabel || 'Commander')}</a>
+        </td>
+      </tr>
+    </table>
+  </td>
+</tr>`;
         case 'columns2':
           return `
 <tr>
@@ -370,9 +424,61 @@ ${rows}
 
 export interface EmailBlockBuilderProps {
   onChangeHtml: (compiledHtml: string) => void;
+  products?: CatalogProductItem[];
 }
 
-export const EmailBlockBuilder: React.FC<EmailBlockBuilderProps> = ({ onChangeHtml }) => {
+const DEFAULT_CATALOG_DEMO: CatalogProductItem[] = [
+  {
+    id: 'demo_watch',
+    name: 'Montre Connectée Ultra Pro',
+    price: 25000,
+    oldPrice: 35000,
+    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80',
+    description: 'Autonomie 7 jours, étanche IP68 et livraison express 24h.',
+    url: 'https://nanasore.com',
+  },
+  {
+    id: 'demo_audio',
+    name: 'Casque Audio Studio ANC',
+    price: 18500,
+    oldPrice: 24000,
+    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=600&q=80',
+    description: 'Réduction de bruit active et son haute fidélité.',
+    url: 'https://nanasore.com',
+  },
+  {
+    id: 'demo_course',
+    name: 'Pack Formation E-Commerce Pro',
+    price: 15000,
+    oldPrice: 30000,
+    image: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=600&q=80',
+    description: 'Accès illimité + modèles de tunnels + coaching vidéo.',
+    url: 'https://nanasore.com',
+  },
+];
+
+export const EmailBlockBuilder: React.FC<EmailBlockBuilderProps> = ({ onChangeHtml, products }) => {
+  const catalogProducts = React.useMemo<CatalogProductItem[]>(() => {
+    if (Array.isArray(products) && products.length > 0) return products;
+    try {
+      const raw = localStorage.getItem('nana_store_products') || localStorage.getItem('nana_products_cache');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.slice(0, 20).map((p: any, i: number) => ({
+            id: String(p.id || `p_${i}`),
+            name: String(p.name || p.title || 'Produit Boutique'),
+            price: p.price ?? 10000,
+            oldPrice: p.originalPrice || p.compareAtPrice,
+            image: p.image || p.imageUrl || p.images?.[0] || DEFAULT_CATALOG_DEMO[0].image,
+            description: String(p.description || '').slice(0, 120),
+            url: p.url || 'https://nanasore.com',
+          }));
+        }
+      }
+    } catch {}
+    return DEFAULT_CATALOG_DEMO;
+  }, [products]);
   const [blocks, setBlocks] = useState<EmailBlock[]>(() =>
     PRESET_TEMPLATES.newsletter.blocks.map((b) => ({ ...b, id: makeBlockId(), data: { ...b.data } }))
   );
@@ -814,6 +920,84 @@ export const EmailBlockBuilder: React.FC<EmailBlockBuilderProps> = ({ onChangeHt
                   <div>
                     <label className="block text-[11px] text-slate-400 mb-1">Note</label>
                     <input type="text" value={selectedBlock.data.note || ''} onChange={(e) => updateSelectedData({ note: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
+                  </div>
+                </>
+              )}
+
+              {selectedBlock.type === 'product' && (
+                <>
+                  <div className="p-2 rounded-xl bg-blue-950/30 border border-blue-500/30 space-y-1.5">
+                    <label className="block text-[10px] font-bold text-blue-300 uppercase">
+                      Importer depuis le catalogue 1-clic
+                    </label>
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const chosen = catalogProducts.find((p) => p.id === e.target.value);
+                        if (!chosen) return;
+                        playTapBeep();
+                        const fmtPrice = typeof chosen.price === 'number' ? `${chosen.price.toLocaleString('fr-FR')} FCFA` : String(chosen.price);
+                        const fmtOld = chosen.oldPrice
+                          ? (typeof chosen.oldPrice === 'number' ? `${chosen.oldPrice.toLocaleString('fr-FR')} FCFA` : String(chosen.oldPrice))
+                          : '';
+                        updateSelectedData({
+                          title: chosen.name,
+                          price: fmtPrice,
+                          oldPrice: fmtOld,
+                          image: chosen.image || selectedBlock.data.image,
+                          description: chosen.description || selectedBlock.data.description,
+                          ctaUrl: chosen.url || selectedBlock.data.ctaUrl,
+                        });
+                      }}
+                      className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white text-xs"
+                    >
+                      <option value="">-- Choisir un produit du catalogue --</option>
+                      {catalogProducts.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({typeof p.price === 'number' ? `${p.price.toLocaleString('fr-FR')} F` : p.price})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Badge</label>
+                    <input type="text" value={selectedBlock.data.badge || ''} onChange={(e) => updateSelectedData({ badge: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Nom du produit</label>
+                    <input type="text" value={selectedBlock.data.title || ''} onChange={(e) => updateSelectedData({ title: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">Prix promo</label>
+                      <input type="text" value={selectedBlock.data.price || ''} onChange={(e) => updateSelectedData({ price: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold" />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">Ancien prix</label>
+                      <input type="text" value={selectedBlock.data.oldPrice || ''} onChange={(e) => updateSelectedData({ oldPrice: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Description courte</label>
+                    <textarea rows={2} value={selectedBlock.data.description || ''} onChange={(e) => updateSelectedData({ description: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">URL Photo</label>
+                    <input type="text" value={selectedBlock.data.image || ''} onChange={(e) => updateSelectedData({ image: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">Texte bouton</label>
+                      <input type="text" value={selectedBlock.data.ctaLabel || ''} onChange={(e) => updateSelectedData({ ctaLabel: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">Couleur accent</label>
+                      <input type="color" value={selectedBlock.data.accentColor || '#2563EB'} onChange={(e) => updateSelectedData({ accentColor: e.target.value })} className="w-full h-8 rounded bg-slate-950 border border-slate-700" />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Lien commande</label>
+                    <input type="text" value={selectedBlock.data.ctaUrl || ''} onChange={(e) => updateSelectedData({ ctaUrl: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]" />
                   </div>
                 </>
               )}

@@ -18,10 +18,12 @@ import {
   RefreshCw,
   Copy,
   FileText,
-  LayoutTemplate
+  LayoutTemplate,
+  Zap
 } from 'lucide-react';
 import { sendBrevoEmail, BrevoSendResult } from '../../services/brevoEmailService';
-import { EmailBlockBuilder } from './EmailBlockBuilder';
+import { EmailBlockBuilder, CatalogProductItem } from './EmailBlockBuilder';
+import { EmailAutomationBuilder } from './EmailAutomationBuilder';
 import { playTapBeep, playValidationBeep } from '../../utils/audio';
 
 interface BrevoEmailComposerModalProps {
@@ -30,6 +32,7 @@ interface BrevoEmailComposerModalProps {
   currentUser?: any;
   defaultRecipient?: string;
   defaultSubject?: string;
+  products?: CatalogProductItem[];
 }
 
 export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = ({
@@ -37,7 +40,8 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
   onClose,
   currentUser,
   defaultRecipient = '',
-  defaultSubject = ''
+  defaultSubject = '',
+  products
 }) => {
   // États de saisie
   const [recipientInput, setRecipientInput] = useState<string>(defaultRecipient);
@@ -57,7 +61,7 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
 <p style="font-size:12px;color:#64748b;">Cordialement,<br/><strong>L'équipe Nanasore & Nanasore</strong><br/>Support : contact@nanasore.com</p>`);
 
   // Modes d'affichage
-  const [viewMode, setViewMode] = useState<'BUILDER' | 'EDIT' | 'PREVIEW'>('BUILDER');
+  const [viewMode, setViewMode] = useState<'BUILDER' | 'AUTOMATIONS' | 'EDIT' | 'PREVIEW'>('BUILDER');
   const [editorTab, setEditorTab] = useState<'VISUAL' | 'HTML'>('VISUAL');
   const [isSending, setIsSending] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ success: boolean; message: string; messageId?: string } | null>(null);
@@ -424,6 +428,18 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
                   </button>
                   <button
                     type="button"
+                    onClick={() => setViewMode('AUTOMATIONS')}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
+                      viewMode === 'AUTOMATIONS' 
+                        ? 'bg-amber-600 text-white shadow-xs' 
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Zap className="w-3 h-3" />
+                    <span>Séquences Auto</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setViewMode('EDIT')}
                     className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
                       viewMode === 'EDIT' 
@@ -504,9 +520,14 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
               </div>
             )}
 
-            {/* Constructeur Drag & Drop OU Éditeur HTML OU Aperçu */}
+            {/* Constructeur Drag & Drop OU Séquences Auto OU Éditeur HTML OU Aperçu */}
             {viewMode === 'BUILDER' ? (
-              <EmailBlockBuilder onChangeHtml={setHtmlContent} />
+              <EmailBlockBuilder onChangeHtml={setHtmlContent} products={products} />
+            ) : viewMode === 'AUTOMATIONS' ? (
+              <EmailAutomationBuilder
+                tenantId={currentUser?.id || currentUser?.storeId || 'default'}
+                testRecipientEmail={recipientInput.split(/[,;\n]/)[0] || currentUser?.email || ''}
+              />
             ) : viewMode === 'EDIT' ? (
               <textarea
                 value={htmlContent}
