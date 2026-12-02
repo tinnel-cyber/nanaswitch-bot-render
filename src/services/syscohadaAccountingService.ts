@@ -1,28 +1,99 @@
 /**
  * @file syscohadaAccountingService.ts
- * @description Moteur Comptable SYSCOHADA Révisé (OHADA / UEMOA) pour la Caisse POS :
- * - Écritures automatiques en partie double (Débit = Crédit)
- * - Plan comptable officiel : 571 Caisse, 521 Banque/Mobile Money, 411 Clients/Dettes, 701 Ventes, 4431 TVA
- * - Clôture de Caisse Z horodatée et scellée par empreinte SHA-256
- * - Export CSV comptable prêt pour expert-comptable / administration fiscale
+ * @description Moteur Comptable SYSCOHADA Révisé (façon Sage 100 OHADA / UEMOA) :
+ * - Plan Comptable Général SYSCOHADA Révisé intégré (Classes 1 à 8 + sous-comptes personnalisables)
+ * - Journaux comptables auxiliaires : VE (Ventes), AC (Achats), BQ (Banque/Mobile Money), CA (Caisse), OD (Opérations Diverses)
+ * - Saisie d'écritures manuelles en partie double (Débit = Crédit) + écritures POS automatiques
+ * - Balance Générale des Comptes & Compte de Résultat SYSCOHADA (Classe 7 - Classe 6)
+ * - Clôture de Caisse Z scellée SHA-256 & Export CSV Sage 100 / Excel
  */
 
 import type { ReceiptData } from '../utils/receiptGenerator';
 
-export type SyscohadaAccountCode = '571' | '521' | '411' | '701' | '4431';
+export type SyscohadaAccountCode = string;
+export type SyscohadaJournalCode = 'VE' | 'AC' | 'BQ' | 'CA' | 'OD';
 
-export const SYSCOHADA_ACCOUNTS: Record<SyscohadaAccountCode, string> = {
-  '571': 'Caisse (Espèces)',
-  '521': 'Banques & Mobile Money (Wave/OM/MTN)',
-  '411': 'Clients — Créances & Dettes',
-  '701': 'Ventes de marchandises',
-  '4431': 'TVA facturée sur ventes',
+export interface SyscohadaPlanAccount {
+  code: string;
+  label: string;
+  accountClass: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  nature: 'ACTIF' | 'PASSIF' | 'CHARGE' | 'PRODUIT';
+  isCustom?: boolean;
+}
+
+export const SYSCOHADA_JOURNAL_LABELS: Record<SyscohadaJournalCode, string> = {
+  VE: 'Journal des Ventes (VE)',
+  AC: 'Journal des Achats (AC)',
+  BQ: 'Banque & Mobile Money (BQ)',
+  CA: 'Journal de Caisse (CA)',
+  OD: 'Opérations Diverses (OD)',
 };
+
+export const SYSCOHADA_REVISED_PLAN: SyscohadaPlanAccount[] = [
+  // Classe 1 — Ressources durables
+  { code: '101', label: 'Capital social / Apport exploitant', accountClass: 1, nature: 'PASSIF' },
+  { code: '121', label: 'Report à nouveau créditeur', accountClass: 1, nature: 'PASSIF' },
+  { code: '131', label: 'Résultat net : Bénéfice', accountClass: 1, nature: 'PASSIF' },
+  { code: '162', label: 'Emprunts et dettes financières', accountClass: 1, nature: 'PASSIF' },
+
+  // Classe 2 — Actif immobilisé
+  { code: '213', label: 'Logiciels et sites web', accountClass: 2, nature: 'ACTIF' },
+  { code: '241', label: 'Matériel et outillage commercial', accountClass: 2, nature: 'ACTIF' },
+  { code: '244', label: 'Matériel de bureau et informatique (POS/TPE)', accountClass: 2, nature: 'ACTIF' },
+  { code: '284', label: 'Amortissements du matériel', accountClass: 2, nature: 'ACTIF' },
+
+  // Classe 3 — Stocks
+  { code: '311', label: 'Stocks de marchandises', accountClass: 3, nature: 'ACTIF' },
+  { code: '321', label: 'Matières premières et fournitures', accountClass: 3, nature: 'ACTIF' },
+
+  // Classe 4 — Comptes de tiers
+  { code: '401', label: 'Fournisseurs, dettes en compte', accountClass: 4, nature: 'PASSIF' },
+  { code: '411', label: 'Clients — Créances & Dettes', accountClass: 4, nature: 'ACTIF' },
+  { code: '421', label: 'Personnel, rémunérations dues', accountClass: 4, nature: 'PASSIF' },
+  { code: '431', label: 'Sécurité sociale (CNPS / CNSS)', accountClass: 4, nature: 'PASSIF' },
+  { code: '441', label: 'État, impôts sur les bénéfices', accountClass: 4, nature: 'PASSIF' },
+  { code: '4431', label: 'TVA facturée sur ventes', accountClass: 4, nature: 'PASSIF' },
+  { code: '4452', label: 'TVA récupérable sur achats', accountClass: 4, nature: 'ACTIF' },
+
+  // Classe 5 — Trésorerie
+  { code: '512', label: 'Effets et cartes à encaisser', accountClass: 5, nature: 'ACTIF' },
+  { code: '521', label: 'Banques & Mobile Money (Global)', accountClass: 5, nature: 'ACTIF' },
+  { code: '5211', label: 'Wave Mobile Money', accountClass: 5, nature: 'ACTIF' },
+  { code: '5212', label: 'Orange Money / MTN MoMo', accountClass: 5, nature: 'ACTIF' },
+  { code: '571', label: 'Caisse Espèces (Boutique)', accountClass: 5, nature: 'ACTIF' },
+  { code: '585', label: 'Virements de fonds internes', accountClass: 5, nature: 'ACTIF' },
+
+  // Classe 6 — Charges des activités ordinaires
+  { code: '601', label: 'Achats de marchandises', accountClass: 6, nature: 'CHARGE' },
+  { code: '604', label: 'Achats stockés de matières et fournitures', accountClass: 6, nature: 'CHARGE' },
+  { code: '611', label: 'Transports sur achats et livraisons', accountClass: 6, nature: 'CHARGE' },
+  { code: '622', label: 'Locations et charges locatives (Loyer boutique)', accountClass: 6, nature: 'CHARGE' },
+  { code: '627', label: 'Publicité, publications & marketing digital', accountClass: 6, nature: 'CHARGE' },
+  { code: '628', label: 'Frais de télécommunications & Internet', accountClass: 6, nature: 'CHARGE' },
+  { code: '631', label: 'Frais bancaires & commissions Mobile Money', accountClass: 6, nature: 'CHARGE' },
+  { code: '661', label: 'Rémunérations directes versées au personnel', accountClass: 6, nature: 'CHARGE' },
+  { code: '681', label: 'Dotations aux amortissements', accountClass: 6, nature: 'CHARGE' },
+
+  // Classe 7 — Produits des activités ordinaires
+  { code: '701', label: 'Ventes de marchandises', accountClass: 7, nature: 'PRODUIT' },
+  { code: '706', label: 'Services vendus & Formations', accountClass: 7, nature: 'PRODUIT' },
+  { code: '707', label: 'Produits accessoires (Frais livraison)', accountClass: 7, nature: 'PRODUIT' },
+  { code: '771', label: 'Intérêts et revenus financiers', accountClass: 7, nature: 'PRODUIT' },
+
+  // Classe 8 — HAO
+  { code: '812', label: 'Valeurs comptables des cessions d’immobilisations', accountClass: 8, nature: 'CHARGE' },
+  { code: '822', label: 'Produits des cessions d’immobilisations', accountClass: 8, nature: 'PRODUIT' },
+];
+
+export const SYSCOHADA_ACCOUNTS: Record<string, string> = Object.fromEntries(
+  SYSCOHADA_REVISED_PLAN.map((a) => [a.code, a.label])
+);
 
 export interface SyscohadaJournalEntry {
   id: string;
   storeId: string;
   saleId: string;
+  journalCode?: SyscohadaJournalCode;
   dateIso: string;
   accountCode: SyscohadaAccountCode;
   accountLabel: string;
@@ -49,6 +120,43 @@ export interface SyscohadaZClosureReport {
 
 const LEDGER_KEY_PREFIX = 'nana_syscohada_ledger_v1_';
 const Z_REPORTS_KEY_PREFIX = 'nana_syscohada_z_reports_v1_';
+const CUSTOM_PLAN_KEY_PREFIX = 'nana_syscohada_custom_plan_v1_';
+
+export function getCustomSyscohadaAccounts(storeId = 'default'): SyscohadaPlanAccount[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(`${CUSTOM_PLAN_KEY_PREFIX}${storeId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+  } catch {}
+  return [];
+}
+
+export function getFullSyscohadaPlan(storeId = 'default'): SyscohadaPlanAccount[] {
+  const custom = getCustomSyscohadaAccounts(storeId);
+  const map = new Map<string, SyscohadaPlanAccount>();
+  for (const a of SYSCOHADA_REVISED_PLAN) map.set(a.code, a);
+  for (const a of custom) map.set(a.code, { ...a, isCustom: true });
+  return Array.from(map.values()).sort((a, b) => a.code.localeCompare(b.code));
+}
+
+export function addCustomSyscohadaAccount(
+  storeId: string,
+  account: Omit<SyscohadaPlanAccount, 'isCustom'>
+): SyscohadaPlanAccount[] {
+  const cleanCode = String(account.code || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 10);
+  if (!cleanCode || !account.label.trim()) return getFullSyscohadaPlan(storeId);
+  const current = getCustomSyscohadaAccounts(storeId).filter((a) => a.code !== cleanCode);
+  const next = [...current, { ...account, code: cleanCode, label: account.label.trim(), isCustom: true }];
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(`${CUSTOM_PLAN_KEY_PREFIX}${storeId}`, JSON.stringify(next));
+    } catch {}
+  }
+  return getFullSyscohadaPlan(storeId);
+}
 
 export function getSyscohadaLedger(storeId = 'default'): SyscohadaJournalEntry[] {
   if (typeof window === 'undefined') return [];
@@ -65,7 +173,7 @@ export function getSyscohadaLedger(storeId = 'default'): SyscohadaJournalEntry[]
 function saveSyscohadaLedger(storeId: string, entries: SyscohadaJournalEntry[]): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(`${LEDGER_KEY_PREFIX}${storeId}`, JSON.stringify(entries.slice(0, 2000)));
+    localStorage.setItem(`${LEDGER_KEY_PREFIX}${storeId}`, JSON.stringify(entries.slice(0, 3000)));
   } catch {}
 }
 
@@ -82,8 +190,66 @@ export function getSyscohadaZReports(storeId = 'default'): SyscohadaZClosureRepo
 }
 
 /**
+ * Saisie d'une écriture comptable manuelle façon Sage 100 (partie double équilibrée).
+ */
+export function recordManualSyscohadaEntry(params: {
+  storeId: string;
+  journalCode: SyscohadaJournalCode;
+  reference: string;
+  label: string;
+  debitAccount: string;
+  creditAccount: string;
+  amount: number;
+  dateIso?: string;
+}): SyscohadaJournalEntry[] {
+  const cleanAmount = Math.round(Number(params.amount) || 0);
+  if (cleanAmount <= 0) throw new Error('Le montant doit être supérieur à 0.');
+  if (params.debitAccount === params.creditAccount) {
+    throw new Error('Le compte débité et le compte crédité doivent être différents.');
+  }
+
+  const plan = getFullSyscohadaPlan(params.storeId);
+  const findLabel = (code: string) => plan.find((p) => p.code === code)?.label || `Compte ${code}`;
+  const ref = String(params.reference || `OP-${Date.now().toString(36).toUpperCase()}`).trim();
+  const dateIso = params.dateIso || new Date().toISOString();
+
+  const newRows: SyscohadaJournalEntry[] = [
+    {
+      id: `${ref}_D_${Date.now()}`,
+      storeId: params.storeId,
+      saleId: ref,
+      journalCode: params.journalCode,
+      dateIso,
+      accountCode: params.debitAccount,
+      accountLabel: findLabel(params.debitAccount),
+      label: params.label.trim() || `Écriture ${ref}`,
+      debit: cleanAmount,
+      credit: 0,
+      paymentMethod: params.journalCode,
+    },
+    {
+      id: `${ref}_C_${Date.now()}`,
+      storeId: params.storeId,
+      saleId: ref,
+      journalCode: params.journalCode,
+      dateIso,
+      accountCode: params.creditAccount,
+      accountLabel: findLabel(params.creditAccount),
+      label: params.label.trim() || `Écriture ${ref}`,
+      debit: 0,
+      credit: cleanAmount,
+      paymentMethod: params.journalCode,
+    },
+  ];
+
+  const existing = getSyscohadaLedger(params.storeId);
+  const next = [...newRows, ...existing];
+  saveSyscohadaLedger(params.storeId, next);
+  return next;
+}
+
+/**
  * Enregistre une vente POS en écritures comptables SYSCOHADA équilibrées (Débit = Crédit).
- * Dédoublonné par `receipt.saleId`.
  */
 export function recordPosSaleInSyscohada(
   receipt: ReceiptData,
@@ -108,7 +274,12 @@ export function recordPosSaleInSyscohada(
       ? '571'
       : method === 'DEBT' || method === 'CREDIT' || method === 'CRÉDIT'
         ? '411'
-        : '521';
+        : method === 'WAVE'
+          ? '5211'
+          : '521';
+
+  const plan = getFullSyscohadaPlan(storeId);
+  const findLabel = (code: string) => plan.find((p) => p.code === code)?.label || SYSCOHADA_ACCOUNTS[code] || `Compte ${code}`;
 
   const nowIso = new Date().toISOString();
   const baseLabel = `Vente POS ${receipt.saleId}`;
@@ -117,9 +288,10 @@ export function recordPosSaleInSyscohada(
       id: `${receipt.saleId}_D_${debitAccount}`,
       storeId,
       saleId: receipt.saleId,
+      journalCode: 'VE',
       dateIso: nowIso,
       accountCode: debitAccount,
-      accountLabel: SYSCOHADA_ACCOUNTS[debitAccount],
+      accountLabel: findLabel(debitAccount),
       label: `${baseLabel} (${method})`,
       debit: totalTtc,
       credit: 0,
@@ -129,9 +301,10 @@ export function recordPosSaleInSyscohada(
       id: `${receipt.saleId}_C_701`,
       storeId,
       saleId: receipt.saleId,
+      journalCode: 'VE',
       dateIso: nowIso,
       accountCode: '701',
-      accountLabel: SYSCOHADA_ACCOUNTS['701'],
+      accountLabel: findLabel('701'),
       label: `${baseLabel} HT`,
       debit: 0,
       credit: totalHt,
@@ -144,9 +317,10 @@ export function recordPosSaleInSyscohada(
       id: `${receipt.saleId}_C_4431`,
       storeId,
       saleId: receipt.saleId,
+      journalCode: 'VE',
       dateIso: nowIso,
       accountCode: '4431',
-      accountLabel: SYSCOHADA_ACCOUNTS['4431'],
+      accountLabel: findLabel('4431'),
       label: `TVA ${rate}% sur ${receipt.saleId}`,
       debit: 0,
       credit: totalTva,
@@ -159,6 +333,47 @@ export function recordPosSaleInSyscohada(
   return next;
 }
 
+export interface SyscohadaBalanceRow {
+  accountCode: string;
+  accountLabel: string;
+  accountClass: number;
+  totalDebit: number;
+  totalCredit: number;
+  soldeDebiteur: number;
+  soldeCrediteur: number;
+}
+
+export function computeSyscohadaBalance(entries: SyscohadaJournalEntry[], storeId = 'default'): SyscohadaBalanceRow[] {
+  const plan = getFullSyscohadaPlan(storeId);
+  const map = new Map<string, { label: string; debit: number; credit: number }>();
+
+  for (const e of entries) {
+    const curr = map.get(e.accountCode) || {
+      label: e.accountLabel || plan.find((p) => p.code === e.accountCode)?.label || `Compte ${e.accountCode}`,
+      debit: 0,
+      credit: 0,
+    };
+    curr.debit += Number(e.debit || 0);
+    curr.credit += Number(e.credit || 0);
+    map.set(e.accountCode, curr);
+  }
+
+  return Array.from(map.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([code, v]) => {
+      const diff = v.debit - v.credit;
+      return {
+        accountCode: code,
+        accountLabel: v.label,
+        accountClass: Number(code[0]) || 0,
+        totalDebit: v.debit,
+        totalCredit: v.credit,
+        soldeDebiteur: diff > 0 ? diff : 0,
+        soldeCrediteur: diff < 0 ? Math.abs(diff) : 0,
+      };
+    });
+}
+
 export function computeSyscohadaSummary(entries: SyscohadaJournalEntry[]) {
   let totalDebit = 0;
   let totalCredit = 0;
@@ -167,17 +382,21 @@ export function computeSyscohadaSummary(entries: SyscohadaJournalEntry[]) {
   let debt411 = 0;
   let salesHt701 = 0;
   let tva4431 = 0;
+  let totalCharges6 = 0;
+  let totalProduits7 = 0;
   const uniqueSales = new Set<string>();
 
   for (const e of entries) {
     totalDebit += Number(e.debit || 0);
     totalCredit += Number(e.credit || 0);
     uniqueSales.add(e.saleId);
-    if (e.accountCode === '571') cash571 += e.debit - e.credit;
-    if (e.accountCode === '521') bank521 += e.debit - e.credit;
-    if (e.accountCode === '411') debt411 += e.debit - e.credit;
+    if (e.accountCode.startsWith('57')) cash571 += e.debit - e.credit;
+    if (e.accountCode.startsWith('52')) bank521 += e.debit - e.credit;
+    if (e.accountCode.startsWith('41')) debt411 += e.debit - e.credit;
     if (e.accountCode === '701') salesHt701 += e.credit - e.debit;
     if (e.accountCode === '4431') tva4431 += e.credit - e.debit;
+    if (e.accountCode.startsWith('6')) totalCharges6 += e.debit - e.credit;
+    if (e.accountCode.startsWith('7')) totalProduits7 += e.credit - e.debit;
   }
 
   return {
@@ -191,6 +410,9 @@ export function computeSyscohadaSummary(entries: SyscohadaJournalEntry[]) {
     debt411,
     salesHt701,
     tva4431,
+    totalCharges6,
+    totalProduits7,
+    netResult: totalProduits7 - totalCharges6,
     totalTtc: salesHt701 + tva4431,
   };
 }
@@ -254,13 +476,14 @@ export async function generateSealedZReport(storeId = 'default'): Promise<Syscoh
 }
 
 /**
- * Télécharge le Journal Comptable SYSCOHADA au format CSV (séparateur ;) compatible Excel / Sage / Odoo.
+ * Télécharge le Journal Comptable SYSCOHADA au format CSV (séparateur ;) compatible Sage 100 / Excel / Odoo.
  */
 export function downloadSyscohadaCsv(storeId = 'default'): void {
   const entries = getSyscohadaLedger(storeId);
-  const header = 'Date;Reference;Compte SYSCOHADA;Intitule Compte;Libelle Ecriture;Debit (FCFA);Credit (FCFA);Mode Reglement';
+  const header = 'Journal;Date;Reference;Compte SYSCOHADA;Intitule Compte;Libelle Ecriture;Debit (FCFA);Credit (FCFA);Mode Reglement';
   const lines = entries.map((e) =>
     [
+      e.journalCode || 'VE',
       e.dateIso.slice(0, 19).replace('T', ' '),
       e.saleId,
       e.accountCode,
@@ -276,7 +499,7 @@ export function downloadSyscohadaCsv(storeId = 'default'): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Journal_SYSCOHADA_${storeId}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `Journal_SYSCOHADA_Sage100_${storeId}_${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
