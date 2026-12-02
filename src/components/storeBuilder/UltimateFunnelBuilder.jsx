@@ -91,6 +91,7 @@ import {
 } from './funnelThemeExporter';
 import { PRESET_THEME_KITS } from './funnelThemeKits';
 import { ThemeMarketplaceModal } from './ThemeMarketplaceModal';
+import { CanvasAiChatDrawer } from './CanvasAiChatDrawer';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
 import {
   FUNNEL_PALETTES,
@@ -775,6 +776,7 @@ export const UltimateFunnelBuilder = ({
   );
   const [isAddPageModalOpen, setIsAddPageModalOpen] = useState(false);
   const [isThemeKitsModalOpen, setIsThemeKitsModalOpen] = useState(false);
+  const [isAiChatOpen, setIsAiChatOpen] = useState(false);
   const [newPageName, setNewPageName] = useState('');
 
   // Modale Studio d'Exportation (HTML/CSS, Thème Kit JSON, Elementor)
@@ -2072,6 +2074,20 @@ export const UltimateFunnelBuilder = ({
             <Settings className="w-3.5 h-3.5 text-amber-400 group-hover:rotate-90 transition-transform duration-300" />
             <span className="hidden sm:inline">Paramètres & Personnalisation</span>
             <span className="sm:hidden text-[11px] font-bold">Paramètres</span>
+          </button>
+
+          {/* Bouton IA Canvas Builder (Chat Aïcha avec Crédits IA) */}
+          <button
+            type="button"
+            onClick={() => {
+              try { playTapBeep(); } catch (e) {}
+              setIsAiChatOpen(true);
+            }}
+            className="flex px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600/90 to-amber-500/90 hover:from-indigo-500 hover:to-amber-400 text-white text-xs font-black items-center gap-1.5 transition cursor-pointer shadow-md shrink-0"
+            title="Construire ou modifier votre site avec Aïcha IA"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>IA Canvas</span>
           </button>
 
           {/* Bouton Marketplace de Thèmes & Sites Web (Explorer, Vendre, Activer) */}
@@ -5522,6 +5538,27 @@ export const UltimateFunnelBuilder = ({
             };
           });
         }}
+      />
+
+      {/* ================================================================== */}
+      {/* TIROIR : AÏCHA IA CANVAS BUILDER (CHAT + CRÉDITS IA)               */}
+      {/* ================================================================== */}
+      <CanvasAiChatDrawer
+        isOpen={isAiChatOpen}
+        onClose={() => setIsAiChatOpen(false)}
+        currentTitle={customizationSettings?.funnelTitle || activeSource?.title || 'Mon Site Web'}
+        currentPages={allPages.map(({ id, name, isCustom }) => ({ id, name, slug: id, isCustom: Boolean(isCustom) }))}
+        userId={initialData?.userId || initialData?.ownerId}
+        subscription={initialData?.subscription || null}
+        onApplyGeneratedSite={(generated) => {
+          handleApplyPresetThemeKit({
+            name: generated.themeMeta?.title || 'Site IA',
+            pages: generated.pages || [],
+            stepsData: generated.stepsData || {},
+            themeMeta: generated.themeMeta
+          });
+        }}
+        onNotify={triggerToast}
       />
 
       {/* ================================================================== */}

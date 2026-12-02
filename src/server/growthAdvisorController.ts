@@ -555,4 +555,252 @@ CONTEXTE RÉEL DU MARCHAND (À UTILISER DIRECTEMENT DANS TON RAISONNEMENT) :
       });
     }
   });
+
+  // ============================================================================
+  // ROUTE IA CONVERSATIONNELLE CANVAS BUILDER (Aïcha Studio Architect)
+  // ============================================================================
+  app.post('/api/ai/canvas-builder', async (req: Request, res: Response): Promise<void> => {
+    const buildDeterministicCanvasPlan = (rawPrompt: string, currentTitle?: string) => {
+      const q = (rawPrompt || '').toLowerCase();
+      const isMedical = /m[ée]decin|clinique|sant[ée]|docteur|hopital|hôpital|cabinet/.test(q);
+      const isResto = /restaurant|traiteur|menu|cuisine|caf[ée]|boulangerie/.test(q);
+      const isAgency = /agence|studio|digital|consulting|avocat|cabinet/.test(q);
+      const isDarkGold = /or|gold|luxe|noir/.test(q);
+      const isBlue = /bleu|blue|ciel|m[ée]dical/.test(q);
+
+      const title = isMedical
+        ? 'Clinique Excellence Santé'
+        : isResto
+        ? 'Table & Saveurs Studio'
+        : isAgency
+        ? 'Studio Horizon Digital'
+        : (currentTitle || 'Mon Site Web Pro');
+
+      const primaryColor = isBlue || isMedical ? '#0ea5e9' : isDarkGold ? '#f59e0b' : '#6366f1';
+      const accentColor = isBlue || isMedical ? '#38bdf8' : isDarkGold ? '#fbbf24' : '#22d3ee';
+      const bgColor = isMedical ? '#060d18' : '#070b14';
+
+      const pages = [
+        { id: 'sales', name: 'Accueil', slug: 'accueil', isCustom: false },
+        {
+          id: isMedical ? 'specialites' : isResto ? 'carte' : 'services',
+          name: isMedical ? 'Spécialités' : isResto ? 'La Carte' : 'Services & Tarifs',
+          slug: isMedical ? 'specialites' : isResto ? 'carte' : 'services',
+          isCustom: true
+        },
+        { id: 'contact', name: isMedical ? 'Prendre RDV' : 'Contact', slug: 'contact', isCustom: true }
+      ];
+
+      const hdr = {
+        id: `ai-hdr-${Date.now()}`,
+        type: 'funnel_header_pro',
+        name: 'Entête Navigation Pro',
+        data: {
+          brandName: title,
+          ctaText: isMedical ? 'Prendre RDV' : isResto ? 'Réserver' : 'Démarrer',
+          ctaUrl: '#page-contact',
+          links: pages.map((p, i) => ({ id: `l-${i}`, label: p.name, href: `#page-${p.id}` }))
+        }
+      };
+      const ftr = {
+        id: `ai-ftr-${Date.now()}`,
+        type: 'funnel_footer_pro',
+        name: 'Pied de Page Pro',
+        data: {
+          brandName: title,
+          description: `Site conçu par IA Canvas Studio pour ${title}.`,
+          copyright: `© ${new Date().getFullYear()} ${title}. Tous droits réservés.`,
+          links: pages.map((p, i) => ({ id: `fl-${i}`, label: p.name, href: `#page-${p.id}` }))
+        }
+      };
+
+      const secondPageId = pages[1].id;
+      const stepsData: Record<string, any[]> = {
+        sales: [
+          hdr,
+          {
+            id: `ai-hero-${Date.now()}`,
+            type: 'hero_live_masterclass',
+            name: 'Hero Principal IA',
+            data: {
+              promoBadge: isMedical ? 'SOINS & CONSULTATIONS 7J/7' : isResto ? 'CUISINE D’EXCEPTION' : 'SITE WEB PRO',
+              headline: isMedical
+                ? 'Votre santé accompagnée par nos spécialistes 🩺'
+                : isResto
+                ? 'Une expérience gastronomique inoubliable ✨'
+                : `${title} — Des solutions sur-mesure qui convertissent 🚀`,
+              subheadline: `Généré sur mesure selon votre demande : "${rawPrompt.slice(0, 110)}"`,
+              buttonText: isMedical ? 'Prendre Rendez-vous →' : 'Découvrir nos offres →'
+            }
+          },
+          {
+            id: `ai-feat-${Date.now()}`,
+            type: 'icon_feature_box_pro',
+            name: 'Points Forts',
+            data: {
+              headline: 'Pourquoi nous faire confiance ?',
+              features: [
+                { title: 'Qualité Certifiée', description: 'Accompagnement professionnel et suivi attentif.', iconColor: primaryColor },
+                { title: 'Réponse Rapide', description: 'Prise en charge et confirmation sous 24h.', iconColor: accentColor },
+                { title: 'Paiement Sécurisé', description: 'Wave, Orange Money, MTN MoMo & Carte.', iconColor: primaryColor }
+              ]
+            }
+          },
+          ftr
+        ],
+        [secondPageId]: [
+          hdr,
+          {
+            id: `ai-pricing-${Date.now()}`,
+            type: 'pricing',
+            name: 'Offres & Tarifs',
+            data: {
+              headline: pages[1].name,
+              plans: [
+                { name: 'Formule Essentielle', price: '15 000 FCFA', features: ['Prestation complète', 'Support WhatsApp'], buttonText: 'Choisir' },
+                { name: 'Formule Premium', price: '35 000 FCFA', features: ['Suivi prioritaire', 'Garantie satisfaction'], buttonText: 'Choisir Premium' }
+              ]
+            }
+          },
+          ftr
+        ],
+        contact: [
+          hdr,
+          {
+            id: `ai-form-${Date.now()}`,
+            type: 'optin_form',
+            name: 'Formulaire Contact / RDV',
+            data: {
+              headline: isMedical ? 'Prendre Rendez-vous en Ligne' : 'Contactez-nous en 30 secondes',
+              subheadline: 'Laissez vos coordonnées, notre équipe vous rappelle rapidement.',
+              buttonText: isMedical ? 'Confirmer le RDV 🩺' : 'Envoyer ma demande 🚀'
+            }
+          },
+          ftr
+        ]
+      };
+
+      return {
+        reply: `✨ J'ai conçu le site multi-pages **"${title}"** (${pages.length} pages : ${pages.map((p) => p.name).join(', ')}) et appliqué directement les blocs sur votre Canvas ! Vous pouvez me demander d'ajuster les couleurs, les textes ou d'ajouter d'autres sections.`,
+        action: 'apply_site',
+        themeMeta: { title, subtitle: `Site généré par IA Canvas Studio`, primaryColor, accentColor, bgColor },
+        pages,
+        stepsData
+      };
+    };
+
+    try {
+      const { prompt = '', messages = [], currentTitle = 'Mon Site Web', currentPages = [] } = req.body || {};
+      const cleanPrompt = String(prompt || '').trim();
+      if (!cleanPrompt) {
+        res.status(400).json({ error: 'Le prompt ne peut pas être vide.' });
+        return;
+      }
+
+      if (detectCredentialLeakAttempt(cleanPrompt)) {
+        res.json({
+          reply: 'Pour des raisons de sécurité, je ne peux pas accéder aux clés ou données internes. Décrivez simplement le site ou les modifications visuelles souhaitées !',
+          action: 'message_only'
+        });
+        return;
+      }
+
+      const apiKey = (
+        process.env.GEMINI_API_KEY ||
+        process.env.VITE_GEMINI_API_KEY ||
+        process.env.GOOGLE_API_KEY ||
+        ''
+      )
+        .replace(/^["'\s]+|["'\s]+$/g, '')
+        .trim();
+
+      if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+        res.json({ ...buildDeterministicCanvasPlan(cleanPrompt, currentTitle), source: 'aicha-canvas-local' });
+        return;
+      }
+
+      const systemPrompt = `Tu es Aïcha Canvas Architect, l'IA constructrice de sites web et thèmes multi-pages de NANASORE.
+Tu dois répondre UNIQUEMENT avec un objet JSON valide (sans markdown) avec la structure exacte suivante :
+{
+  "reply": "Explication concise en français de ce que tu as créé/modifié pour l'utilisateur",
+  "action": "apply_site",
+  "themeMeta": {
+    "title": "Nom du site/marque",
+    "subtitle": "Slogan court",
+    "primaryColor": "#hex",
+    "accentColor": "#hex",
+    "bgColor": "#070b14"
+  },
+  "pages": [
+    { "id": "sales", "name": "Accueil", "slug": "accueil", "isCustom": false },
+    { "id": "services", "name": "Services", "slug": "services", "isCustom": true }
+  ],
+  "stepsData": {
+    "sales": [
+      { "id": "hdr-1", "type": "funnel_header_pro", "name": "Entête", "data": { "brandName": "...", "ctaText": "...", "links": [{ "id": "l1", "label": "Accueil", "href": "#page-sales" }] } },
+      { "id": "hero-1", "type": "hero_live_masterclass", "name": "Hero", "data": { "promoBadge": "...", "headline": "...", "subheadline": "...", "buttonText": "..." } },
+      { "id": "feat-1", "type": "icon_feature_box_pro", "name": "Avantages", "data": { "headline": "...", "features": [{ "title": "...", "description": "..." }] } },
+      { "id": "ftr-1", "type": "funnel_footer_pro", "name": "Pied de page", "data": { "brandName": "...", "description": "...", "copyright": "..." } }
+    ],
+    "services": [
+      { "id": "hdr-2", "type": "funnel_header_pro", "name": "Entête", "data": { "brandName": "...", "ctaText": "...", "links": [{ "id": "l1", "label": "Accueil", "href": "#page-sales" }] } },
+      { "id": "price-1", "type": "pricing", "name": "Tarifs", "data": { "headline": "...", "plans": [{ "name": "...", "price": "...", "features": ["..."], "buttonText": "..." }] } },
+      { "id": "faq-1", "type": "accordion_pro", "name": "FAQ", "data": { "headline": "Questions fréquentes", "items": [{ "question": "...", "answer": "..." }] } },
+      { "id": "ftr-2", "type": "funnel_footer_pro", "name": "Pied de page", "data": { "brandName": "...", "description": "...", "copyright": "..." } }
+    ]
+  }
+}
+Types de blocs autorisés : "funnel_header_pro", "hero_live_masterclass", "stats_counters_pro", "icon_feature_box_pro", "tabs_toggle_pro", "accordion_pro", "pricing", "testimonials", "optin_form", "contact_form", "funnel_footer_pro".
+Contexte actuel : Titre="${currentTitle}", Pages existantes=${JSON.stringify(currentPages)}.`;
+
+      const geminiContents = [
+        ...(Array.isArray(messages) ? messages.slice(-6) : []).map((m: any) => ({
+          role: m.from === 'user' ? 'user' : 'model',
+          parts: [{ text: String(m.text || '') }]
+        })),
+        { role: 'user', parts: [{ text: cleanPrompt }] }
+      ];
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+      const gemRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: geminiContents,
+          generationConfig: {
+            temperature: 0.5,
+            maxOutputTokens: 4096,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+
+      if (gemRes.ok) {
+        const gemJson: any = await gemRes.json();
+        const text = gemJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed && parsed.stepsData && Array.isArray(parsed.pages)) {
+              res.json({
+                reply: sanitizeSensitiveContent(parsed.reply || '✨ Site généré et appliqué sur le Canvas !'),
+                action: parsed.action || 'apply_site',
+                themeMeta: parsed.themeMeta,
+                pages: parsed.pages,
+                stepsData: parsed.stepsData,
+                source: 'aicha-gemini-2.5-flash'
+              });
+              return;
+            }
+          } catch {}
+        }
+      }
+
+      res.json({ ...buildDeterministicCanvasPlan(cleanPrompt, currentTitle), source: 'aicha-canvas-fallback' });
+    } catch (err: any) {
+      console.warn('[CANVAS_AI_BUILDER] Fallback:', err?.message);
+      res.json({ ...buildDeterministicCanvasPlan(req.body?.prompt || '', req.body?.currentTitle), source: 'aicha-canvas-fallback' });
+    }
+  });
 }
