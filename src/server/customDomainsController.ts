@@ -127,10 +127,40 @@ export function attachCustomDomainsRoutes(app: Express): void {
         return;
       }
 
+      // 1b. Récupération de l'ancien domaine du tenant pour libérer le quota Cloudflare si changement
+      const { data: currentTenant } = await supabase
+        .from('tenants')
+        .select('custom_domain, cloudflare_hostname_id')
+        .eq('id', tenantId)
+        .maybeSingle();
+
       // 2. Appel Cloudflare Custom Hostnames
       const cfApiToken = process.env.CLOUDFLARE_API_TOKEN;
       const cfZoneId = process.env.CLOUDFLARE_ZONE_ID;
       const cfFallbackOrigin = process.env.CLOUDFLARE_FALLBACK_ORIGIN || 'cname.nanasore.com';
+      const cfSslMethod = process.env.CLOUDFLARE_SSL_METHOD === 'http' ? 'http' : 'txt';
+      const isApexDomain = cleanDomain.split('.').length <= 2;
+
+      if (
+        cfApiToken &&
+        cfZoneId &&
+        currentTenant?.cloudflare_hostname_id &&
+        !String(currentTenant.cloudflare_hostname_id).startsWith('mock_') &&
+        currentTenant.custom_domain &&
+        currentTenant.custom_domain !== cleanDomain
+      ) {
+        try {
+          await fetch(
+            `https://api.cloudflare.com/client/v4/zones/${cfZoneId}/custom_hostnames/${currentTenant.cloudflare_hostname_id}`,
+            {
+              method: 'DELETE',
+              headers: { Authorization: `Bearer ${cfApiToken}` },
+            }
+          );
+        } catch (cleanupErr) {
+          console.warn('[CF Cleanup Warning]', cleanupErr);
+        }
+      }
 
       let cfHostnameId: string | null = null;
       let cfStatus = 'pending';
@@ -142,7 +172,7 @@ export function attachCustomDomainsRoutes(app: Express): void {
         const cfPayload = {
           hostname: cleanDomain,
           ssl: {
-            method: 'txt',
+            method: cfSslMethod,
             type: 'dv',
             settings: {
               min_tls_version: '1.2',
@@ -266,6 +296,9 @@ export function attachCustomDomainsRoutes(app: Express): void {
         custom_domain: cleanDomain,
         routing_type: 'custom',
         domain_status: cfStatus,
+        ssl_method: cfSslMethod,
+        is_apex: isApexDomain,
+        recommended_subdomain: isApexDomain ? `www.${cleanDomain}` : null,
         cloudflare_hostname_id: cfHostnameId,
         dns_records: dnsRecordsPayload,
         dns_instructions: {
@@ -273,7 +306,9 @@ export function attachCustomDomainsRoutes(app: Express): void {
             record_type: 'CNAME',
             host: cleanDomain,
             target: cfFallbackOrigin,
-            description: `Créez un enregistrement CNAME pointant '${cleanDomain}' vers '${cfFallbackOrigin}'.`,
+            description: isApexDomain
+              ? `Domaine racine détecté : utilisez 'www.${cleanDomain}' (recommandé) ou activez CNAME Flattening / ALIAS vers '${cfFallbackOrigin}'.`
+              : `Créez un enregistrement CNAME pointant '${cleanDomain}' vers '${cfFallbackOrigin}'.`,
           },
           ownership_verification: ownershipVerification,
           ssl_dcv: sslVerificationData?.validation_records || sslVerificationData,
@@ -374,4 +409,81 @@ export function attachCustomDomainsRoutes(app: Express): void {
     const tenantId = (req.query?.tenantId || req.query?.tenant_id) as string;
     await handleVerify(tenantId, res);
   });
+
+  /**
+   * Helper unifié de suppression / déconnexion de domaine personnalisé
+   */
+  async function handleRemove(req: Request, res: Response): Promise<void> {
+    try {
+      const tenantId = String(req.body?.tenantId || req.body?.tenant_id || req.query?.tenantId || req.query?.tenant_id || '').trim();
+      if (!tenantId) {
+        res.status(400).json({ error: 'tenantId (ou tenant_id) est requis.' });
+        return;
+      }
+
+      const supabase = getSupabase();
+      const authCheck = await authorizeDomainTenant(req, supabase, tenantId);
+      if (!authCheck.ok) {
+        res.status(authCheck.status || 403).json({ error: authCheck.error });
+        return;
+      }
+
+      const { data: tenant } = await supabase
+        .from('tenants')
+        .select('id, custom_domain, cloudflare_hostname_id')
+        .eq('id', tenantId)
+        .maybeSingle();
+
+      if (!tenant) {
+        res.status(404).json({ error: 'Tenant introuvable.' });
+        return;
+      }
+
+      const cfApiToken = process.env.CLOUDFLARE_API_TOKEN;
+      const cfZoneId = process.env.CLOUDFLARE_ZONE_ID;
+      const hostnameId = tenant.cloudflare_hostname_id;
+
+      let cloudflareDeleted = false;
+      if (cfApiToken && cfZoneId && hostnameId && !String(hostnameId).startsWith('mock_')) {
+        try {
+          const cfDelRes = await fetch(
+            `https://api.cloudflare.com/client/v4/zones/${cfZoneId}/custom_hostnames/${hostnameId}`,
+            {
+              method: 'DELETE',
+              headers: { Authorization: `Bearer ${cfApiToken}` },
+            }
+          );
+          cloudflareDeleted = cfDelRes.ok || cfDelRes.status === 404;
+        } catch (err) {
+          console.warn('[API Express domains/remove] Cloudflare DELETE warning:', err);
+        }
+      }
+
+      await supabase
+        .from('tenants')
+        .update({
+          custom_domain: null,
+          routing_type: 'subdomain',
+          domain_status: null,
+          cloudflare_hostname_id: null,
+          dns_records: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', tenantId);
+
+      res.status(200).json({
+        success: true,
+        tenant_id: tenantId,
+        removed_domain: tenant.custom_domain || null,
+        cloudflare_deleted: cloudflareDeleted,
+        message: 'Domaine personnalisé déconnecté et libéré avec succès.',
+      });
+    } catch (err: any) {
+      console.error('[API Express domains/remove] Exception:', err);
+      res.status(500).json({ error: 'Erreur lors de la suppression du domaine', message: err?.message });
+    }
+  }
+
+  app.delete('/api/domains/remove', handleRemove);
+  app.post('/api/domains/remove', handleRemove);
 }
