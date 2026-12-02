@@ -30,6 +30,10 @@ export interface ThemeKitExportParams {
   webhookUrl?: string;
   whatsappPhone?: string;
   installedExtensions?: Record<string, any>;
+  metaPixelId?: string;
+  googleAnalyticsId?: string;
+  tiktokPixelId?: string;
+  gtmId?: string;
 }
 
 function escapeHtml(value: unknown): string {
@@ -693,15 +697,35 @@ function getInteractiveRuntimeScript(firstPageId?: string): string {
 }
 
 function renderExportedExtensionsHead(params: ThemeKitExportParams): string {
+  const parts: string[] = [];
   const exts = params.installedExtensions || {};
-  if (!exts.seo_schema_opengraph?.enabled) return '';
-  const schema = {
-    '@context': 'https://schema.org',
-    '@type': exts.seo_schema_opengraph?.settings?.schemaType || 'Product',
-    name: params.title || 'Site Web',
-    description: params.subtitle || ''
-  };
-  return `<script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`;
+  if (exts.seo_schema_opengraph?.enabled) {
+    const schema = {
+      '@context': 'https://schema.org',
+      '@type': exts.seo_schema_opengraph?.settings?.schemaType || 'Product',
+      name: params.title || 'Site Web',
+      description: params.subtitle || ''
+    };
+    parts.push(`<script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`);
+  }
+  const gaId = (params.googleAnalyticsId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (gaId) {
+    parts.push(`<script async src="https://www.googletagmanager.com/gtag/js?id=${gaId}"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');</script>`);
+  }
+  const gtmId = (params.gtmId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (gtmId) {
+    parts.push(`<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s);j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmId}');</script>`);
+  }
+  const fbId = (params.metaPixelId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (fbId) {
+    parts.push(`<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${fbId}');fbq('track','PageView');</script>`);
+  }
+  const ttId = (params.tiktokPixelId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (ttId) {
+    parts.push(`<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var i="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];var a=d.createElement("script");a.async=!0;a.src=i+"?sdkid="+e+"&lib="+t;var s=d.getElementsByTagName("script")[0];s.parentNode.insertBefore(a,s)};ttq.load('${ttId}');ttq.page();}(window,document,'ttq');</script>`);
+  }
+  return parts.join('\n  ');
 }
 
 function renderExportedExtensionsBody(params: ThemeKitExportParams): { top: string; bottom: string } {

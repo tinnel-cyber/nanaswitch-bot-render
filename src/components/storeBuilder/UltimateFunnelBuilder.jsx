@@ -728,6 +728,9 @@ export const UltimateFunnelBuilder = ({
       metaPixelId: passed.metaPixelId || '',
       googleAnalyticsId: passed.googleAnalyticsId || '',
       tiktokPixelId: passed.tiktokPixelId || '',
+      gtmId: passed.gtmId || '',
+      brevoListId: passed.brevoListId || '',
+      googleSheetsWebhookUrl: passed.googleSheetsWebhookUrl || '',
       webhookUrl: passed.webhookUrl || '',
       redirectAfterPayment: passed.redirectAfterPayment || 'auto',
       installedExtensions: passed.installedExtensions || initialData?.installedExtensions || {}
@@ -1927,7 +1930,11 @@ export const UltimateFunnelBuilder = ({
       activePageId: activeStepId,
       webhookUrl: customizationSettings?.webhookUrl || '',
       whatsappPhone: customizationSettings?.merchantWhatsapp || '',
-      installedExtensions: customizationSettings?.installedExtensions || {}
+      installedExtensions: customizationSettings?.installedExtensions || {},
+      metaPixelId: customizationSettings?.metaPixelId || '',
+      googleAnalyticsId: customizationSettings?.googleAnalyticsId || '',
+      tiktokPixelId: customizationSettings?.tiktokPixelId || '',
+      gtmId: customizationSettings?.gtmId || ''
     }),
     [customizationSettings, activeSource, allPages, funnelCanvasData, activeStepId]
   );
@@ -5146,6 +5153,16 @@ export const UltimateFunnelBuilder = ({
                           className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
                         />
                       </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-bold block mb-1">Google Tag Manager (GTM)</label>
+                        <input
+                          type="text"
+                          value={tempSettings.gtmId || ''}
+                          onChange={(e) => setTempSettings(prev => ({ ...prev, gtmId: e.target.value }))}
+                          placeholder="Ex: GTM-XXXXXXX"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -5155,7 +5172,7 @@ export const UltimateFunnelBuilder = ({
                       <span>Webhook d'Automatisation (Make, Zapier, n8n)</span>
                     </h4>
                     <p className="text-[11px] text-slate-400">
-                      Recevez un événement JSON instantané à chaque nouvelle commande réussie.
+                      Recevez un événement JSON instantané à chaque nouvelle commande ou formulaire.
                     </p>
 
                     <div className="flex gap-2">
@@ -5168,14 +5185,58 @@ export const UltimateFunnelBuilder = ({
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          try { playValidationBeep(); } catch (e) {}
-                          triggerToast('Webhook de test déclenché avec succès ! payload {"event":"sale_test"} envoyé.');
+                        onClick={async () => {
+                          const targetUrl = (tempSettings.webhookUrl || '').trim();
+                          if (!targetUrl) {
+                            triggerToast('⚠️ Renseignez d’abord une URL de Webhook.');
+                            return;
+                          }
+                          try {
+                            await fetch(targetUrl, {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              mode: 'no-cors',
+                              body: JSON.stringify({ event: 'sale_test', source: 'NaNaSwitch Studio', timestamp: new Date().toISOString() })
+                            });
+                            try { playValidationBeep(); } catch (e) {}
+                            triggerToast('✅ Requête test envoyée vers votre Webhook !');
+                          } catch {
+                            triggerToast('⚠️ Impossible de joindre cette URL Webhook.');
+                          }
                         }}
                         className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-bold transition cursor-pointer"
                       >
                         Tester
                       </button>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+                    <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                      <Globe className="w-4 h-4 text-emerald-400" />
+                      <span>Intégrations Emailing & CRM (Brevo / Google Sheets)</span>
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-bold block mb-1">Brevo / Auto-répondeur (ID Liste)</label>
+                        <input
+                          type="text"
+                          value={tempSettings.brevoListId || ''}
+                          onChange={(e) => setTempSettings(prev => ({ ...prev, brevoListId: e.target.value }))}
+                          placeholder="Ex: 14"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-bold block mb-1">Google Sheets Sync (Apps Script URL)</label>
+                        <input
+                          type="url"
+                          value={tempSettings.googleSheetsWebhookUrl || ''}
+                          onChange={(e) => setTempSettings(prev => ({ ...prev, googleSheetsWebhookUrl: e.target.value }))}
+                          placeholder="https://script.google.com/macros/s/..."
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 font-mono"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
