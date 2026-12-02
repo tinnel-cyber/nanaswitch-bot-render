@@ -22,7 +22,7 @@ import {
   Zap
 } from 'lucide-react';
 import { sendBrevoEmail, BrevoSendResult } from '../../services/brevoEmailService';
-import { EmailBlockBuilder, CatalogProductItem } from './EmailBlockBuilder';
+import { EmailBlockBuilder, CatalogProductItem, resolveEmailPersonalization } from './EmailBlockBuilder';
 import { EmailAutomationBuilder } from './EmailAutomationBuilder';
 import { playTapBeep, playValidationBeep } from '../../utils/audio';
 
@@ -197,10 +197,20 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
 </body>
 </html>`;
 
+      const primaryRecipient = recipients[0];
+      const personalizationCtx: Record<string, string> = {
+        first_name: primaryRecipient?.name || 'Client',
+        full_name: primaryRecipient?.name || 'Client',
+        client_email: primaryRecipient?.email || '',
+        store_name: senderName.trim() || 'Nanasore Boutique',
+      };
+      const resolvedSubject = resolveEmailPersonalization(subject.trim(), personalizationCtx);
+      const resolvedHtml = resolveEmailPersonalization(fullWrappedHtml, personalizationCtx);
+
       const result: BrevoSendResult = await sendBrevoEmail({
         to: recipients,
-        subject: subject.trim(),
-        htmlContent: fullWrappedHtml,
+        subject: resolvedSubject,
+        htmlContent: resolvedHtml,
         senderEmail: senderEmail.trim(),
         senderName: senderName.trim()
       });
@@ -381,6 +391,22 @@ export const BrevoEmailComposerModal: React.FC<BrevoEmailComposerModalProps> = (
                 placeholder="Indiquez l'objet du message..."
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white font-semibold placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
               />
+              <div className="flex items-center gap-1 flex-wrap pt-0.5">
+                <span className="text-[10px] text-slate-500">Personnaliser :</span>
+                {['{{first_name}}', '{{store_name}}', '{{promo_code}}', '{{vip_tier}}', '{{order_total}}'].map((tok) => (
+                  <button
+                    key={tok}
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setSubject((prev) => `${prev} ${tok}`.trim());
+                    }}
+                    className="px-1.5 py-0.5 rounded bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 border border-blue-500/30 text-[10px] font-mono cursor-pointer"
+                  >
+                    + {tok}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

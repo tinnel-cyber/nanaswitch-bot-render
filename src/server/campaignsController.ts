@@ -1105,10 +1105,22 @@ export function attachCampaignsRoutes(app: Express): void {
     const brevoApiKey = process.env.BREVO_API_KEY || process.env.BREVO_SMTP_KEY || '';
     const applyVars = (raw: string) =>
       String(raw || '')
-        .replace(/\{\{\s*first_name\s*\}\}/gi, String(recipientName || 'Client'))
+        .replace(/\{\{\s*first_name\s*\}\}/gi, String(variables.first_name || recipientName || 'Client'))
+        .replace(/\{\{\s*last_name\s*\}\}/gi, String(variables.last_name || ''))
+        .replace(/\{\{\s*full_name\s*\}\}/gi, String(variables.full_name || recipientName || 'Client'))
+        .replace(/\{\{\s*client_email\s*\}\}/gi, String(cleanEmail))
+        .replace(/\{\{\s*client_phone\s*\}\}/gi, String(variables.client_phone || ''))
+        .replace(/\{\{\s*vip_tier\s*\}\}/gi, String(variables.vip_tier || 'Client VIP'))
         .replace(/\{\{\s*store_name\s*\}\}/gi, String(variables.store_name || 'NaNa Store'))
+        .replace(/\{\{\s*order_id\s*\}\}/gi, String(variables.order_id || 'CMD-001'))
+        .replace(/\{\{\s*order_total\s*\}\}/gi, String(variables.order_total || '15 000 FCFA'))
+        .replace(/\{\{\s*debt_balance\s*\}\}/gi, String(variables.debt_balance || '0 FCFA'))
+        .replace(/\{\{\s*product_name\s*\}\}/gi, String(variables.product_name || 'Produit Boutique'))
         .replace(/\{\{\s*promo_code\s*\}\}/gi, String(variables.promo_code || 'FLASH10'))
-        .replace(/\{\{\s*order_total\s*\}\}/gi, String(variables.order_total || '15 000 FCFA'));
+        .replace(/\{\{\s*discount_pct\s*\}\}/gi, String(variables.discount_pct || '-10%'))
+        .replace(/\{\{\s*loyalty_points\s*\}\}/gi, String(variables.loyalty_points || '100 pts'))
+        .replace(/\{\{\s*cart_url\s*\}\}/gi, String(variables.cart_url || 'https://nanasore.com'))
+        .replace(/\{\{\s*payment_url\s*\}\}/gi, String(variables.payment_url || 'https://nanasore.com'));
 
     let scheduledCount = 0;
     for (const seq of matching) {

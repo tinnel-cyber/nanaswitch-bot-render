@@ -47,6 +47,39 @@ export interface CatalogProductItem {
   url?: string;
 }
 
+export const EMAIL_PERSONALIZATION_VARS: { token: string; label: string; sample: string }[] = [
+  { token: '{{first_name}}', label: 'Prénom', sample: 'Amina' },
+  { token: '{{last_name}}', label: 'Nom', sample: 'Koné' },
+  { token: '{{full_name}}', label: 'Nom complet', sample: 'Amina Koné' },
+  { token: '{{client_email}}', label: 'E-mail client', sample: 'amina@client.com' },
+  { token: '{{client_phone}}', label: 'Téléphone', sample: '+225 07 00 00 00' },
+  { token: '{{vip_tier}}', label: 'Statut VIP', sample: 'VIP Gold' },
+  { token: '{{store_name}}', label: 'Nom boutique', sample: 'Nanasore Boutique' },
+  { token: '{{order_id}}', label: 'N° Commande', sample: 'CMD-8492' },
+  { token: '{{order_total}}', label: 'Montant commande', sample: '25 000 FCFA' },
+  { token: '{{debt_balance}}', label: 'Solde dû', sample: '12 500 FCFA' },
+  { token: '{{product_name}}', label: 'Produit', sample: 'Pack Ultra Pro' },
+  { token: '{{promo_code}}', label: 'Code promo', sample: 'FLASH30' },
+  { token: '{{discount_pct}}', label: 'Remise %', sample: '-30%' },
+  { token: '{{loyalty_points}}', label: 'Points fidélité', sample: '450 pts' },
+  { token: '{{cart_url}}', label: 'Lien panier', sample: 'https://nanasore.com/panier' },
+  { token: '{{payment_url}}', label: 'Lien paiement', sample: 'https://nanasore.com/payer' },
+];
+
+export function resolveEmailPersonalization(
+  raw: string,
+  ctx: Record<string, string> = {}
+): string {
+  let out = String(raw || '');
+  for (const item of EMAIL_PERSONALIZATION_VARS) {
+    const key = item.token.replace(/\{\{|\}\}/g, '');
+    const val = ctx[key] !== undefined && ctx[key] !== '' ? ctx[key] : item.sample;
+    const regex = new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'gi');
+    out = out.replace(regex, val);
+  }
+  return out;
+}
+
 export interface EmailBlock {
   id: string;
   type: EmailBlockType;
@@ -484,6 +517,8 @@ export const EmailBlockBuilder: React.FC<EmailBlockBuilderProps> = ({ onChangeHt
   );
   const [selectedBlockId, setSelectedBlockId] = useState<string>(() => blocks[2]?.id || blocks[0]?.id || '');
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [previewPersonalized, setPreviewPersonalized] = useState<boolean>(false);
+  const [emailFont, setEmailFont] = useState<string>("-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif");
   const [draggedPaletteType, setDraggedPaletteType] = useState<EmailBlockType | null>(null);
   const [draggedBlockId, setDraggedBlockId] = useState<string | null>(null);
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null);
@@ -596,27 +631,54 @@ export const EmailBlockBuilder: React.FC<EmailBlockBuilderProps> = ({ onChangeHt
             </button>
           ))}
         </div>
-        <div className="flex items-center bg-slate-950 rounded-xl p-0.5 border border-slate-800">
+        <div className="flex items-center gap-2 flex-wrap">
+          <select
+            value={emailFont}
+            onChange={(e) => setEmailFont(e.target.value)}
+            className="bg-slate-950 border border-slate-800 rounded-xl px-2 py-1 text-[11px] font-bold text-slate-300"
+            title="Typographie globale de l'e-mail"
+          >
+            <option value="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">Police Moderne</option>
+            <option value="Georgia,'Times New Roman',serif">Police Éditoriale (Serif)</option>
+            <option value="'Courier New',monospace">Police Promo / Mono</option>
+          </select>
           <button
             type="button"
-            onClick={() => setPreviewDevice('desktop')}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
-              previewDevice === 'desktop' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+            onClick={() => {
+              playTapBeep();
+              setPreviewPersonalized((p) => !p);
+            }}
+            className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+              previewPersonalized
+                ? 'bg-emerald-600/25 border-emerald-500/50 text-emerald-300'
+                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
             }`}
+            title="Simuler le remplacement réel des variables {{...}} par un profil client"
           >
-            <Monitor className="w-3.5 h-3.5" />
-            <span>600px</span>
+            {previewPersonalized ? '✅ Aperçu Client Réel' : '👤 Simuler {{...}}'}
           </button>
-          <button
-            type="button"
-            onClick={() => setPreviewDevice('mobile')}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
-              previewDevice === 'mobile' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>Mobile</span>
-          </button>
+          <div className="flex items-center bg-slate-950 rounded-xl p-0.5 border border-slate-800">
+            <button
+              type="button"
+              onClick={() => setPreviewDevice('desktop')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+                previewDevice === 'desktop' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Monitor className="w-3.5 h-3.5" />
+              <span>600px</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewDevice('mobile')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+                previewDevice === 'mobile' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span>Mobile</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -747,7 +809,10 @@ export const EmailBlockBuilder: React.FC<EmailBlockBuilderProps> = ({ onChangeHt
 
                         <div
                           dangerouslySetInnerHTML={{
-                            __html: `<table width="100%" cellpadding="0" cellspacing="0" role="presentation">${compileEmailBlocksToHtml([block]).replace(/^<table[^>]*>|<\/table>$/g, '')}</table>`,
+                            __html: (() => {
+                              const raw = `<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="font-family:${emailFont};">${compileEmailBlocksToHtml([block]).replace(/^<table[^>]*>|<\/table>$/g, '')}</table>`;
+                              return previewPersonalized ? resolveEmailPersonalization(raw) : raw;
+                            })(),
                           }}
                         />
                       </div>
@@ -850,16 +915,20 @@ export const EmailBlockBuilder: React.FC<EmailBlockBuilderProps> = ({ onChangeHt
                     <textarea rows={4} value={selectedBlock.data.text || ''} onChange={(e) => updateSelectedData({ text: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
                   </div>
                   <div>
-                    <span className="block text-[10px] text-slate-400 mb-1">Insérer une variable dynamique :</span>
-                    <div className="flex flex-wrap gap-1">
-                      {['{{first_name}}', '{{store_name}}', '{{promo_code}}', '{{order_total}}'].map((v) => (
+                    <span className="block text-[10px] text-slate-400 mb-1">Variables dynamiques (16 champs client &amp; boutique) :</span>
+                    <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto pr-1">
+                      {EMAIL_PERSONALIZATION_VARS.map((item) => (
                         <button
-                          key={v}
+                          key={item.token}
                           type="button"
-                          onClick={() => updateSelectedData({ text: `${selectedBlock.data.text || ''} ${v}` })}
-                          className="px-2 py-0.5 rounded bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 border border-blue-500/30 text-[10px] font-mono cursor-pointer"
+                          onClick={() => {
+                            playTapBeep();
+                            updateSelectedData({ text: `${selectedBlock.data.text || ''} ${item.token}` });
+                          }}
+                          className="px-2 py-0.5 rounded bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 border border-blue-500/30 text-[10px] cursor-pointer"
+                          title={`Insérer ${item.token} (ex: ${item.sample})`}
                         >
-                          {v}
+                          + {item.label}
                         </button>
                       ))}
                     </div>
