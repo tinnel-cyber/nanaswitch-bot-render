@@ -27,6 +27,7 @@ import { VoiceSimulationReportModal } from './arena/VoiceSimulationReportModal';
 import { LiquidSyllabusSidebar } from './LiquidSyllabusSidebar';
 import { PersonalizedRemediationView } from './PersonalizedRemediationView';
 import { StudentLessonViewerRealtime } from './StudentLessonViewerRealtime';
+import { emitXapiStatement } from './enterprise/xapiClient';
 import { 
   buildInitialLearningPath, 
   requestRemediationModule, 
@@ -470,6 +471,14 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
       nextIds = enrollment.completedLessonIds.filter(id => id !== lessonId);
     } else {
       nextIds = [...enrollment.completedLessonIds, lessonId];
+      emitXapiStatement({
+        actorName: currentUser?.name || currentUser?.email || enrollment.studentId || 'Apprenant',
+        actorEmail: currentUser?.email,
+        verbId: 'completed',
+        activityId: `https://nana.academy/course/${courseId}/lesson/${lessonId}`,
+        activityName: allLessons.find((l) => l.id === lessonId)?.title || `Leçon ${lessonId}`,
+        completion: true,
+      });
     }
 
     const updated: StudentEnrollment = {

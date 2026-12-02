@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useRealtimeCourseProgress } from '../../../../hooks/useRealtimeCourseProgress';
+import { emitXapiStatement } from './enterprise/xapiClient';
 
 export interface StudentLessonViewerProps {
   userId: string;
@@ -27,6 +28,13 @@ export const StudentLessonViewerRealtime: React.FC<StudentLessonViewerProps> = (
   const handleComplete = async () => {
     setIsSaving(true);
     await markLessonComplete(lessonId, totalLessons);
+    emitXapiStatement({
+      actorName: userId,
+      verbId: 'completed',
+      activityId: `https://nana.academy/course/${courseId}/lesson/${lessonId}`,
+      activityName: lessonTitle,
+      completion: true,
+    });
     setIsSaving(false);
     onLessonValidated?.(lessonId);
   };

@@ -10,6 +10,7 @@ import {
   Copy,
   Check,
   Send,
+  Plus,
 } from 'lucide-react';
 import { ScormPlayerModal } from './ScormPlayerModal';
 
@@ -30,12 +31,28 @@ export const EnterpriseStandardsModal: React.FC<EnterpriseStandardsModalProps> =
   const [scormUrl, setScormUrl] = useState('');
   const [scormVersion, setScormVersion] = useState<'1.2' | '2004'>('1.2');
   const [isScormPlayerOpen, setIsScormPlayerOpen] = useState(false);
+  const [scormSessions, setScormSessions] = useState<any[]>([]);
 
   const [xapiStatements, setXapiStatements] = useState<any[]>([]);
   const [loadingXapi, setLoadingXapi] = useState(false);
 
   const [ltiConfig, setLtiConfig] = useState<any>(null);
+  const [ltiPlatforms, setLtiPlatforms] = useState<any[]>([]);
+  const [newPlatformName, setNewPlatformName] = useState('');
+  const [newPlatformIssuer, setNewPlatformIssuer] = useState('');
+  const [newPlatformClientId, setNewPlatformClientId] = useState('');
+  const [ltiTestResult, setLtiTestResult] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const fetchScormSessions = async () => {
+    try {
+      const r = await fetch('/api/lms/scorm/sessions/all');
+      const data = await r.json();
+      setScormSessions(Array.isArray(data?.sessions) ? data.sessions : []);
+    } catch {
+      setScormSessions([]);
+    }
+  };
 
   const fetchXapi = async () => {
     setLoadingXapi(true);
@@ -50,18 +67,24 @@ export const EnterpriseStandardsModal: React.FC<EnterpriseStandardsModalProps> =
     }
   };
 
-  const fetchLtiConfig = async () => {
+  const fetchLti = async () => {
     try {
-      const r = await fetch('/api/lti/config');
-      const data = await r.json();
-      setLtiConfig(data);
+      const [cfgRes, platRes] = await Promise.all([
+        fetch('/api/lti/config'),
+        fetch('/api/lti/platforms'),
+      ]);
+      const cfg = await cfgRes.json();
+      const plat = await platRes.json();
+      setLtiConfig(cfg);
+      setLtiPlatforms(Array.isArray(plat?.platforms) ? plat.platforms : []);
     } catch {}
   };
 
   useEffect(() => {
     if (!isOpen) return;
+    fetchScormSessions();
     fetchXapi();
-    fetchLtiConfig();
+    fetchLti();
   }, [isOpen]);
 
   const handleCopy = (key: string, value: string) => {
@@ -87,12 +110,47 @@ export const EnterpriseStandardsModal: React.FC<EnterpriseStandardsModalProps> =
     fetchXapi();
   };
 
+  const handleAddLtiPlatform = async () => {
+    if (!newPlatformIssuer.trim() || !newPlatformClientId.trim()) return;
+    await fetch('/api/lti/platforms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: newPlatformName.trim() || 'Moodle / Canvas',
+        issuer: newPlatformIssuer.trim(),
+        clientId: newPlatformClientId.trim(),
+      }),
+    });
+    setNewPlatformName('');
+    setNewPlatformIssuer('');
+    setNewPlatformClientId('');
+    fetchLti();
+  };
+
+  const handleTestLtiLaunch = async () => {
+    const r = await fetch('/api/lti/launch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        studentId,
+        name: studentId,
+        courseId,
+        iss: ltiPlatforms[0]?.issuer || 'https://moodle.example.edu',
+      }),
+    });
+    const data = await r.json();
+    if (data?.ok) {
+      setLtiTestResult(`✅ Launch SSO généré : ${data.redirectUrl}`);
+      fetchXapi();
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
     <>
       <div className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-        <div className="w-full max-w-4xl max-h-[86vh] bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="w-full max-w-4xl max-h-[88vh] bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-800 bg-slate-950/80 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-300">
@@ -103,7 +161,7 @@ export const EnterpriseStandardsModal: React.FC<EnterpriseStandardsModalProps> =
                   Standards Enterprise LMS (SCORM • xAPI • LTI 1.3)
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Compatibilité Universités, Ministères, Moodle, Canvas, Blackboard &amp; Articulate
+                  Persistance Supabase active • Universités, Ministères, Moodle, Canvas &amp; Articulate
                 </p>
               </div>
             </div>
@@ -176,15 +234,54 @@ export const EnterpriseStandardsModal: React.FC<EnterpriseStandardsModalProps> =
                       </select>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsScormPlayerOpen(true)}
-                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs inline-flex items-center gap-2 cursor-pointer shadow-lg"
-                  >
-                    <Play className="w-4 h-4" />
-                    <span>Ouvrir le Lecteur SCORM &amp; Tester la Télémétrie</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsScormPlayerOpen(true)}
+                      className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs inline-flex items-center gap-2 cursor-pointer shadow-lg"
+                    >
+                      <Play className="w-4 h-4" />
+                      <span>Ouvrir le Lecteur SCORM &amp; Tester la Télémétrie</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={fetchScormSessions}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Actualiser les sessions ({scormSessions.length})</span>
+                    </button>
+                  </div>
                 </div>
+
+                {scormSessions.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-[11px] font-black uppercase text-slate-400">
+                      Sessions SCORM persistées (Supabase)
+                    </h4>
+                    {scormSessions.map((sess, i) => (
+                      <div
+                        key={sess.session_id || sess.sessionId || i}
+                        className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <span className="font-bold text-white">{sess.student_id || sess.studentId}</span>{' '}
+                          <span className="text-slate-400">• {sess.course_id || sess.courseId} / {sess.lesson_id || sess.lessonId}</span>
+                        </div>
+                        <div className="flex items-center gap-2 font-mono text-[11px]">
+                          <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold">
+                            {sess.lesson_status || sess.lessonStatus}
+                          </span>
+                          {(sess.score_raw ?? sess.scoreRaw) !== null && (
+                            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-bold">
+                              {sess.score_raw ?? sess.scoreRaw}/{sess.score_max ?? sess.scoreMax ?? 100}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -222,7 +319,7 @@ export const EnterpriseStandardsModal: React.FC<EnterpriseStandardsModalProps> =
                 <div className="space-y-2">
                   {xapiStatements.length === 0 ? (
                     <div className="p-6 rounded-2xl bg-slate-950/70 border border-slate-800 text-center text-xs text-slate-400">
-                      Aucun statement xAPI enregistré pour le moment. Cliquez sur « Émettre un Statement Test » ou complétez un module SCORM.
+                      Aucun statement xAPI enregistré pour le moment. Cliquez sur « Émettre un Statement Test », complétez une leçon ou testez le lecteur SCORM.
                     </div>
                   ) : (
                     xapiStatements.map((st) => (
@@ -231,11 +328,15 @@ export const EnterpriseStandardsModal: React.FC<EnterpriseStandardsModalProps> =
                         className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs"
                       >
                         <div>
-                          <span className="font-bold text-white">{st.actor?.name || 'Apprenant'}</span>{' '}
-                          <span className="text-amber-300 font-semibold">
-                            {st.verb?.display?.fr || st.verb?.id}
+                          <span className="font-bold text-white">
+                            {st.actor?.name || st.actor_name || 'Apprenant'}
                           </span>{' '}
-                          <span className="text-slate-300">{st.object?.definition?.name?.fr || st.object?.id}</span>
+                          <span className="text-amber-300 font-semibold">
+                            {st.verb?.display?.fr || st.verb?.id || st.verb_id}
+                          </span>{' '}
+                          <span className="text-slate-300">
+                            {st.object?.definition?.name?.fr || st.object?.id || st.activity_id}
+                          </span>
                         </div>
                         <div className="flex items-center gap-2 font-mono text-[11px]">
                           {st.result?.score?.raw !== undefined && (
@@ -255,11 +356,25 @@ export const EnterpriseStandardsModal: React.FC<EnterpriseStandardsModalProps> =
             )}
 
             {activeTab === 'lti' && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3">
-                  <h3 className="text-xs font-black uppercase text-indigo-400">
-                    Paramètres LTI 1.3 à copier dans Moodle / Canvas / Blackboard
-                  </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-black uppercase text-indigo-400">
+                      Paramètres LTI 1.3 à copier dans Moodle / Canvas / Blackboard
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={handleTestLtiLaunch}
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      Tester Lancement LTI 1.3
+                    </button>
+                  </div>
+                  {ltiTestResult && (
+                    <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-300">
+                      {ltiTestResult}
+                    </div>
+                  )}
                   {[
                     { key: 'oidc', label: 'OIDC Initiation Login URL', val: ltiConfig?.oidc_initiation_url || '/api/lti/login' },
                     { key: 'launch', label: 'Target Link URI (Launch URL)', val: ltiConfig?.target_link_uri || '/api/lti/launch' },
@@ -282,6 +397,60 @@ export const EnterpriseStandardsModal: React.FC<EnterpriseStandardsModalProps> =
                     </div>
                   ))}
                 </div>
+
+                <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3">
+                  <h4 className="text-xs font-black uppercase text-amber-400">
+                    Enregistrer une Plateforme Partenaire (Moodle / Canvas)
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      value={newPlatformName}
+                      onChange={(e) => setNewPlatformName(e.target.value)}
+                      placeholder="Nom (ex: Moodle UCAO)"
+                      className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white outline-none"
+                    />
+                    <input
+                      type="url"
+                      value={newPlatformIssuer}
+                      onChange={(e) => setNewPlatformIssuer(e.target.value)}
+                      placeholder="Issuer URL (https://moodle...)"
+                      className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white outline-none font-mono"
+                    />
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={newPlatformClientId}
+                        onChange={(e) => setNewPlatformClientId(e.target.value)}
+                        placeholder="Client ID"
+                        className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white outline-none font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddLtiPlatform}
+                        className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Ajouter</span>
+                      </button>
+                    </div>
+                  </div>
+                  {ltiPlatforms.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      {ltiPlatforms.map((p) => (
+                        <div key={p.id} className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between text-xs">
+                          <div>
+                            <span className="font-bold text-white">{p.name}</span>{' '}
+                            <span className="text-slate-400 font-mono text-[11px]">({p.issuer})</span>
+                          </div>
+                          <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono text-[10px]">
+                            client_id: {p.client_id}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -292,6 +461,7 @@ export const EnterpriseStandardsModal: React.FC<EnterpriseStandardsModalProps> =
         isOpen={isScormPlayerOpen}
         onClose={() => {
           setIsScormPlayerOpen(false);
+          fetchScormSessions();
           fetchXapi();
         }}
         courseId={courseId}
