@@ -3075,15 +3075,15 @@ export const UltimateFunnelBuilder = ({
                     <Plus className="w-6 h-6" />
                   </div>
                   <h4 className="text-sm font-black text-white tracking-wide flex items-center gap-1.5">
-                    <span>Zone de Dépôt Permissive</span>
+                    <span>Construisez votre Page, Tunnel ou Thème</span>
                     <span className="text-amber-400">⚡</span>
                   </h4>
-                  <p className="text-xs text-slate-400 mt-1 max-w-sm">
-                    Glissez-déposez n'importe quel bloc depuis la Banque d'outils à gauche, ou cliquez pour insérer un bloc à la suite.
+                  <p className="text-xs text-slate-300 mt-1.5 max-w-md leading-relaxed">
+                    Touchez ici pour ouvrir les <strong>Outils de Base</strong> (Flexbox, Colonnes, Titre, Image, Bouton) ou les <strong>Sections Pro</strong>, renommez vos pages en haut pour créer un site complet (Accueil, Blog, Boutique…), ou ouvrez <strong>Thèmes</strong> pour installer ou vendre votre création.
                   </p>
-                  <div className="mt-3 flex items-center gap-2 text-[10.5px] font-semibold text-amber-400/80 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20">
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>Dépôt ultra-tolérant : glissez sans frustration</span>
+                  <div className="mt-3 flex items-center gap-2 text-[10.5px] font-bold text-amber-300 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/25">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Funnels · Sites Web · Thèmes Complets</span>
                   </div>
                 </div>
               </div>
