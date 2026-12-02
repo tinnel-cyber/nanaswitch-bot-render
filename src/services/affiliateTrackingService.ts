@@ -8,6 +8,8 @@
  * - Synchronisation Super-Admin (taux + validation des retraits)
  */
 
+import { fetchLiveApiWithFailover } from '../config/liveStreamConfig';
+
 export type AffiliateChannel = 'SAAS' | 'PRODUCT' | 'FUNNEL' | 'COURSE';
 
 export interface UnifiedAffiliateCommission {
@@ -186,7 +188,7 @@ export async function registerSaasReferralOnSignup(params: {
   const refCode = normalizeReferralCode(params.explicitCode || getCapturedSaasReferral() || '');
   if (!refCode || !params.storeId) return false;
   try {
-    const res = await fetch('/api/affiliate/register-referral', {
+    const res = await fetchLiveApiWithFailover('/api/affiliate/register-referral', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -196,7 +198,7 @@ export async function registerSaasReferralOnSignup(params: {
         ownerName: params.ownerName,
         ownerEmail: params.ownerEmail || '',
       }),
-    });
+    }, { attachAuth: false });
     const data = await res.json();
     return Boolean(data?.success);
   } catch {
@@ -213,7 +215,9 @@ export async function fetchUnifiedAffiliateHub(
   const clean = normalizeReferralCode(affiliateCode);
   if (!clean) return null;
   try {
-    const res = await fetch(`/api/affiliate/hub/${encodeURIComponent(clean)}`);
+    const res = await fetchLiveApiWithFailover(`/api/affiliate/hub/${encodeURIComponent(clean)}`, {
+      method: 'GET',
+    }, { attachAuth: false });
     if (!res.ok) return null;
     const data = await res.json();
     return data?.success ? (data as UnifiedAffiliateHubResponse) : null;
@@ -223,7 +227,7 @@ export async function fetchUnifiedAffiliateHub(
 }
 
 /**
- * Soumet une demande de retrait Mobile Money sécurisée côté serveur.
+ * Soumet une demande de retrait Mobile Money sécurisée côté serveur (JWT + PIN si configuré).
  */
 export async function submitAffiliateWithdrawalRequest(params: {
   affiliateCode: string;
@@ -233,13 +237,15 @@ export async function submitAffiliateWithdrawalRequest(params: {
   amount: number;
   provider: 'WAVE' | 'ORANGE_MONEY' | 'MTN_MOMO' | 'MOOV_MONEY';
   accountName?: string;
-}): Promise<{ success: boolean; withdrawal?: UnifiedAffiliateWithdrawal; availableBalance?: number; error?: string }> {
+  universeId?: string;
+  pin?: string;
+}): Promise<{ success: boolean; withdrawal?: UnifiedAffiliateWithdrawal; availableBalance?: number; code?: string; error?: string }> {
   try {
-    const res = await fetch('/api/affiliate/withdrawals/request', {
+    const res = await fetchLiveApiWithFailover('/api/affiliate/withdrawals/request', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
-    });
+    }, { attachAuth: true });
     const data = await res.json();
     return data;
   } catch (err: any) {
@@ -248,26 +254,28 @@ export async function submitAffiliateWithdrawalRequest(params: {
 }
 
 /**
- * Transfère instantanément tout ou partie des commissions affiliées vers NaNa Wallet Marchand.
+ * Transfère instantanément tout ou partie des commissions affiliées vers NaNa Wallet Marchand (JWT + PIN).
  */
 export async function transferAffiliateToNanaWallet(params: {
   affiliateCode: string;
   universeId: string;
   affiliateName: string;
   amount: number;
+  pin?: string;
 }): Promise<{
   success: boolean;
   transfer?: UnifiedAffiliateWithdrawal;
   availableBalance?: number;
   newWalletBalanceXof?: number | null;
+  code?: string;
   error?: string;
 }> {
   try {
-    const res = await fetch('/api/affiliate/transfer-to-wallet', {
+    const res = await fetchLiveApiWithFailover('/api/affiliate/transfer-to-wallet', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
-    });
+    }, { attachAuth: true });
     const data = await res.json();
     return data;
   } catch (err: any) {
@@ -277,7 +285,7 @@ export async function transferAffiliateToNanaWallet(params: {
 
 export async function fetchAffiliateStudioSettings(): Promise<AffiliateStudioSettings | null> {
   try {
-    const res = await fetch('/api/affiliate/settings');
+    const res = await fetchLiveApiWithFailover('/api/affiliate/settings', { method: 'GET' }, { attachAuth: false });
     if (!res.ok) return null;
     const data = await res.json();
     return data?.success ? (data.settings as AffiliateStudioSettings) : null;
@@ -290,11 +298,11 @@ export async function updateAffiliateStudioSettings(
   patch: Partial<AffiliateStudioSettings>
 ): Promise<AffiliateStudioSettings | null> {
   try {
-    const res = await fetch('/api/affiliate/settings', {
+    const res = await fetchLiveApiWithFailover('/api/affiliate/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
-    });
+    }, { attachAuth: true });
     if (!res.ok) return null;
     const data = await res.json();
     return data?.success ? (data.settings as AffiliateStudioSettings) : null;
@@ -308,7 +316,7 @@ export async function fetchAdminAffiliateWithdrawals(): Promise<{
   settings: AffiliateStudioSettings | null;
 }> {
   try {
-    const res = await fetch('/api/admin/affiliate/withdrawals');
+    const res = await fetchLiveApiWithFailover('/api/admin/affiliate/withdrawals', { method: 'GET' }, { attachAuth: true });
     if (!res.ok) return { withdrawals: [], settings: null };
     const data = await res.json();
     return {
@@ -326,11 +334,11 @@ export async function updateAdminAffiliateWithdrawalStatus(
   adminNotes?: string
 ): Promise<boolean> {
   try {
-    const res = await fetch(`/api/admin/affiliate/withdrawals/${encodeURIComponent(withdrawalId)}/status`, {
+    const res = await fetchLiveApiWithFailover(`/api/admin/affiliate/withdrawals/${encodeURIComponent(withdrawalId)}/status`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status, adminNotes }),
-    });
+    }, { attachAuth: true });
     const data = await res.json();
     return Boolean(data?.success);
   } catch {

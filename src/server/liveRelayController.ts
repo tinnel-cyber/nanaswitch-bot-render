@@ -1544,7 +1544,7 @@ export async function handleCheckEnrollmentToken(req: Request, res: Response): P
 
 export async function handleRecordAffiliateCommission(req: Request, res: Response): Promise<void> {
   const ip = getClientIp(req);
-  if (!checkLiveRateLimit('aff_rec', ip, 20, 5 * 60_000)) {
+  if (!checkLiveRateLimit('aff_rec', ip, 10, 5 * 60_000)) {
     res.status(429).json({ success: false, error: 'Trop de requêtes.' });
     return;
   }
@@ -1563,20 +1563,51 @@ export async function handleRecordAffiliateCommission(req: Request, res: Respons
     transactionId,
   } = req.body || {};
 
+  const cleanMerchant = String(merchantId || 'boutique').trim().slice(0, 120);
   const cleanCode = String(referrerCode || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
   const numericOrder = Number(orderAmount) || 0;
   // Plafonne la commission entre 0.5% et 50% contre toute manipulation client
-  const clampedPercent = Math.min(50, Math.max(0.5, Number(commissionPercent) || 10));
-  const commissionAmount = Math.round((numericOrder * clampedPercent) / 100);
-  const cleanTx = String(transactionId || '').trim();
+  let clampedPercent = Math.min(50, Math.max(0.5, Number(commissionPercent) || 10));
+  const cleanTx = String(transactionId || '').trim().slice(0, 140);
 
-  if (!cleanCode || !productName || numericOrder <= 0 || commissionAmount <= 0) {
+  if (!cleanCode || !productName || numericOrder <= 0 || numericOrder > 50_000_000) {
     res.status(400).json({ success: false, error: 'Paramètres de commission invalides.' });
+    return;
+  }
+
+  // Anti auto-parrainage
+  if (cleanCode === cleanMerchant.toUpperCase().replace(/[^A-Z0-9_-]/g, '')) {
+    res.status(400).json({ success: false, error: 'Auto-parrainage non autorisé.' });
     return;
   }
 
   try {
     const supabase = await getServerSupabase();
+
+    // Si productId fourni, vérifie le taux affilié configuré côté serveur pour empêcher toute inflation client
+    if (productId) {
+      const { data: prod } = await supabase
+        .from('products')
+        .select('affiliate_commission_percent, affiliate_enabled')
+        .eq('id', String(productId).trim())
+        .maybeSingle();
+      if (prod) {
+        if (prod.affiliate_enabled === false) {
+          res.status(403).json({ success: false, error: 'Affiliation désactivée pour ce produit.' });
+          return;
+        }
+        const serverPct = Number(prod.affiliate_commission_percent);
+        if (serverPct > 0) {
+          clampedPercent = Math.min(50, Math.max(0.5, serverPct));
+        }
+      }
+    }
+
+    const commissionAmount = Math.round((numericOrder * clampedPercent) / 100);
+    if (commissionAmount <= 0) {
+      res.status(400).json({ success: false, error: 'Montant de commission nul.' });
+      return;
+    }
 
     // Anti-doublon par transaction_id si fourni
     if (cleanTx) {
@@ -1595,7 +1626,7 @@ export async function handleRecordAffiliateCommission(req: Request, res: Respons
     const { data, error } = await supabase
       .from('affiliate_commissions')
       .insert({
-        merchant_id: String(merchantId || 'boutique').trim(),
+        merchant_id: cleanMerchant,
         session_id: sessionId ? String(sessionId).trim() : null,
         product_id: productId ? String(productId).trim() : null,
         product_name: String(productName).trim().slice(0, 180),
