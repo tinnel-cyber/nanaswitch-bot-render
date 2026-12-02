@@ -32,6 +32,7 @@ export interface VendorCommandBarProps {
   isCustomizerOpen: boolean;
   onToggleCustomizer: () => void;
   onOpenThemes: () => void;
+  onOpenMarketplace?: () => void;
   onOpenAddProduct: () => void;
   onOpenQuickCatalog?: () => void;
   productCount?: number;
@@ -62,6 +63,7 @@ export const VendorCommandBar: React.FC<VendorCommandBarProps> = ({
   isCustomizerOpen,
   onToggleCustomizer,
   onOpenThemes,
+  onOpenMarketplace,
   onOpenAddProduct,
   onOpenQuickCatalog,
   productCount,
@@ -299,6 +301,20 @@ export const VendorCommandBar: React.FC<VendorCommandBarProps> = ({
             <Palette className="w-4 h-4 text-blue-400" />
             <span>🎨 Thèmes</span>
           </button>
+
+          {onOpenMarketplace && (
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                onOpenMarketplace();
+              }}
+              className="bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 px-3 sm:px-3.5 py-2 rounded-lg text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
+              title="Acheter un thème sur le Theme Marketplace ou installer des Extensions externes"
+            >
+              <span>🏪 Marketplace &amp; Apps</span>
+            </button>
+          )}
 
           {/* Bouton ⚙️ Paramètres du Site (SEO, Emailing, Pixels, Légal) */}
           {onOpenSiteSettings && (

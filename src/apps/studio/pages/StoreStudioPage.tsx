@@ -9,6 +9,7 @@ import { ThemeWrapper } from '../../../themes/ThemeWrapper';
 import { THEME_MOOD_PRESETS } from '../../../themes/blankCustom/moodStyles';
 import { triggerOpenFunnel } from '../../../themes/themeUtils';
 import { ThemeSelectorModal } from '../../../components/theme/ThemeSelectorModal';
+import { ThemeMarketplaceModal } from '../../../components/storeBuilder/ThemeMarketplaceModal';
 import { AddProductModal } from '../../../components/storeBuilder/AddProductModal';
 import { QuickCatalogDrawer } from '../../../components/storeBuilder/QuickCatalogDrawer';
 import { ThemeSiteSettingsModal } from '../components/storeBuilder/ThemeSiteSettingsModal';
@@ -127,6 +128,7 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
     if (initialOpenThemes !== undefined) return initialOpenThemes;
     return true;
   });
+  const [showMarketplaceModal, setShowMarketplaceModal] = useState<boolean>(false);
   const [showAddProductModal, setShowAddProductModal] = useState<boolean>(false);
   const [isQuickCatalogOpen, setIsQuickCatalogOpen] = useState<boolean>(false);
   const [showPresetsModal, setShowPresetsModal] = useState<boolean>(false);
@@ -917,6 +919,7 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
           });
         }}
         onOpenThemes={() => setShowThemeSelectorModal(true)}
+        onOpenMarketplace={() => setShowMarketplaceModal(true)}
         onOpenAddProduct={() => {
           setProductToEdit(null);
           setAddProductInitialCard(undefined);
@@ -1305,6 +1308,86 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
               showToast("🎨 Thème mis à jour avec succès dans le Studio !");
             }
           }}
+        />
+      )}
+
+      {showMarketplaceModal && (
+        <ThemeMarketplaceModal
+          isOpen={showMarketplaceModal}
+          onClose={() => setShowMarketplaceModal(false)}
+          defaultAuthorName={draftThemeConfig.storeName || storeConfig.storeName || 'Créateur NaNaSwitch'}
+          currentProject={{
+            title: draftThemeConfig.storeName || storeConfig.storeName || 'Ma Boutique',
+            subtitle: draftThemeConfig.heroSubtitle || 'Boutique en ligne',
+            slug: effectiveStoreSlug,
+            primaryColor: draftThemeConfig.primaryColor || '#f59e0b',
+            accentColor: draftThemeConfig.accentColor || '#6366f1',
+            bgColor: draftThemeConfig.bgColor || '#0f172a',
+            fontFamily: 'Inter',
+            borderRadius: 'rounded-2xl',
+            pages: [
+              { id: 'home', name: 'Accueil' },
+              ...(draftThemeConfig.customPages || []).map((p) => ({ id: p.id, name: p.title })),
+            ],
+            stepsData: {},
+            installedExtensions: (draftThemeConfig as any).installedExtensions || {},
+          }}
+          installedExtensions={(draftThemeConfig as any).installedExtensions || {}}
+          onToggleExtension={(ext, enabled) => {
+            setDraftThemeConfig((prev: any) => ({
+              ...prev,
+              installedExtensions: {
+                ...(prev.installedExtensions || {}),
+                [ext.id]: {
+                  ...(prev.installedExtensions?.[ext.id] || {}),
+                  enabled,
+                },
+              },
+            }));
+            showToast(enabled ? `🧩 Extension "${ext.name}" activée !` : `Extension "${ext.name}" désactivée.`);
+          }}
+          onUpdateExtensionSetting={(extId, key, value) => {
+            setDraftThemeConfig((prev: any) => ({
+              ...prev,
+              installedExtensions: {
+                ...(prev.installedExtensions || {}),
+                [extId]: {
+                  ...(prev.installedExtensions?.[extId] || {}),
+                  [key]: value,
+                },
+              },
+            }));
+          }}
+          onInstallTheme={(theme) => {
+            const kitSettings: any = theme.themeKit?.settings || {};
+            const targetThemeId = kitSettings.nativeThemeId || activeThemeId || 'theme-blank-custom';
+            const prefix = getThemeRoutePrefix(targetThemeId);
+
+            setDraftThemeConfig((prev: any) => ({
+              ...prev,
+              primaryColor: kitSettings.primaryColor || prev.primaryColor,
+              accentColor: kitSettings.accentColor || prev.accentColor,
+              bgColor: kitSettings.bgColor || prev.bgColor,
+              installedExtensions: {
+                ...(prev.installedExtensions || {}),
+                ...(kitSettings.installedExtensions || {}),
+              },
+            }));
+
+            if (targetThemeId !== activeThemeId) {
+              optimisticThemeRef.current = { themeId: targetThemeId, timestamp: Date.now() };
+              setStoreConfig((prev) => ({
+                ...prev,
+                active_theme_id: targetThemeId,
+                activeThemeId: targetThemeId,
+                activeThemePrefix: prefix,
+              }));
+            }
+
+            setShowMarketplaceModal(false);
+            showToast(`🏪 Thème "${theme.name}" installé et activé dans Thème Studio !`);
+          }}
+          onNotify={(msg) => showToast(msg)}
         />
       )}
 
