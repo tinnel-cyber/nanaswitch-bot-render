@@ -10256,14 +10256,21 @@ async function startServer() {
       const bucket = process.env.AWS_BUCKET_NAME || process.env.VITE_AWS_BUCKET_NAME || 'nsore-video-storage';
       const accessKeyId = process.env.AWS_ACCESS_KEY_ID || process.env.VITE_AWS_ACCESS_KEY_ID;
       const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || process.env.VITE_AWS_SECRET_ACCESS_KEY;
+      const cloudfrontDomain = String(process.env.CLOUDFRONT_DOMAIN || process.env.VITE_CLOUDFRONT_DOMAIN || '')
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/+$/, '');
+      const publicBaseUrl = cloudfrontDomain
+        ? `https://${cloudfrontDomain}`
+        : `https://${bucket}.s3.${region}.amazonaws.com`;
       
       const cleanBase = fileName.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.[^.]+$/, '');
       const cleanName = `${cleanBase}.mp4`;
       const timestamp = Date.now();
       const fileKey = `wa-videos/${timestamp}_${cleanName}`;
       const compressedKey = `compressed-reels/${timestamp}_${cleanName}`;
-      const rawVideoUrl = `https://${bucket}.s3.${region}.amazonaws.com/${fileKey}`;
-      const finalVideoUrl = `https://${bucket}.s3.${region}.amazonaws.com/${compressedKey}`;
+      const rawVideoUrl = `${publicBaseUrl}/${fileKey}`;
+      const finalVideoUrl = `${publicBaseUrl}/${compressedKey}`;
 
       if (!accessKeyId || !secretAccessKey) {
         if (process.env.NODE_ENV === 'production') {
@@ -10321,10 +10328,17 @@ async function startServer() {
       const bucket = process.env.AWS_BUCKET_NAME || process.env.VITE_AWS_BUCKET_NAME || 'nsore-video-storage';
       const accessKeyId = process.env.AWS_ACCESS_KEY_ID || process.env.VITE_AWS_ACCESS_KEY_ID;
       const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || process.env.VITE_AWS_SECRET_ACCESS_KEY;
+      const cloudfrontDomain = String(process.env.CLOUDFRONT_DOMAIN || process.env.VITE_CLOUDFRONT_DOMAIN || '')
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/+$/, '');
+      const publicBaseUrl = cloudfrontDomain
+        ? `https://${cloudfrontDomain}`
+        : `https://${bucket}.s3.${region}.amazonaws.com`;
       const fileKey = `wa-videos/${timestamp}_${cleanName}`;
       const compressedKey = `compressed-reels/${timestamp}_${cleanName}`;
-      const rawVideoUrl = `https://${bucket}.s3.${region}.amazonaws.com/${fileKey}`;
-      const finalPublicUrl = `https://${bucket}.s3.${region}.amazonaws.com/${compressedKey}`;
+      const rawVideoUrl = `${publicBaseUrl}/${fileKey}`;
+      const finalPublicUrl = `${publicBaseUrl}/${compressedKey}`;
 
       if (!accessKeyId || !secretAccessKey) {
         return res.json({

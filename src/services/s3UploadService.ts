@@ -49,23 +49,40 @@ export function getAwsConfig() {
     (typeof process !== 'undefined' ? process.env?.AWS_SECRET_ACCESS_KEY : '') ||
     '';
 
-  return { region, bucket, accessKeyId, secretAccessKey };
+  const cloudfrontRaw =
+    (import.meta as any).env?.VITE_CLOUDFRONT_DOMAIN ||
+    (typeof process !== 'undefined' ? process.env?.CLOUDFRONT_DOMAIN : '') ||
+    '';
+  const cloudfrontDomain = String(cloudfrontRaw)
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+
+  return { region, bucket, accessKeyId, secretAccessKey, cloudfrontDomain };
+}
+
+/**
+ * Retourne la base URL publique (Amazon CloudFront si configuré, sinon S3 direct)
+ */
+export function buildPublicMediaBaseUrl(): string {
+  const { region, bucket, cloudfrontDomain } = getAwsConfig();
+  return cloudfrontDomain
+    ? `https://${cloudfrontDomain}`
+    : `https://${bucket}.s3.${region}.amazonaws.com`;
 }
 
 /**
  * Construit l'URL du flux HLS (playlist.m3u8) pour un reel donné
  */
 export function buildHlsUrl(reelNom: string): string {
-  const { region, bucket } = getAwsConfig();
-  return `https://${bucket}.s3.${region}.amazonaws.com/compressed-reels/${reelNom}/hls/playlist.m3u8`;
+  return `${buildPublicMediaBaseUrl()}/compressed-reels/${reelNom}/hls/playlist.m3u8`;
 }
 
 /**
  * Construit l'URL de l'affiche (poster.jpg) pour un reel donné
  */
 export function buildPosterUrl(reelNom: string): string {
-  const { region, bucket } = getAwsConfig();
-  return `https://${bucket}.s3.${region}.amazonaws.com/compressed-reels/${reelNom}/poster.jpg`;
+  return `${buildPublicMediaBaseUrl()}/compressed-reels/${reelNom}/poster.jpg`;
 }
 
 /**
@@ -101,10 +118,10 @@ export async function getPresignedUploadUrl(
   const hlsKey = `compressed-reels/${reelNom}/hls/playlist.m3u8`;
   const posterKey = `compressed-reels/${reelNom}/poster.jpg`;
 
-  const { region, bucket } = getAwsConfig();
-  const defaultRawUrl = `https://${bucket}.s3.${region}.amazonaws.com/${fileKey}`;
-  const defaultHlsUrl = `https://${bucket}.s3.${region}.amazonaws.com/${hlsKey}`;
-  const defaultPosterUrl = `https://${bucket}.s3.${region}.amazonaws.com/${posterKey}`;
+  const publicBase = buildPublicMediaBaseUrl();
+  const defaultRawUrl = `${publicBase}/${fileKey}`;
+  const defaultHlsUrl = `${publicBase}/${hlsKey}`;
+  const defaultPosterUrl = `${publicBase}/${posterKey}`;
 
   // 1. Tenter l'appel API backend (/api/get-upload-url)
   try {
