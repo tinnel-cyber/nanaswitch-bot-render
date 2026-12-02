@@ -46,6 +46,260 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField 
 
       {renderTextField('badge', 'Badge / Étiquette')}
       {renderTextField('title', 'Titre principal')}
+
+      {block.type === 'flex_container' && (
+        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <div className="text-[10.5px] font-black uppercase text-amber-400">
+            📐 Paramètres Flexbox Pro
+          </div>
+
+          <div>
+            <label className={LABEL_CLASS}>Direction (Desktop)</label>
+            <div className="grid grid-cols-4 gap-1">
+              {[
+                { id: 'row', label: 'Row →' },
+                { id: 'column', label: 'Col ↓' },
+                { id: 'row-reverse', label: 'Row ←' },
+                { id: 'column-reverse', label: 'Col ↑' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => updateField('flexDirection', opt.id)}
+                  className={`py-1 rounded text-[10px] font-bold border cursor-pointer ${
+                    (d.flexDirection || 'row') === opt.id
+                      ? 'bg-amber-500 text-slate-950 border-amber-400'
+                      : 'bg-slate-900 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className={LABEL_CLASS}>Direction sur Mobile</label>
+            <select
+              value={d.mobileFlexDirection || 'column'}
+              onChange={(e) => updateField('mobileFlexDirection', e.target.value)}
+              className={INPUT_CLASS}
+            >
+              <option value="column">Colonne ↓ (Empilé)</option>
+              <option value="column-reverse">Colonne ↑ (Inversé)</option>
+              <option value="row">Ligne →</option>
+              <option value="inherit">Identique au Desktop</option>
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className={LABEL_CLASS}>Justify Content</label>
+              <select
+                value={d.justifyContent || 'space-between'}
+                onChange={(e) => updateField('justifyContent', e.target.value)}
+                className={INPUT_CLASS}
+              >
+                <option value="flex-start">Début (Start)</option>
+                <option value="center">Centré (Center)</option>
+                <option value="flex-end">Fin (End)</option>
+                <option value="space-between">Space-Between</option>
+                <option value="space-around">Space-Around</option>
+                <option value="space-evenly">Space-Evenly</option>
+              </select>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Align Items</label>
+              <select
+                value={d.alignItems || 'stretch'}
+                onChange={(e) => updateField('alignItems', e.target.value)}
+                className={INPUT_CLASS}
+              >
+                <option value="stretch">Étiré (Stretch)</option>
+                <option value="flex-start">Haut (Start)</option>
+                <option value="center">Centré (Center)</option>
+                <option value="flex-end">Bas (End)</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 items-center">
+            <div>
+              <label className={LABEL_CLASS}>Retour à la ligne</label>
+              <select
+                value={d.flexWrap || 'wrap'}
+                onChange={(e) => updateField('flexWrap', e.target.value)}
+                className={INPUT_CLASS}
+              >
+                <option value="wrap">Wrap (Auto)</option>
+                <option value="nowrap">No-Wrap (1 ligne)</option>
+              </select>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Gap ({d.gapPx ?? 16}px)</label>
+              <input
+                type="range"
+                min={0}
+                max={64}
+                step={4}
+                value={d.gapPx ?? 16}
+                onChange={(e) => updateField('gapPx', Number(e.target.value))}
+                className="w-full accent-amber-500"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase text-indigo-400">
+                Éléments Flex ({(d.flexItems || []).length})
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = [
+                    ...(d.flexItems || []),
+                    {
+                      id: `fx_${Date.now()}`,
+                      title: `Bloc ${(d.flexItems || []).length + 1}`,
+                      text: 'Nouveau contenu flexible...',
+                      imageUrl: '',
+                      buttonText: '',
+                      basisPercent: '30%',
+                      flexGrow: 1,
+                      order: (d.flexItems || []).length + 1,
+                      mobileOrder: (d.flexItems || []).length + 1,
+                      alignSelf: 'auto',
+                      subPills: [],
+                    },
+                  ];
+                  updateField('flexItems', next);
+                }}
+                className="px-2 py-1 rounded bg-indigo-600/25 text-indigo-300 border border-indigo-500/40 text-[10px] font-bold cursor-pointer"
+              >
+                + Ajouter un bloc
+              </button>
+            </div>
+
+            {(d.flexItems || []).map((item: any, idx: number) => (
+              <div key={item.id || idx} className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-amber-300">Élément #{idx + 1}</span>
+                  {(d.flexItems || []).length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateField(
+                          'flexItems',
+                          (d.flexItems || []).filter((_: any, i: number) => i !== idx)
+                        )
+                      }
+                      className="text-[10px] text-rose-400 hover:text-rose-300 cursor-pointer"
+                    >
+                      Supprimer
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={item.title || ''}
+                  onChange={(e) => {
+                    const next = (d.flexItems || []).map((it: any, i: number) =>
+                      i === idx ? { ...it, title: e.target.value } : it
+                    );
+                    updateField('flexItems', next);
+                  }}
+                  placeholder="Titre..."
+                  className={INPUT_CLASS}
+                />
+                <textarea
+                  rows={2}
+                  value={item.text || ''}
+                  onChange={(e) => {
+                    const next = (d.flexItems || []).map((it: any, i: number) =>
+                      i === idx ? { ...it, text: e.target.value } : it
+                    );
+                    updateField('flexItems', next);
+                  }}
+                  placeholder="Texte..."
+                  className={INPUT_CLASS}
+                />
+                <div className="grid grid-cols-3 gap-1.5">
+                  <div>
+                    <label className="text-[9px] text-slate-400">Largeur (Basis)</label>
+                    <input
+                      type="text"
+                      value={item.basisPercent || 'auto'}
+                      onChange={(e) => {
+                        const next = (d.flexItems || []).map((it: any, i: number) =>
+                          i === idx ? { ...it, basisPercent: e.target.value } : it
+                        );
+                        updateField('flexItems', next);
+                      }}
+                      placeholder="50% / auto"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[9px] text-slate-400">Ordre Desktop</label>
+                    <input
+                      type="number"
+                      value={item.order ?? idx + 1}
+                      onChange={(e) => {
+                        const next = (d.flexItems || []).map((it: any, i: number) =>
+                          i === idx ? { ...it, order: Number(e.target.value) } : it
+                        );
+                        updateField('flexItems', next);
+                      }}
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[9px] text-slate-400">Ordre Mobile</label>
+                    <input
+                      type="number"
+                      value={item.mobileOrder ?? idx + 1}
+                      onChange={(e) => {
+                        const next = (d.flexItems || []).map((it: any, i: number) =>
+                          i === idx ? { ...it, mobileOrder: Number(e.target.value) } : it
+                        );
+                        updateField('flexItems', next);
+                      }}
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    value={item.imageUrl || ''}
+                    onChange={(e) => {
+                      const next = (d.flexItems || []).map((it: any, i: number) =>
+                        i === idx ? { ...it, imageUrl: e.target.value } : it
+                      );
+                      updateField('flexItems', next);
+                    }}
+                    placeholder="URL image (optionnel)"
+                    className={INPUT_CLASS}
+                  />
+                  <input
+                    type="text"
+                    value={item.buttonText || ''}
+                    onChange={(e) => {
+                      const next = (d.flexItems || []).map((it: any, i: number) =>
+                        i === idx ? { ...it, buttonText: e.target.value } : it
+                      );
+                      updateField('flexItems', next);
+                    }}
+                    placeholder="Texte bouton (optionnel)"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {renderTextField('subtitle', 'Sous-titre', true)}
       {renderTextField('description', 'Description', true)}
       {renderTextField('letter', 'Texte / Lettre', true)}

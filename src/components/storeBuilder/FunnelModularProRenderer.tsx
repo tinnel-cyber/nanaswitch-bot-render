@@ -327,12 +327,110 @@ const PixelPromoBanner: React.FC<{ data: any; blk: BlockTheme; resolvedBtn: Reso
 export function renderModularProBlock(
   block: any,
   blk: BlockTheme,
-  resolvedBtn: ResolvedBtn
+  resolvedBtn: ResolvedBtn,
+  canvasDevice: 'desktop' | 'tablet' | 'mobile' = 'desktop'
 ): React.ReactNode | null {
   const d = block.data || {};
   const btnStyle = { background: resolvedBtn.gradient || resolvedBtn.bg, color: resolvedBtn.text };
 
   switch (block.type) {
+    // ------------------------------------------------------------------------
+    // CONTENEUR FLEXBOX PRO (ELEMENTOR / WEBFLOW STYLE)
+    // ------------------------------------------------------------------------
+    case 'flex_container': {
+      const items = Array.isArray(d.flexItems) ? d.flexItems : [];
+      const isMobile = canvasDevice === 'mobile';
+      const activeDirection =
+        isMobile && d.mobileFlexDirection && d.mobileFlexDirection !== 'inherit'
+          ? d.mobileFlexDirection
+          : d.flexDirection || 'row';
+
+      return (
+        <div className="space-y-4">
+          {d.title && (
+            <h3 className="text-xl font-black text-center" style={{ color: blk.text }}>
+              {d.title}
+            </h3>
+          )}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: activeDirection,
+              justifyContent: d.justifyContent || 'space-between',
+              alignItems: d.alignItems || 'stretch',
+              flexWrap: d.flexWrap || 'wrap',
+              gap: `${typeof d.gapPx === 'number' ? d.gapPx : 16}px`,
+            }}
+          >
+            {items.map((item: any, idx: number) => {
+              const itemOrder = isMobile && typeof item.mobileOrder === 'number' ? item.mobileOrder : item.order ?? idx + 1;
+              const basis = isMobile ? '100%' : item.basisPercent || 'auto';
+              return (
+                <div
+                  key={item.id || idx}
+                  className="p-4 rounded-2xl border flex flex-col justify-between gap-3 transition-all"
+                  style={{
+                    background: blk.moduleGradient,
+                    backgroundColor: blk.cardBg,
+                    borderColor: blk.border,
+                    flexGrow: typeof item.flexGrow === 'number' ? item.flexGrow : 1,
+                    flexShrink: 1,
+                    flexBasis: basis,
+                    minWidth: isMobile ? '100%' : '180px',
+                    order: itemOrder,
+                    alignSelf: item.alignSelf || 'auto',
+                  }}
+                >
+                  {item.imageUrl && (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title || ''}
+                      className="w-full h-44 object-cover rounded-xl"
+                    />
+                  )}
+                  <div className="space-y-1.5">
+                    {item.title && (
+                      <h4 className="text-base font-black" style={{ color: blk.text }}>
+                        {item.title}
+                      </h4>
+                    )}
+                    {item.text && (
+                      <p className="text-xs leading-relaxed" style={{ color: blk.bodyText }}>
+                        {item.text}
+                      </p>
+                    )}
+                    {Array.isArray(item.subPills) && item.subPills.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {item.subPills.map((pill: string, pIdx: number) => (
+                          <span
+                            key={pIdx}
+                            className="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                            style={{ borderColor: blk.primaryText, color: blk.primaryText }}
+                          >
+                            {pill}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {item.buttonText && (
+                    <div>
+                      <span
+                        className="inline-block px-4 py-2 rounded-xl text-xs font-black"
+                        style={btnStyle}
+                      >
+                        {item.buttonText}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
     // ------------------------------------------------------------------------
     // CRO & CONVERSION AVANCÉE
     // ------------------------------------------------------------------------

@@ -42,6 +42,54 @@ export const MODULAR_PRO_CATEGORIES = [
 
 export const MODULAR_PRO_BLOCKS = [
   // ==========================================================================
+  // 0. CONTENEUR FLEXBOX PRO (ELEMENTOR / WEBFLOW STYLE)
+  // ==========================================================================
+  {
+    type: 'flex_container',
+    category: 'sections',
+    name: 'Conteneur Flexbox Pro',
+    badge: 'Elementor / Webflow',
+    description: 'Mise en page Flexbox avancée : direction, alignement, proportions libres, ordre mobile et sous-éléments.',
+    icon: Layers,
+    defaultData: {
+      title: 'Section Flexbox Sur-Mesure',
+      flexDirection: 'row',
+      mobileFlexDirection: 'column',
+      justifyContent: 'space-between',
+      alignItems: 'stretch',
+      flexWrap: 'wrap',
+      gapPx: 16,
+      flexItems: [
+        {
+          id: 'fx_1',
+          title: 'Bloc Principal (60%)',
+          text: 'Disposez vos contenus avec une précision Flexbox professionnelle : proportions libres, alignement vertical et ordre inversé sur mobile.',
+          imageUrl: '',
+          buttonText: 'Découvrir l’offre',
+          basisPercent: '58%',
+          flexGrow: 1,
+          order: 1,
+          mobileOrder: 2,
+          alignSelf: 'auto',
+          subPills: ['Responsive Auto', 'Ordre Mobile', 'Flex-Grow'],
+        },
+        {
+          id: 'fx_2',
+          title: 'Visuel / Carte (40%)',
+          text: 'Passe automatiquement au-dessus sur mobile grâce à mobileOrder.',
+          imageUrl: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=700&q=80',
+          buttonText: '',
+          basisPercent: '38%',
+          flexGrow: 1,
+          order: 2,
+          mobileOrder: 1,
+          alignSelf: 'center',
+          subPills: [],
+        },
+      ],
+    },
+  },
+  // ==========================================================================
   // 1. CRO & CONVERSION AVANCÉE
   // ==========================================================================
   {
