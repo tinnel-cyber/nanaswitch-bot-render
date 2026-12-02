@@ -374,8 +374,9 @@ export function renderModularProBlock(
             }}
           >
             {items.map((item: any, idx: number) => {
+              const stackVertical = isMobile && activeDirection.startsWith('column');
               const itemOrder = isMobile && typeof item.mobileOrder === 'number' ? item.mobileOrder : item.order ?? idx + 1;
-              const basis = isMobile ? '100%' : item.basisPercent || 'auto';
+              const basis = stackVertical ? '100%' : item.basisPercent || 'auto';
               const nestedChildren = Array.isArray(item.children) ? item.children : [];
               return (
                 <div
@@ -388,7 +389,7 @@ export function renderModularProBlock(
                     flexGrow: typeof item.flexGrow === 'number' ? item.flexGrow : 1,
                     flexShrink: 1,
                     flexBasis: basis,
-                    minWidth: isMobile ? '100%' : '180px',
+                    minWidth: stackVertical ? '100%' : (isMobile ? '0' : '180px'),
                     order: itemOrder,
                     alignSelf: item.alignSelf || 'auto',
                   }}

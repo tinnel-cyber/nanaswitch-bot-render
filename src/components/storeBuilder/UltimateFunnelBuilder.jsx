@@ -782,18 +782,27 @@ export const UltimateFunnelBuilder = ({
     }
     return [];
   });
-  const allPages = useMemo(
-    () => [
-      ...FUNNEL_JOURNEY_STEPS.map((s) => ({ ...s, isCustom: false })),
+  const homeStepId = customizationSettings?.homeStepId || 'optin';
+  const allPages = useMemo(() => {
+    const overrides = customizationSettings?.pageNameOverrides || {};
+    const list = [
+      ...FUNNEL_JOURNEY_STEPS.map((s) => ({
+        ...s,
+        name: overrides[s.id] || s.name,
+        isCustom: false,
+        isHome: s.id === homeStepId,
+      })),
       ...customPages.map((p) => ({
         ...p,
+        name: overrides[p.id] || p.name,
         icon: p.icon || Layout,
         conversion: p.conversion || 'Page',
-        isCustom: true
-      }))
-    ],
-    [customPages]
-  );
+        isCustom: true,
+        isHome: p.id === homeStepId,
+      })),
+    ];
+    return list.sort((a, b) => (a.isHome === b.isHome ? 0 : a.isHome ? -1 : 1));
+  }, [customPages, customizationSettings?.pageNameOverrides, homeStepId]);
   const [isAddPageModalOpen, setIsAddPageModalOpen] = useState(false);
   const [isThemeKitsModalOpen, setIsThemeKitsModalOpen] = useState(false);
   const [isAiChatOpen, setIsAiChatOpen] = useState(false);
@@ -1837,6 +1846,32 @@ export const UltimateFunnelBuilder = ({
     triggerToast('🗑️ Page personnalisée supprimée.');
   };
 
+  const handleRenamePage = (pageId, currentName) => {
+    if (typeof window === 'undefined') return;
+    const nextName = window.prompt('Nouveau nom de la page :', currentName);
+    if (!nextName || !nextName.trim()) return;
+    const clean = nextName.trim();
+    setCustomPages((prev) => prev.map((p) => (p.id === pageId ? { ...p, name: clean } : p)));
+    setCustomizationSettings((prev) => ({
+      ...prev,
+      pageNameOverrides: {
+        ...(prev?.pageNameOverrides || {}),
+        [pageId]: clean,
+      },
+    }));
+    try { playValidationBeep(); } catch {}
+    triggerToast(`✏️ Page renommée en "${clean}" !`);
+  };
+
+  const handleSetHomePage = (pageId) => {
+    setCustomizationSettings((prev) => ({
+      ...prev,
+      homeStepId: pageId,
+    }));
+    try { playValidationBeep(); } catch {}
+    triggerToast('🏠 Page définie comme Accueil principal !');
+  };
+
   const handleSyncGlobalBlockToAllPages = (sourceBlock) => {
     if (!sourceBlock || !['funnel_header_pro', 'funnel_footer_pro'].includes(sourceBlock.type)) return;
     const isHeader = sourceBlock.type === 'funnel_header_pro';
@@ -2048,11 +2083,40 @@ export const UltimateFunnelBuilder = ({
                     />
                   )}
                   <Icon className={`w-3.5 h-3.5 relative z-10 ${isActive ? 'text-amber-400' : 'text-slate-400'}`} />
+                  {step.isHome && <span className="relative z-10 text-[11px]" title="Page d'Accueil">🏠</span>}
                   <span className="relative z-10 whitespace-nowrap">{step.name}</span>
                   <span className="relative z-10 text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded-md border border-emerald-500/20">
                     {step.conversion}
                   </span>
                 </button>
+                {isActive && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRenamePage(step.id, step.name);
+                      }}
+                      title="Renommer cette page"
+                      className="relative z-10 p-1 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-amber-500/10 cursor-pointer text-[11px]"
+                    >
+                      ✏️
+                    </button>
+                    {!step.isHome && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSetHomePage(step.id);
+                        }}
+                        title="Définir comme page d'Accueil"
+                        className="relative z-10 p-1 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer text-[11px]"
+                      >
+                        🏠
+                      </button>
+                    )}
+                  </>
+                )}
                 {step.isCustom && (
                   <button
                     type="button"
@@ -2604,21 +2668,45 @@ export const UltimateFunnelBuilder = ({
             {allPages.map((step) => {
               const isActive = activeStepId === step.id;
               return (
-                <button
-                  key={step.id}
-                  type="button"
-                  onClick={() => {
-                    try { playTapBeep(); } catch (e) {}
-                    setActiveStepId(step.id);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition ${
-                    isActive
-                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                      : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
-                  }`}
-                >
-                  {step.name}
-                </button>
+                <div key={step.id} className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try { playTapBeep(); } catch (e) {}
+                      setActiveStepId(step.id);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer transition flex items-center gap-1 ${
+                      isActive
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                        : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
+                    }`}
+                  >
+                    {step.isHome && <span>🏠</span>}
+                    <span>{step.name}</span>
+                  </button>
+                  {isActive && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleRenamePage(step.id, step.name)}
+                        title="Renommer cette page"
+                        className="p-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] cursor-pointer"
+                      >
+                        ✏️
+                      </button>
+                      {!step.isHome && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetHomePage(step.id)}
+                          title="Définir comme page d'Accueil"
+                          className="p-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] cursor-pointer"
+                        >
+                          🏠
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
               );
             })}
             <button
@@ -5861,7 +5949,7 @@ export const UltimateFunnelBuilder = ({
               Créez un site web ou thème complet en ajoutant des pages (l'entête et le pied de page actifs sont automatiquement repris).
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {['Accueil', 'À propos', 'Services & Tarifs', 'Catalogue', 'Contact', 'Mentions Légales'].map((preset) => (
+              {['Accueil', 'Blog', 'À propos', 'Services & Tarifs', 'Catalogue', 'Contact', 'Mentions Légales'].map((preset) => (
                 <button
                   key={preset}
                   type="button"
