@@ -291,6 +291,7 @@ export async function generateLiveMeeting(
     case 'DAILY':
     default: {
       const liveHlsBase = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_LIVE_HLS_URL) || 'https://p02--nanasore-live--p8yx28yyjhbx.code.run';
+      const roomName = `nana-live-${cleanTitle || 'session'}-${Date.now().toString(36)}`;
       const finalRoomUrl = `${liveHlsBase}/${roomName}/index.m3u8`;
 
       return {

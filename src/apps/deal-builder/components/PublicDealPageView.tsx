@@ -347,6 +347,16 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
     );
   }
 
+  const scrollToCheckout = () => {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById('inline-checkout') || document.querySelector('[data-checkout-section]');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    } else if (typeof window !== 'undefined') {
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+  };
+
   const heroBlock = normalizedFunnel.blocks.find((b: any) => b.type === 'HERO_PRODUCT' || b.type === 'hero_live_masterclass' || b.type === 'hero') || normalizedFunnel.blocks[0];
   const heroProps = heroBlock?.props || heroBlock?.data || {};
 

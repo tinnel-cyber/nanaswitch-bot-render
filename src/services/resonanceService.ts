@@ -151,7 +151,7 @@ class ResonanceService {
         }
       }
     } catch (firestoreErr) {
-      console.info('[RESONANCE storage FALLBACK] Utilisation du moteur local résilient :', storageErr);
+      console.info('[RESONANCE storage FALLBACK] Utilisation du moteur local résilient :', firestoreErr);
     }
 
     // 4. Si Match Synergique détecté (local ou Firestore)

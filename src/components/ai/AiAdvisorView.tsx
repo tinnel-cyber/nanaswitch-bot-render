@@ -269,10 +269,10 @@ export const AiAdvisorView: React.FC<AiAdvisorViewProps> = ({
   // Quick Restock action for Sucre
   const handleRestockSucre = () => {
     playTapBeep();
-    if (onQuickRestock && sucreProduct) {
-      onQuickRestock(sucreProduct.id, 24);
+    if (onQuickRestock && primaryLowStockProduct) {
+      onQuickRestock(primaryLowStockProduct.id, 24);
       playCashChime();
-      setRestockSuccessMessage('✅ Arrivage validé : +24 paquets de Sucre ajoutés au stock !');
+      setRestockSuccessMessage(`✅ Arrivage validé : +24 unités ajoutées pour ${primaryLowStockProduct.name} !`);
       setTimeout(() => setRestockSuccessMessage(null), 4000);
     } else if (onOpenInventory) {
       onOpenInventory('sucre');

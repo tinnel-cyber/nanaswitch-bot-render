@@ -577,7 +577,7 @@ export const EscrowQuotesView: React.FC<EscrowQuotesViewProps> = ({
                           ].join('\n');
                           await sendEscrowChatMessage(project.id, project.storeId, {
                             senderRole: 'merchant',
-                            senderName: project.merchantName || project.storeName || storeUser?.businessName || 'Prestataire',
+                            senderName: project.merchantName || project.storeName || currentUser?.storeName || currentUser?.name || 'Prestataire',
                             text: accessMsg,
                           });
                           setChatProject(project);

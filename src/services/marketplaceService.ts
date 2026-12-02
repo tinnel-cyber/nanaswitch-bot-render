@@ -471,8 +471,8 @@ export async function recordMobileMoneyEnrollment(params: {
       status: 'active',
       completed_lessons: [],
       progress_percent: 0,
-      enrolled_at: new Date(now).toISOString(),
-      updated_at: new Date(now).toISOString()
+      enrolled_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
     });
   } catch (supaErr) {
     console.warn('[MARKETPLACE] Erreur synchronisation Supabase enrollments:', supaErr);

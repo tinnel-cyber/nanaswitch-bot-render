@@ -37,6 +37,7 @@ import {
   ModuleType
 } from '../../../config/appRegistry';
 import { useActiveOmnibarApps } from '../../../hooks/useActiveOmnibarApps';
+import { db, doc, updateDoc, collection, getDocs, query, orderBy, limit } from '../../../lib/supabaseBridge';
 import { ProFeaturesModal, ProFeatureTab } from '../../../shell/modals/ProFeaturesModal';
 import { supabase } from '../../../lib/supabase';
 import { submitKycSubmission, fileToDataUrl } from '../../../utils/kycService';
@@ -2182,7 +2183,7 @@ function TabCustomers() {
 }
 
 /* 7. TAB: ANALYTICS (TRADINGVIEW PRO CUMULATIVE REVENUE & MODULE CANDLESTICKS) */
-function TabAnalytics({ app }: { app: AppItem | null }) {
+function TabAnalytics({ app }: { app: AppRegistryItem | null }) {
   const [timeframe, setTimeframe] = useState<'24H' | '7J' | '30J' | '90J' | '1A' | 'TOUT'>('30J');
   const [rawSales, setRawSales] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(false);

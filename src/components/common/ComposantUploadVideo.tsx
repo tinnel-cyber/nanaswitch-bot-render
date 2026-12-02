@@ -232,8 +232,6 @@ export default function ComposantUploadVideo({
     setSelectedFile(fichier);
     setLocalPreviewUrl(newPreviewUrl);
     setOriginalFileSize(fichier.size);
-    setCompressedFileSize(null);
-    setCompressionProgress(0);
     setUploadProgress(0);
     setSelectedFilterId('none');
     setOverlayText('');

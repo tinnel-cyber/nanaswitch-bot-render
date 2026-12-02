@@ -18,6 +18,7 @@ import {
 import { RESERVED_SUBDOMAINS, cleanDomain } from './tenantDomainService';
 import { notifyMerchantNewOrder } from './PushNotificationService';
 import { ensureMandatoryFunnelSlug } from '../utils/slugEngine';
+import { DEFAULT_PHYSICAL_FUNNEL_BLOCKS } from '../types/physicalFunnel';
 
 /**
  * Extrait les paramètres de tracking UTM depuis une chaîne de recherche d'URL

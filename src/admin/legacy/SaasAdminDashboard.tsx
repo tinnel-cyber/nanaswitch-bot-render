@@ -137,6 +137,7 @@ import {
   Unlock,
   ArrowLeft,
   ShieldCheck,
+  FileCheck,
   FileText,
   CreditCard,
   Edit3,

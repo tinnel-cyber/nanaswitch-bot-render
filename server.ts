@@ -10574,7 +10574,7 @@ async function startServer() {
       let refinedPrompt = `Photorealistic professional YouTube studio backdrop: ${rawPrompt}. Empty background with NO people, NO text, soft cinematic bokeh depth of field, balanced studio lighting, ultra clean 4k.`;
 
       try {
-        const ai = getGeminiClient();
+        const ai = getGenAI();
         if (ai) {
           const gemRes = await ai.models.generateContent({
             model: 'gemini-2.5-flash',
