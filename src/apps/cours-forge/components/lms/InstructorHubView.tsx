@@ -48,6 +48,9 @@ const ExternalIntegrationsHub = React.lazy(() =>
 );
 import { CertificatePreviewModal } from './CertificatePreviewModal';
 import { EnterpriseStandardsModal } from './enterprise/EnterpriseStandardsModal';
+import { B2BEnterprisePortalModal } from './enterprise/B2BEnterprisePortalModal';
+import { ProctoredExamModal } from './enterprise/ProctoredExamModal';
+import { fetchProductionCohortStudents } from '../../services/lmsProductionDataService';
 
 export interface InstructorHubViewProps {
   currentUser?: StoreUser | null;
@@ -84,13 +87,18 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
     const unsubCampaigns = subscribeToCampaigns((camps) => setCampaigns(camps));
     const unsubRoster = subscribeToStudentRoster((list) => setStudents(list));
     const unsubSubs = subscribeToSubmissions((list) => setSubmissions(list));
+    fetchProductionCohortStudents(currentUser?.id).then((realStudents) => {
+      if (realStudents.length > 0) {
+        setStudents(realStudents as any);
+      }
+    });
     return () => {
       unsubCourses();
       unsubCampaigns();
       unsubRoster();
       unsubSubs();
     };
-  }, []);
+  }, [currentUser?.id]);
 
   // Filtre d'Inbox de correction : 'ALL' | 'PENDING' | 'GRADED' | 'NEEDS_REVISION'
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'GRADED' | 'NEEDS_REVISION'>('ALL');
@@ -101,6 +109,8 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isCertificatePreviewOpen, setIsCertificatePreviewOpen] = useState(false);
   const [isEnterpriseStandardsOpen, setIsEnterpriseStandardsOpen] = useState(false);
+  const [isB2bPortalOpen, setIsB2bPortalOpen] = useState(false);
+  const [isProctoredExamOpen, setIsProctoredExamOpen] = useState(false);
 
   // Calcul dynamique des KPIs réels
   const pendingCount = useMemo(() => {
@@ -245,6 +255,34 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
             <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
             <span className="hidden sm:inline">SCORM / xAPI / LTI</span>
             <span className="sm:hidden">Enterprise</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setIsB2bPortalOpen(true);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold text-xs border border-emerald-500/40 transition flex items-center gap-1.5 cursor-pointer shadow-sm min-h-[38px]"
+            title="Portail B2B Entreprises : Packs Licences, Tableau de bord DRH & SSO/SAML"
+          >
+            <Users className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden sm:inline">Portail B2B &amp; SSO</span>
+            <span className="sm:hidden">B2B</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setIsProctoredExamOpen(true);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold text-xs border border-rose-500/40 transition flex items-center gap-1.5 cursor-pointer shadow-sm min-h-[38px]"
+            title="Tester un Examen Chronométré Anti-Triche (Proctoring)"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-rose-400" />
+            <span className="hidden sm:inline">Proctoring</span>
+            <span className="sm:hidden">Exam</span>
           </button>
 
           {onViewAsStudent && (
@@ -1158,6 +1196,20 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
         isOpen={isEnterpriseStandardsOpen}
         onClose={() => setIsEnterpriseStandardsOpen(false)}
         studentId={currentUser?.id || currentUser?.email || 'instructor-preview'}
+      />
+
+      {/* Portail B2B Entreprises, Licences en Volume & SSO/SAML */}
+      <B2BEnterprisePortalModal
+        isOpen={isB2bPortalOpen}
+        onClose={() => setIsB2bPortalOpen(false)}
+      />
+
+      {/* Modale Examen Chronométré Anti-Triche (Proctoring) */}
+      <ProctoredExamModal
+        isOpen={isProctoredExamOpen}
+        onClose={() => setIsProctoredExamOpen(false)}
+        studentId={currentUser?.id || currentUser?.email || 'instructor-preview'}
+        studentName={currentUser?.name || 'Formateur Test'}
       />
     </div>
   );

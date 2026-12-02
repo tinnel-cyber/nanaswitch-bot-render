@@ -28,6 +28,13 @@ import { LiquidSyllabusSidebar } from './LiquidSyllabusSidebar';
 import { PersonalizedRemediationView } from './PersonalizedRemediationView';
 import { StudentLessonViewerRealtime } from './StudentLessonViewerRealtime';
 import { emitXapiStatement } from './enterprise/xapiClient';
+import {
+  downloadLessonForOffline,
+  isLessonCachedOffline,
+  removeOfflineLesson,
+} from './offline/offlineLessonsCache';
+import { ProctoredExamModal } from './enterprise/ProctoredExamModal';
+import { issueVerifiableCertificate } from '../../services/lmsProductionDataService';
 import { 
   buildInitialLearningPath, 
   requestRemediationModule, 
@@ -78,6 +85,10 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
 }) => {
   const isFree = isFreePlan(subscription || currentUser?.subscription);
   const [course, setCourse] = useState<Course>(() => getMockCourseById(courseId));
+  const [isDownloadingOffline, setIsDownloadingOffline] = useState(false);
+  const [offlineVersionTick, setOfflineVersionTick] = useState(0);
+  const [offlineFeedback, setOfflineFeedback] = useState<string | null>(null);
+  const [isProctoredExamOpen, setIsProctoredExamOpen] = useState(false);
   // Contrôle d'accès vérifié côté serveur : seuls le Super Admin ou le propriétaire réel du cours ont l'aperçu staff
   const isStaffPreview = Boolean(
     currentUser &&
@@ -495,8 +506,18 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
       })
       .catch(() => {});
 
-    // Si tout le cours est validé, déclencher la fête et les confettis !
+    // Si tout le cours est validé, déclencher la fête, émettre le certificat vérifiable et afficher les confettis !
     if (nextIds.length === allLessons.length && !isAlready) {
+      issueVerifiableCertificate({
+        certSerial: `NANA-${courseId.slice(0, 6).toUpperCase()}-${(currentUser?.id || 'STD').slice(0, 6).toUpperCase()}`,
+        courseId,
+        courseTitle: course?.title || 'Formation Certifiante NaNa Académie',
+        studentId: currentUser?.id || enrollment.studentId || 'student',
+        studentName: currentUser?.name || currentUser?.email || 'Apprenant Certifié',
+        studentEmail: currentUser?.email || '',
+        instructorName: (course as any)?.instructor || 'NaNa Académie',
+        scorePercentage: 100,
+      });
       setShowConfetti(true);
       setActiveTab('CERTIFICATE');
     }
@@ -1216,7 +1237,69 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
+
+              {activeLesson?.videoUrl && (
+                <button
+                  type="button"
+                  disabled={isDownloadingOffline}
+                  onClick={async () => {
+                    if (!activeLesson?.id || !activeLesson?.videoUrl) return;
+                    const cached = isLessonCachedOffline(activeLesson.id);
+                    if (cached) {
+                      await removeOfflineLesson(activeLesson.id);
+                      setOfflineVersionTick((t) => t + 1);
+                      setOfflineFeedback('🗑️ Leçon retirée du mode hors-ligne.');
+                      setTimeout(() => setOfflineFeedback(null), 2500);
+                      return;
+                    }
+                    setIsDownloadingOffline(true);
+                    const res = await downloadLessonForOffline({
+                      lessonId: activeLesson.id,
+                      courseId: course.id,
+                      courseTitle: course.title,
+                      lessonTitle: activeLesson.title,
+                      videoUrl: activeLesson.videoUrl,
+                    });
+                    setIsDownloadingOffline(false);
+                    setOfflineVersionTick((t) => t + 1);
+                    setOfflineFeedback(
+                      res.ok
+                        ? '📥 Leçon téléchargée pour lecture sans data !'
+                        : `⚠️ ${res.error || 'Téléchargement impossible (CORS/réseau)'}`
+                    );
+                    setTimeout(() => setOfflineFeedback(null), 3500);
+                  }}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer min-h-[40px] border ${
+                    activeLesson?.id && (offlineVersionTick >= 0) && isLessonCachedOffline(activeLesson.id)
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                      : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+                  }`}
+                  title="Télécharger la vidéo en Wi-Fi pour étudier sans connexion"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">
+                    {isDownloadingOffline
+                      ? 'Téléchargement...'
+                      : activeLesson?.id && isLessonCachedOffline(activeLesson.id)
+                        ? 'Hors-Ligne ✓'
+                        : 'Hors-Ligne (Wi-Fi)'}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setIsProctoredExamOpen(true)}
+                className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer min-h-[40px]"
+                title="Passer l'examen chronométré anti-triche"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Examen Surveillé</span>
+              </button>
             </div>
+            {offlineFeedback && (
+              <div className="mt-2 text-[11px] font-bold text-emerald-300">{offlineFeedback}</div>
+            )}
           </div>
 
           {/* Ressources Téléchargeables Liées à la Leçon (Banque de Contenu) */}
@@ -2082,6 +2165,19 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
           />
         )}
       </React.Suspense>
+      <ProctoredExamModal
+        isOpen={isProctoredExamOpen}
+        onClose={() => setIsProctoredExamOpen(false)}
+        courseId={course.id}
+        lessonId={activeLesson?.id || 'final-exam'}
+        studentId={currentUser?.id || enrollment.studentId || 'student'}
+        studentName={currentUser?.name || currentUser?.email || 'Apprenant'}
+        onExamSubmitted={({ passed }) => {
+          if (passed && activeLesson?.id && !enrollment.completedLessonIds.includes(activeLesson.id)) {
+            handleToggleCompleteLesson(activeLesson.id);
+          }
+        }}
+      />
     </div>
     </ClassroomErrorBoundary>
   );

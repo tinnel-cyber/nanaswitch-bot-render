@@ -132,6 +132,7 @@ const SallesVipDiscoveryScreen = React.lazy(() => import('./components/vip/Salle
 const SalleVipRoomView = React.lazy(() => import('./components/vip/SalleVipRoomView').then(m => ({ default: m.SalleVipRoomView || m.default })));
 const WameetRoomView = React.lazy(() => import('./components/wameet/WameetRoomView').then(m => ({ default: m.WameetRoomView || m.default })));
 const CertificatePage = React.lazy(() => import('./pages/CertificatePage').then(m => ({ default: m.CertificatePage || m.default })));
+const PublicCertificateVerifyPage = React.lazy(() => import('./apps/cours-forge/pages/PublicCertificateVerifyPage').then(m => ({ default: m.PublicCertificateVerifyPage || m.default })));
 const StudentDashboardPage = React.lazy(() => import('./pages/StudentDashboardPage').then(m => ({ default: m.StudentDashboardPage || m.default })));
 const CashierConnectPage = React.lazy(() => import('./pages/CashierConnectPage').then(m => ({ default: m.CashierConnectPage || m.default })));
 const AcademicUploadView = React.lazy(() => import('./components/upload/AcademicUploadView').then(m => ({ default: m.AcademicUploadView || m.default })));
@@ -5996,6 +5997,28 @@ export default function App() {
           }}
         />
       </React.Suspense>
+    );
+  }
+
+  // 0.0013b Page publique de vérification de certificat (/verify/:certId & /verify-cert/:certId)
+  const publicVerifyMatch =
+    typeof window !== 'undefined'
+      ? window.location.pathname.match(/^\/verify(?:-cert)?\/([^/]+)\/?$/i)
+      : null;
+  if (publicVerifyMatch && publicVerifyMatch[1]) {
+    return (
+      <ModuleErrorBoundary moduleName="Vérification Publique Certificat">
+        <React.Suspense fallback={<LazyModuleFallback label="Vérification du certificat..." />}>
+          <PublicCertificateVerifyPage
+            certId={decodeURIComponent(publicVerifyMatch[1])}
+            onBack={() => {
+              if (typeof window !== 'undefined') {
+                window.location.href = '/';
+              }
+            }}
+          />
+        </React.Suspense>
+      </ModuleErrorBoundary>
     );
   }
 
