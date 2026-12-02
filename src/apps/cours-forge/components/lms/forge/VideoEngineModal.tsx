@@ -141,6 +141,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
       const formData = new FormData();
       formData.append('fileName', file.name);
       formData.append('fileType', file.type || 'video/mp4');
+      formData.append('context', 'course-forge-premium');
 
       // 2. Demander l'URL pré-signée S3
       const response = await fetch('/api/get-upload-url', {
