@@ -514,17 +514,19 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
           color: var(--theme-text, #F8FAFC);
         }
       `}</style>
-      {/* MARKETPLACE D'EXTENSIONS VITRINE ACTIVÉES */}
-      <StoreExtensionsRuntime
-        config={customConfig}
-        moodStyle={moodStyle}
-        whatsappPhone={effectiveWhatsapp}
-        products={allProducts}
-        isPublicView={isPublicView}
-      />
+      {/* MARKETPLACE D'EXTENSIONS VITRINE ACTIVÉES (masqué sur toile vierge studio) */}
+      {(hasSections || isPublicView) && (
+        <StoreExtensionsRuntime
+          config={customConfig}
+          moodStyle={moodStyle}
+          whatsappPhone={effectiveWhatsapp}
+          products={allProducts}
+          isPublicView={isPublicView}
+        />
+      )}
 
-      {/* SYSTÈME DES 6 EN-TÊTES PREMIUM NANASORE (<AdaptiveHeaderEngine />) */}
-      {!activeDoorProduct && (
+      {/* SYSTÈME DES 6 EN-TÊTES PREMIUM NANASORE (<AdaptiveHeaderEngine />) — masqué tant que la toile est vierge */}
+      {!activeDoorProduct && (hasSections || isPublicView) && (
         <div className="relative group/header-section">
           <AdminSectionEditTrigger
             label="✏️ En-tête & Barre de Navigation"
@@ -988,30 +990,32 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
         )}
       </main>
 
-      {/* 4. Moteur de Pied de Page Adaptatif (Footer Engine - 3 Modèles Premium Nanasore) */}
-      <div className="relative group/footer-section">
-        <AdminSectionEditTrigger
-          label="✏️ Pied de page & Contact"
-          targetAccordion={5}
-          onSelectSection={onSelectCustomizerSection}
-          isPublicView={isPublicView}
-          isAdminPreview={isAdminPreview}
-        />
-        <AdaptiveFooterEngine
-          config={customConfig || {}}
-          products={allProducts}
-          storeSlug={storeSlug}
-          categories={categories}
-          onOpenFunnel={onOpenTunnel ? ((p: StoreProductItem) => onOpenTunnel(p)) : ((p: StoreProductItem) => onProductClick(p))}
-          onSelectCategory={(cat) => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('nana_filter_category', { detail: { category: cat } }));
-            }
-          }}
-          isPublicView={isPublicView}
-          isAdminPreview={isAdminPreview}
-        />
-      </div>
+      {/* 4. Moteur de Pied de Page Adaptatif (Footer Engine — masqué tant que la toile est vierge) */}
+      {(hasSections || isPublicView) && (
+        <div className="relative group/footer-section">
+          <AdminSectionEditTrigger
+            label="✏️ Pied de page & Contact"
+            targetAccordion={5}
+            onSelectSection={onSelectCustomizerSection}
+            isPublicView={isPublicView}
+            isAdminPreview={isAdminPreview}
+          />
+          <AdaptiveFooterEngine
+            config={customConfig || {}}
+            products={allProducts}
+            storeSlug={storeSlug}
+            categories={categories}
+            onOpenFunnel={onOpenTunnel ? ((p: StoreProductItem) => onOpenTunnel(p)) : ((p: StoreProductItem) => onProductClick(p))}
+            onSelectCategory={(cat) => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('nana_filter_category', { detail: { category: cat } }));
+              }
+            }}
+            isPublicView={isPublicView}
+            isAdminPreview={isAdminPreview}
+          />
+        </div>
+      )}
 
       {/* 5. TIROIR PANIER GLOBAL MULTI-PRODUITS NANASORE (Checkout Express + WhatsApp + Upsell) */}
       <SmartSlideOutCartDrawer

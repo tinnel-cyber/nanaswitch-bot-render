@@ -1243,6 +1243,12 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
           onThemeActivated={async (newThemeId) => {
             optimisticThemeRef.current = { themeId: newThemeId, timestamp: Date.now() };
             const prefix = getThemeRoutePrefix(newThemeId);
+            if (newThemeId === 'theme-blank-custom') {
+              setDraftThemeConfig(prev => ({
+                ...prev,
+                customSections: []
+              }));
+            }
             setStoreConfig(prev => ({ 
               ...prev, 
               active_theme_id: newThemeId, 
