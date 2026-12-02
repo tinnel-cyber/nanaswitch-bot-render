@@ -466,8 +466,6 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleUndo, handleRedo]);
 
-  if (!isOpen) return null;
-
   // Résolution de la section en cours d'inspection
   const inspectedSection = useMemo(() => {
     if (!activeInspectSectionId) return null;
@@ -746,6 +744,8 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
   const pixelsAreActive = useMemo(() => {
     return arePixelsConfigured(config);
   }, [config]);
+
+  if (!isOpen) return null;
 
   // Si un module est sélectionné pour édition -> Afficher l'Inspecteur Contextuel
   if (inspectedSection) {
