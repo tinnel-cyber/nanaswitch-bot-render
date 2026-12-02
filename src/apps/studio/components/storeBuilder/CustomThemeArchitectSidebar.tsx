@@ -170,7 +170,7 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
   const [showBlueprintsModal, setShowBlueprintsModal] = useState<boolean>(false);
   const [showPresetsModal, setShowPresetsModal] = useState<boolean>(false);
   const [newPresetName, setNewPresetName] = useState<string>('');
-  const [addModalTab, setAddModalTab] = useState<'fundamental' | 'nanasore_original'>('fundamental');
+  const [addModalTab, setAddModalTab] = useState<'all' | 'header' | 'fundamental' | 'nanasore_original' | 'footer'>('all');
   const [isHeaderSectionExpanded, setIsHeaderSectionExpanded] = useState<boolean>(false);
   const [isHeaderOptionsExpanded, setIsHeaderOptionsExpanded] = useState<boolean>(false);
   const [isFooterSectionExpanded, setIsFooterSectionExpanded] = useState<boolean>(false);
@@ -575,14 +575,45 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
       title: mod.defaultTitle,
       subtitle: mod.defaultSubtitle,
       visible: true,
-      spacingTop: 'md',
-      spacingBottom: 'md',
+      spacingTop: mod.category === 'header' || mod.category === 'footer' ? 'none' : 'md',
+      spacingBottom: mod.category === 'header' || mod.category === 'footer' ? 'none' : 'md',
       backgroundStyle: 'default',
       settings: { ...mod.defaultSettings }
     };
 
-    const nextSections = [...currentSections, newInstance];
-    updateSections(nextSections);
+    const nextSections =
+      mod.category === 'header'
+        ? [newInstance, ...currentSections]
+        : [...currentSections, newInstance];
+
+    if (mod.category === 'header' && mod.defaultSettings?.headerStyle) {
+      onChange({
+        ...config,
+        headerStyle: mod.defaultSettings.headerStyle,
+        ...(activeCustomPage
+          ? {
+              customPages: customPages.map((p) =>
+                p.id === activeCustomPage.id ? { ...p, sections: nextSections } : p
+              ),
+            }
+          : { customSections: nextSections }),
+      });
+    } else if (mod.category === 'footer' && mod.defaultSettings?.footerStyle) {
+      onChange({
+        ...config,
+        footerStyle: mod.defaultSettings.footerStyle,
+        ...(activeCustomPage
+          ? {
+              customPages: customPages.map((p) =>
+                p.id === activeCustomPage.id ? { ...p, sections: nextSections } : p
+              ),
+            }
+          : { customSections: nextSections }),
+      });
+    } else {
+      updateSections(nextSections);
+    }
+
     setShowAddModal(false);
     handleSelectSection(newInstance.id);
   };
@@ -2783,11 +2814,11 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
                 <h3 className="text-base font-black text-white flex items-center gap-2">
                   <span>Bibliothèque Nanasore Architect OS</span>
                   <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-600 text-white">
-                    15 Modules
+                    {ARCHITECT_MODULES.length} Modules
                   </span>
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Choisissez un module à insérer sur votre page en un clic
+                  Choisissez un En-tête, une Section ou un Pied de page à insérer en un clic
                 </p>
               </div>
 
@@ -2800,40 +2831,35 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
               </button>
             </div>
 
-            {/* Onglets des 2 Catégories */}
-            <div className="flex border-b border-slate-800 bg-slate-900/40 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setAddModalTab('fundamental')}
-                className={`flex-1 py-3 px-4 border-b-2 text-center transition flex items-center justify-center gap-2 cursor-pointer ${
-                  addModalTab === 'fundamental'
-                    ? 'border-blue-500 text-blue-400 bg-blue-950/20'
-                    : 'border-transparent text-slate-400 hover:text-white'
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-                <span>🧱 Modules Fondamentaux E-Commerce (8)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setAddModalTab('nanasore_original')}
-                className={`flex-1 py-3 px-4 border-b-2 text-center transition flex items-center justify-center gap-2 cursor-pointer ${
-                  addModalTab === 'nanasore_original'
-                    ? 'border-amber-500 text-amber-400 bg-amber-950/20'
-                    : 'border-transparent text-slate-400 hover:text-white'
-                }`}
-              >
-                <Sparkles className="w-4 h-4 text-amber-400" />
-                <span>🚀 Exclusivités Mondiales Nanasore (7)</span>
-              </button>
+            {/* Onglets des Catégories Unifiées */}
+            <div className="flex flex-wrap border-b border-slate-800 bg-slate-900/40 text-[11px] font-bold">
+              {[
+                { id: 'all', label: `✨ Tous (${ARCHITECT_MODULES.length})` },
+                { id: 'header', label: `👑 En-têtes (${ARCHITECT_MODULES.filter(m => m.category === 'header').length})` },
+                { id: 'fundamental', label: `🧱 Sections (${ARCHITECT_MODULES.filter(m => m.category === 'fundamental').length})` },
+                { id: 'nanasore_original', label: `🚀 Exclusivités (${ARCHITECT_MODULES.filter(m => m.category === 'nanasore_original').length})` },
+                { id: 'footer', label: `🗺️ Pieds de Page (${ARCHITECT_MODULES.filter(m => m.category === 'footer').length})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setAddModalTab(tab.id as any)}
+                  className={`py-2.5 px-3.5 border-b-2 text-center transition cursor-pointer ${
+                    addModalTab === tab.id
+                      ? 'border-amber-400 text-amber-300 bg-amber-950/20'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
             {/* Grille des Modules de la Catégorie Active */}
             <div className="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3.5 flex-1">
-              {ARCHITECT_MODULES.filter(m => m.category === addModalTab).map((mod) => (
+              {ARCHITECT_MODULES.filter(m => addModalTab === 'all' || m.category === addModalTab).map((mod) => (
                 <div
-                  key={mod.type}
+                  key={mod.id || mod.type}
                   onClick={() => handleAddModule(mod)}
                   className="p-4 rounded-2xl border border-slate-800 hover:border-blue-500 bg-slate-900/60 hover:bg-slate-900 hover:shadow-xl transition-all cursor-pointer group flex flex-col justify-between space-y-3"
                 >

@@ -525,8 +525,8 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
         />
       )}
 
-      {/* SYSTÈME DES 6 EN-TÊTES PREMIUM NANASORE (<AdaptiveHeaderEngine />) — masqué tant que la toile est vierge */}
-      {!activeDoorProduct && (hasSections || isPublicView) && (
+      {/* SYSTÈME DES 9 EN-TÊTES PREMIUM NANASORE (<AdaptiveHeaderEngine />) — masqué si toile vierge ou header_block dédié */}
+      {!activeDoorProduct && (hasSections || isPublicView) && !effectiveSections.some(s => s.type === 'header_block') && (
         <div className="relative group/header-section">
           <AdminSectionEditTrigger
             label="✏️ En-tête & Barre de Navigation"
@@ -990,8 +990,8 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
         )}
       </main>
 
-      {/* 4. Moteur de Pied de Page Adaptatif (Footer Engine — masqué tant que la toile est vierge) */}
-      {(hasSections || isPublicView) && (
+      {/* 4. Moteur de Pied de Page Adaptatif (Footer Engine — masqué si toile vierge ou footer_block dédié) */}
+      {(hasSections || isPublicView) && !effectiveSections.some(s => s.type === 'footer_block') && (
         <div className="relative group/footer-section">
           <AdminSectionEditTrigger
             label="✏️ Pied de page & Contact"
@@ -1500,6 +1500,33 @@ const RenderArchitectSection: React.FC<RenderArchitectSectionProps> = ({
           onPreviewFunnel={onPreviewFunnel}
           onSelectProduct={onSelectProduct || onProductClick}
           onEditProduct={onEditProduct}
+          isPublicView={isPublicView}
+          isAdminPreview={isAdminPreview}
+        />
+      );
+
+    case 'header_block':
+      return (
+        <AdaptiveHeaderEngine
+          config={{ ...(customConfig || {}), headerStyle: section.settings?.headerStyle || customConfig?.headerStyle || 'mega_hub_marketplace' }}
+          products={allProducts}
+          categories={categories}
+          storeSlug={storeSlug}
+          onOpenFunnel={onOpenTunnel || onProductClick}
+          onSelectProduct={(p) => onProductClick(p)}
+          isPublicView={isPublicView}
+          isAdminPreview={isAdminPreview}
+        />
+      );
+
+    case 'footer_block':
+      return (
+        <AdaptiveFooterEngine
+          config={{ ...(customConfig || {}), footerStyle: section.settings?.footerStyle || customConfig?.footerStyle || 'bento_map_trust_footer' }}
+          products={allProducts}
+          storeSlug={storeSlug}
+          categories={categories}
+          onOpenFunnel={onOpenTunnel || onProductClick}
           isPublicView={isPublicView}
           isAdminPreview={isAdminPreview}
         />

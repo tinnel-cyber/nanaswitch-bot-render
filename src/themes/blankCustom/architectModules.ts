@@ -7,10 +7,11 @@ import {
   SectionChildBlockType
 } from '../../types';
 
-// Définition exhaustive des 15 Modules (8 Fondamentaux + 7 Exclusivités Mondiales)
+// Définition exhaustive des Modules Architect OS (En-têtes, Fondamentaux, Exclusivités & Pieds de Page)
 export interface ModuleDefinition {
+  id?: string;
   type: CustomSectionType;
-  category: 'fundamental' | 'nanasore_original';
+  category: 'header' | 'footer' | 'fundamental' | 'nanasore_original';
   title: string;
   badge: string;
   icon: string;
@@ -20,7 +21,7 @@ export interface ModuleDefinition {
   defaultSettings: Record<string, any>;
 }
 
-// Définition des 6 En-Têtes Premium Nanasore
+// Définition des 9 En-Têtes Premium Nanasore (6 Standards + 3 Ultra-Premium)
 export const HEADER_STYLES_LIST: { id: HeaderStyleType; title: string; badge: string; icon: string; desc: string }[] = [
   { id: 'mega_hub_marketplace', title: '🏪 Mega-Hub Marketplace', badge: 'Marketplace Pro', icon: '🏪', desc: 'Style You&Me Shop : Ruban défilant, Sélecteur de ville, Hotline WhatsApp & Mega-menu' },
   { id: 'editorial_glowing_luxe', title: '💎 Editorial Glowing Luxe', badge: 'Beauté & Santé', icon: '💎', desc: 'Design épuré haut de gamme, navigation centrée, loupe et univers cosmétique' },
@@ -28,6 +29,9 @@ export const HEADER_STYLES_LIST: { id: HeaderStyleType; title: string; badge: st
   { id: 'dynamic_island_glass', title: '🍏 Dynamic Island Glass', badge: 'Apple Minimal', icon: '🍏', desc: 'Pilule flottante ultra-moderne, effet verre dépoli et transitions fluides' },
   { id: 'live_radar_vocal', title: '🎙️ Live Radar & Note Vocale', badge: 'Direct & Vocal', icon: '🎙️', desc: 'Pulsation radar en direct et déclencheur audio instantané' },
   { id: 'smart_reward_bar', title: '🎁 Smart Reward Bar', badge: 'Conversion Pure', icon: '🎁', desc: 'Jauge de cadeaux et paliers de livraison offerte pour maximiser le panier moyen' },
+  { id: 'aurora_luxury_concierge', title: '👑 Aurora Luxury Concierge', badge: 'Ultra-Premium VIP', icon: '👑', desc: 'Glassmorphism Noir & Or, conciergerie WhatsApp 1-clic, ticker VIP et recherche instantanée' },
+  { id: 'cyber_command_omni', title: '⚡ Cyber Command Omnibar', badge: 'Ultra-Premium ⌘K', icon: '⚡', desc: 'Barre de commande style Linear/Stripe avec raccourci ⌘K, statut stock live et panier néon' },
+  { id: 'neo_african_prestige', title: '🌍 Neo-African Prestige', badge: 'Ultra-Premium Afrique', icon: '🌍', desc: 'En-tête identitaire avec badges Wave / Orange Money / MTN, livraison express locale et multi-devises' },
 ];
 
 // Définition des 3 Footers Premium Nanasore
@@ -37,7 +41,35 @@ export const FOOTER_STYLES_LIST: { id: FooterStyleType; title: string; badge: st
   { id: 'conversion_command_footer', title: '⚡ Conversion Command & Fast Dock', badge: 'Ultra-Conversion', icon: '⚡', desc: 'Dock flottant de conversion, commande en 1 clic, réassurance express et assistance WhatsApp' },
 ];
 
+export const HEADER_ARCHITECT_MODULES: ModuleDefinition[] = HEADER_STYLES_LIST.map((h) => ({
+  id: `hdr_${h.id}`,
+  type: 'header_block',
+  category: 'header',
+  title: h.title,
+  badge: `EN-TÊTE • ${h.badge}`,
+  icon: h.icon,
+  desc: h.desc,
+  defaultTitle: h.title,
+  defaultSubtitle: h.badge,
+  defaultSettings: { headerStyle: h.id },
+}));
+
+export const FOOTER_ARCHITECT_MODULES: ModuleDefinition[] = FOOTER_STYLES_LIST.map((f) => ({
+  id: `ftr_${f.id}`,
+  type: 'footer_block',
+  category: 'footer',
+  title: f.title,
+  badge: `PIED DE PAGE • ${f.badge}`,
+  icon: f.icon,
+  desc: f.desc,
+  defaultTitle: f.title,
+  defaultSubtitle: f.badge,
+  defaultSettings: { footerStyle: f.id },
+}));
+
 export const ARCHITECT_MODULES: ModuleDefinition[] = [
+  ...HEADER_ARCHITECT_MODULES,
+  ...FOOTER_ARCHITECT_MODULES,
   // 1. Les 8 Modules Fondamentaux E-Commerce Réinventés (Partie 5B)
   {
     type: 'bento_hero',

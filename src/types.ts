@@ -2240,7 +2240,10 @@ export type HeaderStyleType =
   | 'stories_rings_viral'    // En-tête 3 : Anneaux de Stories TikTok/Insta
   | 'dynamic_island_glass'   // En-tête 4 : Dynamic Island Apple / Linear
   | 'live_radar_vocal'       // En-tête 5 : Radar Live & Note Vocale
-  | 'smart_reward_bar';      // En-tête 6 : Jauge de Cadeau & Conversion Pure
+  | 'smart_reward_bar'       // En-tête 6 : Jauge de Cadeau & Conversion Pure
+  | 'aurora_luxury_concierge' // En-tête 7 : Aurora Luxury Concierge (Noir/Or VIP)
+  | 'cyber_command_omni'     // En-tête 8 : Cyber Command Omnibar (Linear/Stripe ⌘K)
+  | 'neo_african_prestige';  // En-tête 9 : Neo-African Prestige (Mobile Money & Express)
 
 export type FooterStyleType = 
   | 'bento_map_trust_footer'      // Footer 1 : Bento Grid Apple + Mini-Map Zoom
@@ -2370,7 +2373,10 @@ export type CustomSectionType =
   | 'video_story_reel'
   | 'trust_badges_strip'
   | 'rich_story_banner'
-  | 'faq_accordion_section';
+  | 'faq_accordion_section'
+  // En-têtes & Pieds de Page intégrés directement comme blocs Architect OS
+  | 'header_block'
+  | 'footer_block';
 
 export interface SectionStyleSettings {
   paddingTopPx?: number; // Borné 0..80 px
