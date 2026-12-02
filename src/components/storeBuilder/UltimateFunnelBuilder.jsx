@@ -2375,7 +2375,7 @@ export const UltimateFunnelBuilder = ({
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                🧰 Outils (Elementor)
+                🧰 Outils de Base
               </button>
               <button
                 type="button"

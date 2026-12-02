@@ -48,7 +48,7 @@ export const MODULAR_PRO_BLOCKS = [
     type: 'flex_container',
     category: 'sections',
     name: 'Conteneur Flexbox Pro',
-    badge: 'Elementor / Webflow',
+    badge: 'Flexbox Pro',
     description: 'Mise en page Flexbox avancée : direction, alignement, proportions libres, ordre mobile et sous-éléments.',
     icon: Layers,
     defaultData: {
