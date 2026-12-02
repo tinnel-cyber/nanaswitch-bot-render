@@ -99,7 +99,7 @@ export const STORE_EXTENSIONS_CATALOG: StoreExtensionDefinition[] = [
   },
   {
     id: 'sticky_atc_bar',
-    name: 'Barre Achat Rapide Sticky (Shopify)',
+    name: 'Barre Achat Rapide Sticky',
     description: 'Barre flottante persistante en bas d’écran avec bouton d’action rapide pour ne jamais perdre la conversion au scroll.',
     icon: '🛒',
     category: 'Conversion',
@@ -115,7 +115,7 @@ export const STORE_EXTENSIONS_CATALOG: StoreExtensionDefinition[] = [
   },
   {
     id: 'announcement_marquee',
-    name: 'Bandeau Annonce Défilant (Shopify)',
+    name: 'Bandeau Annonce Défilant',
     description: 'Ruban promotionnel défilant en continu tout en haut du site (livraison offerte, soldes, nouveautés).',
     icon: '📣',
     category: 'Conversion',
@@ -129,7 +129,7 @@ export const STORE_EXTENSIONS_CATALOG: StoreExtensionDefinition[] = [
   },
   {
     id: 'trust_payment_strip',
-    name: 'Badges Paiement & Sécurité (Shopify)',
+    name: 'Badges Paiement & Sécurité',
     description: 'Bandeau de réassurance affichant Wave, Orange Money, MTN MoMo, Visa et Cryptage SSL 256-bit.',
     icon: '🔒',
     category: 'Confiance',
@@ -143,7 +143,7 @@ export const STORE_EXTENSIONS_CATALOG: StoreExtensionDefinition[] = [
   },
   {
     id: 'cookie_consent_gdpr',
-    name: 'Bannière Cookies & RGPD (WordPress)',
+    name: 'Bannière Cookies & RGPD',
     description: 'Consentement RGPD conforme pour l’Europe et l’international avec bouton Accepter en 1 clic.',
     icon: '🍪',
     category: 'Sécurité',
@@ -159,7 +159,7 @@ export const STORE_EXTENSIONS_CATALOG: StoreExtensionDefinition[] = [
   },
   {
     id: 'back_to_top_button',
-    name: 'Bouton Retour en Haut (WordPress)',
+    name: 'Bouton Retour en Haut Fluide',
     description: 'Bouton flottant fluide pour remonter instantanément en haut de la page après un long défilement.',
     icon: '⬆️',
     category: 'UX',
@@ -168,8 +168,8 @@ export const STORE_EXTENSIONS_CATALOG: StoreExtensionDefinition[] = [
   },
   {
     id: 'spin_wheel_popup',
-    name: 'Roue Cadeau & Code Surprise (Wheelio)',
-    description: 'Widget ludique façon Shopify Wheelio permettant aux visiteurs de débloquer un code promo exclusif.',
+    name: 'Roue Cadeau & Code Surprise',
+    description: 'Widget ludique interactif permettant aux visiteurs de débloquer un code promo exclusif.',
     icon: '🎡',
     category: 'Conversion',
     pricingTier: 'paid_addon',
@@ -185,7 +185,7 @@ export const STORE_EXTENSIONS_CATALOG: StoreExtensionDefinition[] = [
   },
   {
     id: 'faq_floating_helpdesk',
-    name: 'Bulle Aide & FAQ Rapide (HelpScout)',
+    name: 'Bulle Aide & FAQ Rapide',
     description: 'Bouton d’assistance instantanée avec réponses aux questions fréquentes avant achat.',
     icon: '❓',
     category: 'Confiance',
@@ -201,7 +201,7 @@ export const STORE_EXTENSIONS_CATALOG: StoreExtensionDefinition[] = [
   },
   {
     id: 'seo_schema_opengraph',
-    name: 'Booster SEO & Schema.org (Yoast / RankMath)',
+    name: 'Booster SEO & Schema.org',
     description: 'Injecte automatiquement les données structurées JSON-LD Google Rich Snippets dans vos pages publiées et exportées.',
     icon: '🔍',
     category: 'UX',

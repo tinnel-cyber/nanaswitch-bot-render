@@ -237,7 +237,7 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
             }`}
           >
             <Puzzle className="w-3.5 h-3.5" />
-            <span>Extensions Shopify / WP ({STORE_EXTENSIONS_CATALOG.length})</span>
+            <span>Extensions Pro ({STORE_EXTENSIONS_CATALOG.length})</span>
           </button>
           <button
             type="button"

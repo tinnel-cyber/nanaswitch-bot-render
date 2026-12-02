@@ -255,7 +255,7 @@ export const READY_TO_USE_BLOCKS = [
     type: 'grid_row_container',
     category: 'sections',
     name: 'Rangée Multi-Colonnes (1–4 Cols)',
-    badge: 'Elementor / Divi',
+    badge: 'Grille Pro',
     description: 'Disposez 1 à 4 colonnes côte à côte avec image, titre, texte et bouton indépendants par colonne.',
     icon: Columns,
     defaultData: {
@@ -331,7 +331,7 @@ export const READY_TO_USE_BLOCKS = [
     type: 'pricing_table_pro',
     category: 'sections',
     name: 'Tableau de Tarifs (Pricing)',
-    badge: 'Elementor Pro',
+    badge: 'Widget Pro',
     description: 'Comparez 2 à 3 formules avec badge Populaire, liste d’avantages et bouton CTA.',
     icon: CreditCard,
     defaultData: {
@@ -403,7 +403,7 @@ export const READY_TO_USE_BLOCKS = [
     type: 'tabs_toggle_pro',
     category: 'sections',
     name: 'Onglets / Toggle Comparatif',
-    badge: 'Elementor Pro',
+    badge: 'Widget Pro',
     description: 'Bascule interactive entre 2 ou 3 onglets (ex: Standard vs VIP, Avant vs Après, Programme).',
     icon: Layers,
     defaultData: {
@@ -428,7 +428,7 @@ export const READY_TO_USE_BLOCKS = [
     type: 'popup_offer_pro',
     category: 'cta',
     name: 'Popup Offre & Exit-Intent',
-    badge: 'Elementor Pro',
+    badge: 'Widget Pro',
     description: 'Modale d’offre flash avec code promo copiable déclenchée au clic, après délai ou à la sortie.',
     icon: Zap,
     defaultData: {
@@ -460,7 +460,7 @@ export const READY_TO_USE_BLOCKS = [
     type: 'accordion_pro',
     category: 'sections',
     name: 'Accordéon Pro Universel',
-    badge: 'Elementor Pro',
+    badge: 'Widget Pro',
     description: 'Sections dépliables illimitées (mode 1 ouvert ou multi-ouverts) pour vos détails et garanties.',
     icon: ChevronDown,
     defaultData: {
@@ -2096,7 +2096,7 @@ export const UltimateFunnelBuilder = ({
               setIsElementorModalOpen(true);
             }}
             className="hidden md:flex px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-slate-700/60 shadow-sm shrink-0"
-            title="Exporter en HTML/CSS autonome, CSS global, Thème Kit JSON ou Elementor 3.x"
+            title="Exporter en HTML/CSS autonome, CSS global, Thème Kit JSON ou Structure Page JSON"
           >
             <FileCode2 className="w-3.5 h-3.5 text-indigo-400" />
             <span>Exporter HTML / JSON</span>
@@ -4983,7 +4983,7 @@ export const UltimateFunnelBuilder = ({
                           Lien de Partage Direct (Path-based URL universelle)
                         </label>
                         <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
-                          Accessible Immédiatement (Style Shopify / Systeme.io)
+                          Accessible Immédiatement (Lien Direct Instantané)
                         </span>
                       </div>
                       <div className="flex items-center rounded-xl bg-slate-950 border border-slate-800 focus-within:border-amber-400 transition overflow-hidden">
@@ -5228,7 +5228,7 @@ export const UltimateFunnelBuilder = ({
                   <div>
                     <h3 className="text-base font-black text-white">Studio d'Exportation Multi-Pages & Thèmes 🚀</h3>
                     <p className="text-xs text-slate-400">
-                      Exportez votre site complet ({allPages.length} page{allPages.length > 1 ? 's' : ''}) en HTML/CSS autonome, Thème Kit JSON ou Elementor 3.x
+                      Exportez votre site complet ({allPages.length} page{allPages.length > 1 ? 's' : ''}) en HTML/CSS autonome, Thème Kit JSON ou Structure Page JSON
                     </p>
                   </div>
                 </div>
@@ -5250,7 +5250,7 @@ export const UltimateFunnelBuilder = ({
                   { id: 'html', label: '🌐 Site HTML/CSS Complet' },
                   { id: 'css', label: '🎨 CSS Thème (theme.css)' },
                   { id: 'theme_kit', label: '📦 Thème Kit JSON' },
-                  { id: 'elementor', label: '⚡ Elementor 3.x JSON' }
+                  { id: 'elementor', label: '⚡ Structure Page JSON' }
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -5383,13 +5383,13 @@ export const UltimateFunnelBuilder = ({
                         <button
                           type="button"
                           onClick={() => {
-                            downloadTextFile(`${safeSlug}-${activeStepId}-elementor.json`, activeExportContent, 'application/json;charset=utf-8');
-                            triggerToast('⚡ Fichier Elementor JSON téléchargé !');
+                            downloadTextFile(`${safeSlug}-${activeStepId}-structure.json`, activeExportContent, 'application/json;charset=utf-8');
+                            triggerToast('⚡ Fichier Structure JSON téléchargé !');
                           }}
                           className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
                         >
                           <Download className="w-4 h-4" />
-                          <span>Télécharger Elementor (.json)</span>
+                          <span>Télécharger Structure (.json)</span>
                         </button>
                       )}
                     </div>
