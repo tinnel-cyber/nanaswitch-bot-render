@@ -10,6 +10,9 @@ export interface CanvasDebugBarProps {
   onClearError: () => void;
   onPublish?: () => void;
   onOpenWorkbench?: () => void;
+  onSyncLocal?: () => void;
+  localDirConnected?: boolean;
+  onOpenGithubPush?: () => void;
   isPublishing?: boolean;
   publishedUrl?: string | null;
 }
@@ -24,6 +27,9 @@ export const CanvasDebugBar: React.FC<CanvasDebugBarProps> = ({
   onClearError,
   onPublish,
   onOpenWorkbench,
+  onSyncLocal,
+  localDirConnected = false,
+  onOpenGithubPush,
   isPublishing = false,
   publishedUrl,
 }) => {
@@ -96,6 +102,28 @@ export const CanvasDebugBar: React.FC<CanvasDebugBarProps> = ({
           >
             🌐 En ligne
           </a>
+        )}
+        {onSyncLocal && (
+          <button
+            type="button"
+            onClick={onSyncLocal}
+            className={`px-2.5 py-1 rounded text-white text-[10.5px] font-bold cursor-pointer ${
+              localDirConnected
+                ? 'bg-cyan-600/80 hover:bg-cyan-500'
+                : 'bg-zinc-700 hover:bg-zinc-600'
+            }`}
+          >
+            {localDirConnected ? '📁 Sync Local' : '📁 Dossier local'}
+          </button>
+        )}
+        {onOpenGithubPush && (
+          <button
+            type="button"
+            onClick={onOpenGithubPush}
+            className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-white/10 text-white text-[10.5px] font-bold cursor-pointer"
+          >
+            🐙 Push GitHub
+          </button>
         )}
         {onOpenWorkbench && (
           <button

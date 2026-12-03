@@ -92,7 +92,8 @@ import {
   generatePwaWebAppZipBlob,
   downloadTextFile,
   downloadBlobFile,
-  publishFunnelBundle
+  publishFunnelBundle,
+  buildSpaHostConfigs
 } from './funnelThemeExporter';
 import { CanvasDebugBar } from './CanvasDebugBar';
 import { runPrePublishAudit } from './prePublishAudit';
@@ -100,6 +101,12 @@ import { PrePublishChecklist } from './PrePublishChecklist';
 import { OnlineCodeWorkbench } from './OnlineCodeWorkbench';
 import { onApplyAgentResultToBuilder, compileCustomTsxBlocksForPublish } from './agentBuilderBridge';
 import { compileMonacoToSandboxDoc } from './esbuildSandboxCompiler';
+import {
+  connectLocalDirectory,
+  syncFilesToLocalDirectory,
+  pushFilesToGithubRepo,
+  buildProjectFilesMap
+} from './projectSyncService';
 import { PRESET_THEME_KITS } from './funnelThemeKits';
 import { ThemeMarketplaceModal } from './ThemeMarketplaceModal';
 import { CanvasAiChatDrawer } from './CanvasAiChatDrawer';
@@ -1046,6 +1053,14 @@ export const UltimateFunnelBuilder = ({
     if (!clean) return;
     setDeclaredRoutes((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
   };
+  const [localDirHandle, setLocalDirHandle] = useState(null);
+  const [isGithubPushModalOpen, setIsGithubPushModalOpen] = useState(false);
+  const [ghToken, setGhToken] = useState('');
+  const [ghOwner, setGhOwner] = useState('');
+  const [ghRepo, setGhRepo] = useState('');
+  const [ghBranch, setGhBranch] = useState('main');
+  const [isPushingGithub, setIsPushingGithub] = useState(false);
+  const [lastGhCommitUrl, setLastGhCommitUrl] = useState(null);
 
   // Pages personnalisées (Site Multi-Pages & Thèmes Complets)
   const [customPages, setCustomPages] = useState(() => {
@@ -3144,6 +3159,35 @@ export const UltimateFunnelBuilder = ({
                     onClearError={() => appStore.set('apiError', null)}
                     isPublishing={isPublishingApp}
                     publishedUrl={publishedAppUrl}
+                    localDirConnected={Boolean(localDirHandle)}
+                    onSyncLocal={async () => {
+                      try {
+                        const dir = localDirHandle || (await connectLocalDirectory());
+                        if (!localDirHandle) setLocalDirHandle(dir);
+                        const html = generateStandaloneSiteHtml({
+                          title: customizationSettings?.brandName || funnelName || 'Mon App',
+                          subtitle: customizationSettings?.tagline || '',
+                          primaryColor: customizationSettings?.primaryColor || '#6366f1',
+                          brandColor: customizationSettings?.primaryColor || '#6366f1',
+                          presetId: customizationSettings?.themePreset || 'saas_dark',
+                          pages: allPages,
+                          blocksByPage: stepBlocks,
+                          settings: customizationSettings,
+                        });
+                        const files = buildProjectFilesMap({
+                          html,
+                          spaConfigs: buildSpaHostConfigs(),
+                          blocksByPage: stepBlocks,
+                        });
+                        const { writtenCount } = await syncFilesToLocalDirectory(dir, files);
+                        if (typeof triggerToast === 'function') {
+                          triggerToast(`📁 ${writtenCount} fichier(s) synchronisé(s) dans le dossier local !`);
+                        }
+                      } catch (err) {
+                        appStore.set('apiError', err?.message || 'Erreur synchro locale');
+                      }
+                    }}
+                    onOpenGithubPush={() => setIsGithubPushModalOpen(true)}
                     onOpenWorkbench={() => setIsWorkbenchOpen(true)}
                     onPublish={() => setIsPublishAuditModalOpen(true)}
                   />
@@ -7166,6 +7210,105 @@ export const UltimateFunnelBuilder = ({
           </div>
         );
       })()}
+
+      {isGithubPushModalOpen && (
+        <div className="fixed inset-0 z-[138] bg-black/80 flex items-center justify-center p-4 backdrop-blur-md">
+          <div className="w-full max-w-md bg-[#111117] border border-white/10 rounded-2xl p-5 space-y-3 text-xs shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white">🐙 Push GitHub (1 commit)</h3>
+              <button
+                type="button"
+                onClick={() => setIsGithubPushModalOpen(false)}
+                className="px-2 py-1 rounded bg-white/10 text-zinc-300 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <input
+              type="password"
+              value={ghToken}
+              onChange={(e) => setGhToken(e.target.value)}
+              placeholder="Token GitHub (scope repo)"
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={ghOwner}
+                onChange={(e) => setGhOwner(e.target.value.trim())}
+                placeholder="Owner (ex: mon-user)"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+              />
+              <input
+                type="text"
+                value={ghRepo}
+                onChange={(e) => setGhRepo(e.target.value.trim())}
+                placeholder="Repo (ex: mon-app)"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+              />
+            </div>
+            <input
+              type="text"
+              value={ghBranch}
+              onChange={(e) => setGhBranch(e.target.value.trim())}
+              placeholder="Branche (main)"
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+            />
+            {lastGhCommitUrl && (
+              <a
+                href={lastGhCommitUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block text-emerald-300 underline truncate"
+              >
+                ✓ Dernier commit : {lastGhCommitUrl}
+              </a>
+            )}
+            <button
+              type="button"
+              disabled={isPushingGithub || !ghToken || !ghOwner || !ghRepo}
+              onClick={async () => {
+                try {
+                  setIsPushingGithub(true);
+                  const html = generateStandaloneSiteHtml({
+                    title: customizationSettings?.brandName || funnelName || 'Mon App',
+                    subtitle: customizationSettings?.tagline || '',
+                    primaryColor: customizationSettings?.primaryColor || '#6366f1',
+                    brandColor: customizationSettings?.primaryColor || '#6366f1',
+                    presetId: customizationSettings?.themePreset || 'saas_dark',
+                    pages: allPages,
+                    blocksByPage: stepBlocks,
+                    settings: customizationSettings,
+                  });
+                  const files = buildProjectFilesMap({
+                    html,
+                    spaConfigs: buildSpaHostConfigs(),
+                    blocksByPage: stepBlocks,
+                  });
+                  const { commitUrl } = await pushFilesToGithubRepo({
+                    token: ghToken,
+                    owner: ghOwner,
+                    repo: ghRepo,
+                    branch: ghBranch || 'main',
+                    files,
+                  });
+                  setLastGhCommitUrl(commitUrl);
+                  if (typeof triggerToast === 'function') {
+                    triggerToast('🐙 Projet poussé sur GitHub en 1 commit !');
+                  }
+                } catch (err) {
+                  appStore.set('apiError', err?.message || 'Erreur Push GitHub');
+                } finally {
+                  setIsPushingGithub(false);
+                }
+              }}
+              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold cursor-pointer"
+            >
+              {isPushingGithub ? 'Push en cours...' : 'Envoyer tout le projet (1 commit)'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ================================================================== */}
       {/* MODALE : AJOUTER UNE PAGE (SITE WEB MULTI-PAGES & THÈMES)          */}
