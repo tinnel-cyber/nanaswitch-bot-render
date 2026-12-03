@@ -14354,6 +14354,96 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
   });
 
   // ============================================================================
+  // APPSFORGER — VERSIONING VISUEL LÉGER (/api/builder/versions)
+  // ============================================================================
+  app.get('/api/builder/versions', async (req, res) => {
+    try {
+      const projectId = String(req.query.projectId || '').trim();
+      if (!projectId || !supabaseAdmin) {
+        return res.json({ ok: true, versions: [] });
+      }
+      const { data, error } = await supabaseAdmin
+        .from('builder_versions')
+        .select('*')
+        .eq('project_id', projectId)
+        .gte('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) {
+        return res.json({ ok: true, versions: [], warning: error.message });
+      }
+      return res.json({ ok: true, versions: data || [] });
+    } catch (err: any) {
+      return res.json({ ok: true, versions: [], warning: err?.message });
+    }
+  });
+
+  app.post('/api/builder/versions', async (req, res) => {
+    try {
+      const {
+        projectId,
+        versionLabel = 'v1.0',
+        summary = '',
+        sourceType = 'manual',
+        isPublished = false,
+        contentHash,
+        authorId = null,
+        authorName = 'Créateur',
+        snapshot
+      } = req.body || {};
+
+      if (!projectId || !snapshot || !contentHash) {
+        return res.status(400).json({ message: 'projectId, snapshot et contentHash requis.' });
+      }
+      if (!supabaseAdmin) {
+        return res.json({ ok: true, localOnly: true });
+      }
+
+      // Déduplication : éviter d'écrire si la dernière version a exactement le même hash
+      const { data: latest } = await supabaseAdmin
+        .from('builder_versions')
+        .select('id, content_hash')
+        .eq('project_id', String(projectId))
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (latest && latest.content_hash === String(contentHash) && !isPublished) {
+        return res.json({ ok: true, deduplicated: true, version: latest });
+      }
+
+      const ttlDays = isPublished ? 90 : 14;
+      const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000).toISOString();
+
+      const { data, error } = await supabaseAdmin
+        .from('builder_versions')
+        .insert({
+          project_id: String(projectId),
+          version_label: String(versionLabel),
+          summary: String(summary || ''),
+          source_type: ['manual', 'publish', 'ai_agent', 'rollback_backup'].includes(sourceType)
+            ? sourceType
+            : 'manual',
+          is_published: Boolean(isPublished),
+          content_hash: String(contentHash),
+          author_id: authorId ? String(authorId) : null,
+          author_name: String(authorName || 'Créateur'),
+          snapshot,
+          expires_at: expiresAt
+        })
+        .select()
+        .single();
+
+      if (error) {
+        return res.status(200).json({ ok: false, warning: error.message });
+      }
+      return res.json({ ok: true, version: data });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur sauvegarde version.' });
+    }
+  });
+
+  // ============================================================================
   // PROXY SÉCURISÉ AGENT IA (/api/ai-agent) — GARDE LES CLÉS CÔTÉ SERVEUR
   // ============================================================================
   app.post('/api/ai-agent', async (req, res) => {

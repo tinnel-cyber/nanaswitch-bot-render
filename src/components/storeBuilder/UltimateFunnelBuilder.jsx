@@ -75,7 +75,8 @@ import {
   Columns,
   Image as ImageIcon,
   BarChart3,
-  Sparkles
+  Sparkles,
+  History
 } from 'lucide-react';
 import { formatCFA, playTapBeep, playValidationBeep, playCancelSound, playCashChime } from '../../utils/audio';
 import { incrementStoredFunnelsCount, isFeatureUnlocked, triggerProFeatureUpsell } from '../../utils/planFeatures';
@@ -111,6 +112,7 @@ import { PRESET_THEME_KITS } from './funnelThemeKits';
 import { ThemeMarketplaceModal } from './ThemeMarketplaceModal';
 import { CanvasAiChatDrawer } from './CanvasAiChatDrawer';
 import { useBuilderCollaboration } from './useBuilderCollaboration';
+import { useBuilderVersioning } from './useBuilderVersioning';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
 import {
   FUNNEL_PALETTES,
@@ -1463,6 +1465,39 @@ export const UltimateFunnelBuilder = ({
     }
   });
 
+  // Versioning Visuel Léger (LocalStorage TTL + Supabase Auto-Cleanup)
+  const [isVersionsDrawerOpen, setIsVersionsDrawerOpen] = useState(false);
+  const [versionSummaryInput, setVersionSummaryInput] = useState('');
+  const {
+    versions: builderVersions,
+    isSaving: isSavingVersion,
+    saveVersion: saveBuilderVersion,
+    restoreVersion: restoreBuilderVersion,
+    deleteLocalVersion: deleteLocalBuilderVersion
+  } = useBuilderVersioning({
+    projectId: String(activeSource?.id || customizationSettings?.funnelTitle || 'appsforger-default'),
+    authorName: customizationSettings?.instructorName || activeSource?.instructor || 'Créateur',
+    getSnapshot: () => ({
+      funnelCanvasData: JSON.parse(JSON.stringify(funnelCanvasData)),
+      customPages: JSON.parse(JSON.stringify(customPages)),
+      customizationSettings: JSON.parse(JSON.stringify(customizationSettings)),
+      appState: appStore.getAll(),
+      declaredRoutes
+    }),
+    onRestoreSnapshot: (snap) => {
+      if (snap.funnelCanvasData) setFunnelCanvasData(snap.funnelCanvasData);
+      if (Array.isArray(snap.customPages)) setCustomPages(snap.customPages);
+      if (snap.customizationSettings) setCustomizationSettings(snap.customizationSettings);
+      if (snap.appState && typeof snap.appState === 'object') {
+        Object.entries(snap.appState).forEach(([k, v]) => appStore.set(k, v));
+      }
+      if (Array.isArray(snap.declaredRoutes)) setDeclaredRoutes(snap.declaredRoutes);
+      try { playValidationBeep(); } catch (e) {}
+      triggerToast('⏪ Version restaurée avec succès !');
+      setIsVersionsDrawerOpen(false);
+    }
+  });
+
   // Sauvegarde et application dynamique des paramètres et personnalisation
   const handleSaveCustomization = async () => {
     const updatedSettings = { ...tempSettings };
@@ -2526,6 +2561,20 @@ export const UltimateFunnelBuilder = ({
             </button>
           </div>
           
+          {/* Bouton Historique & Versioning Visuel */}
+          <button
+            type="button"
+            onClick={() => {
+              try { playTapBeep(); } catch (e) {}
+              setIsVersionsDrawerOpen(true);
+            }}
+            className="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0"
+            title="Historique des versions (LocalStorage + Supabase TTL)"
+          >
+            <History className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="hidden xl:inline">Versions ({builderVersions.length})</span>
+          </button>
+
           {/* Bouton Collaboration Temps Réel (Live Collab) */}
           <div className="relative shrink-0">
             <button
@@ -7417,6 +7466,12 @@ export const UltimateFunnelBuilder = ({
                   const res = await publishFunnelBundle(html, slug);
                   setPublishedAppUrl(res.publicUrl);
                   setIsPublishAuditModalOpen(false);
+                  saveBuilderVersion({
+                    summary: `Publication (${res.publicUrl})`,
+                    sourceType: 'publish',
+                    isPublished: true,
+                    skipThrottle: true
+                  }).catch(() => {});
                   if (typeof triggerToast === 'function') {
                     triggerToast(`🚀 App publiée : ${res.publicUrl}`);
                   }
@@ -7460,6 +7515,11 @@ export const UltimateFunnelBuilder = ({
                     appStore,
                     addDeclaredRoute,
                   });
+                  saveBuilderVersion({
+                    summary: aiResult?.explanation || 'Génération Agent IA',
+                    sourceType: 'ai_agent',
+                    isPublished: false
+                  }).catch(() => {});
                   if (typeof triggerToast === 'function') {
                     triggerToast('🤖 Agent IA appliqué au builder (blocs, outils & workflows) !');
                   }
@@ -7783,6 +7843,169 @@ export const UltimateFunnelBuilder = ({
           <span>Paramètres</span>
         </button>
       </div>
+
+      {/* ================================================================== */}
+      {/* TIROIR : VERSIONING VISUEL LÉGER (LOCALSTORAGE + SUPABASE TTL)     */}
+      {/* ================================================================== */}
+      {isVersionsDrawerOpen && (
+        <div
+          className="fixed inset-0 z-[140] bg-black/70 backdrop-blur-sm flex justify-end"
+          onClick={() => setIsVersionsDrawerOpen(false)}
+        >
+          <div
+            className="w-full max-w-md h-full bg-[#0c101b] border-l border-slate-800 flex flex-col shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-black text-white flex items-center gap-2">
+                  <History className="w-4 h-4 text-indigo-400" />
+                  <span>Historique des versions ({builderVersions.length})</span>
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  LocalStorage + Supabase (TTL 14j brouillons • 90j publiés • auto-purge)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsVersionsDrawerOpen(false)}
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Sauvegarde manuelle rapide */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await saveBuilderVersion({
+                  summary: versionSummaryInput.trim() || 'Snapshot manuel',
+                  sourceType: 'manual',
+                  isPublished: false,
+                  skipThrottle: true
+                });
+                setVersionSummaryInput('');
+                if (res?.reason === 'DEDUPLICATED') {
+                  triggerToast('ℹ️ Aucun changement depuis la dernière version.');
+                } else {
+                  triggerToast('💾 Version sauvegardée (Local + Supabase) !');
+                }
+              }}
+              className="p-4 border-b border-slate-800 space-y-2 bg-slate-900/50"
+            >
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={versionSummaryInput}
+                  onChange={(e) => setVersionSummaryInput(e.target.value)}
+                  placeholder="Note de version (ex: Nouveau Hero + Checkout)"
+                  className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={isSavingVersion}
+                  className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  {isSavingVersion ? '...' : 'Sauvegarder'}
+                </button>
+              </div>
+            </form>
+
+            {/* Liste chronologique */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+              {builderVersions.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 text-center space-y-1.5">
+                  <p className="text-xs font-bold text-white">Aucune version enregistrée</p>
+                  <p className="text-[11px] text-slate-400">
+                    Cliquez sur « Sauvegarder » ou publiez votre app pour créer votre premier point de restauration.
+                  </p>
+                </div>
+              ) : (
+                builderVersions.map((ver) => {
+                  const pageCount = Object.keys(ver.snapshot?.funnelCanvasData || {}).length;
+                  const blockCount = Object.values(ver.snapshot?.funnelCanvasData || {}).reduce(
+                    (s, arr) => s + (Array.isArray(arr) ? arr.length : 0),
+                    0
+                  );
+                  return (
+                    <div
+                      key={ver.id}
+                      className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-indigo-500/40 transition space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 font-black text-[11px]">
+                            {ver.versionLabel}
+                          </span>
+                          {ver.isPublished && (
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">
+                              Publiée
+                            </span>
+                          )}
+                          {ver.sourceType === 'ai_agent' && (
+                            <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold text-[10px]">
+                              Agent IA
+                            </span>
+                          )}
+                          {ver.sourceType === 'rollback_backup' && (
+                            <span className="px-2 py-0.5 rounded-md bg-slate-700 text-slate-300 font-bold text-[10px]">
+                              Backup
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-400">
+                          {ver.storage === 'cloud' ? '☁️ Cloud + Local' : '💾 Local'}
+                        </span>
+                      </div>
+
+                      <div className="text-xs font-semibold text-white">
+                        {ver.summary || 'Snapshot projet'}
+                      </div>
+
+                      <div className="flex items-center justify-between text-[10px] text-slate-400">
+                        <span>
+                          {pageCount} pages • {blockCount} blocs • {ver.authorName}
+                        </span>
+                        <span>
+                          {ver.createdAt
+                            ? new Date(ver.createdAt).toLocaleString('fr-FR', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })
+                            : ''}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        {ver.storage === 'local' && (
+                          <button
+                            type="button"
+                            onClick={() => deleteLocalBuilderVersion(ver.id)}
+                            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Supprimer
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => restoreBuilderVersion(ver)}
+                          className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Restaurer</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );
