@@ -8,7 +8,8 @@ export interface CanvasDebugBarProps {
   authUser: any;
   onNavigate: (path: string) => void;
   onClearError: () => void;
-  onPublish?: () => Promise<string | void>;
+  onPublish?: () => void;
+  onOpenWorkbench?: () => void;
   isPublishing?: boolean;
   publishedUrl?: string | null;
 }
@@ -22,6 +23,7 @@ export const CanvasDebugBar: React.FC<CanvasDebugBarProps> = ({
   onNavigate,
   onClearError,
   onPublish,
+  onOpenWorkbench,
   isPublishing = false,
   publishedUrl,
 }) => {
@@ -94,6 +96,15 @@ export const CanvasDebugBar: React.FC<CanvasDebugBarProps> = ({
           >
             🌐 En ligne
           </a>
+        )}
+        {onOpenWorkbench && (
+          <button
+            type="button"
+            onClick={onOpenWorkbench}
+            className="px-2.5 py-1 rounded bg-indigo-600/80 hover:bg-indigo-500 text-white text-[10.5px] font-bold cursor-pointer"
+          >
+            💻 Code &amp; IA
+          </button>
         )}
         {onPublish && (
           <button

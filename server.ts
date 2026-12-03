@@ -14024,6 +14024,100 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
     }
   });
 
+  // ============================================================================
+  // PROXY SÉCURISÉ AGENT IA (/api/ai-agent) — GARDE LES CLÉS CÔTÉ SERVEUR
+  // ============================================================================
+  app.post('/api/ai-agent', async (req, res) => {
+    try {
+      const { prompt, provider = 'gemini', tree, appStateKeys = [], lastRuntimeError } = req.body || {};
+      if (!prompt || typeof prompt !== 'string') {
+        return res.status(400).json({ message: 'Prompt requis.' });
+      }
+
+      const systemInstruction = `Tu es un ingénieur full-stack senior pour FlexStudio Pro.
+Réponds UNIQUEMENT en JSON valide sans markdown autour, avec la structure exacte :
+{
+  "explanation": "Explication concise en français",
+  "workflowActions": [],
+  "customCode": "<!DOCTYPE html><html>...</html>"
+}
+Clés AppState disponibles : ${JSON.stringify(appStateKeys)}.
+${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRuntimeError}` : ''}`;
+
+      const userContent = `Demande : ${prompt}\nContexte arbre (résumé) : ${JSON.stringify(tree || {}).slice(0, 4000)}`;
+
+      let rawText = '';
+      if (provider === 'openai') {
+        const key = process.env.OPENAI_API_KEY;
+        if (!key) return res.status(503).json({ message: 'OPENAI_API_KEY non configurée côté serveur.' });
+        const r = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: systemInstruction },
+              { role: 'user', content: userContent },
+            ],
+          }),
+        });
+        const j: any = await r.json();
+        if (!r.ok) return res.status(r.status).json({ message: j?.error?.message || 'Erreur OpenAI' });
+        rawText = j?.choices?.[0]?.message?.content || '{}';
+      } else if (provider === 'anthropic') {
+        const key = process.env.ANTHROPIC_API_KEY;
+        if (!key) return res.status(503).json({ message: 'ANTHROPIC_API_KEY non configurée côté serveur.' });
+        const r = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+          },
+          body: JSON.stringify({
+            model: 'claude-3-5-sonnet-latest',
+            max_tokens: 4096,
+            system: systemInstruction,
+            messages: [{ role: 'user', content: userContent }],
+          }),
+        });
+        const j: any = await r.json();
+        if (!r.ok) return res.status(r.status).json({ message: j?.error?.message || 'Erreur Anthropic' });
+        rawText = j?.content?.[0]?.text || '{}';
+      } else {
+        const key = process.env.GEMINI_API_KEY;
+        if (!key) return res.status(503).json({ message: 'GEMINI_API_KEY non configurée côté serveur.' });
+        const r = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: `${systemInstruction}\n\n${userContent}` }] }],
+              generationConfig: { responseMimeType: 'application/json' },
+            }),
+          }
+        );
+        const j: any = await r.json();
+        if (!r.ok) return res.status(r.status).json({ message: j?.error?.message || 'Erreur Gemini' });
+        rawText = j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      }
+
+      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      let parsed: any;
+      try {
+        parsed = JSON.parse(cleaned);
+      } catch {
+        parsed = { explanation: 'Réponse générée', customCode: rawText };
+      }
+      return res.json(parsed);
+    } catch (err: any) {
+      console.error('[AI AGENT ERROR]', err);
+      return res.status(500).json({ message: err.message || 'Erreur interne Agent IA.' });
+    }
+  });
+
   // Vite & Static middleware with SSR Theme Injection (Anti-FOUC)
   const distPath = path.join(process.cwd(), 'dist');
 

@@ -97,6 +97,7 @@ import {
 import { CanvasDebugBar } from './CanvasDebugBar';
 import { runPrePublishAudit } from './prePublishAudit';
 import { PrePublishChecklist } from './PrePublishChecklist';
+import { OnlineCodeWorkbench } from './OnlineCodeWorkbench';
 import { PRESET_THEME_KITS } from './funnelThemeKits';
 import { ThemeMarketplaceModal } from './ThemeMarketplaceModal';
 import { CanvasAiChatDrawer } from './CanvasAiChatDrawer';
@@ -1036,6 +1037,7 @@ export const UltimateFunnelBuilder = ({
   const [publishedAppUrl, setPublishedAppUrl] = useState(null);
   const [isPublishAuditModalOpen, setIsPublishAuditModalOpen] = useState(false);
   const [hasSpaFallback, setHasSpaFallback] = useState(true);
+  const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(false);
 
   // Pages personnalisées (Site Multi-Pages & Thèmes Complets)
   const [customPages, setCustomPages] = useState(() => {
@@ -3134,6 +3136,7 @@ export const UltimateFunnelBuilder = ({
                     onClearError={() => appStore.set('apiError', null)}
                     isPublishing={isPublishingApp}
                     publishedUrl={publishedAppUrl}
+                    onOpenWorkbench={() => setIsWorkbenchOpen(true)}
                     onPublish={() => setIsPublishAuditModalOpen(true)}
                   />
 
@@ -7103,6 +7106,39 @@ export const UltimateFunnelBuilder = ({
                 }
               }}
             />
+          </div>
+        );
+      })()}
+
+      {isWorkbenchOpen && (() => {
+        const currentHtml = generateStandaloneSiteHtml({
+          title: customizationSettings?.brandName || funnelName || 'Mon App',
+          subtitle: customizationSettings?.tagline || '',
+          primaryColor: customizationSettings?.primaryColor || '#6366f1',
+          brandColor: customizationSettings?.primaryColor || '#6366f1',
+          presetId: customizationSettings?.themePreset || 'saas_dark',
+          pages: allPages,
+          blocksByPage: stepBlocks,
+          settings: customizationSettings,
+        });
+        return (
+          <div className="fixed inset-0 z-[137] bg-black/85 flex items-center justify-center p-4 backdrop-blur-md">
+            <div className="w-full max-w-6xl h-[82vh]">
+              <OnlineCodeWorkbench
+                initialCode={currentHtml}
+                currentTree={stepBlocks}
+                appState={appStore.getAll()}
+                onClose={() => setIsWorkbenchOpen(false)}
+                onApplyCodeToBuilder={(_code, aiResult) => {
+                  if (aiResult?.workflowActions?.length && selectedBlockId) {
+                    updateBlockData(selectedBlockId, 'onClickWorkflow', aiResult.workflowActions);
+                  }
+                  if (typeof triggerToast === 'function') {
+                    triggerToast('🤖 Code & workflow testés dans le Workbench !');
+                  }
+                }}
+              />
+            </div>
           </div>
         );
       })()}
