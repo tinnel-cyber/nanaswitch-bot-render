@@ -14283,10 +14283,44 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
         p_payment_reference: paymentReference ? String(paymentReference) : null
       });
 
-      if (error) {
-        return res.status(200).json({ ok: false, warning: error.message });
+      // Crédit automatique du Wallet créateur (80% net) si authorId est identifié
+      let resolvedAuthorId = authorId ? String(authorId).trim() : '';
+      if (!resolvedAuthorId) {
+        try {
+          const { data: tplRow } = await supabaseAdmin
+            .from('flexmarket_templates')
+            .select('author_id')
+            .eq('id', String(templateId))
+            .maybeSingle();
+          if (tplRow?.author_id) resolvedAuthorId = String(tplRow.author_id).trim();
+        } catch {}
       }
-      return res.json({ ok: true, purchase: data });
+
+      let walletCredit: any = null;
+      if (resolvedAuthorId && creatorShare > 0) {
+        try {
+          const orderRef = paymentReference
+            ? `flexmkt_${String(paymentReference)}`
+            : `flexmkt_${String(templateId)}_${Date.now()}`;
+          walletCredit = await creditMerchantSaleToWallet({
+            orderId: orderRef,
+            userId: resolvedAuthorId,
+            grossAmount: creatorShare,
+            productType: 'PHYSICAL', // 0% frais additionnels : le split 80/20 est déjà appliqué
+            productName: `Vente FlexMarket Pro (80%) : ${String(templateTitle || templateId)}`,
+            customerName: buyerEmail ? String(buyerEmail) : 'Acheteur FlexMarket',
+            operator: String(paymentProvider || 'UltimateCheckout'),
+            paymentMethod: 'FLEXMARKET_PAYOUT'
+          });
+        } catch (wErr: any) {
+          walletCredit = { credited: false, reason: wErr?.message || 'WALLET_CREDIT_ERROR' };
+        }
+      }
+
+      if (error) {
+        return res.status(200).json({ ok: false, warning: error.message, walletCredit });
+      }
+      return res.json({ ok: true, purchase: data, walletCredit });
     } catch (err: any) {
       return res.status(500).json({ message: err?.message || 'Erreur enregistrement achat.' });
     }

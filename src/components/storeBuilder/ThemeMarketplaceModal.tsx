@@ -32,12 +32,15 @@ import {
 } from '../../services/themeMarketplaceService';
 import { ThemeKitExportParams, ExportableBlock, ExportablePage } from './funnelThemeExporter';
 import { UltimateCheckout } from '../payment/UltimateCheckout';
+import { getSupabaseClient } from '../../lib/supabase';
 
 export interface ThemeMarketplaceModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentProject: ThemeKitExportParams;
   defaultAuthorName?: string;
+  currentUserId?: string;
+  currentUserEmail?: string;
   onInstallTheme: (theme: MarketplaceThemeItem & { themeKit?: any }) => void;
   onNotify?: (msg: string) => void;
   installedExtensions?: Record<string, any>;
@@ -58,6 +61,7 @@ export interface FlexMarketItem {
   priceDisplay?: string;
   rating: number;
   clones: number;
+  authorId?: string;
   author: string;
   verified?: boolean;
   desc: string;
@@ -425,6 +429,8 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
   onClose,
   currentProject,
   defaultAuthorName = 'Mon Studio',
+  currentUserId,
+  currentUserEmail,
   onInstallTheme,
   onNotify,
   installedExtensions = {},
@@ -500,6 +506,10 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
 
   const [remoteItems, setRemoteItems] = useState<FlexMarketItem[]>([]);
   const [earningsRows, setEarningsRows] = useState<any[]>([]);
+  const [sessionUser, setSessionUser] = useState<{ id: string; email: string } | null>(null);
+
+  const effectiveUserId = currentUserId || sessionUser?.id || '';
+  const effectiveUserEmail = currentUserEmail || sessionUser?.email || '';
 
   useEffect(() => {
     try {
@@ -511,6 +521,16 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
     if (!isOpen && !isPageMode) return;
     let cancelled = false;
     (async () => {
+      let resolvedUid = currentUserId || '';
+      try {
+        const supa = getSupabaseClient();
+        const { data } = await supa.auth.getUser();
+        if (!cancelled && data?.user) {
+          resolvedUid = resolvedUid || data.user.id;
+          setSessionUser({ id: data.user.id, email: data.user.email || '' });
+        }
+      } catch {}
+
       try {
         const res = await fetch('/api/marketplace/templates');
         const json = await res.json();
@@ -524,6 +544,7 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
             priceDisplay: Number(row.price_fcfa || 0) > 0 ? `${Number(row.price_fcfa).toLocaleString('fr-FR')} FCFA` : undefined,
             rating: Number(row.rating || 5),
             clones: Number(row.clones_count || 1),
+            authorId: row.author_id || undefined,
             author: row.author_name || 'Mon Studio',
             verified: Boolean(row.verified),
             desc: row.description || '',
@@ -541,7 +562,10 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
         }
       } catch {}
       try {
-        const resE = await fetch(`/api/marketplace/earnings?authorName=${encodeURIComponent(defaultAuthorName || 'Mon Studio')}`);
+        const qParam = resolvedUid
+          ? `authorId=${encodeURIComponent(resolvedUid)}`
+          : `authorName=${encodeURIComponent(defaultAuthorName || 'Mon Studio')}`;
+        const resE = await fetch(`/api/marketplace/earnings?${qParam}`);
         const jsonE = await resE.json();
         if (!cancelled && Array.isArray(jsonE?.purchases)) {
           setEarningsRows(jsonE.purchases);
@@ -551,7 +575,7 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, isPageMode, defaultAuthorName]);
+  }, [isOpen, isPageMode, defaultAuthorName, currentUserId]);
 
   // Fusionner les 6 templates FlexMarket Pro + créations distantes/locales + thèmes existants
   const allItems = useMemo<FlexMarketItem[]>(() => {
@@ -849,6 +873,7 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ...newItem,
+        authorId: effectiveUserId || undefined,
         priceFcfa: newItem.price > 0 ? Math.round(newItem.price * 655) : 0
       })
     }).catch(() => {});
@@ -1955,6 +1980,9 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
                 body: JSON.stringify({
                   templateId: purchasedItem.id,
                   templateTitle: purchasedItem.title,
+                  buyerId: effectiveUserId || null,
+                  buyerEmail: effectiveUserEmail || details?.customerEmail || null,
+                  authorId: purchasedItem.authorId || null,
                   authorName: purchasedItem.author,
                   amountFcfa,
                   paymentProvider: details?.provider || details?.paymentMethod || 'UltimateCheckout',
@@ -1979,6 +2007,9 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
                 body: JSON.stringify({
                   templateId: `addon_${ext.id}`,
                   templateTitle: `Extension ${ext.name}`,
+                  buyerId: effectiveUserId || null,
+                  buyerEmail: effectiveUserEmail || details?.customerEmail || null,
+                  authorId: null,
                   authorName: 'NaNaSwitch Official',
                   amountFcfa,
                   paymentProvider: details?.provider || details?.paymentMethod || 'UltimateCheckout',
