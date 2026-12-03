@@ -334,6 +334,63 @@ const PixelPromoBanner: React.FC<{ data: any; blk: BlockTheme; resolvedBtn: Reso
   );
 };
 
+export interface ActionWrapperProps {
+  onClickWorkflow?: any[];
+  onSubmitWorkflow?: any[];
+  runWorkflow: (actions: any[], scope?: Record<string, any>) => void;
+  localScope?: Record<string, any>;
+  isForm?: boolean;
+  children: React.ReactNode;
+}
+
+export const WidgetActionWrapper: React.FC<ActionWrapperProps> = ({
+  onClickWorkflow,
+  onSubmitWorkflow,
+  runWorkflow: exec,
+  localScope = {},
+  isForm = false,
+  children,
+}) => {
+  if (isForm) {
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (onSubmitWorkflow?.length) exec(onSubmitWorkflow, localScope);
+        }}
+        className="w-full"
+      >
+        {children}
+      </form>
+    );
+  }
+
+  if (onClickWorkflow?.length) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={(e) => {
+          e.stopPropagation();
+          exec(onClickWorkflow, localScope);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            exec(onClickWorkflow, localScope);
+          }
+        }}
+        className="cursor-pointer contents"
+      >
+        {children}
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+};
+
 export function renderModularProBlock(
   block: any,
   rawBlk: BlockTheme,
@@ -351,6 +408,11 @@ export function renderModularProBlock(
     return null;
   }
   const t = (val: any) => (appCtx?.appStore ? interpolateText(val, storeData, localScope) : val);
+  const execWorkflow = (actions: any[], scope: Record<string, any> = localScope) => {
+    if (appCtx?.appStore) {
+      runWorkflow(actions, appCtx.appStore, scope, appCtx.router || null);
+    }
+  };
   const ps = d.pixelStyle || {};
   const blk: BlockTheme = {
     ...rawBlk,
@@ -871,12 +933,14 @@ export function renderModularProBlock(
               {d.subtitle}
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <span className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-black" style={btnStyle}>
-                {d.ctaText} <ArrowRight className="w-3.5 h-3.5" />
-              </span>
+              <WidgetActionWrapper onClickWorkflow={d.onClickWorkflow} runWorkflow={execWorkflow} localScope={localScope}>
+                <span className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-black" style={btnStyle}>
+                  {t(d.ctaText)} <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </WidgetActionWrapper>
               {d.ratingText && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: blk.mutedText }}>
-                  <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" /> {d.ratingText}
+                  <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" /> {t(d.ratingText)}
                 </span>
               )}
             </div>
@@ -895,15 +959,15 @@ export function renderModularProBlock(
         <div className="space-y-4 text-center py-2">
           {d.badge && (
             <span className="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase" style={{ backgroundColor: `${blk.primaryText}22`, color: blk.primaryText }}>
-              {d.badge}
+              {t(d.badge)}
             </span>
           )}
           <h2 className="font-black max-w-2xl mx-auto leading-tight" style={{ color: blk.text, fontSize: buildFluidClamp(28, 56) }}>
-            {d.title}
+            {t(d.title)}
           </h2>
           {d.subtitle && (
             <p className="text-xs max-w-xl mx-auto" style={{ color: blk.bodyText }}>
-              {d.subtitle}
+              {t(d.subtitle)}
             </p>
           )}
           <div className="max-w-xl mx-auto rounded-2xl overflow-hidden border aspect-video bg-black/80" style={{ borderColor: blk.border }}>
@@ -916,9 +980,11 @@ export function renderModularProBlock(
             )}
           </div>
           <div>
-            <span className="inline-block px-6 py-3 rounded-xl text-xs font-black shadow-lg" style={btnStyle}>
-              {d.ctaText}
-            </span>
+            <WidgetActionWrapper onClickWorkflow={d.onClickWorkflow} runWorkflow={execWorkflow} localScope={localScope}>
+              <span className="inline-block px-6 py-3 rounded-xl text-xs font-black shadow-lg" style={btnStyle}>
+                {t(d.ctaText)}
+              </span>
+            </WidgetActionWrapper>
           </div>
         </div>
       );
@@ -931,17 +997,19 @@ export function renderModularProBlock(
           style={{ background: blk.moduleGradient, backgroundColor: blk.cardBg, borderColor: blk.border }}
         >
           <div className="text-[10px] font-bold tracking-[0.25em] uppercase" style={{ color: blk.primaryText }}>
-            {d.badge}
+            {t(d.badge)}
           </div>
           <h2 className="font-serif font-bold tracking-tight" style={{ color: blk.text, fontSize: buildFluidClamp(28, 56) }}>
-            {d.title}
+            {t(d.title)}
           </h2>
           <p className="text-xs max-w-lg mx-auto leading-relaxed" style={{ color: blk.bodyText }}>
-            {d.subtitle}
+            {t(d.subtitle)}
           </p>
-          <span className="inline-block px-6 py-2.5 rounded-full text-xs font-bold tracking-wide" style={btnStyle}>
-            {d.ctaText}
-          </span>
+          <WidgetActionWrapper onClickWorkflow={d.onClickWorkflow} runWorkflow={execWorkflow} localScope={localScope}>
+            <span className="inline-block px-6 py-2.5 rounded-full text-xs font-bold tracking-wide" style={btnStyle}>
+              {t(d.ctaText)}
+            </span>
+          </WidgetActionWrapper>
         </div>
       );
 
@@ -953,23 +1021,25 @@ export function renderModularProBlock(
         >
           {d.badge && (
             <span className="inline-block px-2.5 py-0.5 rounded text-[10px] font-black uppercase" style={{ backgroundColor: `${blk.primaryText}22`, color: blk.primaryText }}>
-              {d.badge}
+              {t(d.badge)}
             </span>
           )}
           <h2 className="font-black leading-tight" style={{ color: blk.text, fontSize: buildFluidClamp(28, 56) }}>
-            {d.title}
+            {t(d.title)}
           </h2>
           <ul className="space-y-1.5">
             {(d.bullets || []).map((b: string, i: number) => (
               <li key={i} className="flex items-center gap-2 text-xs" style={{ color: blk.bodyText }}>
                 <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: blk.primaryText }} />
-                <span>{b}</span>
+                <span>{t(b)}</span>
               </li>
             ))}
           </ul>
-          <span className="inline-block px-5 py-2.5 rounded-xl text-xs font-black" style={btnStyle}>
-            {d.ctaText}
-          </span>
+          <WidgetActionWrapper onClickWorkflow={d.onClickWorkflow} runWorkflow={execWorkflow} localScope={localScope}>
+            <span className="inline-block px-5 py-2.5 rounded-xl text-xs font-black" style={btnStyle}>
+              {t(d.ctaText)}
+            </span>
+          </WidgetActionWrapper>
         </div>
       );
 

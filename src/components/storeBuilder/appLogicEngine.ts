@@ -345,6 +345,68 @@ export async function runWorkflow(
   }
 }
 
+export function createBaaSClient(
+  baseApiUrl = '/api/baas',
+  projectId = 'default',
+  store: AppStore
+) {
+  const call = async (path: string, method = 'GET', body?: any) => {
+    store.set('isLoading', true);
+    store.set('apiError', null);
+    try {
+      const token = store.get('auth.token');
+      const res = await fetch(`${baseApiUrl}${path}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Project-Id': projectId,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.message || `HTTP ${res.status}`);
+      return json;
+    } catch (err: any) {
+      store.set('apiError', err?.message || 'Erreur BaaS');
+      throw err;
+    } finally {
+      store.set('isLoading', false);
+    }
+  };
+
+  return {
+    login: async (email: string, password: string) => {
+      const data = await call('/auth/login', 'POST', { email, password });
+      store.set('auth', { token: data.token, user: data.user });
+      return data;
+    },
+    register: async (email: string, password: string, name?: string) => {
+      const data = await call('/auth/register', 'POST', { email, password, name });
+      store.set('auth', { token: data.token, user: data.user });
+      return data;
+    },
+    logout: () => {
+      store.set('auth', { token: null, user: null });
+    },
+    listCollection: async (collection: string, saveToPath = collection) => {
+      const rows = await call(`/collections/${encodeURIComponent(collection)}`, 'GET');
+      store.set(saveToPath, rows);
+      return rows;
+    },
+    insertItem: async (
+      collection: string,
+      item: Record<string, any>,
+      saveToPath = collection
+    ) => {
+      const created = await call(`/collections/${encodeURIComponent(collection)}`, 'POST', item);
+      const current = store.get(saveToPath);
+      store.set(saveToPath, Array.isArray(current) ? [...current, created] : [created]);
+      return created;
+    },
+  };
+}
+
 export const DEFAULT_APP_STATE: Record<string, any> = {
   route: '/dashboard',
   routeParams: {},

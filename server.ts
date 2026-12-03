@@ -13908,6 +13908,122 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
     }
   });
 
+  // ============================================================================
+  // PUBLICATION 1-CLIC (/api/deploy) + FALLBACK SPA (/app/:subdomain/*) + BAAS
+  // ============================================================================
+  const DEPLOYED_APPS_DIR = path.join(DATA_DIR, 'deployed_apps');
+  const BAAS_DATA_DIR = path.join(DATA_DIR, 'baas_data');
+
+  app.post('/api/deploy', (req, res) => {
+    try {
+      const { subdomain, files } = req.body || {};
+      const safeSub = String(subdomain || 'app')
+        .toLowerCase()
+        .replace(/[^a-z0-9-]/g, '-')
+        .replace(/^-+|-+$/g, '') || 'app';
+      const indexHtml = files?.['index.html'];
+      if (!indexHtml || typeof indexHtml !== 'string') {
+        return res.status(400).json({ message: 'index.html requis pour le déploiement.' });
+      }
+      const appDir = path.join(DEPLOYED_APPS_DIR, safeSub);
+      fs.mkdirSync(appDir, { recursive: true });
+      fs.writeFileSync(path.join(appDir, 'index.html'), indexHtml, 'utf8');
+      if (typeof files?._redirects === 'string') {
+        fs.writeFileSync(path.join(appDir, '_redirects'), files._redirects, 'utf8');
+      }
+      if (typeof files?.['vercel.json'] === 'string') {
+        fs.writeFileSync(path.join(appDir, 'vercel.json'), files['vercel.json'], 'utf8');
+      }
+      const deploymentId = `dep_${Date.now().toString(36)}`;
+      const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
+      const host = req.headers.host || '';
+      const publicUrl = host ? `${proto}://${host}/app/${safeSub}` : `/app/${safeSub}`;
+      return res.json({ publicUrl, deploymentId, subdomain: safeSub });
+    } catch (err: any) {
+      console.error('[DEPLOY ERROR]', err);
+      return res.status(500).json({ message: err.message || 'Erreur lors du déploiement.' });
+    }
+  });
+
+  app.get(['/app/:subdomain', '/app/:subdomain/*'], (req, res, next) => {
+    const safeSub = String(req.params.subdomain || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '');
+    if (!safeSub) return next();
+    const indexFile = path.join(DEPLOYED_APPS_DIR, safeSub, 'index.html');
+    if (!fs.existsSync(indexFile)) {
+      return res.status(404).send('Application non publiée.');
+    }
+    return res.sendFile(indexFile);
+  });
+
+  app.post('/api/baas/auth/register', (req, res) => {
+    try {
+      const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
+      const { email, password, name } = req.body || {};
+      if (!email || !password) return res.status(400).json({ message: 'Email et mot de passe requis.' });
+      const projDir = path.join(BAAS_DATA_DIR, projectId);
+      fs.mkdirSync(projDir, { recursive: true });
+      const usersFile = path.join(projDir, '_users.json');
+      const users: any[] = fs.existsSync(usersFile) ? JSON.parse(fs.readFileSync(usersFile, 'utf8')) : [];
+      if (users.some((u) => u.email === email)) {
+        return res.status(409).json({ message: 'Un compte existe déjà avec cet email.' });
+      }
+      const user = { id: `usr_${Date.now().toString(36)}`, email, name: name || '', passwordHash: crypto.createHash('sha256').update(String(password)).digest('hex') };
+      users.push(user);
+      fs.writeFileSync(usersFile, JSON.stringify(users, null, 2), 'utf8');
+      const token = crypto.randomBytes(24).toString('hex');
+      return res.json({ token, user: { id: user.id, email: user.email, name: user.name } });
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message || 'Erreur inscription BaaS.' });
+    }
+  });
+
+  app.post('/api/baas/auth/login', (req, res) => {
+    try {
+      const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
+      const { email, password } = req.body || {};
+      const usersFile = path.join(BAAS_DATA_DIR, projectId, '_users.json');
+      const users: any[] = fs.existsSync(usersFile) ? JSON.parse(fs.readFileSync(usersFile, 'utf8')) : [];
+      const hash = crypto.createHash('sha256').update(String(password || '')).digest('hex');
+      const found = users.find((u) => u.email === email && u.passwordHash === hash);
+      if (!found) return res.status(401).json({ message: 'Identifiants invalides.' });
+      const token = crypto.randomBytes(24).toString('hex');
+      return res.json({ token, user: { id: found.id, email: found.email, name: found.name } });
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message || 'Erreur connexion BaaS.' });
+    }
+  });
+
+  app.get('/api/baas/collections/:collection', (req, res) => {
+    try {
+      const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
+      const col = String(req.params.collection || 'items').replace(/[^a-zA-Z0-9_-]/g, '') || 'items';
+      const colFile = path.join(BAAS_DATA_DIR, projectId, `${col}.json`);
+      const rows = fs.existsSync(colFile) ? JSON.parse(fs.readFileSync(colFile, 'utf8')) : [];
+      return res.json(rows);
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message || 'Erreur lecture collection.' });
+    }
+  });
+
+  app.post('/api/baas/collections/:collection', (req, res) => {
+    try {
+      const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
+      const col = String(req.params.collection || 'items').replace(/[^a-zA-Z0-9_-]/g, '') || 'items';
+      const projDir = path.join(BAAS_DATA_DIR, projectId);
+      fs.mkdirSync(projDir, { recursive: true });
+      const colFile = path.join(projDir, `${col}.json`);
+      const rows: any[] = fs.existsSync(colFile) ? JSON.parse(fs.readFileSync(colFile, 'utf8')) : [];
+      const created = { id: `item_${Date.now().toString(36)}`, ...(req.body || {}), createdAt: new Date().toISOString() };
+      rows.push(created);
+      fs.writeFileSync(colFile, JSON.stringify(rows, null, 2), 'utf8');
+      return res.status(201).json(created);
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message || 'Erreur écriture collection.' });
+    }
+  });
+
   // Vite & Static middleware with SSR Theme Injection (Anti-FOUC)
   const distPath = path.join(process.cwd(), 'dist');
 

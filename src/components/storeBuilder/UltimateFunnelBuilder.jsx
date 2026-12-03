@@ -91,8 +91,10 @@ import {
   generateThemeZipBlob,
   generatePwaWebAppZipBlob,
   downloadTextFile,
-  downloadBlobFile
+  downloadBlobFile,
+  publishFunnelBundle
 } from './funnelThemeExporter';
+import { CanvasDebugBar } from './CanvasDebugBar';
 import { PRESET_THEME_KITS } from './funnelThemeKits';
 import { ThemeMarketplaceModal } from './ThemeMarketplaceModal';
 import { CanvasAiChatDrawer } from './CanvasAiChatDrawer';
@@ -1028,6 +1030,8 @@ export const UltimateFunnelBuilder = ({
   }
   const appStore = appStoreRef.current;
   const appRouter = appRouterRef.current;
+  const [isPublishingApp, setIsPublishingApp] = useState(false);
+  const [publishedAppUrl, setPublishedAppUrl] = useState(null);
 
   // Pages personnalisées (Site Multi-Pages & Thèmes Complets)
   const [customPages, setCustomPages] = useState(() => {
@@ -3115,6 +3119,46 @@ export const UltimateFunnelBuilder = ({
                       <div className="w-24 h-3.5 bg-slate-950 rounded-full" />
                     </div>
                   )}
+
+                  <CanvasDebugBar
+                    currentRoute={appStore.get('route') || '/'}
+                    routeParams={appStore.get('routeParams') || {}}
+                    isLoading={Boolean(appStore.get('isLoading'))}
+                    apiError={appStore.get('apiError') || null}
+                    authUser={appStore.get('auth.user') || null}
+                    onNavigate={(path) => appRouter?.navigate(path)}
+                    onClearError={() => appStore.set('apiError', null)}
+                    isPublishing={isPublishingApp}
+                    publishedUrl={publishedAppUrl}
+                    onPublish={async () => {
+                      try {
+                        setIsPublishingApp(true);
+                        const slug = (customizationSettings?.brandName || funnelName || 'mon-app')
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, '-')
+                          .replace(/^-|-$/g, '') || 'mon-app';
+                        const html = generateStandaloneSiteHtml({
+                          title: customizationSettings?.brandName || funnelName || 'Mon App',
+                          subtitle: customizationSettings?.tagline || '',
+                          primaryColor: customizationSettings?.primaryColor || '#6366f1',
+                          brandColor: customizationSettings?.primaryColor || '#6366f1',
+                          presetId: customizationSettings?.themePreset || 'saas_dark',
+                          pages: allPages,
+                          blocksByPage: stepBlocks,
+                          settings: customizationSettings,
+                        });
+                        const res = await publishFunnelBundle(html, slug);
+                        setPublishedAppUrl(res.publicUrl);
+                        if (typeof triggerToast === 'function') {
+                          triggerToast(`🚀 App publiée : ${res.publicUrl}`);
+                        }
+                      } catch (err) {
+                        appStore.set('apiError', err?.message || 'Erreur publication');
+                      } finally {
+                        setIsPublishingApp(false);
+                      }
+                    }}
+                  />
 
                   {/* Zone de Dépôt Supérieure Permissive (Insérer au début du tunnel) */}
                   <div

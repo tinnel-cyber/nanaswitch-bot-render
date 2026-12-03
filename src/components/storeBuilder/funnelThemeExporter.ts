@@ -2415,3 +2415,41 @@ export function downloadBlobFile(filename: string, blob: Blob): void {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+export interface PublishResult {
+  publicUrl: string;
+  deploymentId: string;
+}
+
+export function buildSpaHostConfigs(): { _redirects: string; 'vercel.json': string } {
+  return {
+    _redirects: '/*  /index.html  200\n',
+    'vercel.json': JSON.stringify(
+      { rewrites: [{ source: '/(.*)', destination: '/index.html' }] },
+      null,
+      2
+    ),
+  };
+}
+
+export async function publishFunnelBundle(
+  bundleHtml: string,
+  subdomain: string,
+  deployEndpoint = '/api/deploy'
+): Promise<PublishResult> {
+  const spaConfigs = buildSpaHostConfigs();
+  const res = await fetch(deployEndpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      subdomain,
+      files: {
+        'index.html': bundleHtml,
+        ...spaConfigs,
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`Échec du déploiement (${res.status})`);
+  return res.json();
+}
+
