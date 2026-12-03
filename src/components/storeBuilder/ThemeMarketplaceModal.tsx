@@ -869,8 +869,6 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
         description: newItem.desc,
         price: newItem.price,
         authorName: newItem.author,
-        badge: newItem.tags[0] || 'Nouveau',
-        previewGradient: `linear-gradient(135deg, ${newItem.primaryColor}, ${newItem.accentColor})`,
         themeMeta: {
           title: newItem.title,
           subtitle: newItem.desc,
