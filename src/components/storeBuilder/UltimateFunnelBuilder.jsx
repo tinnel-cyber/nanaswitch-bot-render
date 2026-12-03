@@ -1166,180 +1166,14 @@ export const UltimateFunnelBuilder = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Génération dynamique des blocs pour les 4 étapes selon les données reçues et les paramètres sauvegardés
+  // Initialisation propre du Canvas (vide par défaut, prêt pour glisser-déposer, IA ou AppsMarket)
   const [funnelCanvasData, setFunnelCanvasData] = useState(() => {
-    const initTitle = customizationSettings?.funnelTitle || activeSource.title;
-    const initSubtitle = customizationSettings?.funnelSubtitle || activeSource.subtitle;
-    const initInstructor = customizationSettings?.instructorName || activeSource.instructor;
-    const initRole = customizationSettings?.instructorRole || activeSource.category;
-    const initPrice = Number(customizationSettings?.salePrice) || activeSource.price || 35000;
-    const initOrigPrice = Number(customizationSettings?.originalPrice) || activeSource.originalPrice || 75000;
-    const initImage = customizationSettings?.ogImageUrl || activeSource.image;
-    const initBadge = customizationSettings?.discountBadge || '⚡ OFFRE DE LANCEMENT EXCLUSIVE';
-
     const defaultSteps = {
-      optin: [
-        {
-          id: 'block-optin-hero',
-          type: 'hero_live_masterclass',
-          name: 'Hero 3D Live & Masterclass',
-          data: {
-            headline: `Accédez Gratuitement à l'Avant-Première : ${initTitle}`,
-            subheadline: `Animé par ${initInstructor}. Réservez votre accès avant la fermeture des inscriptions.`,
-            promoBadge: '🎁 ACCÈS PRIVILÈGE 100% GRATUIT',
-            instructorName: initInstructor,
-            instructorRole: initRole,
-            instructorAvatar: activeSource.instructorAvatar,
-            image: initImage,
-            buttonText: 'Réserver Ma Place Gratuite Maintenant ⚡'
-          }
-        },
-        {
-          id: 'block-optin-form',
-          type: 'webinar_registration_form',
-          name: 'Inscription Live WhatsApp & Email',
-          data: {
-            headline: 'Recevez le lien privé et les supports par WhatsApp 📲',
-            subheadline: 'Indiquez vos coordonnées pour recevoir votre billet nominatif.',
-            buttonText: 'Confirmer Mon Inscription en 1-Clic 🚀',
-            reassurance: '🔒 Accès immédiat • Zéro spam garanti',
-            seatsLeft: 14
-          }
-        }
-      ],
-      sales: [
-        {
-          id: 'block-sales-hero',
-          type: 'hero_live_masterclass',
-          name: 'Hero 3D Live & Masterclass',
-          data: {
-            headline: initTitle,
-            subheadline: initSubtitle,
-            promoBadge: initBadge,
-            instructorName: initInstructor,
-            instructorRole: initRole,
-            instructorAvatar: activeSource.instructorAvatar,
-            image: initImage,
-            price: initPrice,
-            originalPrice: initOrigPrice,
-            buttonText: `Rejoindre le Programme • ${formatCFA(initPrice)} 🚀`
-          }
-        },
-        {
-          id: 'block-sales-timer',
-          type: 'countdown_timer',
-          name: 'Minuteur Urgence Défilant (FOMO)',
-          data: {
-            title: '🚨 CETTE OFFRE SPECIALE PREND FIN DANS :',
-            initialHours: 18,
-            initialMinutes: 30,
-            initialSeconds: 45
-          }
-        },
-        {
-          id: 'block-sales-seats',
-          type: 'seats_progress_bar',
-          name: 'Jauge de Rareté des Places en Direct',
-          data: {
-            text: 'Dernières places disponibles avant clôture définitive !',
-            percentage: 84
-          }
-        },
-        {
-          id: 'block-sales-syllabus',
-          type: 'syllabus_modules',
-          name: 'Programme & Syllabus de Cours',
-          data: {
-            headline: 'Le Programme Structuré pour Réussir',
-            subheadline: 'Une méthodologie claire et immédiatement applicable.',
-            modules: [
-              { title: 'Module 1 : Maîtrise des Outils & Configuration Pro', duration: '3h 30m', lessons: '8 leçons' },
-              { title: 'Module 2 : Stratégies de Croissance & Cas Pratiques', duration: '4h 45m', lessons: '12 leçons' },
-              { title: 'Module 3 : Passage à l\'Échelle & Certification Officielle', duration: '5h 15m', lessons: '15 leçons' }
-            ]
-          }
-        },
-        {
-          id: 'block-sales-bio',
-          type: 'instructor_bio',
-          name: 'Fiche Formateur & Certifications',
-          data: {
-            name: initInstructor,
-            title: 'Expert Agréé • NaNa Academy',
-            bio: 'Spécialiste reconnu pour son approche concrète axée sur les résultats rapides et mesurables.',
-            avatar: activeSource.instructorAvatar,
-            badges: ['Note 4.9/5', 'Certifié Formateur Élite', 'Support Direct WhatsApp']
-          }
-        },
-        {
-          id: 'block-sales-cta',
-          type: 'neon_pulse_cta',
-          name: 'Bouton Géant Pulse Néon 3D',
-          data: {
-            buttonText: 'VALIDER MON ACCÈS INTÉGRAL EN 1-CLIC 🚀',
-            subtext: '🔒 Garantie satisfait ou remboursé 30 jours • Paiement Mobile Money & Carte'
-          }
-        },
-        {
-          id: 'block-sales-faq',
-          type: 'faq_webinar',
-          name: 'FAQ Levée des Objections',
-          data: {
-            headline: 'Tout Ce Que Vous Devez Savoir Avant d\'Adhérer',
-            items: [
-              { q: 'Puis-je suivre la formation à mon propre rythme ?', a: 'Oui, vous disposez d\'un accès illimité à vie avec mises à jour gratuites incluses.' },
-              { q: 'Comment se déroule le paiement ?', a: 'Vous pouvez payer directement par Wave, Orange Money, Moov Money, MTN ou Carte Bancaire.' }
-            ]
-          }
-        },
-        {
-          id: 'block-sales-trust',
-          type: 'trust_badges_edu',
-          name: 'Sceaux Accréditation & Paiement Sécurisé',
-          data: {
-            text: 'Diplôme certifié NaNa Academy • Accréditation internationale',
-            badges: ['Cryptage SSL 256-Bit', 'Paiement Wave Instantané', 'Orange Money Agréé', 'Garantie 30 Jours']
-          }
-        }
-      ],
-      upsell: [
-        {
-          id: 'block-upsell-hero',
-          type: 'hero_live_masterclass',
-          name: 'Hero 3D Live & Masterclass',
-          data: {
-            headline: '🚨 ATTENDEZ ! Ajoutez 1 Heure de Coaching Privé 1-on-1 (-65%)',
-            subheadline: 'Une séance stratégique confidentielle avec votre instructeur pour auditer votre projet.',
-            promoBadge: 'OFFRE COMPLÉMENTAIRE PRIVILÈGE',
-            instructorName: initInstructor,
-            instructorRole: 'Séance Privée Zoom / Daily.co',
-            instructorAvatar: activeSource.instructorAvatar,
-            image: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&auto=format&fit=crop&q=80',
-            price: 15000,
-            originalPrice: 45000,
-            buttonText: 'OUI ! AJOUTER LE COACHING PRIVÉ (+15 000 F) ⚡'
-          }
-        }
-      ],
-      downsell: [
-        {
-          id: 'block-downsell-hero',
-          type: 'hero_live_masterclass',
-          name: 'Hero 3D Live & Masterclass',
-          data: {
-            headline: 'Dernière Chance : Accédez au Pack Résumés & Replays Seuls 🏷️',
-            subheadline: 'Si le programme complet dépasse votre budget actuel, gardez les enregistrements essentiels.',
-            promoBadge: 'TARIF SAUVETAGE ÉTUDIANT',
-            instructorName: initInstructor,
-            instructorRole: 'Pack Replay Seul',
-            instructorAvatar: activeSource.instructorAvatar,
-            image: initImage,
-            price: 12500,
-            originalPrice: 25000,
-            buttonText: 'PROFITER DU PACK REPLAY À 12 500 F CFA 🚀'
-          }
-        }
-      ]
+      optin: [],
+      sales: [],
+      checkout: [],
+      upsell: [],
+      downsell: []
     };
 
     try {
@@ -3519,6 +3353,47 @@ export const UltimateFunnelBuilder = ({
 
                   {/* Rendu des blocs avec micro-animations Framer Motion au survol */}
                   <div className="pb-8 lg:pb-24" style={{ borderColor: canvasTheme.surfaceBorder }}>
+                    {currentStepBlocks.length === 0 && (
+                      <div className="m-4 sm:m-8 p-8 sm:p-12 rounded-3xl bg-[#07132b]/85 border border-blue-500/30 text-center space-y-5 shadow-2xl">
+                        <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-blue-700 to-blue-500 flex items-center justify-center text-white shadow-lg shadow-blue-600/30">
+                          <Layers className="w-7 h-7" />
+                        </div>
+                        <div className="space-y-1.5 max-w-md mx-auto">
+                          <h3 className="text-base sm:text-lg font-black text-white">
+                            Canvas prêt à bâtir
+                          </h3>
+                          <p className="text-xs sm:text-sm text-blue-200/75 leading-relaxed">
+                            Ajoutez un bloc depuis la Banque d&apos;Outils, générez votre page avec l&apos;IA ou clonez un modèle professionnel depuis AppsMarket.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => setIsModulesOpen(true)}
+                            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-700 via-blue-600 to-blue-500 hover:from-blue-600 hover:to-blue-400 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-lg shadow-blue-600/30 cursor-pointer transition"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>Ajouter un bloc</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsAiChatOpen(true)}
+                            className="px-4 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 border border-blue-500/35 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition"
+                          >
+                            <Sparkles className="w-4 h-4 text-blue-400" />
+                            <span>Générer avec IA</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsThemeKitsModalOpen(true)}
+                            className="px-4 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 border border-blue-500/35 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition"
+                          >
+                            <Palette className="w-4 h-4 text-blue-400" />
+                            <span>Modèles AppsMarket</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {currentStepBlocks.map((block, index) => {
                       const isSelected = block.id === selectedBlockId;
                       const isHoveredDropZone = dropTargetZone === index + 1;
