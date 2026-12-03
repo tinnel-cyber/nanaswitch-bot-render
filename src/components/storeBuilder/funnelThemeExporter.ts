@@ -141,15 +141,31 @@ function renderBlockHtml(
         })
         .join('');
       const homeHref = linkMode === 'file' ? './index.html' : `#page-${escapeHtml(params.pages[0]?.id || 'sales')}`;
+      const topWa = String(d.topBarWhatsapp || params.whatsappPhone || '').replace(/[^\d]/g, '');
+      const topBarHtml = d.topBarText
+        ? `<div class="nf-topbar">
+  <div class="nf-container nf-topbar-inner">
+    <div class="nf-topbar-left">
+      <span class="nf-pulse-dot"></span>
+      <span>${escapeHtml(d.topBarText)}</span>
+    </div>
+    <div class="nf-topbar-right">
+      ${topWa ? `<a href="https://wa.me/${escapeHtml(topWa)}" target="_blank" rel="noopener noreferrer">💬 WhatsApp Direct</a>` : ''}
+      ${d.topBarRightText ? `<span>${escapeHtml(d.topBarRightText)}</span>` : ''}
+    </div>
+  </div>
+</div>`
+        : '';
       return `
+${topBarHtml}
 <header class="nf-block nf-header" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
   <div class="nf-container nf-header-inner">
     <a href="${homeHref}" class="nf-brand">
       ${d.logoUrl ? `<img src="${escapeHtml(d.logoUrl)}" alt="${escapeHtml(d.brandName || params.title)}" class="nf-logo" />` : ''}
-      <span>${escapeHtml(d.brandName || params.title || 'NaNa Studio')}</span>
+      <span>${escapeHtml(d.brandName || params.title || 'Studio')}</span>
     </a>
     <nav class="nf-nav">${navHtml}</nav>
-    ${d.ctaText ? `<a href="${escapeHtml(resolveNavHref(d.ctaUrl || '#offre', params, linkMode))}" class="nf-btn nf-btn-primary">${escapeHtml(d.ctaText)}</a>` : ''}
+    ${d.ctaText ? `<a href="${escapeHtml(resolveNavHref(d.ctaUrl || '#reservation', params, linkMode))}" class="nf-btn nf-btn-primary">${escapeHtml(d.ctaText)}</a>` : ''}
   </div>
 </header>`;
     }
@@ -491,7 +507,7 @@ function renderBlockHtml(
       ${cards
         .map(
           (c) => `
-      <div class="nf-card nf-glass-card ${Number(c.span) === 5 ? 'nf-span-5' : 'nf-span-7'}">
+      <div class="nf-card nf-glass-card ${Number(c.span) === 3 ? 'nf-span-3' : Number(c.span) === 4 ? 'nf-span-4' : Number(c.span) === 5 ? 'nf-span-5' : 'nf-span-7'}${Number(c.rowSpan) === 2 ? ' nf-row-span-2' : ''}">
         <div>
           ${c.badge ? `<div class="nf-bento-icon">${escapeHtml(c.badge)}</div>` : ''}
           <h3>${escapeHtml(c.title || '')}</h3>
@@ -761,6 +777,269 @@ function renderBlockHtml(
 </section>`;
     }
 
+    case 'gastro_menu_cart': {
+      const dishes: Array<Record<string, any>> = Array.isArray(d.dishes) ? d.dishes : [];
+      const cats: Array<{ id: string; label: string }> = Array.isArray(d.categories) && d.categories.length > 0
+        ? d.categories
+        : [
+            { id: 'all', label: 'TOUTE LA CARTE' },
+            { id: 'entrees', label: 'ENTRÉES' },
+            { id: 'plats', label: 'PLATS NOBLES' },
+            { id: 'desserts', label: 'DESSERTS & CAVE' },
+          ];
+      const waDigits = String(d.whatsappNumber || params.whatsappPhone || '2250700000000').replace(/[^\d]/g, '');
+      const curr = d.currencyLabel || 'FCFA';
+      return `
+<section id="carte" class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}" data-nf-gastro-menu data-wa="${escapeHtml(waDigits)}" data-curr="${escapeHtml(curr)}"${styleAttr}>
+  <div class="nf-container">
+    <div class="nf-split-head">
+      <div>
+        ${d.eyebrow ? `<span class="nf-eyebrow">${escapeHtml(d.eyebrow)}</span>` : ''}
+        ${d.headline ? `<h2 class="nf-section-title" style="text-align:left;margin-bottom:0;">${escapeHtml(d.headline)}</h2>` : ''}
+      </div>
+      <div class="nf-filter-bar" data-nf-menu-filters>
+        ${cats.map((c, idx) => `<button type="button" class="nf-filter-btn${idx === 0 ? ' is-active' : ''}" data-menu-cat="${escapeHtml(c.id)}">${escapeHtml(c.label)}</button>`).join('')}
+      </div>
+    </div>
+
+    <div class="nf-grid nf-grid-3">
+      ${dishes
+        .map(
+          (dish) => `
+      <article class="nf-card nf-dish-card" data-menu-item data-cat="${escapeHtml(dish.category || 'plats')}" style="padding:0;overflow:hidden;display:flex;flex-direction:column;">
+        ${
+          dish.image
+            ? `<div style="position:relative;height:205px;overflow:hidden;">
+          <img src="${escapeHtml(dish.image)}" alt="${escapeHtml(dish.name || 'Plat')}" style="width:100%;height:100%;object-fit:cover;" />
+          ${dish.badge ? `<span class="nf-dish-badge">${escapeHtml(dish.badge)}</span>` : ''}
+        </div>`
+            : ''
+        }
+        <div style="padding:24px;flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;">
+              <h3 style="margin:0;">${escapeHtml(dish.name || '')}</h3>
+              <span class="nf-dish-price">${Number(dish.price || 0).toLocaleString('fr-FR')} ${escapeHtml(curr)}</span>
+            </div>
+            <p style="margin-bottom:18px;">${escapeHtml(dish.description || '')}</p>
+          </div>
+          <button type="button" class="nf-dish-add" data-add-dish data-name="${escapeHtml(dish.name || '')}" data-price="${escapeHtml(dish.price || 0)}">
+            + Ajouter à ma commande
+          </button>
+        </div>
+      </article>`
+        )
+        .join('')}
+    </div>
+
+    <div class="nf-cart-bar" data-nf-cart-bar hidden>
+      <div>
+        <strong data-nf-cart-count>0 article</strong> • Total : <strong style="color:var(--nf-primary);" data-nf-cart-total>0 ${escapeHtml(curr)}</strong>
+        <div style="font-size:0.78rem;color:var(--nf-muted);" data-nf-cart-items></div>
+      </div>
+      <a href="#" target="_blank" rel="noopener noreferrer" class="nf-btn nf-btn-primary" data-nf-cart-wa>
+        Commander sur WhatsApp &amp; Mobile Money →
+      </a>
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'clinical_telemetry_hero': {
+      const kpis: Array<Record<string, any>> = Array.isArray(d.kpis) ? d.kpis : [];
+      const waDigits = String(d.whatsappNumber || params.whatsappPhone || '2250700000000').replace(/[^\d]/g, '');
+      const waMsg = encodeURIComponent(d.whatsappPrefill || 'Bonjour, je souhaite parler à un coordinateur médical sur WhatsApp.');
+      return `
+<section class="nf-block nf-clinical-hero" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container nf-clinical-hero-grid">
+    <div class="nf-clinical-hero-left">
+      ${d.promoBadge ? `<span class="nf-clinical-pill">✨ ${escapeHtml(d.promoBadge)}</span>` : ''}
+      <h1>${escapeHtml(d.headline || '')}</h1>
+      ${d.subheadline ? `<p class="nf-clinical-lead">${escapeHtml(d.subheadline)}</p>` : ''}
+      <div class="nf-actions" style="margin-bottom:32px;">
+        <a href="#reservation" class="nf-btn nf-btn-teal">${escapeHtml(d.buttonText || 'Consulter un Spécialiste →')}</a>
+        <a href="https://wa.me/${escapeHtml(waDigits)}?text=${waMsg}" target="_blank" rel="noopener noreferrer" class="nf-btn nf-btn-white">💬 ${escapeHtml(d.whatsappText || 'WhatsApp Médical')}</a>
+      </div>
+      ${
+        kpis.length > 0
+          ? `<div class="nf-clinical-kpis">${kpis
+              .map(
+                (k) => `
+        <div>
+          <div class="nf-clinical-kpi-val">${escapeHtml(k.value || '')}</div>
+          <div class="nf-clinical-kpi-lbl">${escapeHtml(k.label || '')}</div>
+        </div>`
+              )
+              .join('')}</div>`
+          : ''
+      }
+    </div>
+    <div class="nf-clinical-hero-right">
+      <div class="nf-telemetry-card">
+        <div class="nf-telemetry-head">
+          <div>
+            <div class="nf-telemetry-eyebrow">${escapeHtml(d.telemetryEyebrow || 'Télémétrie Clinique Live')}</div>
+            <h3>${escapeHtml(d.telemetryTitle || 'Unité de Diagnostic Prédictif')}</h3>
+          </div>
+          <div class="nf-telemetry-icon">💓</div>
+        </div>
+        <div class="nf-telemetry-photos">
+          ${d.photo1 ? `<div class="nf-telemetry-pic"><img src="${escapeHtml(d.photo1)}" alt="Équipe" /><span>${escapeHtml(d.photo1Label || 'Équipe Internationale')}</span></div>` : ''}
+          ${d.photo2 ? `<div class="nf-telemetry-pic"><img src="${escapeHtml(d.photo2)}" alt="Pôle" /><span>${escapeHtml(d.photo2Label || 'Pôle Afro-Européen')}</span></div>` : ''}
+        </div>
+        <div class="nf-ecg-box">
+          <div class="nf-ecg-top">
+            <span>RYTHME SINUSAL • 68 BPM</span>
+            <span style="color:#34d399;">STABLE</span>
+          </div>
+          <svg viewBox="0 0 300 60" class="nf-ecg-svg">
+            <path class="nf-ecg-path" fill="none" stroke="#14B8A6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
+              d="M0,30 L45,30 L55,20 L65,30 L75,30 L82,5 L92,55 L100,25 L110,30 L160,30 L170,18 L180,30 L190,30 L198,4 L208,54 L216,26 L225,30 L300,30" />
+          </svg>
+        </div>
+        <div class="nf-telemetry-rows">
+          <div class="nf-telemetry-row"><span>${escapeHtml(d.status1Label || 'IRM 7 Tesla & Scanner Spectral')}</span><span class="nf-status-ok">${escapeHtml(d.status1Value || 'Disponible')}</span></div>
+          <div class="nf-telemetry-row"><span>${escapeHtml(d.status2Label || 'Paiement Stripe & Mobile Money')}</span><span class="nf-status-teal">${escapeHtml(d.status2Value || 'Actif')}</span></div>
+        </div>
+        <a href="#reservation" class="nf-btn" style="width:100%;background:#14b8a6;color:#071923;">${escapeHtml(d.telemetryCta || 'Réserver un Bilan Complet')}</a>
+        ${d.awardTitle ? `<div class="nf-floating-award"><span>🏆</span><div><strong>${escapeHtml(d.awardTitle)}</strong><small>${escapeHtml(d.awardSubtitle || '')}</small></div></div>` : ''}
+      </div>
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'clinical_plateau_pro': {
+      const equipments: Array<Record<string, any>> = Array.isArray(d.equipments) ? d.equipments : [];
+      const schedule: Array<Record<string, any>> = Array.isArray(d.schedule) ? d.schedule : [];
+      return `
+<section id="technologie" class="nf-block nf-plateau-dark" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container nf-plateau-grid">
+    <div>
+      ${d.eyebrow ? `<span class="nf-eyebrow" style="color:#5eead4;">${escapeHtml(d.eyebrow)}</span>` : ''}
+      <h2 class="nf-section-title" style="text-align:left;color:#ffffff;margin-bottom:14px;">${escapeHtml(d.headline || '')}</h2>
+      ${d.subheadline ? `<p style="color:#cbd5e1;margin-bottom:28px;">${escapeHtml(d.subheadline)}</p>` : ''}
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        ${equipments
+          .map(
+            (eq) => `
+        <div class="nf-plateau-item">
+          <div class="nf-plateau-item-top">
+            <strong>${escapeHtml(eq.title || '')}</strong>
+            <span>${escapeHtml(eq.badge || '')}</span>
+          </div>
+          <p>${escapeHtml(eq.description || '')}</p>
+        </div>`
+          )
+          .join('')}
+      </div>
+    </div>
+    <div class="nf-checkup-card">
+      <div class="nf-checkup-head">
+        <div>
+          <span class="nf-eyebrow" style="color:#5eead4;margin-bottom:4px;">${escapeHtml(d.checkupEyebrow || 'Protocole Exclusif')}</span>
+          <h3 style="margin:0;color:#ffffff;font-size:1.45rem;">${escapeHtml(d.checkupTitle || 'Executive Check-Up')}</h3>
+        </div>
+        <span class="nf-checkup-pill">${escapeHtml(d.checkupDuration || '1 Journée')}</span>
+      </div>
+      <div class="nf-checkup-list">
+        ${schedule
+          .map(
+            (sc) => `
+        <div class="nf-checkup-row">
+          <span class="nf-checkup-time">${escapeHtml(sc.time || '')}</span>
+          <div>
+            <strong>${escapeHtml(sc.title || '')}</strong>
+            <p>${escapeHtml(sc.description || '')}</p>
+          </div>
+        </div>`
+          )
+          .join('')}
+      </div>
+      <div class="nf-checkup-foot">
+        <div>
+          <small style="color:#94a3b8;display:block;">${escapeHtml(d.checkupNote || 'Accompagnement VIP & Traducteur')}</small>
+          <strong style="color:#ffffff;font-size:0.88rem;">Inclus pour tous les patients</strong>
+        </div>
+        <a href="#reservation" class="nf-btn" style="background:#ffffff;color:#071923;padding:10px 20px;">${escapeHtml(d.checkupCta || 'Planifier')}</a>
+      </div>
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'international_desk_banner': {
+      const waDigits = String(d.whatsappNumber || params.whatsappPhone || '2250700000000').replace(/[^\d]/g, '');
+      const waMsg = encodeURIComponent(d.whatsappPrefill || 'Bonjour, je souhaite un second avis médical.');
+      return `
+<section id="international" class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container">
+    <div class="nf-intl-banner">
+      <div style="max-width:640px;">
+        ${d.eyebrow ? `<span class="nf-eyebrow" style="color:#5eead4;">${escapeHtml(d.eyebrow)}</span>` : ''}
+        <h2 style="margin:0 0 12px;font-size:clamp(1.6rem,3vw,2.35rem);color:#ffffff;">${escapeHtml(d.headline || '')}</h2>
+        ${d.subheadline ? `<p style="margin:0;color:#cbd5e1;font-size:0.98rem;">${escapeHtml(d.subheadline)}</p>` : ''}
+      </div>
+      <div class="nf-actions">
+        <a href="https://wa.me/${escapeHtml(waDigits)}?text=${waMsg}" target="_blank" rel="noopener noreferrer" class="nf-btn" style="background:#10b981;color:#071923;">💬 ${escapeHtml(d.whatsappText || 'WhatsApp Conciergerie')}</a>
+        <a href="#reservation" class="nf-btn" style="background:#14b8a6;color:#071923;">${escapeHtml(d.ctaText || 'Demander un Second Avis')}</a>
+      </div>
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'flagship_centered_hero': {
+      const kpis: Array<Record<string, any>> = Array.isArray(d.kpis) ? d.kpis : [];
+      return `
+<section class="nf-block nf-flagship-hero" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container" style="text-align:center;">
+    ${d.promoBadge ? `<div class="nf-flagship-pill">🌐 ${escapeHtml(d.promoBadge)}</div>` : ''}
+    <h1>${escapeHtml(d.headline || '')}</h1>
+    ${d.subheadline ? `<p class="nf-flagship-lead">${escapeHtml(d.subheadline)}</p>` : ''}
+    <div class="nf-actions" style="justify-content:center;margin-bottom:56px;">
+      <button type="button" class="nf-btn nf-btn-primary" data-nf-open-brief>${escapeHtml(d.buttonText || 'Planifier un Audit Stratégique →')}</button>
+      ${d.secondaryText ? `<a href="${escapeHtml(d.secondaryHref || '#realisations')}" class="nf-btn nf-btn-glass">${escapeHtml(d.secondaryText)}</a>` : ''}
+    </div>
+    ${
+      kpis.length > 0
+        ? `<div class="nf-flagship-kpis">${kpis
+            .map(
+              (k) => `
+      <div>
+        <div class="nf-flagship-kpi-val">${escapeHtml(k.value || '')}</div>
+        <div class="nf-flagship-kpi-lbl">${escapeHtml(k.label || '')}</div>
+      </div>`
+            )
+            .join('')}</div>`
+        : ''
+    }
+  </div>
+  <div class="nf-popup-overlay" data-nf-brief-modal hidden>
+    <div class="nf-popup-dialog" style="max-width:480px;text-align:left;background:#090a10;border:1px solid rgba(255,255,255,0.14);">
+      <button type="button" class="nf-popup-close" data-nf-brief-close>✕</button>
+      <div data-nf-brief-form-wrap>
+        <span class="nf-eyebrow" style="margin-bottom:6px;">${escapeHtml(d.modalEyebrow || 'Dossier Confidentiel (NDA inclus)')}</span>
+        <h3 style="margin:0 0 8px;font-size:1.5rem;">${escapeHtml(d.modalTitle || 'Initier une collaboration')}</h3>
+        <p style="margin:0 0 18px;font-size:0.86rem;color:var(--nf-muted);">${escapeHtml(d.modalSubtitle || 'Un Directeur Technique vous répondra sous 12h ouvrées.')}</p>
+        <form class="nf-form" data-nf-brief-form>
+          <input type="text" name="name" placeholder="Nom complet & Fonction (Ex: Amadou Diallo — CEO) *" required />
+          <input type="email" name="email" placeholder="Email professionnel *" required />
+          <input type="text" name="objective" placeholder="Objectif stratégique du projet *" required />
+          <button type="submit" class="nf-btn nf-btn-primary" style="width:100%;">${escapeHtml(d.modalCta || 'Transmettre le Brief au Comité Technique')}</button>
+        </form>
+      </div>
+      <div data-nf-brief-success hidden style="text-align:center;padding:20px 0;">
+        <div style="font-size:2rem;margin-bottom:8px;">✅</div>
+        <h3 style="margin:0 0 8px;">Brief Enregistré</h3>
+        <p style="margin:0 0 16px;font-size:0.88rem;color:var(--nf-muted);">Votre dossier a été transmis à notre pôle architecture.</p>
+        <button type="button" class="nf-btn nf-btn-primary" data-nf-brief-close>Fermer</button>
+      </div>
+    </div>
+  </div>
+</section>`;
+    }
+
     default: {
       const items: Array<Record<string, any>> = Array.isArray(d.items) ? d.items : [];
       return `
@@ -1000,18 +1279,113 @@ body.nf-preset-swiss_agency .nf-glass-card { background: linear-gradient(145deg,
 body.nf-preset-swiss_agency .nf-glass-card:hover { border-color: rgba(99, 102, 241, 0.5); box-shadow: 0 20px 40px -15px rgba(0,0,0,0.75), 0 0 25px -5px rgba(99,102,241,0.2); }
 body.nf-preset-swiss_agency .nf-btn-primary { color: #ffffff; }
 
-/* 2. MAISON ÉBÈNE (Restaurant & Gastronomie — Editorial Serif Crème & Espresso) */
+.nf-span-3 { grid-column: span 3 / span 3; display: flex; flex-direction: column; justify-content: space-between; }
+@media (max-width: 860px) { .nf-span-3 { grid-column: span 12 / span 12; } }
+.nf-row-span-2 { grid-row: span 2 / span 2; }
+@media (max-width: 860px) { .nf-row-span-2 { grid-row: auto; } }
+
+.nf-flagship-hero { padding: 92px 0 64px; position: relative; overflow: hidden; background: radial-gradient(circle at 20% 15%, rgba(99, 102, 241, 0.22), transparent 48%), radial-gradient(circle at 80% 75%, rgba(168, 85, 247, 0.16), transparent 50%); }
+.nf-flagship-pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 999px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: #a5b4fc; margin-bottom: 24px; }
+.nf-flagship-hero h1 { font-size: clamp(2.4rem, 5.4vw, 4.4rem); line-height: 1.03; font-weight: 800; max-width: 920px; margin: 0 auto 22px; background: linear-gradient(135deg, #ffffff 0%, #c7d2fe 55%, #818cf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.nf-flagship-lead { font-size: 1.12rem; color: var(--nf-muted); max-width: 680px; margin: 0 auto 32px; font-weight: 300; }
+.nf-btn-glass { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: var(--nf-text); }
+.nf-btn-glass:hover { background: rgba(255,255,255,0.12); }
+.nf-flagship-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; padding-top: 32px; border-top: 1px solid rgba(255,255,255,0.1); max-width: 980px; margin: 0 auto; }
+@media (max-width: 720px) { .nf-flagship-kpis { grid-template-columns: repeat(2, 1fr); } }
+.nf-flagship-kpi-val { font-family: var(--nf-font-display); font-size: clamp(1.75rem, 3.2vw, 2.5rem); font-weight: 800; color: #ffffff; }
+.nf-flagship-kpi-lbl { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--nf-muted); margin-top: 4px; }
+
+/* 2. TABLE D'OR (Haute Gastronomie — Fond Clair Ivoire #FAF6F0 & Or #B45309 / #D4AF37) */
+.nf-dish-card { background: var(--nf-surface); border: 1px solid rgba(180, 83, 9, 0.16); box-shadow: 0 12px 30px rgba(28, 22, 18, 0.06); }
+.nf-dish-card:hover { border-color: #d4af37; box-shadow: 0 22px 45px -12px rgba(180, 83, 9, 0.18); }
+.nf-dish-badge { position: absolute; top: 12px; right: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 251, 244, 0.94); color: #92400e; border: 1px solid rgba(212, 175, 55, 0.5); font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; font-weight: 700; }
+.nf-dish-price { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: var(--nf-primary); font-weight: 800; white-space: nowrap; }
+.nf-dish-add { width: 100%; padding: 11px 16px; border-radius: 999px; border: 1px solid rgba(180, 83, 9, 0.35); background: rgba(212, 175, 55, 0.12); color: #92400e; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; transition: all 0.2s; }
+.nf-dish-add:hover { background: linear-gradient(135deg, #d4af37, #b45309); color: #ffffff; border-color: transparent; }
+.nf-cart-bar { margin-top: 28px; padding: 18px 24px; border-radius: 20px; background: #ffffff; border: 1px solid rgba(212, 175, 55, 0.45); box-shadow: 0 18px 40px rgba(28, 22, 18, 0.08); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.nf-cart-bar[hidden] { display: none; }
+
 body.nf-preset-editorial_bistro {
-  --nf-font-display: 'Playfair Display', Georgia, serif;
-  --nf-font-body: 'DM Sans', sans-serif;
-  --nf-radius: 4px;
+  --nf-font-display: 'Cormorant Garamond', Georgia, serif;
+  --nf-font-body: 'Plus Jakarta Sans', sans-serif;
+  --nf-radius: 20px;
 }
-body.nf-preset-editorial_bistro .nf-hero { text-align: left; border-bottom: 1px solid var(--nf-border); }
-body.nf-preset-editorial_bistro .nf-hero h1 { font-weight: 700; font-style: italic; }
-body.nf-preset-editorial_bistro .nf-card { box-shadow: 0 8px 24px rgba(28, 22, 18, 0.05); }
-body.nf-preset-editorial_bistro .nf-btn { border-radius: 2px; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.8rem; }
+body.nf-preset-editorial_bistro .nf-topbar { background: #fffaf0; color: #78350f; border-bottom: 1px solid rgba(212, 175, 55, 0.28); }
+body.nf-preset-editorial_bistro .nf-topbar-left,
+body.nf-preset-editorial_bistro .nf-topbar-right a { color: #92400e; }
+body.nf-preset-editorial_bistro .nf-header { background: rgba(250, 246, 240, 0.9); backdrop-filter: blur(20px); border-bottom: 1px solid rgba(212, 175, 55, 0.25); }
+body.nf-preset-editorial_bistro .nf-hero { background: radial-gradient(circle at 80% 20%, rgba(212, 175, 55, 0.16), transparent 52%), linear-gradient(180deg, #fffdf9 0%, #faf6f0 100%); border-bottom: 1px solid rgba(212, 175, 55, 0.2); }
+body.nf-preset-editorial_bistro .nf-hero h1 { font-weight: 700; font-size: clamp(2.5rem, 5vw, 4rem); line-height: 1.02; color: #1c1612; }
+body.nf-preset-editorial_bistro .nf-btn-primary { background: linear-gradient(135deg, #d4af37, #b45309); color: #ffffff; border-radius: 999px; }
+body.nf-preset-editorial_bistro .nf-btn-primary:hover { filter: brightness(1.06); }
+body.nf-preset-editorial_bistro .nf-intl-banner { background: linear-gradient(125deg, #fffbf2 0%, #fef3c7 100%); color: #1c1612; border: 1px solid rgba(212, 175, 55, 0.45); }
+body.nf-preset-editorial_bistro .nf-intl-banner h2 { color: #1c1612 !important; }
+body.nf-preset-editorial_bistro .nf-intl-banner p { color: #5c4f45 !important; }
 
 /* 3. CLINIQUE HORIZON (Santé & Précision — Clinical Glass & Cormorant Garamond) */
+.nf-topbar { background: #071923; color: #cbd5e1; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+.nf-topbar-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.nf-topbar-left { display: flex; align-items: center; gap: 10px; color: #6ee7b7; text-transform: uppercase; letter-spacing: 0.06em; }
+.nf-topbar-right { display: flex; align-items: center; gap: 18px; }
+.nf-topbar-right a { color: #6ee7b7; font-weight: 700; }
+.nf-pulse-dot { width: 9px; height: 9px; border-radius: 999px; background: #10b981; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.28); display: inline-block; }
+
+.nf-span-4 { grid-column: span 4 / span 4; display: flex; flex-direction: column; justify-content: space-between; }
+@media (max-width: 860px) { .nf-span-4 { grid-column: span 12 / span 12; } }
+
+.nf-clinical-hero { background: linear-gradient(125deg, #0b4f54 0%, #0d9488 48%, #071923 100%); color: #ffffff; padding: 72px 0 84px; position: relative; overflow: hidden; }
+.nf-clinical-hero-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 44px; align-items: center; }
+@media (max-width: 920px) { .nf-clinical-hero-grid { grid-template-columns: 1fr; } }
+.nf-clinical-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.25); color: #ccfbf1; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 16px; }
+.nf-clinical-hero h1 { font-size: clamp(2.3rem, 4.6vw, 3.8rem); line-height: 1.03; margin: 0 0 18px; color: #ffffff; }
+.nf-clinical-lead { font-size: 1.05rem; color: #e2e8f0; margin: 0 0 28px; max-width: 560px; }
+.nf-btn-teal { background: #0f766e; color: #ffffff; border: 1px solid rgba(255,255,255,0.22); }
+.nf-btn-white { background: #ffffff; color: #071923; }
+.nf-clinical-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.2); }
+.nf-clinical-kpi-val { font-family: var(--nf-font-display); font-size: clamp(1.6rem, 3vw, 2.3rem); font-weight: 700; color: #ffffff; }
+.nf-clinical-kpi-lbl { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; text-transform: uppercase; color: #ccfbf1; margin-top: 4px; }
+
+.nf-telemetry-card { background: #071923; border: 1px solid rgba(255,255,255,0.12); border-radius: 26px; padding: 26px; box-shadow: 0 28px 60px rgba(0,0,0,0.45); position: relative; }
+.nf-telemetry-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.nf-telemetry-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: #2dd4bf; text-transform: uppercase; letter-spacing: 0.14em; }
+.nf-telemetry-head h3 { margin: 4px 0 0; font-size: 1.35rem; color: #ffffff; }
+.nf-telemetry-icon { width: 42px; height: 42px; border-radius: 12px; background: rgba(20,184,166,0.16); border: 1px solid rgba(20,184,166,0.35); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+.nf-telemetry-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.nf-telemetry-pic { position: relative; height: 92px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12); }
+.nf-telemetry-pic img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.nf-telemetry-pic span { position: absolute; bottom: 6px; left: 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; color: #5eead4; background: rgba(7,25,35,0.8); padding: 2px 6px; border-radius: 6px; }
+.nf-ecg-box { background: #0b2534; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 14px; margin-bottom: 16px; }
+.nf-ecg-top { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: #94a3b8; margin-bottom: 6px; }
+.nf-ecg-svg { width: 100%; height: 48px; display: block; }
+.nf-ecg-path { stroke-dasharray: 600; stroke-dashoffset: 600; animation: nf-ecg 3.2s linear infinite; }
+@keyframes nf-ecg { 0% { stroke-dashoffset: 600; } 100% { stroke-dashoffset: 0; } }
+.nf-telemetry-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.nf-telemetry-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.06); font-size: 0.82rem; color: #e2e8f0; }
+.nf-status-ok { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: #34d399; background: rgba(16,185,129,0.14); padding: 3px 8px; border-radius: 6px; }
+.nf-status-teal { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: #5eead4; background: rgba(20,184,166,0.16); padding: 3px 8px; border-radius: 6px; }
+.nf-floating-award { position: absolute; bottom: -16px; left: -16px; background: rgba(255,255,255,0.95); color: #071923; padding: 10px 14px; border-radius: 14px; box-shadow: 0 14px 32px rgba(0,0,0,0.28); display: flex; align-items: center; gap: 10px; font-size: 0.76rem; }
+.nf-floating-award strong { display: block; }
+.nf-floating-award small { color: #475569; font-size: 0.68rem; }
+
+.nf-plateau-dark { background: #071923; color: #ffffff; padding: 84px 0; }
+.nf-plateau-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+@media (max-width: 880px) { .nf-plateau-grid { grid-template-columns: 1fr; } }
+.nf-plateau-item { padding: 18px 20px; border-radius: 16px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); }
+.nf-plateau-item-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 0.96rem; }
+.nf-plateau-item-top span { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #2dd4bf; }
+.nf-plateau-item p { margin: 0; font-size: 0.84rem; color: #94a3b8; }
+.nf-checkup-card { background: #0b2534; border: 1px solid rgba(255,255,255,0.12); border-radius: 24px; padding: 28px; box-shadow: 0 24px 55px rgba(0,0,0,0.35); }
+.nf-checkup-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+.nf-checkup-pill { padding: 5px 12px; border-radius: 999px; background: rgba(245,158,11,0.18); color: #fcd34d; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; }
+.nf-checkup-list { display: flex; flex-direction: column; gap: 16px; }
+.nf-checkup-row { display: flex; gap: 14px; align-items: flex-start; }
+.nf-checkup-time { font-family: 'JetBrains Mono', monospace; font-weight: 800; color: #2dd4bf; font-size: 0.85rem; }
+.nf-checkup-row strong { display: block; color: #ffffff; font-size: 0.94rem; }
+.nf-checkup-row p { margin: 2px 0 0; font-size: 0.8rem; color: #94a3b8; }
+.nf-checkup-foot { margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+.nf-intl-banner { border-radius: 28px; background: linear-gradient(125deg, #071923 0%, #0e3144 100%); padding: 44px; color: #ffffff; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px; }
+
 .nf-spec-card { padding: 20px; display: flex; flex-direction: column; justify-content: space-between; }
 .nf-spec-photo { position: relative; height: 210px; border-radius: 14px; overflow: hidden; background: #071923; }
 .nf-spec-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0.86; }
@@ -1225,6 +1599,79 @@ function getInteractiveRuntimeScript(firstPageId?: string): string {
       if (success) success.removeAttribute('hidden');
     });
   });
+
+  document.querySelectorAll('[data-nf-gastro-menu]').forEach(function (sec) {
+    var wa = sec.getAttribute('data-wa') || '2250700000000';
+    var curr = sec.getAttribute('data-curr') || 'FCFA';
+    var cartBar = sec.querySelector('[data-nf-cart-bar]');
+    var countEl = sec.querySelector('[data-nf-cart-count]');
+    var totalEl = sec.querySelector('[data-nf-cart-total]');
+    var itemsEl = sec.querySelector('[data-nf-cart-items]');
+    var waBtn = sec.querySelector('[data-nf-cart-wa]');
+    var cart = [];
+
+    sec.querySelectorAll('[data-menu-cat]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var cat = btn.getAttribute('data-menu-cat') || 'all';
+        sec.querySelectorAll('[data-menu-cat]').forEach(function (b) { b.classList.remove('is-active'); });
+        btn.classList.add('is-active');
+        sec.querySelectorAll('[data-menu-item]').forEach(function (item) {
+          var itemCat = item.getAttribute('data-cat') || '';
+          item.style.display = (cat === 'all' || itemCat === cat) ? 'flex' : 'none';
+        });
+      });
+    });
+
+    function renderCart() {
+      if (!cartBar) return;
+      if (cart.length === 0) { cartBar.setAttribute('hidden', ''); return; }
+      cartBar.removeAttribute('hidden');
+      var total = cart.reduce(function (sum, it) { return sum + (it.price || 0); }, 0);
+      if (countEl) countEl.textContent = cart.length + (cart.length > 1 ? ' plats' : ' plat');
+      if (totalEl) totalEl.textContent = total.toLocaleString('fr-FR') + ' ' + curr;
+      if (itemsEl) itemsEl.textContent = cart.map(function (it) { return it.name; }).join(' • ');
+      if (waBtn) {
+        var msg = 'Bonjour, je souhaite commander : ' + cart.map(function (it) { return it.name + ' (' + it.price.toLocaleString('fr-FR') + ' ' + curr + ')'; }).join(', ') + '. Total : ' + total.toLocaleString('fr-FR') + ' ' + curr + '. Règlement via Mobile Money.';
+        waBtn.setAttribute('href', 'https://wa.me/' + wa + '?text=' + encodeURIComponent(msg));
+      }
+    }
+
+    sec.querySelectorAll('[data-add-dish]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var name = btn.getAttribute('data-name') || 'Plat';
+        var price = parseInt(btn.getAttribute('data-price') || '0', 10);
+        cart.push({ name: name, price: price });
+        renderCart();
+      });
+    });
+  });
+
+  var briefModal = document.querySelector('[data-nf-brief-modal]');
+  if (briefModal) {
+    var briefFormWrap = briefModal.querySelector('[data-nf-brief-form-wrap]');
+    var briefSuccess = briefModal.querySelector('[data-nf-brief-success]');
+    var briefForm = briefModal.querySelector('[data-nf-brief-form]');
+    document.querySelectorAll('[data-nf-open-brief]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (briefFormWrap) briefFormWrap.removeAttribute('hidden');
+        if (briefSuccess) briefSuccess.setAttribute('hidden', '');
+        briefModal.removeAttribute('hidden');
+      });
+    });
+    briefModal.querySelectorAll('[data-nf-brief-close]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        briefModal.setAttribute('hidden', '');
+      });
+    });
+    if (briefForm) {
+      briefForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (briefFormWrap) briefFormWrap.setAttribute('hidden', '');
+        if (briefSuccess) briefSuccess.removeAttribute('hidden');
+      });
+    }
+  }
 })();
 </script>`;
 }

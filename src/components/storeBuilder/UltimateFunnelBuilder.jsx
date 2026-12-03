@@ -654,6 +654,115 @@ export const READY_TO_USE_BLOCKS = [
       buttonText: 'Confirmer & Payer via Mobile Money / WhatsApp →',
     },
   },
+  {
+    type: 'gastro_menu_cart',
+    category: 'sections',
+    name: 'Carte Gastronomique & Commande WhatsApp',
+    badge: 'Flagship',
+    description: 'Menu filtrable (Entrées, Plats, Desserts & Cave) avec panier en direct et commande WhatsApp/Mobile Money.',
+    icon: ShoppingBag,
+    defaultData: {
+      eyebrow: '02 // Carte de Saison',
+      headline: 'Créations Signatures & Cave',
+      whatsappNumber: '2250700000000',
+      currencyLabel: 'FCFA',
+      dishes: [
+        { id: 'd1', category: 'entrees', badge: 'SANS GLUTEN', name: 'Carpaccio de Saint-Jacques & Bissap Blanc', price: 18500, description: 'Noix de Saint-Jacques snackées minute, émulsion à l’hibiscus blanc et huile de moringa.', image: 'https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=700&q=80' },
+        { id: 'd2', category: 'plats', badge: 'SIGNATURE', name: 'Filet de Bœuf Wagyu & Jus au Soumbala Noir', price: 38000, description: 'Mousseline d’igname rôtie au beurre noisette et réduction corsée aux épices torréfiées.', image: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=700&q=80' },
+      ],
+    },
+  },
+  {
+    type: 'clinical_telemetry_hero',
+    category: 'sections',
+    name: 'Hero Télémétrie ECG & KPIs',
+    badge: 'Flagship',
+    description: 'Hero médical immersif avec double CTA (RDV + WhatsApp), 3 KPIs et carte Télémétrie ECG animée.',
+    icon: Sparkles,
+    defaultData: {
+      promoBadge: 'GENÈVE • ABIDJAN • OUAGADOUGOU • PARIS',
+      headline: 'L’alliance absolue de la science médicale et du soin humain.',
+      subheadline: 'Chirurgiens spécialisés, imagerie prédictive assistée par IA et prise en charge privée d’exception.',
+      buttonText: 'Consulter un Spécialiste →',
+      whatsappText: 'WhatsApp Médical',
+      whatsappNumber: '2250700000000',
+      telemetryEyebrow: 'Télémétrie Clinique Live',
+      telemetryTitle: 'Unité de Diagnostic Prédictif',
+      awardTitle: 'Top 3 Mondial 2026',
+      awardSubtitle: 'Innovation Chirurgicale & IA',
+      kpis: [
+        { value: '99.4 %', label: 'Taux de réussite chirurgicale' },
+        { value: '140', label: 'Professeurs & Chirurgiens' },
+        { value: '15 Min.', label: 'Délai Diagnostic IA' },
+      ],
+    },
+  },
+  {
+    type: 'clinical_plateau_pro',
+    category: 'sections',
+    name: 'Plateau Technique & Check-Up (Sombre)',
+    badge: 'Flagship',
+    description: 'Section contrastée sombre avec liste d’équipements et programme Executive Check-Up.',
+    icon: ShieldCheck,
+    defaultData: {
+      eyebrow: '02 // Plateau Technique de Pointe',
+      headline: 'Voir l’invisible pour agir avant l’apparition des symptômes.',
+      subheadline: 'Nos blocs opératoires hybrides intègrent les technologies médicales les plus avancées.',
+      checkupEyebrow: 'Protocole Exclusif',
+      checkupTitle: 'Executive Check-Up',
+      checkupDuration: '1 Journée',
+      equipments: [
+        { title: 'Blocs Opératoires Robotisés Da Vinci Xi', badge: 'Précision 0.1 mm', description: 'Vision 3D haute définition magnifiée 10x.' },
+        { title: 'IRM 7 Tesla & Intelligence Artificielle', badge: 'Détection Précoce', description: 'Analyse algorithmique croisée de 4 000 biomarqueurs.' },
+      ],
+      schedule: [
+        { time: '08:30', title: 'Accueil Privé & Bilan Génomique', description: 'Suite privée et bilan biologique complet.' },
+        { time: '10:00', title: 'Imagerie Corps Entier & Cardiaque', description: 'IRM haute résolution et Doppler 4D.' },
+        { time: '14:30', title: 'Synthèse & Plan de Longévité', description: 'Passeport santé numérique chiffré.' },
+      ],
+    },
+  },
+  {
+    type: 'international_desk_banner',
+    category: 'cta',
+    name: 'Bannière Patients Internationaux',
+    badge: 'Flagship',
+    description: 'Bannière dégradée sombre avec boutons WhatsApp Conciergerie et Second Avis.',
+    icon: MessageSquare,
+    defaultData: {
+      eyebrow: 'International Patient Desk • Stripe & Mobile Money',
+      headline: 'Vous résidez à l’étranger ? Nous organisons l’intégralité de votre parcours.',
+      subheadline: 'Second avis médical sous 48h, assistance visa, transfert privé et règlement sécurisé.',
+      whatsappText: 'WhatsApp Conciergerie',
+      whatsappNumber: '2250700000000',
+      ctaText: 'Demander un Second Avis',
+    },
+  },
+  {
+    type: 'flagship_centered_hero',
+    category: 'sections',
+    name: 'Hero Architectural Centré & 4 KPIs',
+    badge: 'Flagship',
+    description: 'Hero centré avec dégradé métallique, double CTA (Modale Brief + Ancrage) et 4 KPIs intégrés.',
+    icon: Sparkles,
+    defaultData: {
+      promoBadge: 'ENTERPRISE DIGITAL ENGINEERING • PARIS • ABIDJAN • DUBAÏ',
+      headline: 'Nous forgeons les infrastructures digitales des leaders mondiaux.',
+      subheadline: 'De la conception de plateformes SaaS multi-tenants au déploiement d’agents IA autonomes et d’écosystèmes Fintech haute fréquence.',
+      buttonText: 'Planifier un Audit Stratégique →',
+      secondaryText: 'Explorer nos Études de Cas',
+      secondaryHref: '#realisations',
+      modalTitle: 'Initier une collaboration',
+      modalSubtitle: 'Un Directeur Technique vous répondra sous 12h ouvrées.',
+      modalCta: 'Transmettre le Brief au Comité Technique',
+      kpis: [
+        { value: '$420M+', label: 'Volume transactionnel généré' },
+        { value: '99.98%', label: 'SLA Disponibilité Cloud Edge' },
+        { value: '< 45ms', label: 'Latence moyenne mondiale' },
+        { value: '3.8x', label: 'ROI moyen à 12 mois' },
+      ],
+    },
+  },
 
   // --- FORMULAIRES ---
   {
@@ -4415,7 +4524,7 @@ export const UltimateFunnelBuilder = ({
                         <div key={card.id || cIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
                           <div className="flex items-center justify-between gap-1">
                             <select
-                              value={Number(card.span) === 5 ? '5' : '7'}
+                              value={Number(card.span) === 4 ? '4' : Number(card.span) === 5 ? '5' : '7'}
                               onChange={(e) => {
                                 const next = (currentSelectedBlock.data?.cards || []).map((it, i) =>
                                   i === cIdx ? { ...it, span: Number(e.target.value) } : it
@@ -4426,6 +4535,7 @@ export const UltimateFunnelBuilder = ({
                             >
                               <option value="7">Large (7/12)</option>
                               <option value="5">Moyenne (5/12)</option>
+                              <option value="4">3 Col (4/12)</option>
                             </select>
                             <input
                               type="text"
@@ -4896,6 +5006,172 @@ export const UltimateFunnelBuilder = ({
                         placeholder="Texte bouton"
                         className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-amber-300 text-[10.5px] font-bold"
                       />
+                    </div>
+                  )}
+
+                  {/* Éditeur Carte Gastronomique & Commande WhatsApp (gastro_menu_cart) */}
+                  {currentSelectedBlock.type === 'gastro_menu_cart' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <span className="text-[10.5px] font-black uppercase text-amber-400 block">
+                        🍽️ Carte & Commande WhatsApp
+                      </span>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.headline || ''}
+                        onChange={(e) => updateSelectedBlock('headline', e.target.value)}
+                        placeholder="Titre de la carte"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.whatsappNumber || ''}
+                          onChange={(e) => updateSelectedBlock('whatsappNumber', e.target.value)}
+                          placeholder="WhatsApp (22507...)"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-emerald-300 text-[10.5px]"
+                        />
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.currencyLabel || 'FCFA'}
+                          onChange={(e) => updateSelectedBlock('currencyLabel', e.target.value)}
+                          placeholder="Devise (FCFA)"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-amber-300 text-[10.5px]"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[10px] font-bold text-slate-400">Plats & Créations</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.dishes || [];
+                            updateSelectedBlock('dishes', [
+                              ...prev,
+                              { id: `d_${Date.now()}`, category: 'plats', badge: 'CHEF', name: 'Nouveau Plat', price: 22000, description: 'Description gastronomique...', image: '' },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-amber-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter plat
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.dishes || []).map((dish, dIdx) => (
+                        <div key={dish.id || dIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <input
+                              type="text"
+                              value={dish.name || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.dishes || []).map((it, i) =>
+                                  i === dIdx ? { ...it, name: e.target.value } : it
+                                );
+                                updateSelectedBlock('dishes', next);
+                              }}
+                              placeholder="Nom du plat"
+                              className="flex-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10.5px] font-bold text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => updateSelectedBlock('dishes', (currentSelectedBlock.data?.dishes || []).filter((_, i) => i !== dIdx))}
+                              className="text-rose-400 text-[10px] font-bold px-1.5 cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1">
+                            <select
+                              value={dish.category || 'plats'}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.dishes || []).map((it, i) =>
+                                  i === dIdx ? { ...it, category: e.target.value } : it
+                                );
+                                updateSelectedBlock('dishes', next);
+                              }}
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-amber-300"
+                            >
+                              <option value="entrees">Entrées</option>
+                              <option value="plats">Plats Nobles</option>
+                              <option value="desserts">Desserts & Cave</option>
+                            </select>
+                            <input
+                              type="number"
+                              value={dish.price ?? 0}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.dishes || []).map((it, i) =>
+                                  i === dIdx ? { ...it, price: Number(e.target.value) } : it
+                                );
+                                updateSelectedBlock('dishes', next);
+                              }}
+                              placeholder="Prix"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-emerald-300"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Hero Télémétrie ECG (clinical_telemetry_hero) */}
+                  {currentSelectedBlock.type === 'clinical_telemetry_hero' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-teal-400 block">
+                        💓 Hero Télémétrie ECG & KPIs
+                      </span>
+                      <input type="text" value={currentSelectedBlock.data?.promoBadge || ''} onChange={(e) => updateSelectedBlock('promoBadge', e.target.value)} placeholder="Badge villes" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-teal-300" />
+                      <input type="text" value={currentSelectedBlock.data?.headline || ''} onChange={(e) => updateSelectedBlock('headline', e.target.value)} placeholder="Titre principal" className="w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-[11px] font-bold text-white" />
+                      <textarea rows={2} value={currentSelectedBlock.data?.subheadline || ''} onChange={(e) => updateSelectedBlock('subheadline', e.target.value)} placeholder="Sous-titre..." className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-slate-300 resize-none" />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input type="text" value={currentSelectedBlock.data?.buttonText || ''} onChange={(e) => updateSelectedBlock('buttonText', e.target.value)} placeholder="Bouton principal" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-white" />
+                        <input type="text" value={currentSelectedBlock.data?.whatsappNumber || ''} onChange={(e) => updateSelectedBlock('whatsappNumber', e.target.value)} placeholder="N° WhatsApp" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-emerald-300" />
+                      </div>
+                      <input type="text" value={currentSelectedBlock.data?.telemetryTitle || ''} onChange={(e) => updateSelectedBlock('telemetryTitle', e.target.value)} placeholder="Titre carte télémétrie" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-white" />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input type="url" value={currentSelectedBlock.data?.photo1 || ''} onChange={(e) => updateSelectedBlock('photo1', e.target.value)} placeholder="URL Photo 1" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300" />
+                        <input type="url" value={currentSelectedBlock.data?.photo2 || ''} onChange={(e) => updateSelectedBlock('photo2', e.target.value)} placeholder="URL Photo 2" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300" />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Éditeur Plateau Technique & Check-Up (clinical_plateau_pro) */}
+                  {currentSelectedBlock.type === 'clinical_plateau_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-teal-400 block">
+                        🏥 Plateau Technique (Fond Sombre)
+                      </span>
+                      <input type="text" value={currentSelectedBlock.data?.headline || ''} onChange={(e) => updateSelectedBlock('headline', e.target.value)} placeholder="Titre plateau" className="w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-[11px] font-bold text-white" />
+                      <input type="text" value={currentSelectedBlock.data?.checkupTitle || ''} onChange={(e) => updateSelectedBlock('checkupTitle', e.target.value)} placeholder="Titre Check-Up" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-teal-300" />
+                      <input type="text" value={currentSelectedBlock.data?.checkupDuration || ''} onChange={(e) => updateSelectedBlock('checkupDuration', e.target.value)} placeholder="Durée (ex: 1 Journée)" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-amber-300" />
+                    </div>
+                  )}
+
+                  {/* Éditeur Bannière Patients Internationaux (international_desk_banner) */}
+                  {currentSelectedBlock.type === 'international_desk_banner' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-teal-400 block">
+                        ✈️ Bannière Patients Internationaux
+                      </span>
+                      <input type="text" value={currentSelectedBlock.data?.headline || ''} onChange={(e) => updateSelectedBlock('headline', e.target.value)} placeholder="Titre bannière" className="w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-[11px] font-bold text-white" />
+                      <textarea rows={2} value={currentSelectedBlock.data?.subheadline || ''} onChange={(e) => updateSelectedBlock('subheadline', e.target.value)} placeholder="Description..." className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-slate-300 resize-none" />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input type="text" value={currentSelectedBlock.data?.whatsappNumber || ''} onChange={(e) => updateSelectedBlock('whatsappNumber', e.target.value)} placeholder="N° WhatsApp" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-emerald-300" />
+                        <input type="text" value={currentSelectedBlock.data?.ctaText || ''} onChange={(e) => updateSelectedBlock('ctaText', e.target.value)} placeholder="Texte CTA" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-white" />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Éditeur Hero Architectural Centré (flagship_centered_hero) */}
+                  {currentSelectedBlock.type === 'flagship_centered_hero' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-indigo-400 block">
+                        🌐 Hero Centré & 4 KPIs + Modale Brief
+                      </span>
+                      <input type="text" value={currentSelectedBlock.data?.promoBadge || ''} onChange={(e) => updateSelectedBlock('promoBadge', e.target.value)} placeholder="Badge stratégique" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-indigo-300" />
+                      <input type="text" value={currentSelectedBlock.data?.headline || ''} onChange={(e) => updateSelectedBlock('headline', e.target.value)} placeholder="Titre principal" className="w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-[11px] font-bold text-white" />
+                      <textarea rows={2} value={currentSelectedBlock.data?.subheadline || ''} onChange={(e) => updateSelectedBlock('subheadline', e.target.value)} placeholder="Sous-titre..." className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-slate-300 resize-none" />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input type="text" value={currentSelectedBlock.data?.buttonText || ''} onChange={(e) => updateSelectedBlock('buttonText', e.target.value)} placeholder="CTA Principal (Modale)" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-white" />
+                        <input type="text" value={currentSelectedBlock.data?.secondaryText || ''} onChange={(e) => updateSelectedBlock('secondaryText', e.target.value)} placeholder="CTA Secondaire" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300" />
+                      </div>
+                      <input type="text" value={currentSelectedBlock.data?.modalTitle || ''} onChange={(e) => updateSelectedBlock('modalTitle', e.target.value)} placeholder="Titre Modale Brief" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-amber-300" />
                     </div>
                   )}
 
@@ -7413,6 +7689,115 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}, can
           <div className="p-2.5 rounded-xl text-center text-xs font-black text-white" style={{ backgroundColor: themePrimary }}>
             {d.buttonText || 'Confirmer via WhatsApp & Mobile Money →'}
           </div>
+        </div>
+      );
+
+    case 'gastro_menu_cart':
+      return (
+        <div className="space-y-4">
+          {d.eyebrow && <div className="text-[10px] font-mono uppercase tracking-widest" style={{ color: themePrimary }}>{d.eyebrow}</div>}
+          {d.headline && <h3 className="text-xl font-black" style={{ color: blk.text }}>{d.headline}</h3>}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {(d.dishes || []).map((dish, idx) => (
+              <div key={dish.id || idx} className="rounded-2xl border overflow-hidden" style={{ backgroundColor: blk.surface, borderColor: blk.surfaceBorder }}>
+                {dish.image && <img src={dish.image} alt={dish.name} className="w-full h-24 object-cover" />}
+                <div className="p-3 space-y-1">
+                  <div className="flex justify-between gap-2 text-xs font-black" style={{ color: blk.text }}>
+                    <span>{dish.name}</span>
+                    <span style={{ color: themePrimary }}>{Number(dish.price || 0).toLocaleString('fr-FR')} {d.currencyLabel || 'FCFA'}</span>
+                  </div>
+                  <p className="text-[10.5px] opacity-75 line-clamp-2" style={{ color: blk.text }}>{dish.description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+
+    case 'clinical_telemetry_hero':
+      return (
+        <div className="p-5 rounded-2xl bg-gradient-to-br from-teal-700 via-teal-800 to-slate-950 text-white grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          <div className="md:col-span-7 space-y-2">
+            {d.promoBadge && <span className="inline-block text-[9px] font-mono uppercase px-2 py-0.5 rounded-full bg-white/15">{d.promoBadge}</span>}
+            <h3 className="text-xl font-black leading-tight">{d.headline}</h3>
+            <p className="text-xs text-teal-100">{d.subheadline}</p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <span className="px-3 py-1.5 rounded-lg bg-teal-500 text-slate-950 text-[10px] font-black">{d.buttonText || 'Consulter'}</span>
+              <span className="px-3 py-1.5 rounded-lg bg-white text-slate-950 text-[10px] font-black">💬 {d.whatsappText || 'WhatsApp'}</span>
+            </div>
+          </div>
+          <div className="md:col-span-5 p-4 rounded-2xl bg-[#071923] border border-white/10 space-y-2">
+            <div className="text-[9px] font-mono text-teal-400 uppercase">{d.telemetryEyebrow || 'Télémétrie Clinique Live'}</div>
+            <div className="text-xs font-black">{d.telemetryTitle || 'Unité de Diagnostic Prédictif'}</div>
+            <div className="p-2 rounded-lg bg-[#0b2534] text-[10px] font-mono text-emerald-400 flex justify-between">
+              <span>RYTHME SINUSAL • 68 BPM</span><span>STABLE</span>
+            </div>
+          </div>
+        </div>
+      );
+
+    case 'clinical_plateau_pro':
+      return (
+        <div className="p-5 rounded-2xl bg-[#071923] text-white grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+          <div className="space-y-2">
+            {d.eyebrow && <div className="text-[9px] font-mono text-teal-400 uppercase">{d.eyebrow}</div>}
+            <h3 className="text-lg font-black">{d.headline}</h3>
+            {(d.equipments || []).map((eq, i) => (
+              <div key={i} className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-xs">
+                <div className="font-bold">{eq.title}</div>
+                <div className="text-[10px] text-slate-400">{eq.description}</div>
+              </div>
+            ))}
+          </div>
+          <div className="p-4 rounded-2xl bg-[#0b2534] border border-white/10 space-y-2">
+            <div className="flex justify-between items-center text-xs font-black">
+              <span>{d.checkupTitle || 'Executive Check-Up'}</span>
+              <span className="text-[10px] font-mono text-amber-300">{d.checkupDuration || '1 Journée'}</span>
+            </div>
+            {(d.schedule || []).map((sc, i) => (
+              <div key={i} className="text-[10.5px] flex gap-2">
+                <span className="font-mono text-teal-400 font-bold">{sc.time}</span>
+                <span>{sc.title}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+
+    case 'international_desk_banner':
+      return (
+        <div className="p-5 rounded-2xl bg-gradient-to-r from-[#071923] to-[#0e3144] text-white flex flex-wrap items-center justify-between gap-3">
+          <div className="max-w-md">
+            {d.eyebrow && <div className="text-[9px] font-mono text-teal-300 uppercase">{d.eyebrow}</div>}
+            <h3 className="text-base font-black">{d.headline}</h3>
+          </div>
+          <div className="flex gap-2">
+            <span className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-[10px] font-black">💬 {d.whatsappText || 'WhatsApp'}</span>
+            <span className="px-3 py-1.5 rounded-lg bg-teal-400 text-slate-950 text-[10px] font-black">{d.ctaText || 'Second Avis'}</span>
+          </div>
+        </div>
+      );
+
+    case 'flagship_centered_hero':
+      return (
+        <div className="p-6 rounded-2xl bg-[#050507] text-white text-center space-y-4 border border-white/10">
+          {d.promoBadge && <span className="inline-block text-[9px] font-mono uppercase px-3 py-1 rounded-full bg-white/5 border border-white/10 text-indigo-300">{d.promoBadge}</span>}
+          <h3 className="text-2xl font-black leading-tight">{d.headline}</h3>
+          <p className="text-xs text-slate-400 max-w-xl mx-auto">{d.subheadline}</p>
+          <div className="flex justify-center gap-2 pt-1">
+            <span className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-[11px] font-bold">{d.buttonText || 'Audit →'}</span>
+            {d.secondaryText && <span className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-[11px]">{d.secondaryText}</span>}
+          </div>
+          {Array.isArray(d.kpis) && d.kpis.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/10">
+              {d.kpis.map((k, idx) => (
+                <div key={idx}>
+                  <div className="text-lg font-black">{k.value}</div>
+                  <div className="text-[9px] font-mono uppercase text-slate-400">{k.label}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       );
 

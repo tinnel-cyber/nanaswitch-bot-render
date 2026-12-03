@@ -99,26 +99,23 @@ export const PRESET_THEME_KITS: PresetThemeKit[] = [
           hdr,
           {
             id: 'orb-hero',
-            type: 'hero_live_masterclass',
-            name: 'Hero Flagship',
+            type: 'flagship_centered_hero',
+            name: 'Hero Architectural Centré & 4 KPIs',
             data: {
-              promoBadge: 'ENTERPRISE DIGITAL ENGINEERING • PARIS • ABIDJAN • DUBAÏ',
+              promoBadge: 'ENTERPRISE DIGITAL ENGINEERING • PARIS • LONDRES • ABIDJAN • DUBAÏ',
               headline: 'Nous forgeons les infrastructures digitales des leaders mondiaux.',
-              subheadline: 'De la conception de plateformes SaaS multi-tenants au déploiement d’agents IA autonomes et d’écosystèmes Fintech haute fréquence.',
+              subheadline: 'De la conception de plateformes SaaS multi-tenants au déploiement d’agents IA autonomes et d’écosystèmes Fintech haute fréquence. Zéro compromis sur la vitesse, la sécurité et l’esthétique.',
               buttonText: 'Planifier un Audit Stratégique →',
-              image: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=900&q=80'
-            }
-          },
-          {
-            id: 'orb-kpis',
-            type: 'stats_counters_pro',
-            name: 'Métriques Clés (KPIs)',
-            data: {
-              headline: 'Performance & Impact Mesurable',
-              items: [
-                { value: '$420M', suffix: '+', label: 'Volume transactionnel généré' },
-                { value: '99.98', suffix: '%', label: 'SLA Disponibilité Cloud Edge' },
-                { value: '45', suffix: 'ms', label: 'Latence moyenne mondiale' }
+              secondaryText: 'Explorer nos Études de Cas',
+              secondaryHref: '#realisations',
+              modalTitle: 'Initier une collaboration',
+              modalSubtitle: 'Un Directeur Technique vous répondra sous 12h ouvrées avec une première analyse architecturale.',
+              modalCta: 'Transmettre le Brief au Comité Technique',
+              kpis: [
+                { value: '$420M+', label: 'Volume transactionnel généré' },
+                { value: '99.98%', label: 'SLA Disponibilité Cloud Edge' },
+                { value: '< 45ms', label: 'Latence moyenne mondiale' },
+                { value: '3.8x', label: 'ROI moyen à 12 mois' }
               ]
             }
           },
@@ -128,55 +125,56 @@ export const PRESET_THEME_KITS: PresetThemeKit[] = [
             name: 'Bandeau Infrastructures',
             data: {
               items: [
-                'CLOUDFLARE EDGE',
+                'CLOUDFLARE ENTERPRISE',
                 'AWS ARCHITECTURE',
                 'STRIPE & MOBILE MONEY',
                 'LLM ORCHESTRATION',
-                'VERCEL NETWORK',
-                'ZERO-TRUST SECURITY'
+                'VERCEL EDGE NETWORK',
+                'ZERO-TRUST CLOUD'
               ]
             }
           },
           {
             id: 'orb-bento',
             type: 'bento_grid_pro',
-            name: 'Expertises Bento (7/5)',
+            name: 'Expertises Bento Asymétrique',
             data: {
               eyebrow: '01 // Capacités d’Ingénierie',
               headline: 'Conçu pour dominer votre marché.',
-              subheadline: 'Nous fusionnons design produit de classe mondiale et ingénierie distribuée pour transformer vos idées en actifs rentables.',
+              subheadline: 'Nous fusionnons design produit de classe mondiale et ingénierie distribuée pour transformer vos idées complexes en actifs numériques rentables.',
               cards: [
                 {
                   id: 'bento-1',
                   span: 7,
                   badge: 'SAAS & CLOUD',
                   title: 'Plateformes SaaS & Cloud Multi-Tenants',
-                  description: 'Architecture complète de logiciels B2B/B2C scalables : sous-domaines dynamiques, isolation des données et facturation automatisée.',
+                  description: 'Architecture complète de logiciels B2B/B2C scalables : sous-domaines dynamiques, isolation des données, facturation récurrente et déploiement Edge.',
                   tags: ['Next.js / Remix', 'Edge Workers', 'Microservices', 'Zero-Trust Auth']
                 },
                 {
-                  id: 'bento-2',
+                  id: 'bento-4',
                   span: 5,
+                  rowSpan: 2,
+                  badge: 'DESIGN SYSTEM',
+                  title: 'Design System & Expériences E-Commerce Flagship',
+                  description: 'Interfaces sur-mesure à haute conversion, tunnels de vente ultra-rapides, Live Shopping intégré et direction artistique de prestige pour positionner votre marque au sommet.',
+                  tags: ['UI/UX Sur-Mesure', 'Lighthouse 99+', 'CRO & Analytics']
+                },
+                {
+                  id: 'bento-2',
+                  span: 4,
                   badge: 'AGENTS IA',
                   title: 'Agents IA & Automatisation',
-                  description: 'Pipelines RAG propriétaires, assistants commerciaux autonomes et orchestration de modèles connectés à vos bases.',
-                  tags: ['LLM Orchestration', 'Vector DB', 'AI Workflows']
+                  description: 'Pipelines RAG propriétaires, assistants commerciaux autonomes et orchestration LLM.',
+                  tags: ['LLM', 'Vector DB']
                 },
                 {
                   id: 'bento-3',
-                  span: 5,
+                  span: 3,
                   badge: 'FINTECH',
-                  title: 'Fintech, Paiements & Séquestre',
-                  description: 'Passerelles hybrides (Cartes, Mobile Money, Web3), systèmes de séquestre et réconciliation temps réel.',
-                  tags: ['Multi-Devises', 'Mobile Money API', 'Escrow Engine']
-                },
-                {
-                  id: 'bento-4',
-                  span: 7,
-                  badge: 'DESIGN SYSTEM',
-                  title: 'Design System & Expériences Flagship',
-                  description: 'Interfaces sur-mesure à haute conversion, tunnels ultra-rapides et direction artistique de prestige.',
-                  tags: ['UI/UX Sur-Mesure', 'Lighthouse 99+', 'CRO & Analytics']
+                  title: 'Fintech & Séquestre',
+                  description: 'Passerelles hybrides (Cartes, Mobile Money) et réconciliation temps réel.',
+                  tags: ['Mobile Money', 'Escrow']
                 }
               ]
             }
@@ -329,22 +327,22 @@ export const PRESET_THEME_KITS: PresetThemeKit[] = [
   },
   {
     id: 'restaurant-gastro',
-    name: 'Maison Ébène — Gastronomie & Chef',
+    name: 'Table d’Or — Haute Gastronomie',
     category: 'Restauration & Food',
-    badge: '3 PAGES • ÉDITORIAL CLAIR',
-    description: 'Direction artistique éditoriale crème & espresso (Playfair Display) pour restaurant gastronomique, bistrot ou traiteur.',
-    previewGradient: 'from-amber-700 via-orange-600 to-stone-800',
+    badge: '3 PAGES • CLAIR & OR',
+    description: 'Table d’auteur Fond Clair Ivoire & Or : Service 12h–00h, Carte interactive 6 plats + panier WhatsApp, Brigade, Menu Dégustation & Salons Privés.',
+    previewGradient: 'from-amber-400 via-amber-500 to-yellow-600',
     themeMeta: {
-      title: 'Maison Ébène',
-      subtitle: 'Cuisine de saison, accords raffinés et table d’hôtes contemporaine.',
+      title: 'TABLE D’OR',
+      subtitle: 'L’émotion brute du feu, des épices et de la haute table.',
       primaryColor: '#b45309',
-      accentColor: '#d97706',
+      accentColor: '#d4af37',
       bgColor: '#faf6f0',
       surfaceColor: '#ffffff',
       textColor: '#1c1612',
       mutedColor: '#5c4f45',
       designPreset: 'editorial_bistro',
-      heroImage: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80'
+      heroImage: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80'
     },
     pages: [
       { id: 'sales', name: 'Accueil', slug: 'accueil', isCustom: false },
@@ -357,34 +355,199 @@ export const PRESET_THEME_KITS: PresetThemeKit[] = [
         { id: 'carte', name: 'La Carte & Menus', isCustom: true },
         { id: 'reservation', name: 'Réservation', isCustom: true }
       ];
-      const hdr = makeHeader('Maison Saveurs', pages, 'Réserver une table');
-      const ftr = makeFooter('Maison Saveurs', 'Ouvert du mardi au dimanche • 12h – 23h30.', pages);
+      const hdr = {
+        ...makeHeader('TABLE D’OR', pages, 'Réserver une Table'),
+        data: {
+          ...makeHeader('TABLE D’OR', pages, 'Réserver une Table').data,
+          topBarText: 'Service Ouvert • Déjeuner 12h–15h & Dîner 19h–00h | Abidjan • Paris • Dubaï',
+          topBarWhatsapp: '2250700000000',
+          topBarRightText: 'Ligne Directe : +225 27 00 00 00'
+        }
+      };
+      const ftr = makeFooter('TABLE D’OR GASTRONOMIE', 'Déjeuner 12h–15h & Dîner 19h–00h • Paiements Stripe & Mobile Money • conciergerie@tabledor.example', pages);
       return {
         sales: [
           hdr,
           {
             id: 'rest-hero',
             type: 'hero_live_masterclass',
-            name: 'Hero Restaurant',
+            name: 'Hero Haute Gastronomie',
             data: {
-              promoBadge: 'CUISINE AUTHENTIQUE & MODERNE',
-              headline: 'L’art de la table, entre tradition et audace ✨',
-              subheadline: 'Découvrez nos plats signatures préparés chaque jour avec des ingrédients locaux d’exception.',
-              buttonText: 'Découvrir la Carte →',
-              image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80'
+              promoBadge: 'TERROIRS D’AFRIQUE & HAUTE TECHNIQUE FRANÇAISE',
+              headline: 'L’émotion brute du feu, des épices et de la haute table.',
+              subheadline: 'Une cuisine d’auteur contemporaine sublimant les produits nobles des terroirs ouest-africains et européens, accompagnée d’une cave de grands crus.',
+              buttonText: 'Réserver votre Table →',
+              image: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80'
             }
           },
           {
-            id: 'rest-reviews',
-            type: 'testimonials',
-            name: 'Avis Clients',
+            id: 'rest-stats',
+            type: 'stats_counters_pro',
+            name: 'Distinctions Maison',
             data: {
-              headline: 'Ce que disent nos convives',
+              headline: 'Une Table d’Exception',
               items: [
-                { name: 'Aminata K.', role: 'Guide Gourmand', quote: 'Un service impeccable et des saveurs inoubliables.' },
-                { name: 'Marc D.', role: 'Client régulier', quote: 'Le meilleur endroit de la ville pour un dîner d’affaires ou en couple.' },
-                { name: 'Fatou S.', role: 'Événementiel', quote: 'Le service traiteur a sublimé notre réception de 150 invités.' }
+                { value: '4.9', suffix: '/5', label: 'Note Clients & Guides' },
+                { value: '7', suffix: ' Temps', label: 'Menu Dégustation Signature' },
+                { value: '320', suffix: '+', label: 'Références Cave & Millésimes' }
               ]
+            }
+          },
+          {
+            id: 'rest-menu-home',
+            type: 'gastro_menu_cart',
+            name: 'Carte Interactive & Commande',
+            data: {
+              eyebrow: '01 // Carte de Saison',
+              headline: 'Créations Signatures & Cave',
+              whatsappNumber: '2250700000000',
+              currencyLabel: 'FCFA',
+              dishes: [
+                {
+                  id: 'dish-1',
+                  category: 'entrees',
+                  badge: 'SANS GLUTEN',
+                  name: 'Carpaccio de Saint-Jacques & Bissap Blanc',
+                  price: 18500,
+                  description: 'Noix de Saint-Jacques snackées minute, émulsion acidulée à l’hibiscus blanc, huile de moringa et caviar.',
+                  image: 'https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=700&q=80'
+                },
+                {
+                  id: 'dish-2',
+                  category: 'plats',
+                  badge: 'CRÉATION DU SOIR',
+                  name: 'Filet de Bœuf Wagyu & Jus au Soumbala Noir',
+                  price: 38000,
+                  description: 'Mousseline d’igname rôtie au beurre noisette, réduction corsée aux épices torréfiées et éclats de truffe noire.',
+                  image: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=700&q=80'
+                },
+                {
+                  id: 'dish-3',
+                  category: 'entrees',
+                  badge: 'TERROIR',
+                  name: 'Foie Gras Mi-Cuit & Chutney de Mangue',
+                  price: 22000,
+                  description: 'Brioche feuilletée tiède au beurre de karité affiné et poivre sauvage.',
+                  image: 'https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=700&q=80'
+                },
+                {
+                  id: 'dish-4',
+                  category: 'plats',
+                  badge: 'ATLANTIQUE',
+                  name: 'Bar Sauvage Rôti & Beurre au Poivre de Penja',
+                  price: 32000,
+                  description: 'Fonio ancien crémeux, asperges vertes grillées et émulsion citronnelle.',
+                  image: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=700&q=80'
+                },
+                {
+                  id: 'dish-5',
+                  category: 'desserts',
+                  badge: 'SOMMELLERIE',
+                  name: 'Sphère Chocolat Grand Cru & Mangue Rôtie',
+                  price: 12500,
+                  description: 'Cacao d’origine torréfié, sorbet mangue-passion et caramel au poivre de Penja.',
+                  image: 'https://images.unsplash.com/photo-1551024506-0bccd828d307?auto=format&fit=crop&w=700&q=80'
+                },
+                {
+                  id: 'dish-6',
+                  category: 'desserts',
+                  badge: 'CAVE PRIVÉE',
+                  name: 'Accord Grands Crus & Millésimes (5 Verres)',
+                  price: 35000,
+                  description: 'Sélection commentée par notre Cheffe Sommelière pour accompagner votre dîner.',
+                  image: 'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=700&q=80'
+                }
+              ]
+            }
+          },
+          {
+            id: 'rest-degustation-home',
+            type: 'tabs_toggle_pro',
+            name: 'Menu Dégustation « Odyssée »',
+            data: {
+              headline: 'Menu Dégustation « Odyssée » — 72 000 FCFA',
+              tabs: [
+                { label: '✨ 7 Temps Signature', content: '1. Amuse-bouches des terroirs • 2. Carpaccio de Saint-Jacques & Bissap • 3. Bar Sauvage au Poivre de Penja • 4. Filet Wagyu & Soumbala Noir • 5. Sphère Grand Cru.' },
+                { label: '🍷 Accord Grands Crus', content: 'Sélection de 5 verres commentés par notre Cheffe Sommelière (+35 000 FCFA).' },
+                { label: '🥂 Table du Chef (6 couverts)', content: 'Expérience privée face aux fourneaux sur réservation anticipée.' }
+              ]
+            }
+          },
+          {
+            id: 'rest-salons-home',
+            type: 'international_desk_banner',
+            name: 'Salons Privés & Événements',
+            data: {
+              eyebrow: 'Salons Privés • 6 à 24 Convives',
+              headline: 'Salons Privés pour vos Dîners d’Affaires & Réceptions',
+              subheadline: 'Menu personnalisé par le Chef, sommelier dédié et privatisation discrète avec règlement sécurisé Mobile Money ou Stripe.',
+              whatsappText: 'Conciergerie WhatsApp',
+              whatsappNumber: '2250700000000',
+              ctaText: 'Privatiser un Salon →'
+            }
+          },
+          {
+            id: 'rest-brigade',
+            type: 'specialists_grid_pro',
+            name: 'La Brigade',
+            data: {
+              eyebrow: '02 // Manifeste Culinaire',
+              headline: 'Quatre Mains Afro-Européen',
+              subheadline: 'Deux continents dans l’assiette, une seule exigence d’excellence.',
+              members: [
+                {
+                  id: 'chef-1',
+                  badge: 'CHEF EXÉCUTIF',
+                  role: 'Fondateur & Cuisine d’Auteur',
+                  name: 'Chef Karim Diallo',
+                  bio: 'Sublime le fonio ancien, le poivre de Penja et les poissons nobles de l’Atlantique.',
+                  languages: 'FR • EN',
+                  ctaText: 'Table du Chef →',
+                  image: 'https://images.unsplash.com/photo-1583394293214-28ded15ee548?auto=format&fit=crop&w=700&q=80'
+                },
+                {
+                  id: 'chef-2',
+                  badge: 'HAUTE PÂTISSERIE',
+                  role: 'Pâtisserie & Sommellerie',
+                  name: 'Cheffe Camille Moreau',
+                  bio: 'Accords mets & grands vins commentés et créations sucrées haute précision.',
+                  languages: 'FR • EN',
+                  ctaText: 'Découvrir la Cave →',
+                  image: 'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?auto=format&fit=crop&w=700&q=80'
+                },
+                {
+                  id: 'chef-3',
+                  badge: 'SALONS PRIVÉS',
+                  role: 'Hospitalité Cosmopolite',
+                  name: 'Table Privée & Dégustation',
+                  bio: '6 couverts exclusifs face aux fourneaux ou salons privés pour dîners d’affaires.',
+                  languages: 'Sur Réservation',
+                  ctaText: 'Réserver →',
+                  image: 'https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=700&q=80'
+                }
+              ]
+            }
+          },
+          {
+            id: 'rest-booking-home',
+            type: 'booking_whatsapp_momo',
+            name: 'Réservation Table & Salons',
+            data: {
+              eyebrow: '03 // Conciergerie de Table',
+              headline: 'Réserver votre Table ou Salon Privé',
+              subheadline: 'Confirmation immédiate sur WhatsApp et acompte sécurisé par Mobile Money ou Carte.',
+              whatsappNumber: '2250700000000',
+              consultationFee: 'Acompte 15 000 FCFA',
+              momoLabel: 'Mobile Money (Orange / Wave / MTN / Moov)',
+              specialties: [
+                'Dîner Gastronomique (2-4 pers.)',
+                'Menu Dégustation 7 Temps',
+                'Table du Chef (6 couverts max)',
+                'Salon Privé Affaires / VIP',
+                'Déjeuner d’Affaires (12h–15h)'
+              ],
+              timeSlots: ['12:30', '13:30', '19:30', '21:00'],
+              buttonText: 'Confirmer ma Table sur WhatsApp & Mobile Money →'
             }
           },
           ftr
@@ -392,15 +555,31 @@ export const PRESET_THEME_KITS: PresetThemeKit[] = [
         carte: [
           hdr,
           {
-            id: 'rest-menu',
-            type: 'tabs_toggle_pro',
-            name: 'Carte par Onglets',
+            id: 'rest-carte-page',
+            type: 'gastro_menu_cart',
+            name: 'Carte Complète',
             data: {
-              headline: 'Notre Carte de Saison',
+              eyebrow: 'Carte de Saison',
+              headline: 'Commander ou Pré-sélectionner vos Plats',
+              whatsappNumber: '2250700000000',
+              currencyLabel: 'FCFA',
+              dishes: [
+                { id: 'dp1', category: 'entrees', badge: 'SANS GLUTEN', name: 'Carpaccio de Saint-Jacques & Bissap Blanc', price: 18500, description: 'Émulsion hibiscus blanc, huile de moringa & caviar.', image: 'https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=700&q=80' },
+                { id: 'dp2', category: 'plats', badge: 'SIGNATURE', name: 'Filet de Bœuf Wagyu & Jus au Soumbala Noir', price: 38000, description: 'Mousseline d’igname rôtie & truffe noire.', image: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=700&q=80' },
+                { id: 'dp3', category: 'desserts', badge: 'CAVE', name: 'Sphère Chocolat Grand Cru & Mangue Rôtie', price: 12500, description: 'Sorbet mangue-passion & poivre de Penja.', image: 'https://images.unsplash.com/photo-1551024506-0bccd828d307?auto=format&fit=crop&w=700&q=80' }
+              ]
+            }
+          },
+          {
+            id: 'rest-menu-tabs',
+            type: 'tabs_toggle_pro',
+            name: 'Menu Dégustation 7 Temps',
+            data: {
+              headline: 'Formules Dégustation & Accords',
               tabs: [
-                { label: '🥗 Entrées', content: 'Tartare de mangue & avocat (6 500 FCFA) • Velouté de patate douce rôti (5 500 FCFA)' },
-                { label: '🍖 Plats Signatures', content: 'Pavé de capitaine grillé aux épices douces (14 500 FCFA) • Souris d’agneau confite 7h (16 000 FCFA)' },
-                { label: '🍰 Desserts', content: 'Fondant chocolat noir & fleur de sel (5 000 FCFA) • Tiramisu mangue-passion (5 500 FCFA)' }
+                { label: '✨ Dégustation 7 Temps', content: 'Menu complet 7 séquences (65 000 FCFA / convive) : Amuse-bouches, 2 Entrées marines, Poisson noble, Wagyu au Soumbala, Pré-dessert & Grand Cru.' },
+                { label: '🍷 Accord Grands Crus', content: 'Sélection de 5 verres commentés par notre Cheffe Sommelière (+35 000 FCFA).' },
+                { label: '🥂 Table du Chef (VIP)', content: 'Expérience privée face aux fourneaux pour 2 à 6 convives sur réservation.' }
               ]
             }
           },
@@ -409,13 +588,19 @@ export const PRESET_THEME_KITS: PresetThemeKit[] = [
         reservation: [
           hdr,
           {
-            id: 'rest-book',
-            type: 'optin_form',
+            id: 'rest-book-page',
+            type: 'booking_whatsapp_momo',
             name: 'Réservation Table',
             data: {
-              headline: 'Réservez votre table en 30 secondes',
-              subheadline: 'Indiquez vos coordonnées, notre maître d’hôtel confirme par SMS/WhatsApp.',
-              buttonText: 'Confirmer ma réservation 🍽️'
+              eyebrow: 'Conciergerie de Table',
+              headline: 'Réservez votre Table en 30 Secondes',
+              subheadline: 'Confirmation directe sur WhatsApp et règlement sécurisé Mobile Money / Stripe.',
+              whatsappNumber: '2250700000000',
+              consultationFee: 'Acompte 15 000 FCFA',
+              momoLabel: 'Mobile Money (Orange / Wave / MTN / Moov)',
+              specialties: ['Dîner Gastronomique', 'Menu Dégustation 7 Temps', 'Table du Chef', 'Salon Privé VIP'],
+              timeSlots: ['12:30', '13:30', '19:30', '21:00'],
+              buttonText: 'Confirmer ma Table sur WhatsApp & Mobile Money →'
             }
           },
           ftr
@@ -683,40 +868,54 @@ export const PRESET_THEME_KITS: PresetThemeKit[] = [
         { id: 'equipe', name: 'Équipe Médicale', isCustom: true },
         { id: 'rendez-vous', name: 'Prendre RDV', isCustom: true }
       ];
-      const hdr = makeHeader('CLINIQUE HORIZON', pages, 'Prendre Rendez-vous');
+      const hdr = {
+        ...makeHeader('CLINIQUE HORIZON', pages, 'Prendre Rendez-vous'),
+        data: {
+          ...makeHeader('CLINIQUE HORIZON', pages, 'Prendre Rendez-vous').data,
+          topBarText: 'Urgences Vitales & Évacuation Sanitaire 24/7 | Accréditation Internationale JCI & ISO-9001',
+          topBarWhatsapp: '2250700000000',
+          topBarRightText: 'Ligne Directe : +225 27 00 00 00'
+        }
+      };
       const ftr = makeFooter('CLINIQUE HORIZON INSTITUTE', 'Urgences & Consultations 24/7 • Paiements Stripe & Mobile Money • conciergerie@cliniquehorizon.example', pages);
       return {
         sales: [
           hdr,
           {
             id: 'med-hero',
-            type: 'hero_live_masterclass',
-            name: 'Hero Clinique Précision',
+            type: 'clinical_telemetry_hero',
+            name: 'Hero Télémétrie ECG & KPIs',
             data: {
               promoBadge: 'GENÈVE • ABIDJAN • OUAGADOUGOU • PARIS • DUBAÏ',
               headline: 'L’alliance absolue de la science médicale et du soin humain.',
-              subheadline: 'Chirurgiens spécialisés, imagerie prédictive assistée par intelligence artificielle et prise en charge privée d’exception.',
+              subheadline: 'Clinique Horizon réunit les plus grands chirurgiens, l’imagerie prédictive assistée par intelligence artificielle et une hospitalité hospitalière privée d’exception.',
               buttonText: 'Consulter un Spécialiste →',
-              image: 'https://images.unsplash.com/photo-1651008376811-b90baee60c1f?auto=format&fit=crop&w=900&q=80'
-            }
-          },
-          {
-            id: 'med-stats',
-            type: 'stats_counters_pro',
-            name: 'Indicateurs Cliniques',
-            data: {
-              headline: 'Excellence Clinique Mesurée',
-              items: [
-                { value: '99.4', suffix: '%', label: 'Taux de réussite chirurgicale' },
-                { value: '140', suffix: '+', label: 'Professeurs & Chirurgiens' },
-                { value: '15', suffix: ' min', label: 'Délai Diagnostic IA' }
+              whatsappText: 'WhatsApp Médical',
+              whatsappNumber: '2250700000000',
+              telemetryEyebrow: 'Télémétrie Clinique Live',
+              telemetryTitle: 'Unité de Diagnostic Prédictif',
+              photo1: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=600&q=80',
+              photo1Label: 'Équipe Internationale',
+              photo2: 'https://images.unsplash.com/photo-1651008376811-b90baee60c1f?auto=format&fit=crop&w=600&q=80',
+              photo2Label: 'Pôle Afro-Européen',
+              status1Label: 'IRM 7 Tesla & Scanner Spectral',
+              status1Value: 'Disponible',
+              status2Label: 'Paiement Stripe & Mobile Money',
+              status2Value: 'Actif',
+              telemetryCta: 'Réserver un Bilan Complet',
+              awardTitle: 'Top 3 Mondial 2026',
+              awardSubtitle: 'Innovation Chirurgicale & IA',
+              kpis: [
+                { value: '99.4 %', label: 'Taux de réussite chirurgicale' },
+                { value: '140', label: 'Professeurs & Chirurgiens' },
+                { value: '15 Min.', label: 'Délai Diagnostic IA' }
               ]
             }
           },
           {
             id: 'med-poles',
             type: 'bento_grid_pro',
-            name: 'Pôles d’Excellence Médicale',
+            name: '6 Spécialités de Pointe (3×2)',
             data: {
               eyebrow: '01 // Départements Cliniques',
               headline: 'Spécialités de Pointe',
@@ -724,51 +923,76 @@ export const PRESET_THEME_KITS: PresetThemeKit[] = [
               cards: [
                 {
                   id: 'pole-1',
-                  span: 7,
-                  badge: 'CARDIOLOGIE',
+                  span: 4,
+                  badge: '❤️ CARDIOLOGIE',
                   title: 'Cardiologie Interventionnelle',
-                  description: 'Chirurgie cardiaque mini-invasive, cartographie électrophysiologique 3D et prévention cardiovasculaire personnalisée.',
-                  tags: ['ECG 4D', 'Biomarqueurs', 'Soins Intensifs']
+                  description: 'Chirurgie cardiaque mini-invasive, cartographie électrophysiologique 3D et prévention cardiovasculaire.',
+                  tags: ['Consulter le pôle →']
                 },
                 {
                   id: 'pole-2',
-                  span: 5,
-                  badge: 'NEUROLOGIE',
+                  span: 4,
+                  badge: '🧠 NEUROLOGIE',
                   title: 'Neurochirurgie & Neurosciences',
-                  description: 'Neuronavigation haute précision et réhabilitation cognitive assistée par neuro-imagerie.',
-                  tags: ['IRM 7 Tesla', 'Ultrasons']
+                  description: 'Neuronavigation haute précision, traitement par ultrasons focalisés et réhabilitation cognitive.',
+                  tags: ['Consulter le pôle →']
                 },
                 {
                   id: 'pole-3',
-                  span: 5,
-                  badge: 'ONCOLOGIE',
+                  span: 4,
+                  badge: '🧬 ONCOLOGIE',
                   title: 'Oncologie de Précision',
-                  description: 'Séquençage génomique tumoral complet et immunothérapies ciblées sur-mesure.',
-                  tags: ['Génomique', 'Immunothérapie']
+                  description: 'Séquençage génomique tumoral complet, immunothérapies ciblées et radiothérapie adaptative.',
+                  tags: ['Consulter le pôle →']
                 },
                 {
                   id: 'pole-4',
-                  span: 7,
-                  badge: 'LONGÉVITÉ & MATERNITÉ',
-                  title: 'Médecine Régénérative, Orthopédie & Maternité Privée',
-                  description: 'Thérapies cellulaires, chirurgie robotisée et suites familiales haute sécurité avec néonatologie.',
-                  tags: ['Check-Up VIP', 'Pédiatrie', 'Robotique']
+                  span: 4,
+                  badge: '✨ LONGÉVITÉ',
+                  title: 'Médecine Régénérative & Longévité',
+                  description: 'Thérapies cellulaires, bilan épigénétique complet et optimisation métabolique personnalisée.',
+                  tags: ['Consulter le pôle →']
+                },
+                {
+                  id: 'pole-5',
+                  span: 4,
+                  badge: '🦴 ORTHOPÉDIE',
+                  title: 'Chirurgie Orthopédique Robotisée',
+                  description: 'Prothèses sur-mesure imprimées en 3D, chirurgie arthroscopique robotisée et médecine du sport.',
+                  tags: ['Consulter le pôle →']
+                },
+                {
+                  id: 'pole-6',
+                  span: 4,
+                  badge: '👶 MATERNITÉ',
+                  title: 'Maternité Privée & Pédiatrie',
+                  description: 'Suites familiales haute sécurité, médecine fœtale de pointe, néonatologie niveau III et suivi pédiatrique.',
+                  tags: ['Consulter le pôle →']
                 }
               ]
             }
           },
           {
             id: 'med-checkup',
-            type: 'protocol_steps_pro',
-            name: 'Parcours Check-Up Exécutif',
+            type: 'clinical_plateau_pro',
+            name: 'Plateau Technique & Check-Up (Sombre)',
             data: {
-              eyebrow: '02 // Protocole Exclusif (1 Journée)',
-              headline: 'Votre Bilan Executive Check-Up en 4 Étapes',
-              steps: [
-                { id: 'chk-1', stepLabel: '08:30', title: 'Accueil Privé & Génomique', description: 'Suite privée panoramique et bilan biologique complet.' },
-                { id: 'chk-2', stepLabel: '10:00', title: 'Imagerie Corps Entier', description: 'IRM haute résolution sans radiation et Doppler 4D.' },
-                { id: 'chk-3', stepLabel: '14:30', title: 'Synthèse Collégiale', description: 'Remise de votre passeport santé numérique chiffré.' },
-                { id: 'chk-4', stepLabel: 'SUIVI 24/7', title: 'Conciergerie WhatsApp', description: 'Accompagnement continu et téléconsultation dédiée.' }
+              eyebrow: '02 // Plateau Technique de Pointe',
+              headline: 'Voir l’invisible pour agir avant l’apparition des symptômes.',
+              subheadline: 'Nos blocs opératoires hybrides et nos centres d’imagerie réduisent de 65% le temps de récupération post-opératoire.',
+              checkupEyebrow: 'Protocole Exclusif',
+              checkupTitle: 'Horizon Executive Check-Up',
+              checkupDuration: '1 Journée',
+              checkupNote: 'Accompagnement VIP & Traducteur',
+              checkupCta: 'Planifier',
+              equipments: [
+                { title: 'Blocs Opératoires Robotisés Da Vinci Xi', badge: 'Précision 0.1 mm', description: 'Vision 3D haute définition magnifiée 10x et micro-instruments articulés.' },
+                { title: 'IRM 7 Tesla & Intelligence Artificielle', badge: 'Détection Précoce', description: 'Analyse algorithmique croisée de 4 000 biomarqueurs pour une médecine prédictive.' }
+              ],
+              schedule: [
+                { time: '08:30', title: 'Accueil Privé & Bilan Biologique Génomique', description: 'Suite privée avec vue panoramique et petit-déjeuner personnalisé.' },
+                { time: '10:00', title: 'Imagerie Corps Entier & Exploration Cardiaque', description: 'IRM haute résolution sans radiation et échographie Doppler 4D.' },
+                { time: '14:30', title: 'Synthèse Collégiale & Plan de Longévité', description: 'Remise de votre passeport santé numérique chiffré.' }
               ]
             }
           },
@@ -812,6 +1036,19 @@ export const PRESET_THEME_KITS: PresetThemeKit[] = [
                   image: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=800&q=80'
                 }
               ]
+            }
+          },
+          {
+            id: 'med-intl',
+            type: 'international_desk_banner',
+            name: 'Bannière Patients Internationaux',
+            data: {
+              eyebrow: 'International Patient Desk • Stripe & Mobile Money',
+              headline: 'Vous résidez à l’étranger ? Nous organisons l’intégralité de votre parcours.',
+              subheadline: 'Second avis médical sous 48h, assistance visa médical, transfert privé depuis l’aéroport, règlement sécurisé par Stripe ou Mobile Money, et suivi direct via WhatsApp.',
+              whatsappText: 'WhatsApp Conciergerie',
+              whatsappNumber: '2250700000000',
+              ctaText: 'Demander un Second Avis'
             }
           },
           {
