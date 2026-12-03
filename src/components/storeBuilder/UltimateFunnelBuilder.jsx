@@ -110,6 +110,7 @@ import {
 import { PRESET_THEME_KITS } from './funnelThemeKits';
 import { ThemeMarketplaceModal } from './ThemeMarketplaceModal';
 import { CanvasAiChatDrawer } from './CanvasAiChatDrawer';
+import { useBuilderCollaboration } from './useBuilderCollaboration';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
 import {
   FUNNEL_PALETTES,
@@ -1425,6 +1426,43 @@ export const UltimateFunnelBuilder = ({
     setTimeout(() => setToastMessage(null), 3000);
   };
 
+  // Collaboration Temps Réel (Supabase Realtime Presence + Broadcast + Curseurs)
+  const [collabRoomId, setCollabRoomId] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const q = new URLSearchParams(window.location.search).get('collab');
+      if (q) return q;
+    }
+    return String(activeSource?.id || 'appsforger-live');
+  });
+  const [isCollabEnabled, setIsCollabEnabled] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return Boolean(new URLSearchParams(window.location.search).get('collab'));
+    }
+    return false;
+  });
+  const [isCollabPopoverOpen, setIsCollabPopoverOpen] = useState(false);
+
+  const {
+    peers: collabPeers,
+    isConnected: isCollabConnected,
+    broadcastCursor,
+    getShareUrl: getCollabShareUrl
+  } = useBuilderCollaboration({
+    enabled: isCollabEnabled,
+    roomId: collabRoomId,
+    userName: customizationSettings?.instructorName || activeSource?.instructor || 'Créateur',
+    activePageId: activeStepId,
+    selectedBlockId,
+    funnelCanvasData,
+    customPages,
+    customizationSettings,
+    onRemoteSync: (payload) => {
+      if (payload.funnelCanvasData) setFunnelCanvasData(payload.funnelCanvasData);
+      if (Array.isArray(payload.customPages)) setCustomPages(payload.customPages);
+      if (payload.customizationSettings) setCustomizationSettings(payload.customizationSettings);
+    }
+  });
+
   // Sauvegarde et application dynamique des paramètres et personnalisation
   const handleSaveCustomization = async () => {
     const updatedSettings = { ...tempSettings };
@@ -2488,6 +2526,124 @@ export const UltimateFunnelBuilder = ({
             </button>
           </div>
           
+          {/* Bouton Collaboration Temps Réel (Live Collab) */}
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsCollabPopoverOpen((o) => !o)}
+              className={`px-2.5 sm:px-3 py-2 rounded-xl border font-bold text-xs flex items-center gap-1.5 transition cursor-pointer ${
+                isCollabEnabled
+                  ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+                  : 'bg-slate-800/90 hover:bg-slate-700 border-slate-700 text-slate-200'
+              }`}
+              title="Collaboration temps réel & curseurs partagés"
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">
+                {isCollabEnabled
+                  ? `Live (${collabPeers.length + 1})`
+                  : 'Live Collab'}
+              </span>
+              {isCollabEnabled && (
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isCollabConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                  }`}
+                />
+              )}
+            </button>
+
+            {isCollabPopoverOpen && (
+              <div className="absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl p-4 z-50 space-y-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-black text-white">Collaboration Temps Réel</div>
+                    <div className="text-[11px] text-slate-400">
+                      {isCollabEnabled
+                        ? isCollabConnected
+                          ? `Connecté • ${collabPeers.length + 1} actif(s)`
+                          : 'Connexion Supabase Realtime...'
+                        : 'Session collaborative inactive'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsCollabPopoverOpen(false)}
+                    className="p-1 rounded-lg hover:bg-slate-800 text-slate-400"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !isCollabEnabled;
+                      setIsCollabEnabled(next);
+                      triggerToast(
+                        next
+                          ? '🟢 Live Collab activé ! Partagez le lien pour éditer ensemble.'
+                          : 'Live Collab désactivé.'
+                      );
+                    }}
+                    className={`flex-1 py-2 rounded-xl font-bold transition ${
+                      isCollabEnabled
+                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    }`}
+                  >
+                    {isCollabEnabled ? 'Quitter la session' : 'Démarrer Live Collab'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isCollabEnabled) setIsCollabEnabled(true);
+                      try {
+                        navigator.clipboard.writeText(getCollabShareUrl());
+                        triggerToast('🔗 Lien Live Collab copié !');
+                      } catch {}
+                    }}
+                    className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold inline-flex items-center gap-1"
+                    title="Copier le lien d'invitation"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Inviter</span>
+                  </button>
+                </div>
+
+                {isCollabEnabled && (
+                  <div className="pt-2 border-t border-slate-800 space-y-1.5 max-h-40 overflow-y-auto">
+                    <div className="text-[10px] uppercase font-bold text-slate-400">
+                      Participants ({collabPeers.length + 1})
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] bg-slate-950/70 px-2.5 py-1.5 rounded-lg">
+                      <span className="font-semibold text-white">Vous ({customizationSettings?.instructorName || 'Créateur'})</span>
+                      <span className="text-emerald-400 font-bold">En ligne</span>
+                    </div>
+                    {collabPeers.map((p) => (
+                      <div
+                        key={p.clientId}
+                        className="flex items-center justify-between text-[11px] bg-slate-950/70 px-2.5 py-1.5 rounded-lg"
+                      >
+                        <span className="flex items-center gap-1.5 font-semibold text-slate-200 truncate">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ background: p.color }}
+                          />
+                          <span className="truncate">{p.userName}</span>
+                        </span>
+                        <span className="text-[10px] text-slate-400 shrink-0">
+                          {p.activePageId || 'canvas'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Bouton Paramètres & Personnalisation (Desktop — sur mobile dans la barre Elementor en bas) */}
           <button
             type="button"
@@ -3162,8 +3318,39 @@ export const UltimateFunnelBuilder = ({
           {/* Espace de Rendu du Canvas - Pleine largeur bord à bord sur Mobile, centré sur Desktop */}
           <div
             ref={canvasScrollRef}
+            onMouseMove={(e) => {
+              if (!isCollabEnabled) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              broadcastCursor(
+                Math.round(e.clientX - rect.left),
+                Math.round(e.clientY - rect.top + e.currentTarget.scrollTop)
+              );
+            }}
             className="flex-1 overflow-y-auto overflow-x-hidden h-full min-h-0 overscroll-contain p-0 pb-28 lg:p-8 lg:pb-24 flex flex-col items-center custom-scrollbar relative"
           >
+            {/* Curseurs en direct des collaborateurs */}
+            {isCollabEnabled &&
+              collabPeers.map((peer) =>
+                peer.cursor ? (
+                  <div
+                    key={peer.clientId}
+                    className="pointer-events-none absolute z-50 flex items-start gap-1 transition-all duration-75"
+                    style={{ left: peer.cursor.x, top: peer.cursor.y }}
+                  >
+                    <MousePointer
+                      className="w-4 h-4 drop-shadow"
+                      style={{ color: peer.color, fill: peer.color }}
+                    />
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white shadow-lg whitespace-nowrap"
+                      style={{ background: peer.color }}
+                    >
+                      {peer.userName}
+                    </span>
+                  </div>
+                ) : null
+              )}
+
             {/* Bannière flottante d'aide au drop en cours de manipulation */}
             {isDraggingActive && (
               <div className="sticky top-2 z-40 mx-auto w-fit px-4 py-1.5 rounded-full bg-amber-500 text-slate-950 font-black text-xs shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2 mb-4">
