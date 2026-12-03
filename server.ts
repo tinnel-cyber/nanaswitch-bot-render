@@ -13963,6 +13963,22 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
   };
 
   const servePublishedAppHtml = async (safeSub: string, res: any) => {
+    const csp = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://esm.sh https://cdn.jsdelivr.net https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com",
+      "style-src 'self' 'unsafe-inline' https://esm.sh https://cdn.jsdelivr.net https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "img-src 'self' https: data: blob:",
+      "connect-src 'self' https:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'self'"
+    ].join('; ');
+    res.setHeader('Content-Security-Policy', csp);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
     const indexFile = path.join(DEPLOYED_APPS_DIR, safeSub, 'index.html');
     if (fs.existsSync(indexFile)) {
       return res.sendFile(indexFile);
