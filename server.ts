@@ -13939,7 +13939,9 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
   const saveCloudRegistry = async (key: string, value: any) => {
     try {
       if (supabaseAdmin) {
-        await supabaseAdmin.from('app_registry').upsert({ key, value: JSON.stringify(value) });
+        await supabaseAdmin
+          .from('flexstudio_kv_store')
+          .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
       }
     } catch (_) {}
   };
@@ -13947,8 +13949,14 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
   const loadCloudRegistry = async (key: string): Promise<any | null> => {
     try {
       if (supabaseAdmin) {
-        const { data } = await supabaseAdmin.from('app_registry').select('value').eq('key', key).maybeSingle();
-        if (data?.value) return typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+        const { data } = await supabaseAdmin
+          .from('flexstudio_kv_store')
+          .select('value')
+          .eq('key', key)
+          .maybeSingle();
+        if (data?.value !== undefined) {
+          return typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+        }
       }
     } catch (_) {}
     return null;

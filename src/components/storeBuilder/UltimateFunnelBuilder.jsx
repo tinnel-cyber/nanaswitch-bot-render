@@ -1061,6 +1061,9 @@ export const UltimateFunnelBuilder = ({
   const [ghBranch, setGhBranch] = useState('main');
   const [isPushingGithub, setIsPushingGithub] = useState(false);
   const [lastGhCommitUrl, setLastGhCommitUrl] = useState(null);
+  const [customAppDomain, setCustomAppDomain] = useState('');
+  const [isBindingAppDomain, setIsBindingAppDomain] = useState(false);
+  const [boundAppDomainMsg, setBoundAppDomainMsg] = useState(null);
 
   // Pages personnalisées (Site Multi-Pages & Thèmes Complets)
   const [customPages, setCustomPages] = useState(() => {
@@ -7127,6 +7130,27 @@ export const UltimateFunnelBuilder = ({
               audit={audit}
               isPublishing={isPublishingApp}
               onClose={() => setIsPublishAuditModalOpen(false)}
+              customDomain={customAppDomain}
+              onChangeCustomDomain={setCustomAppDomain}
+              isBindingDomain={isBindingAppDomain}
+              boundDomainMessage={boundAppDomainMsg}
+              onBindCustomDomain={async () => {
+                try {
+                  setIsBindingAppDomain(true);
+                  const res = await fetch('/api/deploy/domain', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ domain: customAppDomain, subdomain: slug }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data.message || 'Erreur liaison domaine');
+                  setBoundAppDomainMsg(`✓ Domaine ${data.domain} relié à /app/${data.subdomain}`);
+                } catch (err) {
+                  appStore.set('apiError', err?.message || 'Erreur liaison domaine');
+                } finally {
+                  setIsBindingAppDomain(false);
+                }
+              }}
               onFocusNode={(nodeId, pageId) => {
                 if (pageId && pageId !== activeStepId) setActiveStepId(pageId);
                 setSelectedBlockId(nodeId);

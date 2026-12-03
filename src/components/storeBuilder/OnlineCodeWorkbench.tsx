@@ -63,6 +63,13 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
   onApplyCodeToBuilder,
   onClose,
 }) => {
+  const [filesMap, setFilesMap] = useState<VirtualFilesMap>(() => ({
+    'index.html': initialCode,
+    ...(virtualFiles || {}),
+  }));
+  const [activeFile, setActiveFile] = useState<string>('index.html');
+  const activeFileRef = useRef<string>('index.html');
+  const [newFileName, setNewFileName] = useState('');
   const [code, setCode] = useState(initialCode);
   const [prompt, setPrompt] = useState('');
   const [provider, setProvider] = useState<'gemini' | 'openai' | 'anthropic'>('gemini');
@@ -75,11 +82,20 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
   const monacoInstanceRef = useRef<any>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
+  const detectMonacoLang = (fileName: string): 'html' | 'typescript' | 'css' => {
+    if (fileName.endsWith('.css')) return 'css';
+    if (/\.(tsx?|jsx?)$/i.test(fileName)) return 'typescript';
+    return 'html';
+  };
+
   // Synchronise le code si initialCode change
   useEffect(() => {
-    setCode(initialCode);
-    if (monacoInstanceRef.current && monacoInstanceRef.current.getValue() !== initialCode) {
-      monacoInstanceRef.current.setValue(initialCode);
+    setFilesMap((prev) => ({ ...prev, 'index.html': initialCode }));
+    if (activeFileRef.current === 'index.html') {
+      setCode(initialCode);
+      if (monacoInstanceRef.current && monacoInstanceRef.current.getValue() !== initialCode) {
+        monacoInstanceRef.current.setValue(initialCode);
+      }
     }
   }, [initialCode]);
 
@@ -92,7 +108,7 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
       if (disposed || !editorHostRef.current || !w.monaco || monacoInstanceRef.current) return;
       monacoInstanceRef.current = w.monaco.editor.create(editorHostRef.current, {
         value: code,
-        language: 'html',
+        language: detectMonacoLang(activeFileRef.current),
         theme: 'vs-dark',
         automaticLayout: true,
         minimap: { enabled: false },
@@ -100,7 +116,9 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
         tabSize: 2,
       });
       monacoInstanceRef.current.onDidChangeModelContent(() => {
-        setCode(monacoInstanceRef.current.getValue());
+        const val = monacoInstanceRef.current.getValue();
+        setCode(val);
+        setFilesMap((prev) => ({ ...prev, [activeFileRef.current]: val }));
       });
     };
 
@@ -157,13 +175,64 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  // C. Compile (HTML ou TypeScript/JSX/React via esbuild-wasm) et exécute dans l'iframe isolée
+  // C. Compile (HTML ou TypeScript/JSX/React multi-fichiers via esbuild-wasm) et exécute dans l'iframe isolée
   const [isCompiling, setIsCompiling] = useState(false);
   const [editorLang, setEditorLang] = useState<'html' | 'typescript'>('html');
 
+  const switchFile = (nextFile: string) => {
+    activeFileRef.current = nextFile;
+    setActiveFile(nextFile);
+    const nextCode = filesMap[nextFile] ?? '';
+    setCode(nextCode);
+    const lang = detectMonacoLang(nextFile);
+    setEditorLang(lang === 'typescript' ? 'typescript' : 'html');
+    const w = window as any;
+    if (monacoInstanceRef.current) {
+      if (monacoInstanceRef.current.getValue() !== nextCode) {
+        monacoInstanceRef.current.setValue(nextCode);
+      }
+      if (w.monaco) {
+        const model = monacoInstanceRef.current.getModel();
+        if (model) w.monaco.editor.setModelLanguage(model, lang);
+      }
+    }
+  };
+
+  const addNewFile = () => {
+    const clean = newFileName.trim().replace(/^\/+/, '');
+    if (!clean || clean in filesMap) return;
+    const starter = clean.endsWith('.css')
+      ? '/* Styles personnalisés */\n'
+      : clean.endsWith('.html')
+      ? '<div>Nouveau fragment</div>\n'
+      : `import React from 'react';\n\nexport default function Component() {\n  return <div className="p-4">Nouveau composant ${clean}</div>;\n}\n`;
+    setFilesMap((prev) => ({ ...prev, [clean]: starter }));
+    setNewFileName('');
+    setTimeout(() => switchFile(clean), 0);
+  };
+
+  const removeFile = (filePath: string) => {
+    const keys = Object.keys(filesMap);
+    if (keys.length <= 1) return;
+    const nextMap = { ...filesMap };
+    delete nextMap[filePath];
+    setFilesMap(nextMap);
+    if (activeFile === filePath) {
+      const fallback = Object.keys(nextMap)[0];
+      if (fallback) switchFile(fallback);
+    }
+  };
+
   const compileSource = async (sourceCode: string) => {
-    if (virtualFiles && Object.keys(virtualFiles).length > 0 && editorLang === 'typescript') {
-      return compileMultiFileProjectWithEsbuild({ ...virtualFiles, 'src/App.tsx': sourceCode }, 'src/App.tsx');
+    const currentFiles = { ...filesMap, [activeFileRef.current]: sourceCode };
+    const tsxEntry =
+      activeFileRef.current.endsWith('.tsx') || activeFileRef.current.endsWith('.ts')
+        ? activeFileRef.current
+        : 'src/App.tsx' in currentFiles
+        ? 'src/App.tsx'
+        : null;
+    if (tsxEntry && (Object.keys(currentFiles).length > 1 || editorLang === 'typescript')) {
+      return compileMultiFileProjectWithEsbuild(currentFiles, tsxEntry);
     }
     return compileMonacoToSandboxDoc(sourceCode);
   };
@@ -313,6 +382,52 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
           </button>
         </div>
       )}
+
+      {/* Barre d'onglets Multi-Fichiers */}
+      <div className="px-2.5 py-1.5 bg-[#0e0e16] border-b border-white/10 flex items-center gap-1.5 overflow-x-auto">
+        {Object.keys(filesMap).map((filePath) => (
+          <div
+            key={filePath}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono border shrink-0 cursor-pointer ${
+              activeFile === filePath
+                ? 'bg-indigo-600/25 text-indigo-200 border-indigo-500/50'
+                : 'bg-[#161622] text-zinc-400 border-white/10 hover:text-zinc-200'
+            }`}
+            onClick={() => switchFile(filePath)}
+          >
+            <span>{filePath}</span>
+            {Object.keys(filesMap).length > 1 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  removeFile(filePath);
+                }}
+                className="text-zinc-500 hover:text-rose-400 cursor-pointer"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        ))}
+        <div className="inline-flex items-center gap-1 shrink-0 ml-1">
+          <input
+            type="text"
+            value={newFileName}
+            onChange={(e) => setNewFileName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && addNewFile()}
+            placeholder="src/Card.tsx"
+            className="w-28 px-2 py-0.5 rounded bg-[#161622] border border-white/10 text-[10.5px] font-mono text-zinc-200 focus:outline-none focus:border-indigo-500"
+          />
+          <button
+            type="button"
+            onClick={addNewFile}
+            className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-zinc-200 text-[10.5px] font-semibold cursor-pointer"
+          >
+            + Fichier
+          </button>
+        </div>
+      </div>
 
       {/* Zone Split : Éditeur Monaco (gauche) + Sandbox Preview (droite) */}
       <div className="flex-1 grid grid-cols-1 md:grid-cols-2 min-h-[380px]">

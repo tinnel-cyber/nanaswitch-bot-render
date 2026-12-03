@@ -11,6 +11,11 @@ export interface PrePublishChecklistProps {
   onFocusNode: (nodeId: string, pageId?: string) => void;
   onPublish: () => void;
   onClose?: () => void;
+  customDomain?: string;
+  onChangeCustomDomain?: (val: string) => void;
+  onBindCustomDomain?: () => void;
+  isBindingDomain?: boolean;
+  boundDomainMessage?: string | null;
 }
 
 export const PrePublishChecklist: React.FC<PrePublishChecklistProps> = ({
@@ -19,6 +24,11 @@ export const PrePublishChecklist: React.FC<PrePublishChecklistProps> = ({
   onFocusNode,
   onPublish,
   onClose,
+  customDomain = '',
+  onChangeCustomDomain,
+  onBindCustomDomain,
+  isBindingDomain = false,
+  boundDomainMessage,
 }) => {
   const blockers = audit.issues.filter((i) => i.severity === 'blocker');
 
@@ -97,6 +107,34 @@ export const PrePublishChecklist: React.FC<PrePublishChecklistProps> = ({
           ))
         )}
       </div>
+
+      {onChangeCustomDomain && onBindCustomDomain && (
+        <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
+          <div className="text-[10.5px] font-semibold text-zinc-300">
+            🌐 Domaine personnalisé (optionnel)
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={customDomain}
+              onChange={(e) => onChangeCustomDomain(e.target.value)}
+              placeholder="ex: app.mon-domaine.com"
+              className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#09090d] border border-white/10 text-white text-[11px] focus:outline-none focus:border-indigo-500"
+            />
+            <button
+              type="button"
+              disabled={isBindingDomain || !customDomain.trim()}
+              onClick={onBindCustomDomain}
+              className="px-2.5 py-1.5 rounded-lg bg-cyan-600/80 hover:bg-cyan-500 disabled:opacity-50 text-white text-[10.5px] font-semibold cursor-pointer"
+            >
+              {isBindingDomain ? 'Liaison...' : 'Lier'}
+            </button>
+          </div>
+          {boundDomainMessage && (
+            <div className="text-[10px] text-emerald-300">{boundDomainMessage}</div>
+          )}
+        </div>
+      )}
 
       <button
         type="button"
