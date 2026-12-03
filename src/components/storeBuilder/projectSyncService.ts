@@ -158,12 +158,13 @@ export function buildProjectFilesMap({
   blocksByPage,
 }: {
   html: string;
-  spaConfigs: { _redirects: string; 'vercel.json': string };
+  spaConfigs: { _redirects: string; _headers?: string; 'vercel.json': string };
   blocksByPage: Record<string, any[]>;
 }): ProjectFilesMap {
   const files: ProjectFilesMap = {
     'index.html': html,
     _redirects: spaConfigs._redirects,
+    ...(spaConfigs._headers ? { _headers: spaConfigs._headers } : {}),
     'vercel.json': spaConfigs['vercel.json'],
   };
   let appIdx = 0;

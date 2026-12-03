@@ -1,6 +1,7 @@
 import { compileScopedCustomCss, FunnelPixelStyle } from './funnelPixelEngine';
 import { SAAS_DESIGN_CSS, SAAS_DESIGN_RUNTIME_JS } from './saasDesignEngine';
 import { APP_LOGIC_RUNTIME_JS } from './appLogicEngine';
+import { buildProductionSecurityHeaders } from './builderSecurityScanner';
 
 export interface ExportablePage {
   id: string;
@@ -2434,11 +2435,16 @@ export interface PublishResult {
   deploymentId: string;
 }
 
-export function buildSpaHostConfigs(): { _redirects: string; 'vercel.json': string } {
+export function buildSpaHostConfigs(): { _redirects: string; _headers: string; 'vercel.json': string } {
+  const sec = buildProductionSecurityHeaders();
   return {
     _redirects: '/*  /index.html  200\n',
+    _headers: sec._headers,
     'vercel.json': JSON.stringify(
-      { rewrites: [{ source: '/(.*)', destination: '/index.html' }] },
+      {
+        rewrites: [{ source: '/(.*)', destination: '/index.html' }],
+        headers: sec.vercelHeaders,
+      },
       null,
       2
     ),

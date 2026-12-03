@@ -33,6 +33,7 @@ import {
 import { ThemeKitExportParams, ExportableBlock, ExportablePage } from './funnelThemeExporter';
 import { UltimateCheckout } from '../payment/UltimateCheckout';
 import { getSupabaseClient } from '../../lib/supabase';
+import { scanBuilderProjectSecurity, SecurityFinding } from './builderSecurityScanner';
 
 export interface ThemeMarketplaceModalProps {
   isOpen: boolean;
@@ -475,6 +476,7 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [isPublishOpen, setIsPublishOpen] = useState(false);
+  const [publishSecurityFindings, setPublishSecurityFindings] = useState<SecurityFinding[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [purchasedIds, setPurchasedIds] = useState<string[]>(() => getPurchasedThemeIds());
   const [checkoutTarget, setCheckoutTarget] = useState<
@@ -845,6 +847,19 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
       },
       blocks: Object.values(currentProject?.stepsData || {}).flat()
     };
+
+    // Scan de sécurité SAST avant soumission Marketplace
+    const securityReport = scanBuilderProjectSecurity(
+      currentProject?.stepsData || {},
+      newItem.appState,
+      {}
+    );
+    if (!securityReport.safe) {
+      setPublishSecurityFindings(securityReport.findings);
+      notify(`🛡️ Publication refusée : ${securityReport.findings.length} faille(s) détectée(s).`);
+      return;
+    }
+    setPublishSecurityFindings([]);
 
     setCustomItems((prev) => [newItem, ...prev]);
     try {
@@ -1831,6 +1846,20 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
               </div>
 
               <div className="p-5 space-y-3.5 max-h-[70vh] overflow-y-auto">
+                {publishSecurityFindings.length > 0 && (
+                  <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 space-y-1.5">
+                    <div className="text-xs font-extrabold">
+                      🛡️ Publication bloquée par le scanner de sécurité ({publishSecurityFindings.length})
+                    </div>
+                    <ul className="space-y-1 text-[11px] max-h-32 overflow-y-auto">
+                      {publishSecurityFindings.map((f, i) => (
+                        <li key={f.id || i}>
+                          <span className="font-bold uppercase">[{f.severity}]</span> {f.title} ({f.location}) — {f.detail}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-bold mb-1">Titre du template *</label>
                   <input

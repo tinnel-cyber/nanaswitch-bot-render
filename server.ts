@@ -14008,6 +14008,9 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
       if (typeof files?._redirects === 'string') {
         fs.writeFileSync(path.join(appDir, '_redirects'), files._redirects, 'utf8');
       }
+      if (typeof files?._headers === 'string') {
+        fs.writeFileSync(path.join(appDir, '_headers'), files._headers, 'utf8');
+      }
       if (typeof files?.['vercel.json'] === 'string') {
         fs.writeFileSync(path.join(appDir, 'vercel.json'), files['vercel.json'], 'utf8');
       }
@@ -14019,7 +14022,12 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
       const deploymentId = `dep_${Date.now().toString(36)}`;
       const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
       const host = req.headers.host || '';
-      const publicUrl = host ? `${proto}://${host}/app/${safeSub}` : `/app/${safeSub}`;
+      const distinctSitesOrigin = String(process.env.PUBLIC_SITES_ORIGIN || '').replace(/\/+$/, '');
+      const publicUrl = distinctSitesOrigin
+        ? `${distinctSitesOrigin}/app/${safeSub}`
+        : host
+        ? `${proto}://${host}/app/${safeSub}`
+        : `/app/${safeSub}`;
       return res.json({ publicUrl, deploymentId, subdomain: safeSub });
     } catch (err: any) {
       console.error('[DEPLOY ERROR]', err);

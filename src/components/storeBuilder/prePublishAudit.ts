@@ -1,4 +1,5 @@
 // Moteur d'Audit Pré-Publication (Layout + Logique AppState + Routage SPA + Sécurité + SEO)
+import { scanBuilderProjectSecurity } from './builderSecurityScanner';
 
 export type AuditSeverity = 'blocker' | 'warning' | 'info';
 
@@ -48,7 +49,7 @@ export function runPrePublishAudit(ctx: PrePublishContext): {
   const issues: PublishAuditIssue[] = [];
   let score = 100;
 
-  // A. SÉCURITÉ : Fuite de clés privées dans AppState
+  // A. SÉCURITÉ : Fuite de clés privées dans AppState + Scanner SAST complet (eval, secrets, obfuscation, XSS)
   const serializedState = JSON.stringify(ctx.appState || {});
   if (SECRET_PATTERN.test(serializedState)) {
     score -= 35;
@@ -61,6 +62,19 @@ export function runPrePublishAudit(ctx: PrePublishContext): {
         'Une clé privée (sk_live_, secret_key, service_role...) ne doit jamais être stockée côté client. Passez par un proxy serveur.',
     });
   }
+
+  const sastReport = scanBuilderProjectSecurity(ctx.blocksByPage || {}, ctx.appState || {});
+  sastReport.findings.forEach((f, idx) => {
+    const isBlocker = f.severity === 'critical' || f.severity === 'high';
+    score -= f.severity === 'critical' ? 35 : f.severity === 'high' ? 20 : 8;
+    issues.push({
+      id: `sast_${f.id}_${idx}`,
+      category: 'security',
+      severity: isBlocker ? 'blocker' : 'warning',
+      title: `[SAST] ${f.title}`,
+      description: `${f.location} — ${f.detail}`,
+    });
+  });
 
   // B. PUBLICATION & ROUTAGE SPA
   if (!/^[a-z0-9][a-z0-9-]{1,40}[a-z0-9]$/.test(ctx.subdomain || '')) {
