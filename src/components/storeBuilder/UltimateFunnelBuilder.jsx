@@ -95,6 +95,8 @@ import {
   publishFunnelBundle
 } from './funnelThemeExporter';
 import { CanvasDebugBar } from './CanvasDebugBar';
+import { runPrePublishAudit } from './prePublishAudit';
+import { PrePublishChecklist } from './PrePublishChecklist';
 import { PRESET_THEME_KITS } from './funnelThemeKits';
 import { ThemeMarketplaceModal } from './ThemeMarketplaceModal';
 import { CanvasAiChatDrawer } from './CanvasAiChatDrawer';
@@ -1032,6 +1034,8 @@ export const UltimateFunnelBuilder = ({
   const appRouter = appRouterRef.current;
   const [isPublishingApp, setIsPublishingApp] = useState(false);
   const [publishedAppUrl, setPublishedAppUrl] = useState(null);
+  const [isPublishAuditModalOpen, setIsPublishAuditModalOpen] = useState(false);
+  const [hasSpaFallback, setHasSpaFallback] = useState(true);
 
   // Pages personnalisées (Site Multi-Pages & Thèmes Complets)
   const [customPages, setCustomPages] = useState(() => {
@@ -3130,34 +3134,7 @@ export const UltimateFunnelBuilder = ({
                     onClearError={() => appStore.set('apiError', null)}
                     isPublishing={isPublishingApp}
                     publishedUrl={publishedAppUrl}
-                    onPublish={async () => {
-                      try {
-                        setIsPublishingApp(true);
-                        const slug = (customizationSettings?.brandName || funnelName || 'mon-app')
-                          .toLowerCase()
-                          .replace(/[^a-z0-9]+/g, '-')
-                          .replace(/^-|-$/g, '') || 'mon-app';
-                        const html = generateStandaloneSiteHtml({
-                          title: customizationSettings?.brandName || funnelName || 'Mon App',
-                          subtitle: customizationSettings?.tagline || '',
-                          primaryColor: customizationSettings?.primaryColor || '#6366f1',
-                          brandColor: customizationSettings?.primaryColor || '#6366f1',
-                          presetId: customizationSettings?.themePreset || 'saas_dark',
-                          pages: allPages,
-                          blocksByPage: stepBlocks,
-                          settings: customizationSettings,
-                        });
-                        const res = await publishFunnelBundle(html, slug);
-                        setPublishedAppUrl(res.publicUrl);
-                        if (typeof triggerToast === 'function') {
-                          triggerToast(`🚀 App publiée : ${res.publicUrl}`);
-                        }
-                      } catch (err) {
-                        appStore.set('apiError', err?.message || 'Erreur publication');
-                      } finally {
-                        setIsPublishingApp(false);
-                      }
-                    }}
+                    onPublish={() => setIsPublishAuditModalOpen(true)}
                   />
 
                   {/* Zone de Dépôt Supérieure Permissive (Insérer au début du tunnel) */}
@@ -7067,6 +7044,65 @@ export const UltimateFunnelBuilder = ({
                 </>
               )}
             </div>
+          </div>
+        );
+      })()}
+
+      {isPublishAuditModalOpen && (() => {
+        const slug = (customizationSettings?.brandName || funnelName || 'mon-app')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'mon-app';
+        const audit = runPrePublishAudit({
+          blocksByPage: stepBlocks,
+          appState: appStore.getAll(),
+          declaredRoutes: ['/', '/dashboard', '/produit/:id', '/checkout'],
+          seo: {
+            title: customizationSettings?.brandName || funnelName || '',
+            description: customizationSettings?.tagline || '',
+          },
+          subdomain: slug,
+          hasSpaFallback,
+          onInitStateKey: (pathKey, defVal) => appStore.set(pathKey, defVal),
+          onEnableSpaFallback: () => setHasSpaFallback(true),
+        });
+        return (
+          <div className="fixed inset-0 z-[136] bg-black/80 flex items-center justify-center p-4 backdrop-blur-md">
+            <PrePublishChecklist
+              audit={audit}
+              isPublishing={isPublishingApp}
+              onClose={() => setIsPublishAuditModalOpen(false)}
+              onFocusNode={(nodeId, pageId) => {
+                if (pageId && pageId !== activeStepId) setActiveStepId(pageId);
+                setSelectedBlockId(nodeId);
+                setIsPublishAuditModalOpen(false);
+              }}
+              onPublish={async () => {
+                try {
+                  setIsPublishingApp(true);
+                  const html = generateStandaloneSiteHtml({
+                    title: customizationSettings?.brandName || funnelName || 'Mon App',
+                    subtitle: customizationSettings?.tagline || '',
+                    primaryColor: customizationSettings?.primaryColor || '#6366f1',
+                    brandColor: customizationSettings?.primaryColor || '#6366f1',
+                    presetId: customizationSettings?.themePreset || 'saas_dark',
+                    pages: allPages,
+                    blocksByPage: stepBlocks,
+                    settings: customizationSettings,
+                  });
+                  const res = await publishFunnelBundle(html, slug);
+                  setPublishedAppUrl(res.publicUrl);
+                  setIsPublishAuditModalOpen(false);
+                  if (typeof triggerToast === 'function') {
+                    triggerToast(`🚀 App publiée : ${res.publicUrl}`);
+                  }
+                } catch (err) {
+                  appStore.set('apiError', err?.message || 'Erreur publication');
+                } finally {
+                  setIsPublishingApp(false);
+                }
+              }}
+            />
           </div>
         );
       })()}
