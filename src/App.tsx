@@ -631,7 +631,7 @@ export default function App() {
           if (subMod === 'vitrine-eshop' || subMod === 'vitrine' || subMod === 'eshop' || subMod === 'boutique') return 'STUDIO';
           if (subMod === 'nana-market' || subMod === 'market') return 'MARKET_DIRECTORY';
           if (subMod === 'modular-funnel' || subMod === 'modular-funnel-builder' || subMod === 'app-modular-funnel' || subMod === 'modular') return 'MODULAR_FUNNEL';
-          if (subMod === 'ultimate-funnel' || subMod === 'ultimate-funnel-builder' || subMod === 'app-ultimate-funnel' || subMod === 'funnel-builder' || subMod === 'funnel') return 'ULTIMATE_FUNNEL';
+          if (subMod === 'ultimate-funnel' || subMod === 'ultimate-funnel-builder' || subMod === 'app-ultimate-funnel' || subMod === 'appsforger' || subMod === 'app-appsforger' || subMod === 'funnel-builder' || subMod === 'funnel') return 'ULTIMATE_FUNNEL';
           if (subMod === 'deal-builder' || subMod === 'public-deal-builder' || subMod === 'app-deal-builder' || subMod === 'physical-funnel' || subMod === 'tunnels') return 'PHYSICAL_FUNNEL';
           if (subMod === 'inventory-stock' || subMod === 'inventaire' || subMod === 'stock' || subMod === 'excel-importer') return 'INVENTORY';
           if (subMod === 'orders-quotes' || subMod === 'commandes') return 'CUSTOMER_ORDERS';
@@ -1650,7 +1650,8 @@ export default function App() {
           if (subMod === 'vitrine-eshop' || subMod === 'vitrine' || subMod === 'eshop' || subMod === 'boutique') { setCurrentView('STUDIO'); return; }
           if (subMod === 'nana-market' || subMod === 'market') { setCurrentView('MARKET_DIRECTORY'); return; }
           if (subMod === 'modular-funnel' || subMod === 'modular-funnel-builder' || subMod === 'app-modular-funnel' || subMod === 'modular') { setCurrentView('MODULAR_FUNNEL'); return; }
-          if (subMod === 'ultimate-funnel' || subMod === 'ultimate-funnel-builder' || subMod === 'app-ultimate-funnel' || subMod === 'funnel-builder' || subMod === 'funnel') { setCurrentView('ULTIMATE_FUNNEL'); return; }
+          if (subMod === 'ultimate-funnel' || subMod === 'ultimate-funnel-builder' || subMod === 'app-ultimate-funnel' || subMod === 'appsforger' || subMod === 'app-appsforger' || subMod === 'funnel-builder' || subMod === 'funnel') { setCurrentView('ULTIMATE_FUNNEL'); return; }
+          if (subMod === 'appsmarket' || subMod === 'apps-market' || subMod === 'app-appsmarket' || subMod === 'app-store') { setIsAppStoreView(true); return; }
           if (subMod === 'deal-builder' || subMod === 'public-deal-builder' || subMod === 'app-deal-builder' || subMod === 'physical-funnel') { setCurrentView('PHYSICAL_FUNNEL'); return; }
           if (subMod === 'inventory-stock' || subMod === 'inventaire' || subMod === 'stock') { setCurrentView('INVENTORY'); return; }
           if (subMod === 'excel-importer') { setCurrentView('INVENTORY'); setIsGlobalExcelImporterOpen(true); return; }
@@ -3248,7 +3249,14 @@ export default function App() {
         setCurrentView('AI_ADVISOR');
         return;
       }
-      if (keyUpper === 'ULTIMATE_FUNNEL' || modId === 'ultimate-funnel' || modId === 'funnel-builder' || modId === 'ultimate-funnel-builder') {
+      if (keyUpper === 'APPS_MARKET' || modId === 'apps-market' || modId === 'app-appsmarket' || modId === 'appsmarket') {
+        setIsAppStoreView(true);
+        if (typeof window !== 'undefined') {
+          window.history.pushState({}, '', '/app-store');
+        }
+        return;
+      }
+      if (keyUpper === 'ULTIMATE_FUNNEL' || modId === 'ultimate-funnel' || modId === 'funnel-builder' || modId === 'ultimate-funnel-builder' || modId === 'appsforger' || modId === 'app-appsforger') {
         setCurrentView('ULTIMATE_FUNNEL');
         return;
       }
@@ -7874,7 +7882,14 @@ export default function App() {
                       }
                       return;
                     }
-                    if (v === 'ULTIMATE_FUNNEL' || v === 'ultimate_funnel') {
+                    if (v === 'APPS_MARKET' || v === 'apps_market' || v === 'APPSMARKET' || v === 'appsmarket') {
+                      setIsAppStoreView(true);
+                      if (typeof window !== 'undefined') {
+                        window.history.pushState({}, '', '/app-store');
+                      }
+                      return;
+                    }
+                    if (v === 'ULTIMATE_FUNNEL' || v === 'ultimate_funnel' || v === 'APPSFORGER' || v === 'appsforger') {
                       setCurrentView('ULTIMATE_FUNNEL');
                       if (typeof window !== 'undefined') {
                         window.history.pushState({}, '', '/dashboard/funnel/ultimate');

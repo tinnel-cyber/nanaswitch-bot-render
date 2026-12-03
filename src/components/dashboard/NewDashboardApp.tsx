@@ -838,11 +838,31 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
     }
 
     if (
+      viewUpper === 'APPS_MARKET' ||
+      official?.id === 'apps-market' ||
+      keyLower === 'apps-market' ||
+      keyLower === 'app-appsmarket' ||
+      keyLower === 'appsmarket' ||
+      rawTitleLower.includes('appsmarket') ||
+      rawRouteLower.includes('/app-store')
+    ) {
+      if (typeof window !== 'undefined') {
+        window.location.href = '/app-store';
+      }
+      return;
+    }
+
+    if (
       viewUpper === 'ULTIMATE_FUNNEL' ||
       official?.id === 'ultimate-funnel' ||
+      official?.id === 'appsforger' ||
       keyLower === 'ultimate-funnel' ||
       keyLower === 'ultimate-funnel-builder' ||
+      keyLower === 'appsforger' ||
+      keyLower === 'app-appsforger' ||
       rawTitleLower.includes('ultimate funnel') ||
+      rawTitleLower.includes('appsforger') ||
+      rawTitleLower.includes('apps & sites & funnels') ||
       rawRouteLower.includes('/funnel/ultimate')
     ) {
       setActiveBuilderModal('ULTIMATE_FUNNEL');
@@ -2769,7 +2789,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
             fallback={
               <div className="flex flex-col items-center justify-center h-full bg-[#070b14] text-white gap-3">
                 <Loader2 className="w-8 h-8 animate-spin text-orange-400" />
-                <p className="text-sm font-bold">Chargement de Funnels & Sites Builder Pro...</p>
+                <p className="text-sm font-bold">Chargement de Appsforger (Apps &amp; Sites &amp; Funnels Builder Pro)...</p>
               </div>
             }
           >
@@ -4813,14 +4833,38 @@ const OFFICIAL_PRODUCTION_MODULES: ServiceModuleDefinition[] = [
   },
   {
     id: 'ultimate-funnel',
-    name: 'Funnels & Sites Builder Pro',
+    name: 'Apps & Sites & Funnels Builder Pro',
     category: 'Tunnels de Vente',
-    description: 'Constructeur de tunnels haute conversion avec upsells 1-clic, downsells et order bumps intégrés.',
+    description: 'Constructeur d\'apps, sites web et tunnels haute conversion avec upsells 1-clic, downsells et order bumps intégrés.',
     route: '/dashboard/funnel/ultimate',
     pricingType: 'SUBSCRIPTION',
     pricingBadge: 'Souscription de Plan requise',
     icon: TrendingUp,
     gradient: 'from-orange-500 to-red-600',
+    isAi: false
+  },
+  {
+    id: 'appsforger',
+    name: 'Appsforger',
+    category: 'Tunnels de Vente',
+    description: 'Studio visuel Appsforger (même route que le Builder) : FlexContainer 1–6 cols, Bento, AppState & Code TSX.',
+    route: '/dashboard/funnel/ultimate',
+    pricingType: 'SUBSCRIPTION',
+    pricingBadge: 'Souscription de Plan requise',
+    icon: Sparkles,
+    gradient: 'from-amber-500 to-orange-600',
+    isAi: false
+  },
+  {
+    id: 'apps-market',
+    name: 'AppsMarket',
+    category: 'App Store & Templates',
+    description: 'Marketplace officiel FlexMarket Pro : clonez des Apps SaaS, Funnels, Sites Web et Thèmes Bento en 1 clic.',
+    route: '/app-store',
+    pricingType: 'FREE',
+    pricingBadge: 'Accès App Store',
+    icon: Store,
+    gradient: 'from-blue-600 to-indigo-700',
     isAi: false
   },
   {
