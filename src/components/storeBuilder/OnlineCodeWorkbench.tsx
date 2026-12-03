@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { compileMonacoToSandboxDoc } from './esbuildSandboxCompiler';
 
 export interface AiAgentResponse {
   explanation: string;
@@ -143,37 +144,23 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  // C. Compile et exécute dans l'iframe isolée avec sonde d'erreurs & console.log
-  const runInSandbox = (sourceCode = code) => {
+  // C. Compile (HTML ou TypeScript/JSX/React via esbuild-wasm) et exécute dans l'iframe isolée
+  const [isCompiling, setIsCompiling] = useState(false);
+  const [editorLang, setEditorLang] = useState<'html' | 'typescript'>('html');
+
+  const runInSandbox = async (sourceCode = code) => {
     setConsoleLogs([]);
-    const errorBridge = `
-      <script>
-        (function() {
-          var send = function(level, message) {
-            parent.postMessage({ source: 'flexstudio-sandbox', level: level, message: message }, '*');
-          };
-          window.onerror = function(msg, _src, line) {
-            send('error', msg + ' (ligne ' + line + ')');
-          };
-          window.addEventListener('unhandledrejection', function(e) {
-            send('error', 'Promise: ' + ((e.reason && e.reason.message) || e.reason));
-          });
-          var origErr = console.error;
-          console.error = function() {
-            var args = Array.prototype.slice.call(arguments);
-            send('error', args.map(String).join(' '));
-            origErr.apply(console, arguments);
-          };
-          var origLog = console.log;
-          console.log = function() {
-            var args = Array.prototype.slice.call(arguments);
-            send('log', args.map(String).join(' '));
-            origLog.apply(console, arguments);
-          };
-        })();
-      <\/script>
-    `;
-    setPreviewDoc(`${errorBridge}\n${sourceCode}`);
+    setIsCompiling(true);
+    try {
+      const { ok, srcDoc, error } = await compileMonacoToSandboxDoc(sourceCode);
+      if (!ok) {
+        setConsoleLogs([{ type: 'error', msg: error || 'Erreur de compilation esbuild' }]);
+        return;
+      }
+      setPreviewDoc(srcDoc);
+    } finally {
+      setIsCompiling(false);
+    }
   };
 
   // D. Envoi à l'Agent IA (ou auto-correction si erreur détectée)
@@ -195,7 +182,7 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
       if (result.explanation) setAiExplanation(result.explanation);
       if (result.customCode) {
         updateEditorCode(result.customCode);
-        runInSandbox(result.customCode);
+        await runInSandbox(result.customCode);
       }
       onApplyCodeToBuilder(result.customCode || code, result);
       if (!autoFixError) setPrompt('');
@@ -212,6 +199,23 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
     <div className="flex flex-col h-full bg-[#0b0b10] text-zinc-200 border border-white/10 rounded-xl overflow-hidden text-xs">
       {/* Barre Agent IA */}
       <div className="p-2.5 bg-[#12121a] border-b border-white/10 flex flex-wrap items-center gap-2">
+        <select
+          value={editorLang}
+          onChange={(e) => {
+            const lang = e.target.value as 'html' | 'typescript';
+            setEditorLang(lang);
+            const w = window as any;
+            if (w.monaco && monacoInstanceRef.current) {
+              const model = monacoInstanceRef.current.getModel();
+              if (model) w.monaco.editor.setModelLanguage(model, lang);
+            }
+          }}
+          className="px-2 py-1.5 rounded-lg bg-[#1a1a24] border border-white/10 text-cyan-300 font-mono"
+        >
+          <option value="html">HTML</option>
+          <option value="typescript">TSX / React</option>
+        </select>
+
         <select
           value={provider}
           onChange={(e) => setProvider(e.target.value as any)}
@@ -241,10 +245,11 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
 
         <button
           type="button"
+          disabled={isCompiling}
           onClick={() => runInSandbox()}
-          className="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
+          className="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold cursor-pointer"
         >
-          ▶ Tester
+          {isCompiling ? 'Compilation...' : '▶ Tester'}
         </button>
 
         {onClose && (
