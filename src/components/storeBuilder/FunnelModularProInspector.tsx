@@ -49,10 +49,170 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
       {renderTextField('badge', 'Badge / Étiquette')}
       {renderTextField('title', 'Titre principal')}
 
-      {block.type === 'flex_container' && (
+      {block.type === 'flex_container' && (() => {
+        const items = Array.isArray(d.flexItems) ? d.flexItems : [];
+        const gapVal = typeof d.gapPx === 'number' ? d.gapPx : 16;
+        const activeCols = d.columnsCount || items.length || 2;
+        const dir = d.flexDirection || 'row';
+        const wrap = d.flexWrap || 'wrap';
+        const mobDir = d.mobileFlexDirection || 'column';
+
+        const watchdogAlerts: Array<{ id: string; severity: 'danger' | 'warn' | 'info'; title: string; fixLabel?: string; onFix?: () => void }> = [];
+        let healthScore = 100;
+        if (depth >= 4) {
+          healthScore -= 15;
+          watchdogAlerts.push({ id: 'depth', severity: 'warn', title: `Profondeur élevée (Niveau ${depth + 1})` });
+        }
+        if (items.length >= 2 && wrap === 'nowrap' && dir.startsWith('row')) {
+          healthScore -= 12;
+          watchdogAlerts.push({
+            id: 'nowrap',
+            severity: 'warn',
+            title: 'Multi-colonnes sans retour à la ligne (Wrap)',
+            fixLabel: 'Activer Wrap',
+            onFix: () => updateField('flexWrap', 'wrap'),
+          });
+        }
+        if (items.length >= 3 && dir.startsWith('row') && mobDir !== 'column' && mobDir !== 'column-reverse') {
+          healthScore -= 15;
+          watchdogAlerts.push({
+            id: 'mob',
+            severity: 'danger',
+            title: `${items.length} colonnes en ligne sans empilement Mobile`,
+            fixLabel: 'Empiler Mobile',
+            onFix: () => updateField('mobileFlexDirection', 'column'),
+          });
+        }
+        if (items.length > 1 && gapVal === 0) {
+          healthScore -= 5;
+          watchdogAlerts.push({
+            id: 'gap',
+            severity: 'info',
+            title: 'Espacement (Gap) à 0px',
+            fixLabel: 'Gap 16px',
+            onFix: () => updateField('gapPx', 16),
+          });
+        }
+        if (items.length === 0) {
+          healthScore -= 10;
+          watchdogAlerts.push({ id: 'empty', severity: 'info', title: 'Conteneur vide' });
+        }
+        healthScore = Math.max(0, healthScore);
+
+        const applyColumnCount = (cnt: number) => {
+          const basisMap: Record<number, string> = {
+            1: '100%',
+            2: '48%',
+            3: '31.5%',
+            4: '23%',
+            5: '18%',
+            6: '14.8%',
+          };
+          const targetBasis = basisMap[cnt] || 'auto';
+          const nextItems = Array.from({ length: cnt }, (_, idx) => {
+            const existing = items[idx];
+            if (existing) {
+              return { ...existing, basisPercent: targetBasis };
+            }
+            return {
+              id: `fx_${Date.now()}_${idx}`,
+              title: `Colonne ${idx + 1}`,
+              text: 'Contenu flexible...',
+              imageUrl: '',
+              buttonText: '',
+              basisPercent: targetBasis,
+              flexGrow: 1,
+              flexShrink: 1,
+              order: idx + 1,
+              mobileOrder: idx + 1,
+              alignSelf: 'auto',
+              subPills: [],
+              children: [],
+            };
+          });
+          updateField('columnsCount', cnt);
+          updateField('flexDirection', cnt === 1 ? 'column' : 'row');
+          updateField('flexWrap', cnt > 1 ? 'wrap' : 'nowrap');
+          updateField('flexItems', nextItems);
+        };
+
+        return (
         <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
-          <div className="text-[10.5px] font-black uppercase text-amber-400">
-            📐 Paramètres Flexbox Pro
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[10.5px] font-black uppercase text-amber-400">
+              📐 FlexStudio Pro
+            </div>
+            <button
+              type="button"
+              onClick={() => updateField('showGuides', !d.showGuides)}
+              className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer transition ${
+                d.showGuides
+                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                  : 'bg-slate-900 text-slate-400 border-slate-700'
+              }`}
+            >
+              {d.showGuides ? '✓ Guides & Flèches' : 'Guides & Flèches'}
+            </button>
+          </div>
+
+          {/* Sélecteur Multi-Colonnes 1 à 6 en 1 clic */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className={LABEL_CLASS + ' mb-0'}>Colonnes Rapides (1 à 6)</label>
+              <span className="text-[9.5px] font-mono text-indigo-300">{activeCols} col{activeCols > 1 ? 's' : ''}</span>
+            </div>
+            <div className="grid grid-cols-6 gap-1">
+              {[1, 2, 3, 4, 5, 6].map((cnt) => (
+                <button
+                  key={cnt}
+                  type="button"
+                  onClick={() => applyColumnCount(cnt)}
+                  className={`py-1.5 rounded text-[10.5px] font-black border cursor-pointer transition ${
+                    activeCols === cnt
+                      ? 'bg-indigo-600 text-white border-indigo-400'
+                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+                  }`}
+                >
+                  {cnt}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Surveillance & Score Flexbox Pur Code */}
+          <div className="p-2 rounded-lg bg-slate-900/90 border border-slate-800 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[9.5px] font-black uppercase text-slate-300">Surveillance Structure</span>
+              <span className={`text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded-full ${
+                healthScore >= 85
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : healthScore >= 65
+                  ? 'bg-amber-500/15 text-amber-300'
+                  : 'bg-rose-500/15 text-rose-300'
+              }`}>
+                {healthScore}/100
+              </span>
+            </div>
+            {watchdogAlerts.length === 0 ? (
+              <div className="text-[10px] text-emerald-400">✓ Structure Flexbox saine & responsive.</div>
+            ) : (
+              <div className="space-y-1">
+                {watchdogAlerts.map((al) => (
+                  <div key={al.id} className="flex items-center justify-between gap-1.5 text-[10px] text-amber-200 bg-black/30 px-2 py-1 rounded">
+                    <span className="truncate">{al.title}</span>
+                    {al.fixLabel && al.onFix && (
+                      <button
+                        type="button"
+                        onClick={al.onFix}
+                        className="shrink-0 px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-black text-[9px] cursor-pointer"
+                      >
+                        {al.fixLabel}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>
@@ -228,7 +388,29 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                 />
                 <div className="grid grid-cols-3 gap-1.5">
                   <div>
-                    <label className="text-[9px] text-slate-400">Largeur (Basis)</label>
+                    <div className="flex items-center justify-between">
+                      <label className="text-[9px] text-slate-400">Largeur (%/px)</label>
+                      <div className="flex gap-0.5">
+                        {['%', 'px', 'auto'].map((u) => (
+                          <button
+                            key={u}
+                            type="button"
+                            onClick={() => {
+                              const raw = String(item.basisPercent || '50');
+                              const num = parseInt(raw, 10) || (u === 'px' ? 280 : 48);
+                              const nextVal = u === 'auto' ? 'auto' : `${num}${u}`;
+                              const next = (d.flexItems || []).map((it: any, i: number) =>
+                                i === idx ? { ...it, basisPercent: nextVal } : it
+                              );
+                              updateField('flexItems', next);
+                            }}
+                            className="text-[8px] px-1 rounded bg-slate-800 text-cyan-300 hover:bg-slate-700 cursor-pointer"
+                          >
+                            {u}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     <input
                       type="text"
                       value={item.basisPercent || 'auto'}
@@ -238,10 +420,44 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                         );
                         updateField('flexItems', next);
                       }}
-                      placeholder="50% / auto"
+                      placeholder="50% / 300px / auto"
                       className={INPUT_CLASS}
                     />
                   </div>
+                  <div>
+                    <label className="text-[9px] text-slate-400">Flex-Grow</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={12}
+                      value={typeof item.flexGrow === 'number' ? item.flexGrow : 1}
+                      onChange={(e) => {
+                        const next = (d.flexItems || []).map((it: any, i: number) =>
+                          i === idx ? { ...it, flexGrow: Math.max(0, Number(e.target.value)) } : it
+                        );
+                        updateField('flexItems', next);
+                      }}
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[9px] text-slate-400">Flex-Shrink</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={12}
+                      value={typeof item.flexShrink === 'number' ? item.flexShrink : 1}
+                      onChange={(e) => {
+                        const next = (d.flexItems || []).map((it: any, i: number) =>
+                          i === idx ? { ...it, flexShrink: Math.max(0, Number(e.target.value)) } : it
+                        );
+                        updateField('flexItems', next);
+                      }}
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
                   <div>
                     <label className="text-[9px] text-slate-400">Ordre Desktop</label>
                     <input
@@ -269,6 +485,25 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                       }}
                       className={INPUT_CLASS}
                     />
+                  </div>
+                  <div>
+                    <label className="text-[9px] text-slate-400">Align-Self</label>
+                    <select
+                      value={item.alignSelf || 'auto'}
+                      onChange={(e) => {
+                        const next = (d.flexItems || []).map((it: any, i: number) =>
+                          i === idx ? { ...it, alignSelf: e.target.value } : it
+                        );
+                        updateField('flexItems', next);
+                      }}
+                      className={INPUT_CLASS}
+                    >
+                      <option value="auto">Auto</option>
+                      <option value="flex-start">Haut</option>
+                      <option value="center">Centre</option>
+                      <option value="flex-end">Bas</option>
+                      <option value="stretch">Étirer</option>
+                    </select>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -390,7 +625,8 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
             ))}
           </div>
         </div>
-      )}
+        );
+      })()}
       {renderTextField('subtitle', 'Sous-titre', true)}
       {renderTextField('description', 'Description', true)}
       {renderTextField('letter', 'Texte / Lettre', true)}

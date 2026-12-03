@@ -1040,6 +1040,54 @@ ${topBarHtml}
 </section>`;
     }
 
+    case 'flex_container': {
+      const flexItems: Array<Record<string, any>> = Array.isArray(d.flexItems) ? d.flexItems : [];
+      const flexDir = d.flexDirection || 'row';
+      const justify = d.justifyContent || 'flex-start';
+      const align = d.alignItems || 'stretch';
+      const wrap = d.flexWrap || 'wrap';
+      const gapPx = typeof d.gapPx === 'number' ? d.gapPx : 16;
+      const itemsHtml = flexItems
+        .map((item) => {
+          const growVal = typeof item.flexGrow === 'number' ? item.flexGrow : 1;
+          const shrinkVal = typeof item.flexShrink === 'number' ? item.flexShrink : 1;
+          const rawBasis = item.basisPercent !== undefined && item.basisPercent !== '' ? String(item.basisPercent).trim() : 'auto';
+          const basis = /^\d+(\.\d+)?$/.test(rawBasis) ? `${rawBasis}%` : rawBasis;
+          const itemOrder = typeof item.order === 'number' ? item.order : 0;
+          const alignSelf = item.alignSelf || 'auto';
+          const nested = Array.isArray(item.nestedBlocks) ? item.nestedBlocks : [];
+          const nestedHtml = nested.map((child: ExportableBlock) => renderBlockHtml(child, params, linkMode)).join('\n');
+          const subPillsHtml =
+            Array.isArray(item.subPills) && item.subPills.length > 0
+              ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${item.subPills
+                  .map(
+                    (pill: string) =>
+                      `<span style="padding:2px 8px;border-radius:999px;font-size:0.75rem;font-weight:700;border:1px solid ${escapeHtml(primary)};color:${escapeHtml(primary)};">${escapeHtml(pill)}</span>`
+                  )
+                  .join('')}</div>`
+              : '';
+          return `
+      <div class="nf-card" style="flex-grow:${growVal};flex-shrink:${shrinkVal};flex-basis:${escapeHtml(basis)};min-width:0;order:${itemOrder};align-self:${escapeHtml(alignSelf)};display:flex;flex-direction:column;gap:10px;">
+        ${item.imageUrl ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title || '')}" style="width:100%;height:176px;object-fit:cover;border-radius:12px;" />` : ''}
+        ${item.title ? `<h4 style="margin:0;font-size:1rem;font-weight:800;">${escapeHtml(item.title)}</h4>` : ''}
+        ${item.text ? `<p style="margin:0;font-size:0.875rem;line-height:1.5;color:var(--nf-muted);">${escapeHtml(item.text)}</p>` : ''}
+        ${subPillsHtml}
+        ${nestedHtml}
+      </div>`;
+        })
+        .join('');
+      return `
+<section class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container">
+    ${d.headline ? `<h2 class="nf-section-title">${escapeHtml(d.headline)}</h2>` : ''}
+    ${d.subtitle ? `<p class="nf-section-sub">${escapeHtml(d.subtitle)}</p>` : ''}
+    <div style="display:flex;flex-direction:${escapeHtml(flexDir)};justify-content:${escapeHtml(justify)};align-items:${escapeHtml(align)};flex-wrap:${escapeHtml(wrap)};gap:${gapPx}px;">
+      ${itemsHtml}
+    </div>
+  </div>
+</section>`;
+    }
+
     default: {
       const items: Array<Record<string, any>> = Array.isArray(d.items) ? d.items : [];
       return `

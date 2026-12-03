@@ -355,9 +355,46 @@ export function renderModularProBlock(
         isMobile && d.mobileFlexDirection && d.mobileFlexDirection !== 'inherit'
           ? d.mobileFlexDirection
           : d.flexDirection || 'row';
+      const showGuides = Boolean(d.showGuides);
+      const dirLabels: Record<string, string> = {
+        row: 'Ligne →',
+        'row-reverse': '← Ligne Inv.',
+        column: 'Colonne ↓',
+        'column-reverse': '↑ Col. Inv.',
+      };
+      const depthColors = ['#6366f1', '#22d3ee', '#10b981', '#f59e0b', '#ef4444'];
+      const depthColor = depthColors[Math.min(depth, 5) - 1] || '#6366f1';
 
       return (
-        <div className="space-y-4">
+        <div
+          className="space-y-3 relative rounded-2xl transition-all"
+          style={
+            showGuides
+              ? {
+                  outline: `1.5px dashed ${depthColor}`,
+                  outlineOffset: '4px',
+                  padding: '24px 10px 10px',
+                }
+              : undefined
+          }
+        >
+          {showGuides && (
+            <div className="flex items-center justify-between gap-2 text-[10px] font-mono pointer-events-none px-1 -mt-4 mb-1">
+              <div className="flex items-center gap-1.5">
+                <span className="px-1.5 py-0.5 rounded bg-slate-900/90 border border-white/15 text-cyan-300 font-bold">
+                  {dirLabels[activeDirection] || activeDirection}
+                </span>
+                {items.length > 1 && (
+                  <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/35 text-indigo-300 font-bold">
+                    {items.length} cols
+                  </span>
+                )}
+              </div>
+              <span className="px-1.5 py-0.5 rounded bg-slate-900/90 border border-white/10 text-slate-300">
+                Niv.{depth + 1}
+              </span>
+            </div>
+          )}
           {d.title && (
             <h3 className="text-xl font-black text-center" style={{ color: blk.text }}>
               {d.title}
@@ -377,23 +414,31 @@ export function renderModularProBlock(
               const stackVertical = isMobile && activeDirection.startsWith('column');
               const itemOrder = isMobile && typeof item.mobileOrder === 'number' ? item.mobileOrder : item.order ?? idx + 1;
               const basis = stackVertical ? '100%' : item.basisPercent || 'auto';
+              const growVal = typeof item.flexGrow === 'number' ? item.flexGrow : 1;
+              const shrinkVal = typeof item.flexShrink === 'number' ? item.flexShrink : 1;
               const nestedChildren = Array.isArray(item.children) ? item.children : [];
               return (
-                <div
-                  key={item.id || idx}
-                  className="p-4 rounded-2xl border flex flex-col justify-between gap-3 transition-all"
-                  style={{
-                    background: blk.moduleGradient,
-                    backgroundColor: blk.cardBg,
-                    borderColor: blk.border,
-                    flexGrow: typeof item.flexGrow === 'number' ? item.flexGrow : 1,
-                    flexShrink: 1,
-                    flexBasis: basis,
-                    minWidth: stackVertical ? '100%' : (isMobile ? '0' : '180px'),
-                    order: itemOrder,
-                    alignSelf: item.alignSelf || 'auto',
-                  }}
-                >
+                <React.Fragment key={item.id || idx}>
+                  <div
+                    className="p-4 rounded-2xl border flex flex-col justify-between gap-3 transition-all relative"
+                    style={{
+                      background: blk.moduleGradient,
+                      backgroundColor: blk.cardBg,
+                      borderColor: showGuides ? depthColor : blk.border,
+                      flexGrow: growVal,
+                      flexShrink: shrinkVal,
+                      flexBasis: basis,
+                      minWidth: stackVertical ? '100%' : '0',
+                      order: itemOrder,
+                      alignSelf: item.alignSelf || 'auto',
+                    }}
+                  >
+                    {showGuides && (
+                      <div className="flex items-center justify-between text-[9px] font-mono text-cyan-300/80 border-b border-white/10 pb-1">
+                        <span>#{idx + 1} • {basis}</span>
+                        <span>g:{growVal} s:{shrinkVal} o:{itemOrder}</span>
+                      </div>
+                    )}
                   {item.imageUrl && (
                     <img
                       src={item.imageUrl}
@@ -459,6 +504,14 @@ export function renderModularProBlock(
                     </div>
                   )}
                 </div>
+                {showGuides && idx < items.length - 1 && (
+                  <div className="flex items-center justify-center text-cyan-400/80 pointer-events-none shrink-0" title={`Flux ${activeDirection}`}>
+                    <span className="text-xs font-mono font-black">
+                      {activeDirection === 'row' ? '→' : activeDirection === 'row-reverse' ? '←' : activeDirection === 'column' ? '↓' : '↑'}
+                    </span>
+                  </div>
+                )}
+              </React.Fragment>
               );
             })}
           </div>
