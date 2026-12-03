@@ -2534,12 +2534,12 @@ export const UltimateFunnelBuilder = ({
               {/* Effet clignotant / palpitant Silicon Valley */}
               <span className="absolute -inset-1 rounded-xl bg-amber-400/30 animate-pulse pointer-events-none" />
               <Rocket className="w-4 h-4 text-slate-950 relative z-10 group-hover:rotate-12 transition-transform" />
-              <span className="relative z-10 hidden sm:inline">Publier le Funnel 🚀</span>
+              <span className="relative z-10 hidden sm:inline">Publier App / Site 🚀</span>
               <span className="relative z-10 sm:hidden">Publier</span>
               <ChevronDown className={`w-3.5 h-3.5 relative z-10 transition-transform ${isPublishDropdownOpen ? 'rotate-180' : ''}`} />
             </button>
 
-            {/* Menu Déroulant Premium de Publication (3 Options) */}
+            {/* Menu Déroulant Premium de Publication */}
             <AnimatePresence>
               {isPublishDropdownOpen && (
                 <motion.div
@@ -2547,9 +2547,32 @@ export const UltimateFunnelBuilder = ({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 10, scale: 0.95 }}
                   transition={{ duration: 0.18 }}
-                  className="absolute right-0 mt-2 w-72 bg-slate-900 border border-slate-800 rounded-2xl p-2 shadow-2xl backdrop-blur-xl z-50 divide-y divide-slate-800/60"
+                  className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-slate-900 border border-slate-800 rounded-2xl p-2 shadow-2xl backdrop-blur-xl z-50 divide-y divide-slate-800/60"
                 >
-                  {/* Option 1 : Publier sur le Web */}
+                  {/* Option 0 : Publier App / Site Web (Audit + 1-Clic + SPA) */}
+                  <button
+                    onClick={async () => {
+                      setIsPublishDropdownOpen(false);
+                      await handleSave();
+                      setIsPublishAuditModalOpen(true);
+                      try { playValidationBeep(); } catch (e) {}
+                    }}
+                    className="w-full p-2.5 rounded-xl hover:bg-slate-800/80 flex items-start gap-3 transition cursor-pointer text-left group"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                      <Rocket className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-white group-hover:text-indigo-300 transition">
+                        Publier App / Site Web (1-Clic)
+                      </h4>
+                      <p className="text-[10px] text-slate-400 mt-0.5">
+                        Audit /100, React TSX, fallback SPA &amp; domaine custom.
+                      </p>
+                    </div>
+                  </button>
+
+                  {/* Option 1 : Publier sur le Web (Funnel) */}
                   <button
                     onClick={async () => {
                       setIsPublishDropdownOpen(false);
@@ -2564,7 +2587,7 @@ export const UltimateFunnelBuilder = ({
                     </div>
                     <div>
                       <h4 className="text-xs font-bold text-white group-hover:text-emerald-300 transition">
-                        Publier sur le Web
+                        Publier Tunnel sur le Web
                       </h4>
                       <p className="text-[10px] text-slate-400 mt-0.5">
                         Génère une URL publique instantanée avec SSL et QR Code.
@@ -3114,7 +3137,7 @@ export const UltimateFunnelBuilder = ({
           {/* Espace de Rendu du Canvas - Pleine largeur bord à bord sur Mobile, centré sur Desktop */}
           <div
             ref={canvasScrollRef}
-            className="flex-1 overflow-y-auto h-full min-h-0 overscroll-contain p-0 pb-24 lg:p-8 flex flex-col items-center custom-scrollbar relative"
+            className="flex-1 overflow-y-auto overflow-x-hidden h-full min-h-0 overscroll-contain p-0 pb-28 lg:p-8 lg:pb-24 flex flex-col items-center custom-scrollbar relative"
           >
             {/* Bannière flottante d'aide au drop en cours de manipulation */}
             {isDraggingActive && (
@@ -3135,7 +3158,7 @@ export const UltimateFunnelBuilder = ({
                     borderColor: canvasTheme.surfaceBorder,
                     fontFamily: customizationSettings?.fontFamily ? `${customizationSettings.fontFamily}, sans-serif` : undefined
                   }}
-                  className={`transition-all duration-300 h-fit min-h-full pb-10 lg:pb-32 relative w-full ${
+                  className={`transition-all duration-300 h-fit min-h-full pb-12 lg:pb-32 relative w-full overflow-x-hidden ${
                     canvasDevice === 'mobile'
                       ? 'lg:w-[380px] lg:rounded-[44px] lg:border-[8px] lg:border-slate-800 lg:shadow-[0_30px_90px_rgba(0,0,0,0.45)] lg:ring-1 lg:ring-slate-700/60'
                       : canvasDevice === 'tablet'
