@@ -338,7 +338,7 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleAskAgent()}
           placeholder="Demandez à l'agent de coder un workflow ou un composant..."
-          className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-[#1a1a24] border border-white/10 text-white focus:outline-none focus:border-indigo-500"
+          className="w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-[#1a1a24] border border-white/10 text-white focus:outline-none focus:border-indigo-500"
         />
 
         <button
@@ -430,10 +430,10 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
       </div>
 
       {/* Zone Split : Éditeur Monaco (gauche) + Sandbox Preview (droite) */}
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-2 min-h-[380px]">
-        <div ref={editorHostRef} className="w-full h-full border-r border-white/10 min-h-[320px]" />
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-2 min-h-0 overflow-y-auto md:overflow-hidden">
+        <div ref={editorHostRef} className="w-full h-full md:border-r border-b md:border-b-0 border-white/10 min-h-[260px]" />
 
-        <div className="flex flex-col h-full bg-[#09090d]">
+        <div className="flex flex-col h-full min-h-[300px] bg-[#09090d]">
           <iframe
             ref={iframeRef}
             title="Sandbox Live"
