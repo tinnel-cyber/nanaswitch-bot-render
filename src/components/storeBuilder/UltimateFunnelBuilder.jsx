@@ -1416,6 +1416,10 @@ export const UltimateFunnelBuilder = ({
     };
   }, []);
 
+  const stepBlocks = funnelCanvasData;
+  const setStepBlocks = setFunnelCanvasData;
+  const funnelName = customizationSettings?.funnelTitle || activeSource?.title || 'Mon App';
+
   const triggerToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);

@@ -6083,9 +6083,9 @@ export default function App() {
           }}
           onOpenBuilder={() => {
             setIsAppStoreView(false);
-            setCurrentView('FUNNEL_BUILDER');
+            setCurrentView('ULTIMATE_FUNNEL');
             if (typeof window !== 'undefined') {
-              window.history.pushState({}, '', '/builder');
+              window.history.pushState({}, '', '/dashboard/funnel/ultimate');
             }
           }}
         />

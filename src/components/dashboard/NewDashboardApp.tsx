@@ -24,7 +24,7 @@ import {
   ChevronDown, PhoneCall, Code2, Globe2, Server, Crown,
   TrendingUp, Activity, DollarSign, Zap, Maximize2, Info, Loader2,
   LayoutGrid, Blocks, MessageSquare, LifeBuoy, CheckCheck, Globe, Building, FlaskConical,
-  Boxes, FileSpreadsheet, Tag, Palette, GraduationCap, QrCode, BookMarked, Award, UploadCloud, Store, Bot, Power, Rocket, Trash2, Menu, X
+  Boxes, FileSpreadsheet, Tag, Palette, GraduationCap, QrCode, BookMarked, Award, UploadCloud, Store, Bot, Power, Rocket, Trash2, Menu, X, Sparkles
 } from 'lucide-react';
 import { DeveloperTab } from './DeveloperTab';
 import { PublishMarketCardTab } from '../directory/PublishMarketCardTab';
