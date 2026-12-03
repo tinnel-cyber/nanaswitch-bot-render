@@ -1940,7 +1940,7 @@ ${APP_LOGIC_RUNTIME_JS}
 export function generateThemeKitJson(params: ThemeKitExportParams): string {
   const payload = {
     schemaVersion: '2.0',
-    generator: 'NaNaSwitch Ultimate Funnel & Theme Studio',
+    generator: 'NaNaSwitch Appsforger & Theme Studio',
     exportedAt: new Date().toISOString(),
     themeMeta: {
       title: params.title,

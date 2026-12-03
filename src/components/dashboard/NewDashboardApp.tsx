@@ -2825,7 +2825,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
                     localStorage.setItem(`nana_ultimate_funnel_${universeScope}_${slug}`, JSON.stringify(savedPayload));
                   } catch {}
                 }
-                showToast('Tunnel Ultimate Funnel sauvegardé avec succès !', 'success');
+                showToast('Projet Appsforger sauvegardé avec succès !', 'success');
               }}
             />
           </React.Suspense>
