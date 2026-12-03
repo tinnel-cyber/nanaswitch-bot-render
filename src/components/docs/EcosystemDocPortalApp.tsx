@@ -57,6 +57,7 @@ import {
   ComponentDocItem,
   ThemeDocItem
 } from './ecosystemDocumentationData';
+import { AppsforgerAcademyCourses } from './AppsforgerAcademyCourses';
 
 interface EcosystemDocPortalAppProps {
   onClose?: () => void;
@@ -179,7 +180,22 @@ export const EcosystemDocPortalApp: React.FC<EcosystemDocPortalAppProps> = ({
           </div>
 
           {/* Liens de Sections Principales */}
-          <nav className="flex items-center gap-1 sm:gap-2">
+          <nav className="flex items-center flex-wrap gap-1 sm:gap-2">
+            <button
+              onClick={() => {
+                setActiveSection('academy');
+                setSelectedComponentId(null);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition inline-flex items-center gap-1.5 ${
+                activeSection === 'academy'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Cours &amp; Académie</span>
+            </button>
+
             <button
               onClick={() => {
                 setActiveSection('hub');
@@ -1312,6 +1328,11 @@ export const EcosystemDocPortalApp: React.FC<EcosystemDocPortalAppProps> = ({
           </div>
         </div>
       )}
+
+      {/* ========================================================================
+          VUE 7 : COURS COMPLETS & ACADÉMIE VISUELLE (FUNNEL / SITE / APPS)
+         ======================================================================== */}
+      {activeSection === 'academy' && <AppsforgerAcademyCourses />}
     </div>
   );
 };
