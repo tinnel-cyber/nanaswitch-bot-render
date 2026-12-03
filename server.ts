@@ -13909,12 +13909,81 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
   });
 
   // ============================================================================
-  // PUBLICATION 1-CLIC (/api/deploy) + FALLBACK SPA (/app/:subdomain/*) + BAAS
+  // PUBLICATION 1-CLIC (/api/deploy) + DOMAINES CUSTOM + FALLBACK SPA + BAAS CLOUD
   // ============================================================================
   const DEPLOYED_APPS_DIR = path.join(DATA_DIR, 'deployed_apps');
   const BAAS_DATA_DIR = path.join(DATA_DIR, 'baas_data');
+  const BAAS_SECRET = process.env.SESSION_SECRET || process.env.JWT_SECRET || 'flexstudio_baas_secret';
 
-  app.post('/api/deploy', (req, res) => {
+  const baasSignToken = (payload: Record<string, any>) => {
+    const body = Buffer.from(JSON.stringify({ ...payload, iat: Date.now() })).toString('base64url');
+    const sig = crypto.createHmac('sha256', BAAS_SECRET).update(body).digest('base64url');
+    return `${body}.${sig}`;
+  };
+
+  const baasVerifyToken = (authHeader?: string): Record<string, any> | null => {
+    if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+    const token = authHeader.slice(7).trim();
+    const parts = token.split('.');
+    if (parts.length !== 2) return null;
+    const [body, sig] = parts;
+    const expected = crypto.createHmac('sha256', BAAS_SECRET).update(body).digest('base64url');
+    if (sig !== expected) return null;
+    try {
+      return JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    } catch {
+      return null;
+    }
+  };
+
+  const saveCloudRegistry = async (key: string, value: any) => {
+    try {
+      if (supabaseAdmin) {
+        await supabaseAdmin.from('app_registry').upsert({ key, value: JSON.stringify(value) });
+      }
+    } catch (_) {}
+  };
+
+  const loadCloudRegistry = async (key: string): Promise<any | null> => {
+    try {
+      if (supabaseAdmin) {
+        const { data } = await supabaseAdmin.from('app_registry').select('value').eq('key', key).maybeSingle();
+        if (data?.value) return typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+      }
+    } catch (_) {}
+    return null;
+  };
+
+  const servePublishedAppHtml = async (safeSub: string, res: any) => {
+    const indexFile = path.join(DEPLOYED_APPS_DIR, safeSub, 'index.html');
+    if (fs.existsSync(indexFile)) {
+      return res.sendFile(indexFile);
+    }
+    const cloudBundle = await loadCloudRegistry(`deployed_app_${safeSub}`);
+    if (cloudBundle?.indexHtml) {
+      try {
+        fs.mkdirSync(path.join(DEPLOYED_APPS_DIR, safeSub), { recursive: true });
+        fs.writeFileSync(indexFile, cloudBundle.indexHtml, 'utf8');
+      } catch (_) {}
+      return res.type('text/html').send(cloudBundle.indexHtml);
+    }
+    return null;
+  };
+
+  // Routage automatique des domaines personnalisés vers leur app publiée (/app/:subdomain)
+  app.use(async (req, res, next) => {
+    if (req.path.startsWith('/api/') || req.path.startsWith('/app/')) return next();
+    const rawHost = String(req.headers.host || '').split(':')[0].toLowerCase().trim();
+    if (!rawHost || rawHost === 'localhost' || rawHost.endsWith('.onrender.com')) return next();
+    const mapped = await loadCloudRegistry(`custom_app_domain_${rawHost}`);
+    if (mapped?.subdomain) {
+      const served = await servePublishedAppHtml(mapped.subdomain, res);
+      if (served) return;
+    }
+    return next();
+  });
+
+  app.post('/api/deploy', async (req, res) => {
     try {
       const { subdomain, files } = req.body || {};
       const safeSub = String(subdomain || 'app')
@@ -13934,6 +14003,11 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
       if (typeof files?.['vercel.json'] === 'string') {
         fs.writeFileSync(path.join(appDir, 'vercel.json'), files['vercel.json'], 'utf8');
       }
+      await saveCloudRegistry(`deployed_app_${safeSub}`, {
+        subdomain: safeSub,
+        indexHtml,
+        updatedAt: new Date().toISOString(),
+      });
       const deploymentId = `dep_${Date.now().toString(36)}`;
       const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
       const host = req.headers.host || '';
@@ -13945,95 +14019,139 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
     }
   });
 
-  app.get(['/app/:subdomain', '/app/:subdomain/*'], (req, res, next) => {
+  app.post('/api/deploy/domain', async (req, res) => {
+    try {
+      const domain = String(req.body?.domain || '').toLowerCase().replace(/^https?:\/\//, '').split('/')[0].trim();
+      const subdomain = String(req.body?.subdomain || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+      if (!domain || !subdomain) {
+        return res.status(400).json({ message: 'Domaine et sous-domaine requis.' });
+      }
+      await saveCloudRegistry(`custom_app_domain_${domain}`, { domain, subdomain, updatedAt: new Date().toISOString() });
+      return res.json({ ok: true, domain, subdomain });
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message || 'Erreur liaison domaine.' });
+    }
+  });
+
+  app.get(['/app/:subdomain', '/app/:subdomain/*'], async (req, res, next) => {
     const safeSub = String(req.params.subdomain || '')
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, '');
     if (!safeSub) return next();
-    const indexFile = path.join(DEPLOYED_APPS_DIR, safeSub, 'index.html');
-    if (!fs.existsSync(indexFile)) {
+    const served = await servePublishedAppHtml(safeSub, res);
+    if (!served) {
       return res.status(404).send('Application non publiée.');
     }
-    return res.sendFile(indexFile);
   });
 
-  app.post('/api/baas/auth/register', (req, res) => {
+  const readBaasCollection = async (projectId: string, col: string): Promise<any[]> => {
+    const colFile = path.join(BAAS_DATA_DIR, projectId, `${col}.json`);
+    if (fs.existsSync(colFile)) {
+      return JSON.parse(fs.readFileSync(colFile, 'utf8'));
+    }
+    const cloudRows = await loadCloudRegistry(`baas_${projectId}_${col}`);
+    if (Array.isArray(cloudRows)) {
+      try {
+        fs.mkdirSync(path.join(BAAS_DATA_DIR, projectId), { recursive: true });
+        fs.writeFileSync(colFile, JSON.stringify(cloudRows, null, 2), 'utf8');
+      } catch (_) {}
+      return cloudRows;
+    }
+    return [];
+  };
+
+  const writeBaasCollection = async (projectId: string, col: string, rows: any[]) => {
+    const projDir = path.join(BAAS_DATA_DIR, projectId);
+    fs.mkdirSync(projDir, { recursive: true });
+    fs.writeFileSync(path.join(projDir, `${col}.json`), JSON.stringify(rows, null, 2), 'utf8');
+    await saveCloudRegistry(`baas_${projectId}_${col}`, rows);
+  };
+
+  app.post('/api/baas/auth/register', async (req, res) => {
     try {
       const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
       const { email, password, name } = req.body || {};
       if (!email || !password) return res.status(400).json({ message: 'Email et mot de passe requis.' });
-      const projDir = path.join(BAAS_DATA_DIR, projectId);
-      fs.mkdirSync(projDir, { recursive: true });
-      const usersFile = path.join(projDir, '_users.json');
-      const users: any[] = fs.existsSync(usersFile) ? JSON.parse(fs.readFileSync(usersFile, 'utf8')) : [];
+      const users = await readBaasCollection(projectId, '_users');
       if (users.some((u) => u.email === email)) {
         return res.status(409).json({ message: 'Un compte existe déjà avec cet email.' });
       }
-      const user = { id: `usr_${Date.now().toString(36)}`, email, name: name || '', passwordHash: crypto.createHash('sha256').update(String(password)).digest('hex') };
+      const user = {
+        id: `usr_${Date.now().toString(36)}`,
+        email,
+        name: name || '',
+        passwordHash: crypto.createHash('sha256').update(String(password)).digest('hex'),
+      };
       users.push(user);
-      fs.writeFileSync(usersFile, JSON.stringify(users, null, 2), 'utf8');
-      const token = crypto.randomBytes(24).toString('hex');
+      await writeBaasCollection(projectId, '_users', users);
+      const token = baasSignToken({ sub: user.id, email: user.email, projectId });
       return res.json({ token, user: { id: user.id, email: user.email, name: user.name } });
     } catch (err: any) {
       return res.status(500).json({ message: err.message || 'Erreur inscription BaaS.' });
     }
   });
 
-  app.post('/api/baas/auth/login', (req, res) => {
+  app.post('/api/baas/auth/login', async (req, res) => {
     try {
       const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
       const { email, password } = req.body || {};
-      const usersFile = path.join(BAAS_DATA_DIR, projectId, '_users.json');
-      const users: any[] = fs.existsSync(usersFile) ? JSON.parse(fs.readFileSync(usersFile, 'utf8')) : [];
+      const users = await readBaasCollection(projectId, '_users');
       const hash = crypto.createHash('sha256').update(String(password || '')).digest('hex');
       const found = users.find((u) => u.email === email && u.passwordHash === hash);
       if (!found) return res.status(401).json({ message: 'Identifiants invalides.' });
-      const token = crypto.randomBytes(24).toString('hex');
+      const token = baasSignToken({ sub: found.id, email: found.email, projectId });
       return res.json({ token, user: { id: found.id, email: found.email, name: found.name } });
     } catch (err: any) {
       return res.status(500).json({ message: err.message || 'Erreur connexion BaaS.' });
     }
   });
 
-  app.get('/api/baas/collections/:collection', (req, res) => {
+  app.get('/api/baas/collections/:collection', async (req, res) => {
     try {
       const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
       const col = String(req.params.collection || 'items').replace(/[^a-zA-Z0-9_-]/g, '') || 'items';
-      const colFile = path.join(BAAS_DATA_DIR, projectId, `${col}.json`);
-      const rows = fs.existsSync(colFile) ? JSON.parse(fs.readFileSync(colFile, 'utf8')) : [];
+      if (col === '_users') return res.status(403).json({ message: 'Accès interdit.' });
+      const rows = await readBaasCollection(projectId, col);
       return res.json(rows);
     } catch (err: any) {
       return res.status(500).json({ message: err.message || 'Erreur lecture collection.' });
     }
   });
 
-  app.post('/api/baas/collections/:collection', (req, res) => {
+  app.post('/api/baas/collections/:collection', async (req, res) => {
     try {
       const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
       const col = String(req.params.collection || 'items').replace(/[^a-zA-Z0-9_-]/g, '') || 'items';
-      const projDir = path.join(BAAS_DATA_DIR, projectId);
-      fs.mkdirSync(projDir, { recursive: true });
-      const colFile = path.join(projDir, `${col}.json`);
-      const rows: any[] = fs.existsSync(colFile) ? JSON.parse(fs.readFileSync(colFile, 'utf8')) : [];
-      const created = { id: `item_${Date.now().toString(36)}`, ...(req.body || {}), createdAt: new Date().toISOString() };
+      if (col === '_users') return res.status(403).json({ message: 'Accès interdit.' });
+      const authHeader = req.headers.authorization;
+      const claims = baasVerifyToken(authHeader);
+      if (authHeader && !claims) {
+        return res.status(401).json({ message: 'Token BaaS invalide ou expiré.' });
+      }
+      const rows = await readBaasCollection(projectId, col);
+      const created = {
+        id: `item_${Date.now().toString(36)}`,
+        ...(req.body || {}),
+        createdBy: claims?.sub || null,
+        createdAt: new Date().toISOString(),
+      };
       rows.push(created);
-      fs.writeFileSync(colFile, JSON.stringify(rows, null, 2), 'utf8');
+      await writeBaasCollection(projectId, col, rows);
       return res.status(201).json(created);
     } catch (err: any) {
       return res.status(500).json({ message: err.message || 'Erreur écriture collection.' });
     }
   });
 
-  app.post('/api/baas/collections/:collection/init', (req, res) => {
+  app.post('/api/baas/collections/:collection/init', async (req, res) => {
     try {
       const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
       const col = String(req.params.collection || 'items').replace(/[^a-zA-Z0-9_-]/g, '') || 'items';
-      const projDir = path.join(BAAS_DATA_DIR, projectId);
-      fs.mkdirSync(projDir, { recursive: true });
-      const colFile = path.join(projDir, `${col}.json`);
-      const seedItems = Array.isArray(req.body?.seedItems) ? req.body.seedItems : [];
-      if (!fs.existsSync(colFile)) {
-        fs.writeFileSync(colFile, JSON.stringify(seedItems, null, 2), 'utf8');
+      if (col === '_users') return res.status(403).json({ message: 'Accès interdit.' });
+      const existing = await readBaasCollection(projectId, col);
+      if (existing.length === 0) {
+        const seedItems = Array.isArray(req.body?.seedItems) ? req.body.seedItems : [];
+        await writeBaasCollection(projectId, col, seedItems);
       }
       return res.json({ ok: true, collection: col });
     } catch (err: any) {

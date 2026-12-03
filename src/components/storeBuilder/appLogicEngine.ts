@@ -1,5 +1,6 @@
 // Moteur Web App No-Code : AppState Persistant (localStorage), Data Binding ({{...}}),
 // Conditions (visibleIf), Boucles (repeatOn), Routeur URL (/produit/:id) & Workflows (runWorkflow)
+import { useEffect, useRef } from 'react';
 
 export function getByPath(obj: any, path?: string): any {
   if (!obj || !path) return undefined;
@@ -254,6 +255,50 @@ export function createRouter(
       }
     },
   };
+}
+
+export interface RouteConfig {
+  path: string;
+  onMountWorkflow?: any[];
+}
+
+export function usePageMountWorkflow({
+  currentRoute,
+  routeParams,
+  routes,
+  runWorkflow: execWorkflow,
+}: {
+  currentRoute: string;
+  routeParams: Record<string, string>;
+  routes: RouteConfig[];
+  runWorkflow: (actions: any[], scope?: Record<string, any>) => Promise<void> | void;
+}): void {
+  const lastExecutedKeyRef = useRef<string>('');
+  const paramsKey = JSON.stringify(routeParams || {});
+
+  useEffect(() => {
+    const executionKey = `${currentRoute}::${paramsKey}`;
+    if (lastExecutedKeyRef.current === executionKey) return;
+
+    const matchedRoute = routes.find((r) => matchRoute(r.path, currentRoute || '/').matched);
+    lastExecutedKeyRef.current = executionKey;
+
+    if (matchedRoute?.onMountWorkflow?.length) {
+      execWorkflow(matchedRoute.onMountWorkflow, { routeParams });
+    }
+  }, [currentRoute, paramsKey]);
+}
+
+export function triggerRouteMountWorkflow(
+  currentRoute: string,
+  routes: RouteConfig[],
+  runWorkflowFn: (actions: any[], scope?: Record<string, any>) => void,
+  routeParams: Record<string, string> = {}
+): void {
+  const matched = routes.find((r) => matchRoute(r.path, currentRoute || '/').matched);
+  if (matched?.onMountWorkflow?.length) {
+    runWorkflowFn(matched.onMountWorkflow, { routeParams });
+  }
 }
 
 export interface WorkflowAction {
@@ -634,5 +679,13 @@ export const APP_LOGIC_RUNTIME_JS = `
     } catch (err) {}
   });
   renderAppBindings();
+  document.querySelectorAll('[data-on-mount]').forEach(function(el) {
+    try {
+      var actions = JSON.parse(el.getAttribute('data-on-mount') || '[]');
+      if (Array.isArray(actions) && actions.length) {
+        runWorkflow(actions, window.nfAppStore, {}, window.nfRouter);
+      }
+    } catch (err) {}
+  });
 })();
 `;

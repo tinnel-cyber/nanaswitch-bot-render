@@ -24,6 +24,7 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
   const [newVarKey, setNewVarKey] = useState('');
   const [newVarType, setNewVarType] = useState<'string' | 'number' | 'boolean' | 'json'>('string');
   const [newVarVal, setNewVarVal] = useState('');
+  const [workflowTab, setWorkflowTab] = useState<'onClickWorkflow' | 'onMountWorkflow'>('onClickWorkflow');
   if (!block || !MODULAR_PRO_BLOCK_TYPES.has(block.type)) return null;
   const d = block.data || {};
 
@@ -1053,30 +1054,55 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
         </div>
 
         <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
-          <div className="flex items-center justify-between">
-            <label className={LABEL_CLASS + ' mb-0'}>
-              Workflow au clic ({Array.isArray(d.onClickWorkflow) ? d.onClickWorkflow.length : 0})
-            </label>
+          <div className="flex items-center justify-between gap-1">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setWorkflowTab('onClickWorkflow')}
+                className={`px-2 py-0.5 rounded text-[9.5px] font-bold cursor-pointer ${
+                  workflowTab === 'onClickWorkflow'
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-900 text-slate-400 border border-slate-800'
+                }`}
+              >
+                Au clic ({Array.isArray(d.onClickWorkflow) ? d.onClickWorkflow.length : 0})
+              </button>
+              <button
+                type="button"
+                onClick={() => setWorkflowTab('onMountWorkflow')}
+                className={`px-2 py-0.5 rounded text-[9.5px] font-bold cursor-pointer ${
+                  workflowTab === 'onMountWorkflow'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-900 text-slate-400 border border-slate-800'
+                }`}
+              >
+                Au chargement ({Array.isArray(d.onMountWorkflow) ? d.onMountWorkflow.length : 0})
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => {
-                const cur = Array.isArray(d.onClickWorkflow) ? d.onClickWorkflow : [];
-                updateField('onClickWorkflow', [...cur, { type: 'toggleState', path: 'isModalOpen' }]);
+                const cur = Array.isArray(d[workflowTab]) ? d[workflowTab] : [];
+                const defAction =
+                  workflowTab === 'onMountWorkflow'
+                    ? { type: 'fetchApi', method: 'GET', url: '/api/baas/collections/products', saveTo: 'products' }
+                    : { type: 'toggleState', path: 'isModalOpen' };
+                updateField(workflowTab, [...cur, defAction]);
               }}
               className="px-2 py-0.5 rounded bg-indigo-600/30 text-indigo-200 border border-indigo-500/40 text-[9.5px] font-bold cursor-pointer"
             >
               + Action
             </button>
           </div>
-          {(Array.isArray(d.onClickWorkflow) ? d.onClickWorkflow : []).map((act: any, aIdx: number) => (
+          {(Array.isArray(d[workflowTab]) ? d[workflowTab] : []).map((act: any, aIdx: number) => (
             <div key={aIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
               <div className="flex items-center gap-1">
                 <select
                   value={act.type || 'toggleState'}
                   onChange={(e) => {
-                    const next = [...(d.onClickWorkflow || [])];
+                    const next = [...(d[workflowTab] || [])];
                     next[aIdx] = { ...act, type: e.target.value };
-                    updateField('onClickWorkflow', next);
+                    updateField(workflowTab, next);
                   }}
                   className={INPUT_CLASS}
                 >
@@ -1088,8 +1114,8 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                 <button
                   type="button"
                   onClick={() => {
-                    const next = (d.onClickWorkflow || []).filter((_: any, i: number) => i !== aIdx);
-                    updateField('onClickWorkflow', next);
+                    const next = (d[workflowTab] || []).filter((_: any, i: number) => i !== aIdx);
+                    updateField(workflowTab, next);
                   }}
                   className="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold cursor-pointer"
                 >
@@ -1101,9 +1127,9 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                   type="text"
                   value={act.to || ''}
                   onChange={(e) => {
-                    const next = [...(d.onClickWorkflow || [])];
+                    const next = [...(d[workflowTab] || [])];
                     next[aIdx] = { ...act, to: e.target.value };
-                    updateField('onClickWorkflow', next);
+                    updateField(workflowTab, next);
                   }}
                   placeholder="Route (ex: /checkout)"
                   className={INPUT_CLASS}
@@ -1114,9 +1140,9 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                     <select
                       value={act.method || 'GET'}
                       onChange={(e) => {
-                        const next = [...(d.onClickWorkflow || [])];
+                        const next = [...(d[workflowTab] || [])];
                         next[aIdx] = { ...act, method: e.target.value };
-                        updateField('onClickWorkflow', next);
+                        updateField(workflowTab, next);
                       }}
                       className={INPUT_CLASS}
                     >
@@ -1129,9 +1155,9 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                       type="text"
                       value={act.url || ''}
                       onChange={(e) => {
-                        const next = [...(d.onClickWorkflow || [])];
+                        const next = [...(d[workflowTab] || [])];
                         next[aIdx] = { ...act, url: e.target.value };
-                        updateField('onClickWorkflow', next);
+                        updateField(workflowTab, next);
                       }}
                       placeholder="URL API"
                       className={INPUT_CLASS}
@@ -1140,9 +1166,9 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                       type="text"
                       value={act.saveTo || ''}
                       onChange={(e) => {
-                        const next = [...(d.onClickWorkflow || [])];
+                        const next = [...(d[workflowTab] || [])];
                         next[aIdx] = { ...act, saveTo: e.target.value };
-                        updateField('onClickWorkflow', next);
+                        updateField(workflowTab, next);
                       }}
                       placeholder="saveTo (ex: products)"
                       className={INPUT_CLASS}
@@ -1153,13 +1179,13 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                       type="text"
                       value={act.headers?.Authorization || ''}
                       onChange={(e) => {
-                        const next = [...(d.onClickWorkflow || [])];
+                        const next = [...(d[workflowTab] || [])];
                         const val = e.target.value;
                         next[aIdx] = {
                           ...act,
                           headers: val ? { ...(act.headers || {}), Authorization: val } : undefined,
                         };
-                        updateField('onClickWorkflow', next);
+                        updateField(workflowTab, next);
                       }}
                       placeholder="Bearer {{auth.token}}"
                       className={INPUT_CLASS}
@@ -1168,9 +1194,9 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                       type="text"
                       value={act.bodyFromPath || ''}
                       onChange={(e) => {
-                        const next = [...(d.onClickWorkflow || [])];
+                        const next = [...(d[workflowTab] || [])];
                         next[aIdx] = { ...act, bodyFromPath: e.target.value.trim() };
-                        updateField('onClickWorkflow', next);
+                        updateField(workflowTab, next);
                       }}
                       placeholder="bodyFromPath (ex: form)"
                       className={INPUT_CLASS}
@@ -1183,9 +1209,9 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                     type="text"
                     value={act.path || ''}
                     onChange={(e) => {
-                      const next = [...(d.onClickWorkflow || [])];
+                      const next = [...(d[workflowTab] || [])];
                       next[aIdx] = { ...act, path: e.target.value };
-                      updateField('onClickWorkflow', next);
+                      updateField(workflowTab, next);
                     }}
                     placeholder="path (ex: isModalOpen)"
                     className={INPUT_CLASS}
@@ -1195,9 +1221,9 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                       type="text"
                       value={act.value !== undefined ? String(act.value) : ''}
                       onChange={(e) => {
-                        const next = [...(d.onClickWorkflow || [])];
+                        const next = [...(d[workflowTab] || [])];
                         next[aIdx] = { ...act, value: e.target.value };
-                        updateField('onClickWorkflow', next);
+                        updateField(workflowTab, next);
                       }}
                       placeholder="Valeur ({{$item.title}})"
                       className={INPUT_CLASS}

@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { compileMonacoToSandboxDoc } from './esbuildSandboxCompiler';
+import {
+  compileMonacoToSandboxDoc,
+  compileMultiFileProjectWithEsbuild,
+  VirtualFilesMap,
+} from './esbuildSandboxCompiler';
 import { runAgentAutoFixLoop } from './agentBuilderBridge';
 
 export interface AiAgentResponse {
@@ -45,6 +49,7 @@ export interface OnlineCodeWorkbenchProps {
   currentTree: any;
   appState: Record<string, any>;
   declaredRoutes?: string[];
+  virtualFiles?: VirtualFilesMap;
   onApplyCodeToBuilder: (code: string, aiResult?: AiAgentResponse) => void;
   onClose?: () => void;
 }
@@ -54,6 +59,7 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
   currentTree,
   appState,
   declaredRoutes,
+  virtualFiles,
   onApplyCodeToBuilder,
   onClose,
 }) => {
@@ -155,11 +161,18 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
   const [isCompiling, setIsCompiling] = useState(false);
   const [editorLang, setEditorLang] = useState<'html' | 'typescript'>('html');
 
+  const compileSource = async (sourceCode: string) => {
+    if (virtualFiles && Object.keys(virtualFiles).length > 0 && editorLang === 'typescript') {
+      return compileMultiFileProjectWithEsbuild({ ...virtualFiles, 'src/App.tsx': sourceCode }, 'src/App.tsx');
+    }
+    return compileMonacoToSandboxDoc(sourceCode);
+  };
+
   const runInSandbox = async (sourceCode = code) => {
     setConsoleLogs([]);
     setIsCompiling(true);
     try {
-      const { ok, srcDoc, error } = await compileMonacoToSandboxDoc(sourceCode);
+      const { ok, srcDoc, error } = await compileSource(sourceCode);
       if (!ok) {
         setConsoleLogs([{ type: 'error', msg: error || 'Erreur de compilation esbuild' }]);
         return;

@@ -379,6 +379,22 @@ const PixelCustomTsxPreview: React.FC<{ code: string; title?: string; blk: Block
   );
 };
 
+const OnMountWorkflowRunner: React.FC<{
+  actions?: any[];
+  routeKey: string;
+  exec: (actions: any[]) => void;
+}> = ({ actions, routeKey, exec }) => {
+  const ranRef = React.useRef<string>('');
+  useEffect(() => {
+    if (!Array.isArray(actions) || actions.length === 0) return;
+    const sig = `${routeKey}:${JSON.stringify(actions)}`;
+    if (ranRef.current === sig) return;
+    ranRef.current = sig;
+    exec(actions);
+  }, [routeKey, actions]);
+  return null;
+};
+
 export interface ActionWrapperProps {
   onClickWorkflow?: any[];
   onSubmitWorkflow?: any[];
@@ -502,6 +518,13 @@ export function renderModularProBlock(
               : undefined
           }
         >
+          {Array.isArray(d.onMountWorkflow) && d.onMountWorkflow.length > 0 && appCtx?.appStore && (
+            <OnMountWorkflowRunner
+              actions={d.onMountWorkflow}
+              routeKey={String(storeData.route || '/')}
+              exec={(acts) => execWorkflow(acts, localScope)}
+            />
+          )}
           {showGuides && (
             <div className="flex items-center justify-between gap-2 text-[10px] font-mono pointer-events-none px-1 -mt-4 mb-1">
               <div className="flex items-center gap-1.5">

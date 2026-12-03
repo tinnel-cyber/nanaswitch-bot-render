@@ -1125,11 +1125,15 @@ ${topBarHtml}
       const visibleAttr = d.visibleIf?.path
         ? ` data-visible-if="${escapeHtml(JSON.stringify(d.visibleIf))}"`
         : '';
+      const mountAttr =
+        Array.isArray(d.onMountWorkflow) && d.onMountWorkflow.length > 0
+          ? ` data-on-mount="${escapeHtml(JSON.stringify(d.onMountWorkflow))}"`
+          : '';
       const containerAttrs = isBento
         ? `class="saas-bento-grid" style="--bento-cols:${Math.max(1, Number(d.columnsCount) || 4)};--bento-gap:${gapPx}px;"`
         : `style="display:flex;flex-direction:${escapeHtml(flexDir)};justify-content:${escapeHtml(justify)};align-items:${escapeHtml(align)};flex-wrap:${escapeHtml(wrap)};gap:${gapPx}px;"`;
       return `
-<section class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}${visibleAttr}>
+<section class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}${visibleAttr}${mountAttr}>
   <div class="nf-container">
     ${d.headline || d.title ? `<h2 class="nf-section-title">${escapeHtml(d.headline || d.title)}</h2>` : ''}
     ${d.subtitle ? `<p class="nf-section-sub">${escapeHtml(d.subtitle)}</p>` : ''}
