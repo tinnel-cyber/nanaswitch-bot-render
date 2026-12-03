@@ -24,6 +24,11 @@ export interface ThemeKitExportParams {
   primaryColor?: string;
   accentColor?: string;
   bgColor?: string;
+  surfaceColor?: string;
+  textColor?: string;
+  mutedColor?: string;
+  designPreset?: string;
+  heroImage?: string;
   salePrice?: number | string;
   currency?: string;
   activePageId?: string;
@@ -461,6 +466,301 @@ function renderBlockHtml(
 </section>`;
     }
 
+    case 'marquee_partners': {
+      const items: string[] = Array.isArray(d.items) ? d.items : [];
+      const rowHtml = items.map((it) => `<span>${escapeHtml(it)}</span><span>•</span>`).join('');
+      return `
+<div class="nf-block nf-marquee-wrap" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-marquee-track">${rowHtml}${rowHtml}</div>
+</div>`;
+    }
+
+    case 'bento_grid_pro': {
+      const cards: Array<Record<string, any>> = Array.isArray(d.cards) ? d.cards : [];
+      return `
+<section id="expertises" class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container">
+    <div class="nf-split-head">
+      <div>
+        ${d.eyebrow ? `<span class="nf-eyebrow">${escapeHtml(d.eyebrow)}</span>` : ''}
+        ${d.headline ? `<h2 class="nf-section-title" style="text-align:left;margin-bottom:0;">${escapeHtml(d.headline)}</h2>` : ''}
+      </div>
+      ${d.subheadline ? `<p class="nf-section-sub" style="text-align:left;margin:0;max-width:440px;">${escapeHtml(d.subheadline)}</p>` : ''}
+    </div>
+    <div class="nf-bento-grid">
+      ${cards
+        .map(
+          (c) => `
+      <div class="nf-card nf-glass-card ${Number(c.span) === 5 ? 'nf-span-5' : 'nf-span-7'}">
+        <div>
+          ${c.badge ? `<div class="nf-bento-icon">${escapeHtml(c.badge)}</div>` : ''}
+          <h3>${escapeHtml(c.title || '')}</h3>
+          <p>${escapeHtml(c.description || '')}</p>
+        </div>
+        ${
+          Array.isArray(c.tags) && c.tags.length > 0
+            ? `<div class="nf-tags-row">${c.tags.map((t: string) => `<span class="nf-tag">${escapeHtml(t)}</span>`).join('')}</div>`
+            : ''
+        }
+      </div>`
+        )
+        .join('')}
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'case_studies_pro': {
+      const cases: Array<Record<string, any>> = Array.isArray(d.cases) ? d.cases : [];
+      const cats: string[] = Array.isArray(d.categories) ? d.categories : ['TOUS', ...Array.from(new Set(cases.map((c) => String(c.category || '')).filter(Boolean)))];
+      return `
+<section id="realisations" class="nf-block nf-section nf-section-alt" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container">
+    <div class="nf-split-head">
+      <div>
+        ${d.eyebrow ? `<span class="nf-eyebrow">${escapeHtml(d.eyebrow)}</span>` : ''}
+        ${d.headline ? `<h2 class="nf-section-title" style="text-align:left;margin-bottom:0;">${escapeHtml(d.headline)}</h2>` : ''}
+      </div>
+      <div class="nf-filter-bar" data-nf-case-filters>
+        ${cats.map((cat, idx) => `<button type="button" class="nf-filter-btn${idx === 0 ? ' is-active' : ''}" data-filter="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`).join('')}
+      </div>
+    </div>
+    <div class="nf-grid nf-grid-3">
+      ${cases
+        .map(
+          (cs) => `
+      <article class="nf-card nf-glass-card nf-case-card" data-category="${escapeHtml(cs.category || '')}" style="padding:0;overflow:hidden;display:flex;flex-direction:column;">
+        <div class="nf-case-mockup">
+          <div class="nf-case-top">
+            <span class="nf-case-pill">${escapeHtml(cs.tag || cs.category || 'PROJET')}</span>
+            ${cs.metric ? `<span class="nf-case-metric">${escapeHtml(cs.metric)}</span>` : ''}
+          </div>
+          <div class="nf-case-widget">
+            <div class="nf-case-widget-row">
+              <span>${escapeHtml(cs.metricTitle || 'Performance')}</span>
+              <span class="nf-case-live">${escapeHtml(cs.metricValue || 'LIVE')}</span>
+            </div>
+            ${cs.progress ? `<div class="nf-progress-track"><div class="nf-progress-fill" style="width:${Math.min(100, Math.max(10, Number(cs.progress) || 80))}%"></div></div>` : ''}
+          </div>
+        </div>
+        <div style="padding:24px;flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <h3>${escapeHtml(cs.title || '')}</h3>
+            <p>${escapeHtml(cs.description || '')}</p>
+          </div>
+          <div class="nf-case-foot">
+            <span>${escapeHtml(cs.stack || '')}</span>
+            <strong>${escapeHtml(cs.year || '2026')}</strong>
+          </div>
+        </div>
+      </article>`
+        )
+        .join('')}
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'protocol_steps_pro': {
+      const steps: Array<Record<string, any>> = Array.isArray(d.steps) ? d.steps : [];
+      return `
+<section id="methode" class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container">
+    <div style="text-align:center;max-width:700px;margin:0 auto 48px;">
+      ${d.eyebrow ? `<span class="nf-eyebrow">${escapeHtml(d.eyebrow)}</span>` : ''}
+      ${d.headline ? `<h2 class="nf-section-title">${escapeHtml(d.headline)}</h2>` : ''}
+    </div>
+    <div class="nf-grid nf-grid-4">
+      ${steps
+        .map(
+          (st) => `
+      <div class="nf-card nf-glass-card">
+        <span class="nf-step-num">${escapeHtml(st.stepLabel || '')}</span>
+        <h3>${escapeHtml(st.title || '')}</h3>
+        <p>${escapeHtml(st.description || '')}</p>
+      </div>`
+        )
+        .join('')}
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'roi_simulator_pro': {
+      const modules: Array<Record<string, any>> = Array.isArray(d.modules) ? d.modules : [];
+      const curr = d.currencySymbol || '$';
+      const initPrice = modules.filter((m) => m.checked).reduce((acc, m) => acc + (Number(m.price) || 0), 0) || (Number(modules[0]?.price) || 15000);
+      const initWeeks = modules.filter((m) => m.checked).reduce((acc, m) => acc + (Number(m.weeks) || 0), 0) || (Number(modules[0]?.weeks) || 4);
+      return `
+<section id="simulateur" class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container">
+    <div class="nf-sim-shell" data-nf-sim data-currency="${escapeHtml(curr)}">
+      <div style="margin-bottom:28px;">
+        ${d.eyebrow ? `<span class="nf-eyebrow">${escapeHtml(d.eyebrow)}</span>` : ''}
+        ${d.headline ? `<h2 class="nf-section-title" style="text-align:left;margin-bottom:8px;">${escapeHtml(d.headline)}</h2>` : ''}
+        ${d.subheadline ? `<p style="color:var(--nf-muted);margin:0;">${escapeHtml(d.subheadline)}</p>` : ''}
+      </div>
+      <div class="nf-sim-grid">
+        <div class="nf-sim-list">
+          ${modules
+            .map(
+              (mod) => `
+          <label class="nf-sim-item">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <input type="checkbox" class="nf-sim-check" data-price="${escapeHtml(mod.price || 0)}" data-weeks="${escapeHtml(mod.weeks || 0)}" ${mod.checked ? 'checked' : ''} />
+              <div>
+                <div style="font-weight:700;font-size:0.95rem;">${escapeHtml(mod.title || '')}</div>
+                <div style="font-size:0.8rem;color:var(--nf-muted);">${escapeHtml(mod.subtitle || '')}</div>
+              </div>
+            </div>
+            <span class="nf-sim-badge">${escapeHtml(mod.badge || `+${mod.weeks || 2} sem.`)}</span>
+          </label>`
+            )
+            .join('')}
+        </div>
+        <div class="nf-sim-summary">
+          <div>
+            <div class="nf-eyebrow" style="color:var(--nf-muted);margin-bottom:4px;">Investissement Estimé</div>
+            <div class="nf-sim-total" data-nf-sim-price>${escapeHtml(curr)}${initPrice.toLocaleString('en-US')}</div>
+            <div class="nf-sim-meta">
+              <span>Délai estimé :</span>
+              <strong data-nf-sim-weeks style="color:var(--nf-primary);">${initWeeks} semaines</strong>
+            </div>
+            <ul class="nf-feature-list" style="margin-bottom:22px;">
+              <li>✓ Propriété intellectuelle 100% cédée</li>
+              <li>✓ Équipe dédiée (Lead Architect + Senior UI)</li>
+              <li>✓ Garantie performance & sécurité SLA</li>
+            </ul>
+          </div>
+          <a href="#offre" class="nf-btn nf-btn-primary" style="width:100%;">${escapeHtml(d.ctaText || 'Verrouiller cette configuration →')}</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'specialists_grid_pro': {
+      const members: Array<Record<string, any>> = Array.isArray(d.members) ? d.members : [];
+      return `
+<section id="specialistes" class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container">
+    <div style="text-align:center;max-width:680px;margin:0 auto 44px;">
+      ${d.eyebrow ? `<span class="nf-eyebrow">${escapeHtml(d.eyebrow)}</span>` : ''}
+      ${d.headline ? `<h2 class="nf-section-title">${escapeHtml(d.headline)}</h2>` : ''}
+      ${d.subheadline ? `<p class="nf-section-sub" style="margin-bottom:0;">${escapeHtml(d.subheadline)}</p>` : ''}
+    </div>
+    <div class="nf-grid nf-grid-3">
+      ${members
+        .map(
+          (m) => `
+      <article class="nf-card nf-spec-card">
+        <div class="nf-spec-photo">
+          ${m.image ? `<img src="${escapeHtml(m.image)}" alt="${escapeHtml(m.name || 'Spécialiste')}" />` : ''}
+          <div class="nf-spec-overlay"></div>
+          ${m.badge ? `<span class="nf-spec-badge">${escapeHtml(m.badge)}</span>` : ''}
+          <div class="nf-spec-caption">
+            <div class="nf-spec-role">${escapeHtml(m.role || '')}</div>
+            <h4>${escapeHtml(m.name || '')}</h4>
+          </div>
+        </div>
+        <p style="margin:14px 0 16px;">${escapeHtml(m.bio || '')}</p>
+        <div class="nf-spec-foot">
+          <span class="nf-spec-lang">${escapeHtml(m.languages || 'FR • EN')}</span>
+          <a href="#reservation" class="nf-spec-link">${escapeHtml(m.ctaText || 'Téléconsultation →')}</a>
+        </div>
+      </article>`
+        )
+        .join('')}
+    </div>
+  </div>
+</section>`;
+    }
+
+    case 'booking_whatsapp_momo': {
+      const specialties: string[] = Array.isArray(d.specialties) && d.specialties.length > 0
+        ? d.specialties
+        : ['Bilan Médical Complet', 'Cardiologie', 'Neurosciences', 'Téléconsultation'];
+      const slots: string[] = Array.isArray(d.timeSlots) && d.timeSlots.length > 0
+        ? d.timeSlots
+        : ['09:00', '11:00', '14:30', '16:30'];
+      const waDigits = String(d.whatsappNumber || params.whatsappPhone || '2250700000000').replace(/[^\d]/g, '');
+      const feeLabel = d.consultationFee || '25 000 FCFA';
+      const momoLabel = d.momoLabel || 'Mobile Money (Orange / Wave / MTN / Moov)';
+      return `
+<section id="reservation" class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container nf-narrow">
+    <div class="nf-card nf-booking-card" data-nf-booking data-wa="${escapeHtml(waDigits)}" data-fee="${escapeHtml(feeLabel)}">
+      <div style="text-align:center;margin-bottom:24px;">
+        ${d.eyebrow ? `<span class="nf-eyebrow">${escapeHtml(d.eyebrow)}</span>` : ''}
+        ${d.headline ? `<h2 class="nf-section-title" style="margin-bottom:8px;">${escapeHtml(d.headline)}</h2>` : ''}
+        ${d.subheadline ? `<p class="nf-section-sub" style="margin-bottom:0;">${escapeHtml(d.subheadline)}</p>` : ''}
+      </div>
+      <form class="nf-form" data-nf-booking-form>
+        <div class="nf-booking-row">
+          <label class="nf-radio-pill">
+            <input type="radio" name="visit_type" value="En Clinique" checked />
+            <span>🏥 En Clinique</span>
+          </label>
+          <label class="nf-radio-pill">
+            <input type="radio" name="visit_type" value="Téléconsultation Vidéo" />
+            <span>📹 Téléconsultation</span>
+          </label>
+        </div>
+        <div class="nf-booking-row">
+          <div>
+            <label class="nf-field-lbl">Spécialité / Motif</label>
+            <select name="specialty" class="nf-select">
+              ${specialties.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="nf-field-lbl">Date & Créneau</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <input type="date" name="date" required />
+              <select name="slot" class="nf-select">
+                ${slots.map((sl) => `<option value="${escapeHtml(sl)}">${escapeHtml(sl)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="nf-field-lbl">Mode de règlement sécurisé (${escapeHtml(feeLabel)})</label>
+          <div class="nf-booking-row">
+            <label class="nf-radio-pill">
+              <input type="radio" name="payment_method" value="${escapeHtml(momoLabel)}" checked />
+              <span>📱 Mobile Money (XOF)</span>
+            </label>
+            <label class="nf-radio-pill">
+              <input type="radio" name="payment_method" value="Carte Bancaire / Stripe" />
+              <span>💳 Carte / Stripe</span>
+            </label>
+          </div>
+        </div>
+        <div class="nf-booking-row">
+          <input type="text" name="patient_name" placeholder="Votre nom complet *" required />
+          <input type="tel" name="patient_phone" placeholder="Numéro WhatsApp / Mobile Money *" required />
+        </div>
+        <input type="text" name="notes" placeholder="Précisions ou symptômes (optionnel)" />
+        <button type="submit" class="nf-btn nf-btn-primary" style="width:100%;">
+          ${escapeHtml(d.buttonText || 'Confirmer & Payer via Mobile Money / WhatsApp →')}
+        </button>
+      </form>
+      <div class="nf-booking-success" data-nf-booking-success hidden>
+        <div style="font-size:2rem;margin-bottom:8px;">✅</div>
+        <h3 style="margin:0 0 8px;">Demande de Réservation Enregistrée</h3>
+        <p data-nf-booking-summary style="margin:0 0 16px;"></p>
+        <div class="nf-actions" style="justify-content:center;">
+          <a href="#" target="_blank" rel="noopener noreferrer" class="nf-btn" style="background:#10b981;color:#fff;" data-nf-booking-wa>
+            💬 Confirmer sur WhatsApp &amp; Recevoir le lien Mobile Money
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>`;
+    }
+
     default: {
       const items: Array<Record<string, any>> = Array.isArray(d.items) ? d.items : [];
       return `
@@ -492,6 +792,16 @@ export function generateThemeCss(params: ThemeKitExportParams): string {
   const primary = params.primaryColor || params.brandColor || '#f59e0b';
   const accent = params.accentColor || '#fb923c';
   const bg = params.bgColor || '#070b14';
+  const isLightBg = /^#(f|e|d|c|fff)/i.test(bg.trim());
+  const surface = params.surfaceColor || (isLightBg ? '#ffffff' : '#0f172a');
+  const text = params.textColor || (isLightBg ? '#111827' : '#f8fafc');
+  const muted = params.mutedColor || (isLightBg ? '#4b5563' : '#94a3b8');
+  const border = isLightBg ? 'rgba(15, 23, 42, 0.11)' : 'rgba(148, 163, 184, 0.18)';
+  const headerBg = isLightBg ? 'rgba(255, 255, 255, 0.92)' : 'rgba(7, 11, 20, 0.88)';
+  const footerBg = isLightBg ? '#111827' : '#050811';
+  const footerText = isLightBg ? '#f8fafc' : text;
+  const footerMuted = isLightBg ? '#9ca3af' : muted;
+  const btnText = isLightBg ? '#ffffff' : '#090d16';
 
   const scopedBlocksCss: string[] = [];
   for (const page of params.pages) {
@@ -513,74 +823,85 @@ export function generateThemeCss(params: ThemeKitExportParams): string {
   --nf-primary: ${primary};
   --nf-accent: ${accent};
   --nf-bg: ${bg};
-  --nf-surface: #0f172a;
-  --nf-border: rgba(148, 163, 184, 0.18);
-  --nf-text: #f8fafc;
-  --nf-muted: #94a3b8;
+  --nf-surface: ${surface};
+  --nf-border: ${border};
+  --nf-text: ${text};
+  --nf-muted: ${muted};
+  --nf-header-bg: ${headerBg};
+  --nf-footer-bg: ${footerBg};
+  --nf-footer-text: ${footerText};
+  --nf-footer-muted: ${footerMuted};
+  --nf-btn-text: ${btnText};
+  --nf-font-display: 'Space Grotesk', Inter, system-ui, sans-serif;
+  --nf-font-body: Inter, system-ui, -apple-system, sans-serif;
+  --nf-radius: 16px;
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--nf-bg); color: var(--nf-text); line-height: 1.6; }
+html, body { margin: 0; padding: 0; font-family: var(--nf-font-body); background: var(--nf-bg); color: var(--nf-text); line-height: 1.65; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4, .nf-brand { font-family: var(--nf-font-display); letter-spacing: -0.02em; }
 a { color: inherit; text-decoration: none; }
 img { max-width: 100%; height: auto; display: block; }
 
-.nf-container { max-width: 1140px; margin: 0 auto; padding: 0 20px; }
-.nf-narrow { max-width: 820px; }
-.nf-section { padding: 56px 0; }
-.nf-section-title { font-size: clamp(1.5rem, 3vw, 2.25rem); font-weight: 800; text-align: center; margin: 0 0 16px; }
-.nf-section-sub { color: var(--nf-muted); text-align: center; max-width: 680px; margin: 0 auto 32px; }
+.nf-container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+.nf-narrow { max-width: 840px; }
+.nf-section { padding: 72px 0; }
+.nf-section-title { font-size: clamp(1.65rem, 3.2vw, 2.5rem); font-weight: 800; text-align: center; margin: 0 0 14px; line-height: 1.15; }
+.nf-section-sub { color: var(--nf-muted); text-align: center; max-width: 660px; margin: 0 auto 38px; font-size: 1.02rem; }
 
-.nf-header { position: sticky; top: 0; z-index: 50; background: rgba(7, 11, 20, 0.9); backdrop-filter: blur(12px); border-bottom: 1px solid var(--nf-border); padding: 14px 0; }
-.nf-header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.nf-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; }
-.nf-logo { height: 32px; width: auto; border-radius: 6px; }
-.nf-nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.nf-header { position: sticky; top: 0; z-index: 50; background: var(--nf-header-bg); backdrop-filter: blur(16px); border-bottom: 1px solid var(--nf-border); padding: 15px 0; }
+.nf-header-inner { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.nf-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; }
+.nf-logo { height: 34px; width: auto; border-radius: 8px; }
+.nf-nav { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
 .nf-nav-link { font-size: 0.9rem; font-weight: 600; color: var(--nf-muted); transition: color 0.2s; }
 .nf-nav-link:hover, .nf-nav-link.is-active { color: var(--nf-primary); }
 
-.nf-hero { padding: 72px 0; }
-.nf-hero-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 36px; align-items: center; }
-.nf-hero h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15; font-weight: 900; margin: 12px 0 16px; }
-.nf-lead { font-size: 1.1rem; color: var(--nf-muted); margin: 0 0 24px; }
-.nf-hero-media img { border-radius: 18px; border: 1px solid var(--nf-border); box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
-.nf-badge { display: inline-block; padding: 6px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; background: rgba(245, 158, 11, 0.16); color: var(--nf-primary); border: 1px solid rgba(245, 158, 11, 0.35); }
+.nf-hero { padding: 84px 0 72px; position: relative; overflow: hidden; }
+.nf-hero-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 44px; align-items: center; }
+.nf-hero h1 { font-size: clamp(2.15rem, 4.4vw, 3.35rem); line-height: 1.08; font-weight: 900; margin: 14px 0 18px; }
+.nf-lead { font-size: 1.12rem; color: var(--nf-muted); margin: 0 0 28px; max-width: 540px; }
+.nf-hero-media img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: calc(var(--nf-radius) + 4px); border: 1px solid var(--nf-border); box-shadow: 0 24px 60px rgba(0,0,0,0.22); }
+.nf-badge { display: inline-block; padding: 6px 14px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; background: color-mix(in srgb, var(--nf-primary) 14%, transparent); color: var(--nf-primary); border: 1px solid color-mix(in srgb, var(--nf-primary) 32%, transparent); }
 
-.nf-actions { display: flex; gap: 12px; flex-wrap: wrap; }
-.nf-btn { display: inline-flex; align-items: center; justify-content: center; padding: 12px 22px; border-radius: 12px; font-weight: 800; font-size: 0.9rem; cursor: pointer; transition: transform 0.15s, opacity 0.15s; border: none; }
-.nf-btn:hover { transform: translateY(-1px); opacity: 0.95; }
-.nf-btn-primary { background: linear-gradient(135deg, var(--nf-primary), var(--nf-accent)); color: #090d16; }
+.nf-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+.nf-btn { display: inline-flex; align-items: center; justify-content: center; padding: 13px 26px; border-radius: calc(var(--nf-radius) - 4px); font-weight: 800; font-size: 0.92rem; cursor: pointer; transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.15s; border: none; }
+.nf-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 26px color-mix(in srgb, var(--nf-primary) 28%, transparent); }
+.nf-btn-primary { background: linear-gradient(135deg, var(--nf-primary), var(--nf-accent)); color: var(--nf-btn-text); }
 
-.nf-grid { display: grid; gap: 20px; }
-.nf-grid-3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.nf-card { background: var(--nf-surface); border: 1px solid var(--nf-border); border-radius: 16px; padding: 24px; }
-.nf-card h3 { margin: 10px 0 8px; font-size: 1.05rem; font-weight: 800; }
-.nf-card p { margin: 0; color: var(--nf-muted); font-size: 0.92rem; }
+.nf-grid { display: grid; gap: 24px; }
+.nf-grid-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.nf-card { background: var(--nf-surface); border: 1px solid var(--nf-border); border-radius: var(--nf-radius); padding: 28px; transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+.nf-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--nf-primary) 45%, var(--nf-border)); box-shadow: 0 16px 36px rgba(0,0,0,0.08); }
+.nf-card h3 { margin: 12px 0 8px; font-size: 1.12rem; font-weight: 800; }
+.nf-card p { margin: 0; color: var(--nf-muted); font-size: 0.94rem; }
 .nf-stat-card { text-align: center; }
-.nf-stat-val { font-size: 2rem; font-weight: 900; }
-.nf-stat-label { font-size: 0.85rem; color: var(--nf-muted); margin-top: 6px; }
-.nf-icon-dot { width: 40px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; color: #090d16; }
+.nf-stat-val { font-size: 2.35rem; font-weight: 900; font-family: var(--nf-font-display); }
+.nf-stat-label { font-size: 0.86rem; color: var(--nf-muted); margin-top: 6px; font-weight: 600; }
+.nf-icon-dot { width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; color: #fff; font-size: 1.1rem; }
 
-.nf-video-wrap { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 16px; border: 1px solid var(--nf-border); background: #000; }
+.nf-video-wrap { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: var(--nf-radius); border: 1px solid var(--nf-border); background: #000; }
 .nf-video-wrap iframe, .nf-video-wrap video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
 .nf-countdown-card { text-align: center; }
-.nf-countdown-grid { display: flex; justify-content: center; gap: 14px; margin-top: 14px; }
-.nf-cd-box { background: rgba(255,255,255,0.04); border: 1px solid var(--nf-border); border-radius: 12px; padding: 12px 18px; min-width: 78px; }
-.nf-cd-box span { display: block; font-size: 1.75rem; font-weight: 900; color: var(--nf-primary); }
-.nf-cd-box small { font-size: 0.72rem; color: var(--nf-muted); text-transform: uppercase; }
+.nf-countdown-grid { display: flex; justify-content: center; gap: 14px; margin-top: 16px; }
+.nf-cd-box { background: color-mix(in srgb, var(--nf-primary) 8%, var(--nf-surface)); border: 1px solid var(--nf-border); border-radius: 12px; padding: 12px 20px; min-width: 80px; }
+.nf-cd-box span { display: block; font-size: 1.85rem; font-weight: 900; color: var(--nf-primary); }
+.nf-cd-box small { font-size: 0.72rem; color: var(--nf-muted); text-transform: uppercase; font-weight: 700; }
 
-.nf-form { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
-.nf-form input { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--nf-border); background: rgba(2, 6, 23, 0.85); color: var(--nf-text); font-size: 0.92rem; }
-.nf-form-status { color: #34d399; font-weight: 700; font-size: 0.88rem; text-align: center; }
+.nf-form { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
+.nf-form input { padding: 13px 15px; border-radius: 10px; border: 1px solid var(--nf-border); background: var(--nf-bg); color: var(--nf-text); font-size: 0.94rem; outline: none; }
+.nf-form input:focus { border-color: var(--nf-primary); }
+.nf-form-status { color: #10b981; font-weight: 700; font-size: 0.9rem; text-align: center; }
 
-.nf-stars { color: #fbbf24; font-size: 0.95rem; margin-bottom: 8px; letter-spacing: 2px; }
-.nf-author { display: flex; align-items: center; gap: 10px; }
-.nf-avatar { width: 38px; height: 38px; border-radius: 999px; object-fit: cover; }
+.nf-stars { color: #f59e0b; font-size: 0.95rem; margin-bottom: 10px; letter-spacing: 2px; }
+.nf-author { display: flex; align-items: center; gap: 12px; }
+.nf-avatar { width: 40px; height: 40px; border-radius: 999px; object-fit: cover; }
 
-.nf-pricing-card { text-align: center; }
-.nf-price { font-size: 1.9rem; font-weight: 900; color: var(--nf-primary); margin: 8px 0 4px; }
+.nf-pricing-card { text-align: center; display: flex; flex-direction: column; justify-content: space-between; }
+.nf-price { font-size: 2rem; font-weight: 900; color: var(--nf-primary); margin: 10px 0 4px; font-family: var(--nf-font-display); }
 .nf-old-price { font-size: 0.9rem; color: var(--nf-muted); text-decoration: line-through; margin-bottom: 14px; }
-.nf-feature-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; text-align: left; font-size: 0.88rem; color: var(--nf-text); }
+.nf-feature-list { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 9px; text-align: left; font-size: 0.9rem; color: var(--nf-text); }
 
 .nf-popup-overlay { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .nf-popup-overlay[hidden] { display: none; }
@@ -588,26 +909,161 @@ img { max-width: 100%; height: auto; display: block; }
 .nf-popup-close { position: absolute; top: 12px; right: 12px; background: transparent; border: none; color: var(--nf-muted); font-size: 1.1rem; cursor: pointer; }
 
 .nf-accordion-list { display: flex; flex-direction: column; gap: 12px; }
-.nf-accordion-item { background: var(--nf-surface); border: 1px solid var(--nf-border); border-radius: 14px; padding: 16px 20px; }
+.nf-accordion-item { background: var(--nf-surface); border: 1px solid var(--nf-border); border-radius: var(--nf-radius); padding: 18px 22px; }
 .nf-accordion-item summary { font-weight: 700; cursor: pointer; list-style: none; }
-.nf-accordion-body { margin-top: 10px; color: var(--nf-muted); font-size: 0.92rem; }
+.nf-accordion-body { margin-top: 10px; color: var(--nf-muted); font-size: 0.94rem; }
 
-.nf-tabs-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; justify-content: center; }
-.nf-tab-btn { padding: 10px 18px; border-radius: 10px; border: 1px solid var(--nf-border); background: var(--nf-surface); color: var(--nf-muted); font-weight: 700; cursor: pointer; }
-.nf-tab-btn.is-active { background: var(--nf-primary); color: #090d16; border-color: transparent; }
-.nf-tab-panel { display: none; background: var(--nf-surface); border: 1px solid var(--nf-border); border-radius: 14px; padding: 22px; }
+.nf-tabs-nav { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; justify-content: center; }
+.nf-tab-btn { padding: 11px 20px; border-radius: 999px; border: 1px solid var(--nf-border); background: var(--nf-surface); color: var(--nf-muted); font-weight: 700; cursor: pointer; transition: all 0.2s; }
+.nf-tab-btn.is-active { background: var(--nf-primary); color: var(--nf-btn-text); border-color: transparent; }
+.nf-tab-panel { display: none; background: var(--nf-surface); border: 1px solid var(--nf-border); border-radius: var(--nf-radius); padding: 28px; font-size: 1rem; line-height: 1.75; }
 .nf-tab-panel.is-active { display: block; }
 
-.nf-footer { border-top: 1px solid var(--nf-border); padding: 48px 0 24px; background: #050811; }
-.nf-footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 28px; margin-bottom: 32px; }
-.nf-footer-col ul { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 8px; color: var(--nf-muted); font-size: 0.9rem; }
-.nf-footer-bottom { border-top: 1px solid var(--nf-border); padding-top: 18px; text-align: center; color: var(--nf-muted); font-size: 0.82rem; }
+.nf-footer { border-top: 1px solid var(--nf-border); padding: 56px 0 28px; background: var(--nf-footer-bg); color: var(--nf-footer-text); }
+.nf-footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 32px; margin-bottom: 32px; }
+.nf-footer-col ul { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; color: var(--nf-footer-muted); font-size: 0.9rem; }
+.nf-footer-brand p { color: var(--nf-footer-muted); }
+.nf-footer-bottom { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px; text-align: center; color: var(--nf-footer-muted); font-size: 0.82rem; }
 
 .nf-page-view { display: none; }
 .nf-page-view.is-active { display: block; }
-.nf-multipage-bar { background: rgba(15, 23, 42, 0.9); border-bottom: 1px solid var(--nf-border); padding: 8px 20px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-.nf-multipage-pill { padding: 5px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; border: 1px solid var(--nf-border); color: var(--nf-muted); }
-.nf-multipage-pill.is-active { background: var(--nf-primary); color: #090d16; border-color: transparent; }
+.nf-multipage-bar { background: var(--nf-surface); border-bottom: 1px solid var(--nf-border); padding: 8px 20px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.nf-multipage-pill { padding: 5px 14px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; border: 1px solid var(--nf-border); color: var(--nf-muted); }
+.nf-multipage-pill.is-active { background: var(--nf-primary); color: var(--nf-btn-text); border-color: transparent; }
+
+/* === MODULES FLAGSHIP (MARQUEE, BENTO 7/5, ÉTUDES DE CAS, PROTOCOLE, SIMULATEUR) === */
+.nf-eyebrow { display: block; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.22em; color: var(--nf-primary); margin-bottom: 10px; }
+.nf-split-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 40px; }
+.nf-section-alt { background: color-mix(in srgb, var(--nf-surface) 55%, transparent); border-top: 1px solid var(--nf-border); border-bottom: 1px solid var(--nf-border); }
+
+.nf-marquee-wrap { border-top: 1px solid var(--nf-border); border-bottom: 1px solid var(--nf-border); background: color-mix(in srgb, var(--nf-surface) 65%, transparent); padding: 20px 0; overflow: hidden; }
+.nf-marquee-track { display: flex; width: max-content; gap: 36px; align-items: center; font-family: var(--nf-font-display); font-size: 0.95rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--nf-muted); animation: nf-marquee 30s linear infinite; }
+.nf-marquee-track:hover { animation-play-state: paused; }
+@keyframes nf-marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+
+.nf-bento-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
+.nf-span-7 { grid-column: span 7 / span 7; display: flex; flex-direction: column; justify-content: space-between; }
+.nf-span-5 { grid-column: span 5 / span 5; display: flex; flex-direction: column; justify-content: space-between; }
+@media (max-width: 860px) { .nf-span-7, .nf-span-5 { grid-column: span 12 / span 12; } }
+.nf-bento-icon { display: inline-flex; align-items: center; justify-content: center; padding: 6px 12px; border-radius: 10px; background: color-mix(in srgb, var(--nf-primary) 14%, transparent); border: 1px solid color-mix(in srgb, var(--nf-primary) 28%, transparent); color: var(--nf-primary); font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; margin-bottom: 14px; }
+.nf-tags-row { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; margin-top: 20px; border-top: 1px solid var(--nf-border); }
+.nf-tag { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; padding: 4px 10px; border-radius: 8px; background: color-mix(in srgb, var(--nf-text) 6%, transparent); color: var(--nf-muted); }
+
+.nf-filter-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.nf-filter-btn { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--nf-border); background: var(--nf-surface); color: var(--nf-muted); font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+.nf-filter-btn.is-active { background: var(--nf-text); color: var(--nf-bg); border-color: transparent; }
+.nf-case-mockup { padding: 20px; background: linear-gradient(135deg, color-mix(in srgb, var(--nf-primary) 28%, #090d16), #05050a); border-bottom: 1px solid var(--nf-border); display: flex; flex-direction: column; gap: 18px; }
+.nf-case-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; }
+.nf-case-pill { padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.12); color: #c7d2fe; }
+.nf-case-metric { color: #34d399; font-weight: 700; }
+.nf-case-widget { background: rgba(14,15,22,0.75); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 14px; }
+.nf-case-widget-row { display: flex; justify-content: space-between; font-size: 0.78rem; color: #e2e8f0; font-weight: 700; }
+.nf-case-live { font-family: 'JetBrains Mono', monospace; color: #34d399; font-size: 0.7rem; }
+.nf-progress-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.1); margin-top: 10px; overflow: hidden; }
+.nf-progress-fill { height: 100%; background: linear-gradient(90deg, var(--nf-primary), var(--nf-accent)); border-radius: 999px; }
+.nf-case-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 14px; margin-top: 18px; border-top: 1px solid var(--nf-border); font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--nf-muted); }
+
+.nf-grid-4 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.nf-step-num { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; font-weight: 800; color: var(--nf-primary); }
+
+.nf-sim-shell { background: var(--nf-surface); border: 1px solid color-mix(in srgb, var(--nf-primary) 26%, var(--nf-border)); border-radius: 24px; padding: 36px; box-shadow: 0 24px 60px rgba(0,0,0,0.22); }
+.nf-sim-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 28px; align-items: stretch; }
+@media (max-width: 860px) { .nf-sim-grid { grid-template-columns: 1fr; } .nf-sim-shell { padding: 22px; } }
+.nf-sim-list { display: flex; flex-direction: column; gap: 12px; }
+.nf-sim-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--nf-border); background: color-mix(in srgb, var(--nf-bg) 75%, transparent); cursor: pointer; transition: border-color 0.2s; }
+.nf-sim-item:hover { border-color: var(--nf-primary); }
+.nf-sim-check { width: 18px; height: 18px; accent-color: var(--nf-primary); cursor: pointer; }
+.nf-sim-badge { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--nf-muted); white-space: nowrap; }
+.nf-sim-summary { background: color-mix(in srgb, var(--nf-bg) 90%, transparent); border: 1px solid var(--nf-border); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; }
+.nf-sim-total { font-family: var(--nf-font-display); font-size: 2.35rem; font-weight: 800; color: var(--nf-text); margin: 4px 0 12px; }
+.nf-sim-meta { display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--nf-border); border-bottom: 1px solid var(--nf-border); font-size: 0.85rem; margin-bottom: 14px; }
+
+#nf-scroll-progress { position: fixed; top: 0; left: 0; height: 2.5px; width: 0; background: linear-gradient(90deg, var(--nf-primary), var(--nf-accent), #f59e0b); z-index: 95; transition: width 0.12s; }
+
+/* === 5 ARCHITECTURES THEMEFOREST DISTINCTES === */
+
+/* 1. ORBITA STUDIO (Agence SaaS & IA — Obsidian Flagship Architecture) */
+body.nf-preset-swiss_agency {
+  --nf-font-display: 'Syne', 'Space Grotesk', sans-serif;
+  --nf-font-body: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  --nf-radius: 20px;
+  background-size: 64px 64px;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+}
+body.nf-preset-swiss_agency .nf-header { background: transparent; border-bottom: none; padding: 14px 0; }
+body.nf-preset-swiss_agency .nf-header-inner { background: rgba(14, 15, 22, 0.72); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 12px 22px; }
+body.nf-preset-swiss_agency .nf-hero { background: radial-gradient(circle at 18% 15%, rgba(99, 102, 241, 0.22), transparent 48%), radial-gradient(circle at 82% 75%, rgba(168, 85, 247, 0.16), transparent 50%); }
+body.nf-preset-swiss_agency .nf-hero h1 { background: linear-gradient(135deg, #ffffff 0%, #c7d2fe 58%, #818cf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+body.nf-preset-swiss_agency .nf-glass-card { background: linear-gradient(145deg, rgba(22, 24, 34, 0.78) 0%, rgba(10, 11, 16, 0.94) 100%); border: 1px solid rgba(255,255,255,0.08); }
+body.nf-preset-swiss_agency .nf-glass-card:hover { border-color: rgba(99, 102, 241, 0.5); box-shadow: 0 20px 40px -15px rgba(0,0,0,0.75), 0 0 25px -5px rgba(99,102,241,0.2); }
+body.nf-preset-swiss_agency .nf-btn-primary { color: #ffffff; }
+
+/* 2. MAISON ÉBÈNE (Restaurant & Gastronomie — Editorial Serif Crème & Espresso) */
+body.nf-preset-editorial_bistro {
+  --nf-font-display: 'Playfair Display', Georgia, serif;
+  --nf-font-body: 'DM Sans', sans-serif;
+  --nf-radius: 4px;
+}
+body.nf-preset-editorial_bistro .nf-hero { text-align: left; border-bottom: 1px solid var(--nf-border); }
+body.nf-preset-editorial_bistro .nf-hero h1 { font-weight: 700; font-style: italic; }
+body.nf-preset-editorial_bistro .nf-card { box-shadow: 0 8px 24px rgba(28, 22, 18, 0.05); }
+body.nf-preset-editorial_bistro .nf-btn { border-radius: 2px; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.8rem; }
+
+/* 3. CLINIQUE HORIZON (Santé & Précision — Clinical Glass & Cormorant Garamond) */
+.nf-spec-card { padding: 20px; display: flex; flex-direction: column; justify-content: space-between; }
+.nf-spec-photo { position: relative; height: 210px; border-radius: 14px; overflow: hidden; background: #071923; }
+.nf-spec-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0.86; }
+.nf-spec-overlay { position: absolute; inset: 0; background: linear-gradient(to top, #071923 5%, rgba(7,25,35,0.25) 55%, transparent 100%); }
+.nf-spec-badge { position: absolute; top: 12px; right: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,0.16); backdrop-filter: blur(8px); color: #fff; font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; font-weight: 700; }
+.nf-spec-caption { position: absolute; bottom: 14px; left: 14px; right: 14px; color: #fff; }
+.nf-spec-role { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: #5eead4; }
+.nf-spec-caption h4 { margin: 2px 0 0; font-size: 1.25rem; color: #fff; }
+.nf-spec-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; border-top: 1px solid var(--nf-border); }
+.nf-spec-lang { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--nf-muted); }
+.nf-spec-link { font-size: 0.8rem; font-weight: 700; color: var(--nf-primary); }
+
+.nf-booking-card { padding: 34px; }
+.nf-booking-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.nf-field-lbl { display: block; font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: var(--nf-muted); margin-bottom: 6px; }
+.nf-select { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--nf-border); background: var(--nf-bg); color: var(--nf-text); font-size: 0.9rem; outline: none; }
+.nf-radio-pill { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--nf-border); background: var(--nf-bg); font-size: 0.86rem; font-weight: 700; cursor: pointer; }
+.nf-radio-pill input { accent-color: var(--nf-primary); width: 16px; height: 16px; }
+.nf-booking-success { text-align: center; padding: 24px 12px; }
+
+body.nf-preset-clinical_light {
+  --nf-font-display: 'Cormorant Garamond', Georgia, serif;
+  --nf-font-body: 'Plus Jakarta Sans', sans-serif;
+  --nf-radius: 22px;
+}
+body.nf-preset-clinical_light .nf-header { background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(20px); }
+body.nf-preset-clinical_light .nf-hero { background: linear-gradient(180deg, #ffffff 0%, #f1f7f9 55%, #f8fafc 100%); }
+body.nf-preset-clinical_light .nf-hero h1 { font-weight: 700; font-size: clamp(2.4rem, 4.8vw, 3.8rem); line-height: 1.03; }
+body.nf-preset-clinical_light .nf-card { box-shadow: 0 14px 36px rgba(7, 25, 35, 0.06); border-color: rgba(7, 25, 35, 0.08); }
+body.nf-preset-clinical_light .nf-btn-primary { background: #071923; color: #ffffff; }
+body.nf-preset-clinical_light .nf-btn-primary:hover { background: #0d9488; }
+
+/* 4. KORA ATELIER (Mode & Cosmétique D2C — Luxury Ivory & Crimson Editorial) */
+body.nf-preset-luxury_atelier {
+  --nf-font-display: 'Cormorant Garamond', Georgia, serif;
+  --nf-font-body: 'Outfit', sans-serif;
+  --nf-radius: 2px;
+}
+body.nf-preset-luxury_atelier .nf-hero h1 { font-weight: 700; font-size: clamp(2.4rem, 5vw, 3.8rem); line-height: 1.03; }
+body.nf-preset-luxury_atelier .nf-hero-media img { border-radius: 0; border: 8px solid #ffffff; box-shadow: 0 25px 50px rgba(24, 24, 27, 0.14); }
+body.nf-preset-luxury_atelier .nf-btn-primary { background: #18181b; color: #ffffff; border-radius: 0; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.78rem; }
+body.nf-preset-luxury_atelier .nf-badge { border-radius: 0; }
+
+/* 5. APEX ACADEMY (Coach & Masterclass — Emerald Noir & Champagne Gold) */
+body.nf-preset-emerald_academy {
+  --nf-font-display: 'Sora', sans-serif;
+  --nf-font-body: 'Inter', sans-serif;
+  --nf-radius: 18px;
+}
+body.nf-preset-emerald_academy .nf-hero { background: radial-gradient(circle at 20% 10%, rgba(16, 185, 129, 0.18), transparent 50%); }
+body.nf-preset-emerald_academy .nf-card { border-color: rgba(245, 158, 11, 0.22); }
+body.nf-preset-emerald_academy .nf-btn-primary { color: #04100d; }
 
 ${scopedBlocksCss.join('\n\n')}
 `;
@@ -690,6 +1146,83 @@ function getInteractiveRuntimeScript(firstPageId?: string): string {
         var msg = form.querySelector('.nf-form-status');
         if (msg) msg.removeAttribute('hidden');
       }
+    });
+  });
+
+  var progressEl = document.getElementById('nf-scroll-progress');
+  if (progressEl) {
+    window.addEventListener('scroll', function () {
+      var doc = document.documentElement;
+      var maxScroll = doc.scrollHeight - doc.clientHeight;
+      progressEl.style.width = (maxScroll > 0 ? Math.min(100, (window.scrollY / maxScroll) * 100) : 0) + '%';
+    }, { passive: true });
+  }
+
+  document.querySelectorAll('[data-nf-case-filters]').forEach(function (bar) {
+    var section = bar.closest('section');
+    if (!section) return;
+    bar.querySelectorAll('.nf-filter-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var cat = btn.getAttribute('data-filter') || 'TOUS';
+        bar.querySelectorAll('.nf-filter-btn').forEach(function (b) { b.classList.remove('is-active'); });
+        btn.classList.add('is-active');
+        section.querySelectorAll('.nf-case-card').forEach(function (card) {
+          var cardCat = card.getAttribute('data-category') || '';
+          card.style.display = (cat === 'TOUS' || cat === 'all' || cardCat === cat) ? 'flex' : 'none';
+        });
+      });
+    });
+  });
+
+  document.querySelectorAll('[data-nf-sim]').forEach(function (sim) {
+    var curr = sim.getAttribute('data-currency') || '$';
+    var priceEl = sim.querySelector('[data-nf-sim-price]');
+    var weeksEl = sim.querySelector('[data-nf-sim-weeks]');
+    function recalc() {
+      var total = 0;
+      var weeks = 0;
+      sim.querySelectorAll('.nf-sim-check').forEach(function (chk) {
+        if (chk.checked) {
+          total += parseInt(chk.getAttribute('data-price') || '0', 10);
+          weeks += parseInt(chk.getAttribute('data-weeks') || '0', 10);
+        }
+      });
+      if (total === 0) { total = 10000; weeks = 3; }
+      if (priceEl) priceEl.textContent = curr + total.toLocaleString('en-US');
+      if (weeksEl) weeksEl.textContent = weeks + ' semaines';
+    }
+    sim.querySelectorAll('.nf-sim-check').forEach(function (chk) {
+      chk.addEventListener('change', recalc);
+    });
+  });
+
+  document.querySelectorAll('[data-nf-booking]').forEach(function (box) {
+    var form = box.querySelector('[data-nf-booking-form]');
+    var success = box.querySelector('[data-nf-booking-success]');
+    var summary = box.querySelector('[data-nf-booking-summary]');
+    var waLink = box.querySelector('[data-nf-booking-wa]');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var wa = box.getAttribute('data-wa') || '2250700000000';
+      var fee = box.getAttribute('data-fee') || '25 000 FCFA';
+      var visit = (form.querySelector('input[name="visit_type"]:checked') || {}).value || 'En Clinique';
+      var pay = (form.querySelector('input[name="payment_method"]:checked') || {}).value || 'Mobile Money';
+      var spec = (form.querySelector('[name="specialty"]') || {}).value || 'Consultation';
+      var date = (form.querySelector('[name="date"]') || {}).value || '';
+      var slot = (form.querySelector('[name="slot"]') || {}).value || '';
+      var name = (form.querySelector('[name="patient_name"]') || {}).value || '';
+      var phone = (form.querySelector('[name="patient_phone"]') || {}).value || '';
+      var notes = (form.querySelector('[name="notes"]') || {}).value || '';
+      if (summary) {
+        summary.textContent = 'Réservation enregistrée pour ' + name + ' (' + visit + ' — ' + spec + ', le ' + date + ' à ' + slot + '). Règlement : ' + pay + ' (' + fee + ').';
+      }
+      if (waLink) {
+        var msg = 'Bonjour, je suis ' + name + ' (' + phone + '). Je souhaite confirmer un rendez-vous (' + visit + ' - ' + spec + ') le ' + date + ' à ' + slot + '. Mode de paiement : ' + pay + ' (' + fee + '). ' + notes;
+        waLink.setAttribute('href', 'https://wa.me/' + wa + '?text=' + encodeURIComponent(msg));
+      }
+      form.setAttribute('hidden', '');
+      if (success) success.removeAttribute('hidden');
     });
   });
 })();
@@ -820,18 +1353,24 @@ ${blocksHtml}
 
   const firstPageId = pagesToRender[0]?.id || 'sales';
 
+  const presetClass = params.designPreset ? ` class="nf-preset-${escapeHtml(params.designPreset)}"` : '';
+
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(params.title || 'Mon Site Web')}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;700&family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,700&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Sora:wght@600;700;800&family=Space+Grotesk:wght@600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
   ${renderExportedExtensionsHead(params)}
   <style>
 ${css}
   </style>
 </head>
-<body>
+<body${presetClass}>
+<div id="nf-scroll-progress"></div>
 ${extParts.top}
 ${multipageSwitcherHtml}
 ${pagesHtml}

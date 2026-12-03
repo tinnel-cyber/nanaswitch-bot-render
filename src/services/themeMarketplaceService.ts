@@ -21,6 +21,11 @@ export interface MarketplaceThemeItem {
     primaryColor: string;
     accentColor: string;
     bgColor: string;
+    surfaceColor?: string;
+    textColor?: string;
+    mutedColor?: string;
+    designPreset?: string;
+    heroImage?: string;
   };
   pages: ExportablePage[];
   stepsData: Record<string, ExportableBlock[]>;

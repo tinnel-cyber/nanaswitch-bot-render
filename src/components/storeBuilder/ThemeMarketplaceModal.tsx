@@ -182,7 +182,11 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
       stepsData: theme.stepsData,
       primaryColor: theme.themeMeta.primaryColor,
       accentColor: theme.themeMeta.accentColor,
-      bgColor: theme.themeMeta.bgColor
+      bgColor: theme.themeMeta.bgColor,
+      surfaceColor: theme.themeMeta.surfaceColor,
+      textColor: theme.themeMeta.textColor,
+      mutedColor: theme.themeMeta.mutedColor,
+      designPreset: theme.themeMeta.designPreset
     });
     downloadBlobFile(`${theme.id}.zip`, blob);
     if (onNotify) onNotify(`📦 Pack ZIP "${theme.name}" téléchargé !`);
@@ -320,19 +324,59 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
                     key={theme.id}
                     className="rounded-2xl bg-slate-950 border border-slate-800 hover:border-amber-500/50 overflow-hidden flex flex-col transition"
                   >
-                    <div className={`h-24 bg-gradient-to-r ${theme.previewGradient} p-3 flex flex-col justify-between`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-2 py-0.5 rounded-full bg-black/50 text-[10px] font-black text-white border border-white/20">
-                          {theme.badge}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full bg-slate-950/85 text-[11px] font-black text-amber-300">
+                    <div
+                      className="h-36 p-2.5 flex flex-col justify-between relative overflow-hidden border-b border-slate-800"
+                      style={{
+                        backgroundColor: theme.themeMeta?.bgColor || '#0f172a',
+                        color: theme.themeMeta?.textColor || '#f8fafc',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 z-10">
+                        <div className="flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-rose-400/80" />
+                          <span className="w-2 h-2 rounded-full bg-amber-400/80" />
+                          <span className="w-2 h-2 rounded-full bg-emerald-400/80" />
+                          <span className="ml-1.5 px-2 py-0.5 rounded-full bg-black/60 text-[9px] font-black text-white border border-white/15">
+                            {theme.badge}
+                          </span>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-slate-950/90 text-[10px] font-black text-amber-300 border border-amber-400/30">
                           {theme.price === 0 ? 'GRATUIT' : `${theme.price.toLocaleString('fr-FR')} F`}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[10px] font-bold text-white/95">
-                        <span className="bg-black/40 px-2 py-0.5 rounded">{theme.category}</span>
-                        <span className="flex items-center gap-1 bg-black/40 px-2 py-0.5 rounded">
-                          <Star className="w-3 h-3 text-amber-300 fill-amber-300" />
+
+                      <div className="grid grid-cols-12 gap-2 items-center my-auto px-1 z-10">
+                        <div className="col-span-7 space-y-1">
+                          <div className="text-[11px] font-black leading-tight line-clamp-1">
+                            {theme.themeMeta?.title || theme.name}
+                          </div>
+                          <div className="text-[9px] opacity-75 line-clamp-2 leading-snug">
+                            {theme.themeMeta?.subtitle || theme.description}
+                          </div>
+                          <span
+                            className="inline-block px-2 py-0.5 rounded text-[8px] font-black text-white mt-0.5"
+                            style={{ backgroundColor: theme.themeMeta?.primaryColor || '#f59e0b' }}
+                          >
+                            Découvrir →
+                          </span>
+                        </div>
+                        <div className="col-span-5">
+                          {theme.themeMeta?.heroImage ? (
+                            <img
+                              src={theme.themeMeta.heroImage}
+                              alt={theme.name}
+                              className="w-full h-16 object-cover rounded-lg border border-black/10 shadow-md"
+                            />
+                          ) : (
+                            <div className={`w-full h-16 rounded-lg bg-gradient-to-br ${theme.previewGradient}`} />
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[9px] font-bold z-10">
+                        <span className="bg-black/65 text-white px-2 py-0.5 rounded">{theme.category}</span>
+                        <span className="flex items-center gap-1 bg-black/65 text-white px-2 py-0.5 rounded">
+                          <Star className="w-2.5 h-2.5 text-amber-300 fill-amber-300" />
                           {theme.rating.toFixed(1)} ({theme.salesCount})
                         </span>
                       </div>
@@ -683,7 +727,11 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
               stepsData: previewTheme.stepsData,
               primaryColor: previewTheme.themeMeta.primaryColor,
               accentColor: previewTheme.themeMeta.accentColor,
-              bgColor: previewTheme.themeMeta.bgColor
+              bgColor: previewTheme.themeMeta.bgColor,
+              surfaceColor: previewTheme.themeMeta.surfaceColor,
+              textColor: previewTheme.themeMeta.textColor,
+              mutedColor: previewTheme.themeMeta.mutedColor,
+              designPreset: previewTheme.themeMeta.designPreset
             })}
             className="flex-1 w-full rounded-2xl border border-slate-700 bg-slate-950"
           />
