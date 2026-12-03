@@ -2242,6 +2242,14 @@ export const UltimateFunnelBuilder = ({
       ...prev,
       ...JSON.parse(JSON.stringify(kit.stepsData || {}))
     }));
+    const clonedAppState = kit.themeKit?.settings?.appState || kit.appState;
+    if (clonedAppState && typeof clonedAppState === 'object') {
+      try {
+        Object.entries(clonedAppState).forEach(([k, v]) => {
+          appStore.set(k, v);
+        });
+      } catch (e) {}
+    }
     if (kit.themeMeta) {
       setCustomizationSettings((prev) => ({
         ...prev,
@@ -2257,8 +2265,21 @@ export const UltimateFunnelBuilder = ({
     }
     setIsThemeKitsModalOpen(false);
     try { playValidationBeep(); } catch (e) {}
-    triggerToast(`🎨 Kit "${kit.name}" appliqué (${kit.pages.length} pages) !`);
+    triggerToast(`🎨 Kit "${kit.name}" appliqué (${kit.pages?.length || 1} pages + AppState) !`);
   };
+
+  React.useEffect(() => {
+    try {
+      const pendingRaw = localStorage.getItem('nana_pending_cloned_kit_v1');
+      if (pendingRaw) {
+        localStorage.removeItem('nana_pending_cloned_kit_v1');
+        const pendingKit = JSON.parse(pendingRaw);
+        if (pendingKit) {
+          handleApplyPresetThemeKit(pendingKit);
+        }
+      }
+    } catch (e) {}
+  }, []);
 
   const exporterParams = useMemo(
     () => ({

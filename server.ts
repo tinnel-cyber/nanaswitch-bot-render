@@ -14168,6 +14168,158 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
   });
 
   // ============================================================================
+  // FLEXMARKET PRO API — PERSISTANCE SUPABASE (TEMPLATES, ACHATS, REVENUS 80/20)
+  // ============================================================================
+  app.get('/api/marketplace/templates', async (_req, res) => {
+    try {
+      if (!supabaseAdmin) {
+        return res.json({ ok: true, templates: [] });
+      }
+      const { data, error } = await supabaseAdmin
+        .from('flexmarket_templates')
+        .select('*')
+        .eq('status', 'approved')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (error) {
+        return res.json({ ok: true, templates: [], warning: error.message });
+      }
+      return res.json({ ok: true, templates: data || [] });
+    } catch (err: any) {
+      return res.json({ ok: true, templates: [], warning: err?.message });
+    }
+  });
+
+  app.post('/api/marketplace/templates', async (req, res) => {
+    try {
+      const tpl = req.body || {};
+      if (!tpl.id || !tpl.title) {
+        return res.status(400).json({ message: 'id et title requis.' });
+      }
+      if (!supabaseAdmin) {
+        return res.json({ ok: true, template: tpl, localOnly: true });
+      }
+      const row = {
+        id: String(tpl.id),
+        title: String(tpl.title),
+        cat: ['app', 'funnel', 'site', 'theme'].includes(tpl.cat) ? tpl.cat : 'site',
+        cat_label: String(tpl.catLabel || 'Site Web'),
+        price_fcfa: Math.max(0, Number(tpl.priceFcfa ?? (tpl.price ? Math.round(tpl.price * 655) : 0))),
+        price_eur: Math.max(0, Number(tpl.price || 0)),
+        rating: Number(tpl.rating || 5.0),
+        clones_count: Number(tpl.clones || 1),
+        author_id: tpl.authorId ? String(tpl.authorId) : null,
+        author_name: String(tpl.author || 'Mon Studio'),
+        verified: true,
+        description: String(tpl.desc || ''),
+        tags: Array.isArray(tpl.tags) ? tpl.tags : [],
+        thumb_type: String(tpl.thumbType || 'bento'),
+        primary_color: String(tpl.primaryColor || '#1d4ed8'),
+        accent_color: String(tpl.accentColor || '#6366f1'),
+        bg_color: String(tpl.bgColor || '#08080c'),
+        routes: Array.isArray(tpl.routes) ? tpl.routes : ['/'],
+        app_state: tpl.appState && typeof tpl.appState === 'object' ? tpl.appState : {},
+        specs: tpl.specs && typeof tpl.specs === 'object' ? tpl.specs : {},
+        blocks: Array.isArray(tpl.blocks) ? tpl.blocks : [],
+        status: 'approved',
+        updated_at: new Date().toISOString()
+      };
+      const { data, error } = await supabaseAdmin
+        .from('flexmarket_templates')
+        .upsert(row, { onConflict: 'id' })
+        .select()
+        .single();
+      if (error) {
+        return res.status(200).json({ ok: false, warning: error.message, template: row });
+      }
+      return res.json({ ok: true, template: data });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur publication template.' });
+    }
+  });
+
+  app.post('/api/marketplace/purchase', async (req, res) => {
+    try {
+      const {
+        templateId,
+        templateTitle,
+        buyerId = null,
+        buyerEmail = null,
+        authorId = null,
+        authorName = 'NaNaSwitch Official',
+        amountFcfa = 0,
+        paymentProvider = 'UltimateCheckout',
+        paymentReference = null
+      } = req.body || {};
+      if (!templateId) {
+        return res.status(400).json({ message: 'templateId requis.' });
+      }
+      const amount = Math.max(0, Math.round(Number(amountFcfa) || 0));
+      const creatorShare = Math.floor(amount * 0.8);
+      const platformFee = Math.max(0, amount - creatorShare);
+
+      if (!supabaseAdmin) {
+        return res.json({
+          ok: true,
+          localOnly: true,
+          purchase: {
+            template_id: templateId,
+            amount_fcfa: amount,
+            creator_share_fcfa: creatorShare,
+            platform_fee_fcfa: platformFee
+          }
+        });
+      }
+
+      const { data, error } = await supabaseAdmin.rpc('record_flexmarket_purchase', {
+        p_template_id: String(templateId),
+        p_template_title: String(templateTitle || templateId),
+        p_buyer_id: buyerId ? String(buyerId) : null,
+        p_buyer_email: buyerEmail ? String(buyerEmail) : null,
+        p_author_id: authorId ? String(authorId) : null,
+        p_author_name: String(authorName || 'NaNaSwitch Official'),
+        p_amount_fcfa: amount,
+        p_payment_provider: String(paymentProvider || 'UltimateCheckout'),
+        p_payment_reference: paymentReference ? String(paymentReference) : null
+      });
+
+      if (error) {
+        return res.status(200).json({ ok: false, warning: error.message });
+      }
+      return res.json({ ok: true, purchase: data });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur enregistrement achat.' });
+    }
+  });
+
+  app.get('/api/marketplace/earnings', async (req, res) => {
+    try {
+      const authorName = String(req.query.authorName || '').trim();
+      const authorId = String(req.query.authorId || '').trim();
+      if (!supabaseAdmin) {
+        return res.json({ ok: true, purchases: [] });
+      }
+      let query = supabaseAdmin
+        .from('flexmarket_purchases')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (authorId) {
+        query = query.eq('author_id', authorId);
+      } else if (authorName) {
+        query = query.eq('author_name', authorName);
+      }
+      const { data, error } = await query;
+      if (error) {
+        return res.json({ ok: true, purchases: [], warning: error.message });
+      }
+      return res.json({ ok: true, purchases: data || [] });
+    } catch (err: any) {
+      return res.json({ ok: true, purchases: [], warning: err?.message });
+    }
+  });
+
+  // ============================================================================
   // PROXY SÉCURISÉ AGENT IA (/api/ai-agent) — GARDE LES CLÉS CÔTÉ SERVEUR
   // ============================================================================
   app.post('/api/ai-agent', async (req, res) => {

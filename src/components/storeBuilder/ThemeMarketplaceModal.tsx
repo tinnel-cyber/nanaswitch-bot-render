@@ -43,9 +43,10 @@ export interface ThemeMarketplaceModalProps {
   installedExtensions?: Record<string, any>;
   onToggleExtension?: (ext: StoreExtensionDefinition, enabled: boolean) => void;
   onUpdateExtensionSetting?: (extId: string, key: string, value: any) => void;
+  isPageMode?: boolean;
 }
 
-type MarketCategory = 'all' | 'app' | 'funnel' | 'site' | 'theme' | 'extensions';
+type MarketCategory = 'all' | 'app' | 'funnel' | 'site' | 'theme' | 'extensions' | 'earnings';
 type SortOption = 'popular' | 'free' | 'price-asc' | 'rating';
 
 export interface FlexMarketItem {
@@ -428,7 +429,8 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
   onNotify,
   installedExtensions = {},
   onToggleExtension,
-  onUpdateExtensionSetting
+  onUpdateExtensionSetting,
+  isPageMode = false
 }) => {
   const [themeMode, setThemeMode] = useState<'dark' | 'royal'>(() => {
     try {
@@ -496,13 +498,62 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
     } catch {}
   }, [installedIds]);
 
+  const [remoteItems, setRemoteItems] = useState<FlexMarketItem[]>([]);
+  const [earningsRows, setEarningsRows] = useState<any[]>([]);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_CUSTOM_ITEMS_KEY, JSON.stringify(customItems));
     } catch {}
   }, [customItems]);
 
-  // Fusionner les 6 templates FlexMarket Pro + les créations publiées + éventuels thèmes existants
+  useEffect(() => {
+    if (!isOpen && !isPageMode) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/marketplace/templates');
+        const json = await res.json();
+        if (!cancelled && Array.isArray(json?.templates)) {
+          const mapped: FlexMarketItem[] = json.templates.map((row: any) => ({
+            id: row.id,
+            title: row.title,
+            cat: (['app', 'funnel', 'site', 'theme'].includes(row.cat) ? row.cat : 'site') as FlexMarketItem['cat'],
+            catLabel: row.cat_label || 'Site Web',
+            price: Number(row.price_eur || 0),
+            priceDisplay: Number(row.price_fcfa || 0) > 0 ? `${Number(row.price_fcfa).toLocaleString('fr-FR')} FCFA` : undefined,
+            rating: Number(row.rating || 5),
+            clones: Number(row.clones_count || 1),
+            author: row.author_name || 'Mon Studio',
+            verified: Boolean(row.verified),
+            desc: row.description || '',
+            tags: Array.isArray(row.tags) ? row.tags : [],
+            thumbType: (row.thumb_type || 'bento') as FlexMarketItem['thumbType'],
+            primaryColor: row.primary_color || '#1d4ed8',
+            accentColor: row.accent_color || '#6366f1',
+            bgColor: row.bg_color || '#08080c',
+            routes: Array.isArray(row.routes) ? row.routes : ['/'],
+            appState: row.app_state || {},
+            specs: row.specs || { pages: 1, cols: '1 à 4 cols Flex', tokens: 'Custom', responsive: '100% Mobile' },
+            blocks: Array.isArray(row.blocks) ? row.blocks : []
+          }));
+          setRemoteItems(mapped);
+        }
+      } catch {}
+      try {
+        const resE = await fetch(`/api/marketplace/earnings?authorName=${encodeURIComponent(defaultAuthorName || 'Mon Studio')}`);
+        const jsonE = await resE.json();
+        if (!cancelled && Array.isArray(jsonE?.purchases)) {
+          setEarningsRows(jsonE.purchases);
+        }
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isPageMode, defaultAuthorName]);
+
+  // Fusionner les 6 templates FlexMarket Pro + créations distantes/locales + thèmes existants
   const allItems = useMemo<FlexMarketItem[]>(() => {
     const legacyThemes = listMarketplaceThemes();
     const mappedLegacy: FlexMarketItem[] = legacyThemes
@@ -546,11 +597,15 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
         };
       });
 
-    return [...customItems, ...INITIAL_MARKET_ITEMS, ...mappedLegacy];
-  }, [customItems]);
+    const mergedMap = new Map<string, FlexMarketItem>();
+    [...remoteItems, ...customItems, ...INITIAL_MARKET_ITEMS, ...mappedLegacy].forEach((item) => {
+      if (!mergedMap.has(item.id)) mergedMap.set(item.id, item);
+    });
+    return Array.from(mergedMap.values());
+  }, [remoteItems, customItems]);
 
   const filteredItems = useMemo(() => {
-    if (activeCat === 'extensions') return [];
+    if (activeCat === 'extensions' || activeCat === 'earnings') return [];
     const q = searchQuery.trim().toLowerCase();
     const list = allItems.filter((item) => {
       if (activeCat !== 'all' && item.cat !== activeCat) return false;
@@ -580,7 +635,7 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
     [allItems, installedIds]
   );
 
-  if (!isOpen) return null;
+  if (!isOpen && !isPageMode) return null;
 
   const notify = (msg: string) => {
     if (onNotify) onNotify(msg);
@@ -789,6 +844,15 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
       });
     } catch {}
 
+    fetch('/api/marketplace/templates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...newItem,
+        priceFcfa: newItem.price > 0 ? Math.round(newItem.price * 655) : 0
+      })
+    }).catch(() => {});
+
     setIsPublishOpen(false);
     setActiveCat('all');
     notify(`🎉 "${newItem.title}" publié sur FlexMarket Pro !`);
@@ -802,10 +866,14 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
 
   return (
     <div
-      className="flexmarket-overlay fixed inset-0 z-[9999] flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-md"
-      role="dialog"
-      aria-modal="true"
-      aria-label="FlexMarket Pro — Marketplace"
+      className={
+        isPageMode
+          ? 'flexmarket-overlay w-full min-h-screen flex flex-col'
+          : 'flexmarket-overlay fixed inset-0 z-[9999] flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-md'
+      }
+      role={isPageMode ? 'main' : 'dialog'}
+      aria-modal={isPageMode ? undefined : true}
+      aria-label="FlexMarket Pro — App Store"
     >
       <style>{`
         .flexmarket-root {
@@ -929,7 +997,11 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
 
       <div
         data-theme={themeMode}
-        className="flexmarket-root relative w-full max-w-[1380px] h-[94vh] rounded-2xl border overflow-hidden flex flex-col shadow-2xl"
+        className={
+          isPageMode
+            ? 'flexmarket-root relative w-full min-h-screen flex flex-col'
+            : 'flexmarket-root relative w-full max-w-[1380px] h-[94vh] rounded-2xl border overflow-hidden flex flex-col shadow-2xl'
+        }
         style={{ borderColor: 'var(--border)' }}
       >
         {/* HEADER */}
@@ -1090,7 +1162,8 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
                   { id: 'funnel', label: 'Funnels' },
                   { id: 'site', label: 'Sites Web' },
                   { id: 'theme', label: 'Thèmes & Bento' },
-                  { id: 'extensions', label: `Extensions (${STORE_EXTENSIONS_CATALOG.length})` }
+                  { id: 'extensions', label: `Extensions (${STORE_EXTENSIONS_CATALOG.length})` },
+                  { id: 'earnings', label: 'Revenus (80%)' }
                 ] as { id: MarketCategory; label: string }[]
               ).map((cat) => {
                 const active = activeCat === cat.id;
@@ -1109,7 +1182,7 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
               })}
             </div>
 
-            {activeCat !== 'extensions' && (
+            {activeCat !== 'extensions' && activeCat !== 'earnings' && (
               <div className="flex items-center gap-2 self-start md:self-auto">
                 <span className="text-xs fm-muted">Trier :</span>
                 <select
@@ -1131,8 +1204,71 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
             )}
           </div>
 
-          {/* EXTENSIONS CATALOG VIEW (preserves existing STORE_EXTENSIONS_CATALOG support) */}
-          {activeCat === 'extensions' ? (
+          {/* CREATOR EARNINGS VIEW (80% CREATOR / 20% PLATFORM) */}
+          {activeCat === 'earnings' ? (
+            (() => {
+              const totalGross = earningsRows.reduce((s, r) => s + Number(r.amount_fcfa || 0), 0);
+              const totalCreator = earningsRows.reduce((s, r) => s + Number(r.creator_share_fcfa || 0), 0);
+              const totalPlatform = earningsRows.reduce((s, r) => s + Number(r.platform_fee_fcfa || 0), 0);
+              return (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="fm-surface border rounded-2xl p-4">
+                      <div className="text-[11px] fm-muted font-bold uppercase">Ventes Brutes</div>
+                      <div className="text-xl font-extrabold mt-1">{totalGross.toLocaleString('fr-FR')} FCFA</div>
+                    </div>
+                    <div className="fm-surface border rounded-2xl p-4">
+                      <div className="text-[11px] fm-muted font-bold uppercase">Part Créateur (80%)</div>
+                      <div className="text-xl font-extrabold mt-1" style={{ color: 'var(--success)' }}>
+                        {totalCreator.toLocaleString('fr-FR')} FCFA
+                      </div>
+                    </div>
+                    <div className="fm-surface border rounded-2xl p-4">
+                      <div className="text-[11px] fm-muted font-bold uppercase">Commission Plateforme (20%)</div>
+                      <div className="text-xl font-extrabold mt-1">{totalPlatform.toLocaleString('fr-FR')} FCFA</div>
+                    </div>
+                    <div className="fm-surface border rounded-2xl p-4">
+                      <div className="text-[11px] fm-muted font-bold uppercase">Transactions</div>
+                      <div className="text-xl font-extrabold mt-1">{earningsRows.length}</div>
+                    </div>
+                  </div>
+
+                  <div className="fm-surface border rounded-2xl overflow-hidden">
+                    <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: 'var(--border)' }}>
+                      <h3 className="font-bold text-sm">Historique des ventes &amp; reversements ({defaultAuthorName})</h3>
+                      <span className="text-xs fm-muted">Synchronisé Supabase</span>
+                    </div>
+                    {earningsRows.length === 0 ? (
+                      <div className="p-8 text-center text-xs fm-muted">
+                        Aucune vente enregistrée pour le moment. Publiez un template payant via « + Publier » pour encaisser 80% sur chaque vente via UltimateCheckout.
+                      </div>
+                    ) : (
+                      <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
+                        {earningsRows.map((row, idx) => (
+                          <div key={row.id || idx} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div>
+                              <div className="font-bold">{row.template_title || row.template_id}</div>
+                              <div className="fm-muted text-[11px]">
+                                {row.payment_provider || 'UltimateCheckout'} • {row.created_at ? new Date(row.created_at).toLocaleDateString('fr-FR') : 'Aujourd’hui'}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="font-extrabold" style={{ color: 'var(--success)' }}>
+                                +{Number(row.creator_share_fcfa || 0).toLocaleString('fr-FR')} FCFA
+                              </div>
+                              <div className="fm-muted text-[10px]">
+                                Brut : {Number(row.amount_fcfa || 0).toLocaleString('fr-FR')} FCFA
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()
+          ) : activeCat === 'extensions' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {STORE_EXTENSIONS_CATALOG.map((ext) => {
                 const isEnabled = Boolean(installedExtensions?.[ext.id]?.enabled);
@@ -1808,14 +1944,47 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
                 }
           }
           storeName="FlexMarket Pro • NaNaSwitch"
-          onSuccess={() => {
+          onSuccess={(details: any) => {
             if (checkoutTarget.kind === 'theme') {
               const purchasedItem = checkoutTarget.item;
+              const amountFcfa = Math.max(500, getItemAmountFcfa(purchasedItem));
               setCheckoutTarget(null);
+              fetch('/api/marketplace/purchase', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  templateId: purchasedItem.id,
+                  templateTitle: purchasedItem.title,
+                  authorName: purchasedItem.author,
+                  amountFcfa,
+                  paymentProvider: details?.provider || details?.paymentMethod || 'UltimateCheckout',
+                  paymentReference: details?.reference || details?.orderId || null
+                })
+              })
+                .then((r) => r.json())
+                .then((res) => {
+                  if (res?.purchase) {
+                    setEarningsRows((prev) => [res.purchase, ...prev]);
+                  }
+                })
+                .catch(() => {});
               finalizeCloneItem(purchasedItem);
             } else {
               const ext = checkoutTarget.ext;
+              const amountFcfa = ext.priceFcfa || 5000;
               setCheckoutTarget(null);
+              fetch('/api/marketplace/purchase', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  templateId: `addon_${ext.id}`,
+                  templateTitle: `Extension ${ext.name}`,
+                  authorName: 'NaNaSwitch Official',
+                  amountFcfa,
+                  paymentProvider: details?.provider || details?.paymentMethod || 'UltimateCheckout',
+                  paymentReference: details?.reference || details?.orderId || null
+                })
+              }).catch(() => {});
               if (onToggleExtension) {
                 onToggleExtension(ext, true);
               }

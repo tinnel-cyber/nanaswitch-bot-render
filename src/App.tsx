@@ -90,6 +90,7 @@ const PublicWebinarLandingView = React.lazy(() => import('./components/PublicWeb
 const PublicLiveSessionPage = React.lazy(() => import('./pages/PublicLiveSessionPage').then(m => ({ default: m.PublicLiveSessionPage })));
 const CourseLandingPageView = React.lazy(() => import('./components/lms/CourseLandingPageView').then(m => ({ default: m.CourseLandingPageView })));
 const MarketplaceDiscoveryHub = React.lazy(() => import('./components/lms/marketplace/MarketplaceDiscoveryHub').then(m => ({ default: m.MarketplaceDiscoveryHub })));
+const AppStorePage = React.lazy(() => import('./pages/AppStorePage').then(m => ({ default: m.AppStorePage })));
 const CourseDetailPage = React.lazy(() => import('./components/lms/marketplace/CourseDetailPage').then(m => ({ default: m.CourseDetailPage })));
 const VirtualCampusView = React.lazy(() => import('./components/lms/VirtualCampusView').then(m => ({ default: m.default || m.VirtualCampusView })));
 const InstructorHubView = React.lazy(() => import('./components/lms/InstructorHubView').then(m => ({ default: m.InstructorHubView })));
@@ -1039,6 +1040,24 @@ export default function App() {
       }
       const params = new URLSearchParams(window.location.search);
       return params.get('catalog') === 'true' || params.get('courses') === 'true' || params.get('marketplace') === 'true';
+    }
+    return false;
+  });
+
+  // Détection URL dédiée App Store FlexMarket Pro (/app-store, /appstore, /dashboard/app-store)
+  const [isAppStoreView, setIsAppStoreView] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const pathname = window.location.pathname;
+      if (
+        pathname === '/app-store' ||
+        pathname === '/appstore' ||
+        pathname === '/dashboard/app-store' ||
+        pathname.startsWith('/dashboard/app-store')
+      ) {
+        return true;
+      }
+      const params = new URLSearchParams(window.location.search);
+      return params.get('appstore') === 'true' || params.get('app_store') === 'true';
     }
     return false;
   });
@@ -6039,6 +6058,30 @@ export default function App() {
           />
         </React.Suspense>
       </ModuleErrorBoundary>
+    );
+  }
+
+  // 0.0014 Route dédiée App Store FlexMarket Pro (/app-store)
+  if (isAppStoreView) {
+    return (
+      <React.Suspense fallback={<LazyModuleFallback label="Chargement de FlexMarket Pro App Store..." />}>
+        <AppStorePage
+          onBackToDashboard={() => {
+            setIsAppStoreView(false);
+            setCurrentView('NANA_SWITCH_APP');
+            if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/dashboard');
+            }
+          }}
+          onOpenBuilder={() => {
+            setIsAppStoreView(false);
+            setCurrentView('FUNNEL_BUILDER');
+            if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/builder');
+            }
+          }}
+        />
+      </React.Suspense>
     );
   }
 
