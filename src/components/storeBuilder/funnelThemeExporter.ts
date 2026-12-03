@@ -1,4 +1,6 @@
 import { compileScopedCustomCss, FunnelPixelStyle } from './funnelPixelEngine';
+import { SAAS_DESIGN_CSS, SAAS_DESIGN_RUNTIME_JS } from './saasDesignEngine';
+import { APP_LOGIC_RUNTIME_JS } from './appLogicEngine';
 
 export interface ExportablePage {
   id: string;
@@ -1047,6 +1049,16 @@ ${topBarHtml}
       const align = d.alignItems || 'stretch';
       const wrap = d.flexWrap || 'wrap';
       const gapPx = typeof d.gapPx === 'number' ? d.gapPx : 16;
+      const isBento = Boolean(d.bentoMode);
+      const itemExtraClasses = [
+        'nf-card',
+        isBento ? 'saas-bento-item' : '',
+        d.saasGlass ? 'saas-glass' : '',
+        d.saasSpotlight ? 'saas-spotlight' : '',
+        d.saasReveal ? 'saas-reveal' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
       const itemsHtml = flexItems
         .map((item) => {
           const growVal = typeof item.flexGrow === 'number' ? item.flexGrow : 1;
@@ -1055,6 +1067,8 @@ ${topBarHtml}
           const basis = /^\d+(\.\d+)?$/.test(rawBasis) ? `${rawBasis}%` : rawBasis;
           const itemOrder = typeof item.order === 'number' ? item.order : 0;
           const alignSelf = item.alignSelf || 'auto';
+          const colSpan = Math.max(1, Number(item.colSpan) || 1);
+          const rowSpan = Math.max(1, Number(item.rowSpan) || 1);
           const nested = Array.isArray(item.nestedBlocks) ? item.nestedBlocks : [];
           const nestedHtml = nested.map((child: ExportableBlock) => renderBlockHtml(child, params, linkMode)).join('\n');
           const subPillsHtml =
@@ -1066,8 +1080,12 @@ ${topBarHtml}
                   )
                   .join('')}</div>`
               : '';
+          const layoutStyle = isBento
+            ? `--col-span:${colSpan};--row-span:${rowSpan};order:${itemOrder};align-self:${escapeHtml(alignSelf)};display:flex;flex-direction:column;gap:10px;`
+            : `flex-grow:${growVal};flex-shrink:${shrinkVal};flex-basis:${escapeHtml(basis)};min-width:0;order:${itemOrder};align-self:${escapeHtml(alignSelf)};display:flex;flex-direction:column;gap:10px;`;
+          const colorStyle = d.textColor ? `color:${escapeHtml(d.textColor)};` : '';
           return `
-      <div class="nf-card" style="flex-grow:${growVal};flex-shrink:${shrinkVal};flex-basis:${escapeHtml(basis)};min-width:0;order:${itemOrder};align-self:${escapeHtml(alignSelf)};display:flex;flex-direction:column;gap:10px;">
+      <div class="${itemExtraClasses}" style="${layoutStyle}${colorStyle}">
         ${item.imageUrl ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title || '')}" style="width:100%;height:176px;object-fit:cover;border-radius:12px;" />` : ''}
         ${item.title ? `<h4 style="margin:0;font-size:1rem;font-weight:800;">${escapeHtml(item.title)}</h4>` : ''}
         ${item.text ? `<p style="margin:0;font-size:0.875rem;line-height:1.5;color:var(--nf-muted);">${escapeHtml(item.text)}</p>` : ''}
@@ -1076,12 +1094,15 @@ ${topBarHtml}
       </div>`;
         })
         .join('');
+      const containerAttrs = isBento
+        ? `class="saas-bento-grid" style="--bento-cols:${Math.max(1, Number(d.columnsCount) || 4)};--bento-gap:${gapPx}px;"`
+        : `style="display:flex;flex-direction:${escapeHtml(flexDir)};justify-content:${escapeHtml(justify)};align-items:${escapeHtml(align)};flex-wrap:${escapeHtml(wrap)};gap:${gapPx}px;"`;
       return `
 <section class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
   <div class="nf-container">
-    ${d.headline ? `<h2 class="nf-section-title">${escapeHtml(d.headline)}</h2>` : ''}
+    ${d.headline || d.title ? `<h2 class="nf-section-title">${escapeHtml(d.headline || d.title)}</h2>` : ''}
     ${d.subtitle ? `<p class="nf-section-sub">${escapeHtml(d.subtitle)}</p>` : ''}
-    <div style="display:flex;flex-direction:${escapeHtml(flexDir)};justify-content:${escapeHtml(justify)};align-items:${escapeHtml(align)};flex-wrap:${escapeHtml(wrap)};gap:${gapPx}px;">
+    <div ${containerAttrs}>
       ${itemsHtml}
     </div>
   </div>
@@ -1862,6 +1883,7 @@ ${blocksHtml}
   ${renderExportedExtensionsHead(params)}
   <style>
 ${css}
+${SAAS_DESIGN_CSS}
   </style>
 </head>
 <body${presetClass}>
@@ -1871,6 +1893,10 @@ ${multipageSwitcherHtml}
 ${pagesHtml}
 ${extParts.bottom}
 ${getInteractiveRuntimeScript(firstPageId)}
+<script>
+${SAAS_DESIGN_RUNTIME_JS}
+${APP_LOGIC_RUNTIME_JS}
+</script>
 </body>
 </html>`;
 }

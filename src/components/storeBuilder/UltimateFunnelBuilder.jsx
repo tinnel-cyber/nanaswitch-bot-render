@@ -114,6 +114,8 @@ import { ImageUploadInput } from '../common/ImageUploadInput';
 import { MODULAR_PRO_CATEGORIES, MODULAR_PRO_BLOCKS } from './FunnelModularProCatalog';
 import { renderModularProBlock } from './FunnelModularProRenderer';
 import { FunnelModularProInspector } from './FunnelModularProInspector';
+import { SAAS_DESIGN_CSS, initSpotlightHover, initScrollReveal } from './saasDesignEngine';
+import { createAppStore, DEFAULT_APP_STATE } from './appLogicEngine';
 export { extractYouTubeVideoId } from './FunnelBuilder';
 
 // ============================================================================
@@ -998,6 +1000,31 @@ export const UltimateFunnelBuilder = ({
       setTempSettings(customizationSettings);
     }
   }, [isCustomizationModalOpen, customizationSettings]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (!document.getElementById('saas-design-engine-css')) {
+      const styleEl = document.createElement('style');
+      styleEl.id = 'saas-design-engine-css';
+      styleEl.textContent = SAAS_DESIGN_CSS;
+      document.head.appendChild(styleEl);
+    }
+    const stopSpotlight = initSpotlightHover();
+    const stopReveal = initScrollReveal();
+    return () => {
+      stopSpotlight();
+      stopReveal();
+    };
+  }, []);
+
+  const [, setAppStateSnapshot] = useState(() => DEFAULT_APP_STATE);
+  const appStoreRef = useRef(null);
+  if (!appStoreRef.current) {
+    appStoreRef.current = createAppStore(DEFAULT_APP_STATE, (nextData) => {
+      setAppStateSnapshot({ ...nextData });
+    });
+  }
+  const appStore = appStoreRef.current;
 
   // Pages personnalisées (Site Multi-Pages & Thèmes Complets)
   const [customPages, setCustomPages] = useState(() => {
@@ -3231,7 +3258,7 @@ export const UltimateFunnelBuilder = ({
                             </div>
 
                             {/* Composant Visuel de Rendu WYSIWYG */}
-                            {renderWYSIWYGBlock(block, activeSource, customizationSettings, canvasDevice)}
+                            {renderWYSIWYGBlock(block, activeSource, customizationSettings, canvasDevice, 0, { appStore })}
 
                           </motion.div>
 
@@ -8115,8 +8142,9 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}, can
         blk,
         resolvedBtn,
         canvasDevice,
-        (childBlock, nextDepth) => renderWYSIWYGBlock(childBlock, activeSource, customizationSettings, canvasDevice, nextDepth),
-        depth
+        (childBlock, nextDepth) => renderWYSIWYGBlock(childBlock, activeSource, customizationSettings, canvasDevice, nextDepth, appCtx),
+        depth,
+        appCtx
       );
       if (modularProRendered) return modularProRendered;
       return (

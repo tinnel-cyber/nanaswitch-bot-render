@@ -31,6 +31,14 @@ import { DynamicHeadingBlock } from '../cro/DynamicHeadingBlock';
 import { ScrollytellingBlock } from '../cro/ScrollytellingBlock';
 import StealthYouTubePlayer, { extractYouTubeVideoId } from '../lms/video/StealthYouTubePlayer';
 import { computeBlockContainerStyle, compileScopedCustomCss } from './funnelPixelEngine';
+import { buildFluidClamp } from './saasDesignEngine';
+import {
+  AppStore,
+  interpolateText,
+  isNodeVisible,
+  resolveRepeatScopes,
+  runWorkflow,
+} from './appLogicEngine';
 
 interface BlockTheme {
   text: string;
@@ -331,9 +339,17 @@ export function renderModularProBlock(
   resolvedBtn: ResolvedBtn,
   canvasDevice: 'desktop' | 'tablet' | 'mobile' = 'desktop',
   renderChildBlock?: (childBlock: any, nextDepth: number) => React.ReactNode,
-  depth = 0
+  depth = 0,
+  appCtx?: { appStore?: AppStore; localScope?: Record<string, any>; isPreview?: boolean }
 ): React.ReactNode | null {
   const d = block.data || {};
+  const storeData = appCtx?.appStore ? appCtx.appStore.getAll() : {};
+  const localScope = appCtx?.localScope || {};
+  const nodeVisible = isNodeVisible(d.visibleIf, storeData, localScope);
+  if (!nodeVisible && appCtx?.isPreview) {
+    return null;
+  }
+  const t = (val: any) => (appCtx?.appStore ? interpolateText(val, storeData, localScope) : val);
   const ps = d.pixelStyle || {};
   const blk: BlockTheme = {
     ...rawBlk,
@@ -395,43 +411,94 @@ export function renderModularProBlock(
               </span>
             </div>
           )}
+          {!nodeVisible && (
+            <div className="text-[10px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2 py-1 text-center">
+              Condition ({d.visibleIf?.path}) : masqué en mode aperçu
+            </div>
+          )}
           {d.title && (
             <h3 className="text-xl font-black text-center" style={{ color: blk.text }}>
-              {d.title}
+              {t(d.title)}
             </h3>
           )}
           <div
-            style={{
-              display: 'flex',
-              flexDirection: activeDirection,
-              justifyContent: d.justifyContent || 'space-between',
-              alignItems: d.alignItems || 'stretch',
-              flexWrap: d.flexWrap || 'wrap',
-              gap: `${typeof d.gapPx === 'number' ? d.gapPx : 16}px`,
-            }}
+            className={d.bentoMode ? 'saas-bento-grid' : undefined}
+            style={
+              d.bentoMode
+                ? ({
+                    '--bento-cols': String(Math.max(1, d.columnsCount || 4)),
+                    '--bento-gap': `${typeof d.gapPx === 'number' ? d.gapPx : 16}px`,
+                  } as React.CSSProperties)
+                : {
+                    display: 'flex',
+                    flexDirection: activeDirection,
+                    justifyContent: d.justifyContent || 'space-between',
+                    alignItems: d.alignItems || 'stretch',
+                    flexWrap: d.flexWrap || 'wrap',
+                    gap: `${typeof d.gapPx === 'number' ? d.gapPx : 16}px`,
+                  }
+            }
           >
-            {items.map((item: any, idx: number) => {
+            {(d.repeatOn && appCtx?.appStore && items.length > 0
+              ? resolveRepeatScopes({ repeatOn: d.repeatOn }, storeData, localScope).map((rScope, rIdx) => ({
+                  ...items[0],
+                  id: `${items[0].id || 'tpl'}_${rIdx}`,
+                  __scope: rScope,
+                }))
+              : items.map((it: any) => ({ ...it, __scope: localScope }))
+            ).map((item: any, idx: number) => {
+              const itemScope = item.__scope || localScope;
               const stackVertical = isMobile && activeDirection.startsWith('column');
               const itemOrder = isMobile && typeof item.mobileOrder === 'number' ? item.mobileOrder : item.order ?? idx + 1;
               const basis = stackVertical ? '100%' : item.basisPercent || 'auto';
               const growVal = typeof item.flexGrow === 'number' ? item.flexGrow : 1;
               const shrinkVal = typeof item.flexShrink === 'number' ? item.flexShrink : 1;
               const nestedChildren = Array.isArray(item.children) ? item.children : [];
+              const itemTitle = appCtx?.appStore ? interpolateText(item.title, storeData, itemScope) : item.title;
+              const itemText = appCtx?.appStore ? interpolateText(item.text, storeData, itemScope) : item.text;
+              const itemImg = appCtx?.appStore ? interpolateText(item.imageUrl, storeData, itemScope) : item.imageUrl;
+              const hasWorkflow = Array.isArray(d.onClickWorkflow) && d.onClickWorkflow.length > 0;
+              const itemClasses = [
+                'p-4 rounded-2xl border flex flex-col justify-between gap-3 transition-all relative',
+                d.bentoMode ? 'saas-bento-item' : '',
+                d.saasGlass ? 'saas-glass' : '',
+                d.saasSpotlight ? 'saas-spotlight' : '',
+                d.saasReveal ? 'saas-reveal' : '',
+                hasWorkflow ? 'cursor-pointer' : '',
+              ]
+                .filter(Boolean)
+                .join(' ');
+              const itemStyle: React.CSSProperties & Record<string, any> = {
+                background: d.saasGlass ? undefined : blk.moduleGradient,
+                backgroundColor: d.saasGlass ? undefined : blk.cardBg,
+                borderColor: showGuides ? depthColor : blk.border,
+                color: d.textColor || undefined,
+                opacity: !nodeVisible ? 0.45 : undefined,
+                order: itemOrder,
+                alignSelf: item.alignSelf || 'auto',
+              };
+              if (d.bentoMode) {
+                itemStyle['--col-span'] = String(Math.max(1, item.colSpan ?? 1));
+                itemStyle['--row-span'] = String(Math.max(1, item.rowSpan ?? 1));
+              } else {
+                itemStyle.flexGrow = growVal;
+                itemStyle.flexShrink = shrinkVal;
+                itemStyle.flexBasis = basis;
+                itemStyle.minWidth = stackVertical ? '100%' : '0';
+              }
               return (
                 <React.Fragment key={item.id || idx}>
                   <div
-                    className="p-4 rounded-2xl border flex flex-col justify-between gap-3 transition-all relative"
-                    style={{
-                      background: blk.moduleGradient,
-                      backgroundColor: blk.cardBg,
-                      borderColor: showGuides ? depthColor : blk.border,
-                      flexGrow: growVal,
-                      flexShrink: shrinkVal,
-                      flexBasis: basis,
-                      minWidth: stackVertical ? '100%' : '0',
-                      order: itemOrder,
-                      alignSelf: item.alignSelf || 'auto',
-                    }}
+                    className={itemClasses}
+                    style={itemStyle}
+                    onClick={
+                      hasWorkflow && appCtx?.appStore
+                        ? (e) => {
+                            e.stopPropagation();
+                            runWorkflow(d.onClickWorkflow, appCtx.appStore!, itemScope);
+                          }
+                        : undefined
+                    }
                   >
                     {showGuides && (
                       <div className="flex items-center justify-between text-[9px] font-mono text-cyan-300/80 border-b border-white/10 pb-1">
@@ -439,22 +506,22 @@ export function renderModularProBlock(
                         <span>g:{growVal} s:{shrinkVal} o:{itemOrder}</span>
                       </div>
                     )}
-                  {item.imageUrl && (
+                  {itemImg && (
                     <img
-                      src={item.imageUrl}
-                      alt={item.title || ''}
+                      src={itemImg}
+                      alt={itemTitle || ''}
                       className="w-full h-44 object-cover rounded-xl"
                     />
                   )}
                   <div className="space-y-2">
-                    {item.title && (
+                    {itemTitle && (
                       <h4 className="text-base font-black" style={{ color: blk.text }}>
-                        {item.title}
+                        {itemTitle}
                       </h4>
                     )}
-                    {item.text && (
+                    {itemText && (
                       <p className="text-xs leading-relaxed" style={{ color: blk.bodyText }}>
-                        {item.text}
+                        {itemText}
                       </p>
                     )}
                     {Array.isArray(item.subPills) && item.subPills.length > 0 && (
@@ -764,7 +831,7 @@ export function renderModularProBlock(
                 {d.badge}
               </span>
             )}
-            <h2 className="text-2xl font-black leading-tight" style={{ color: blk.text }}>
+            <h2 className="font-black leading-tight" style={{ color: blk.text, fontSize: buildFluidClamp(28, 56) }}>
               {d.title}
             </h2>
             <p className="text-xs leading-relaxed" style={{ color: blk.bodyText }}>
@@ -798,7 +865,7 @@ export function renderModularProBlock(
               {d.badge}
             </span>
           )}
-          <h2 className="text-2xl font-black max-w-2xl mx-auto leading-tight" style={{ color: blk.text }}>
+          <h2 className="font-black max-w-2xl mx-auto leading-tight" style={{ color: blk.text, fontSize: buildFluidClamp(28, 56) }}>
             {d.title}
           </h2>
           {d.subtitle && (
@@ -833,7 +900,7 @@ export function renderModularProBlock(
           <div className="text-[10px] font-bold tracking-[0.25em] uppercase" style={{ color: blk.primaryText }}>
             {d.badge}
           </div>
-          <h2 className="text-2xl md:text-3xl font-serif font-bold tracking-tight" style={{ color: blk.text }}>
+          <h2 className="font-serif font-bold tracking-tight" style={{ color: blk.text, fontSize: buildFluidClamp(28, 56) }}>
             {d.title}
           </h2>
           <p className="text-xs max-w-lg mx-auto leading-relaxed" style={{ color: blk.bodyText }}>
@@ -856,7 +923,7 @@ export function renderModularProBlock(
               {d.badge}
             </span>
           )}
-          <h2 className="text-xl font-black" style={{ color: blk.text }}>
+          <h2 className="font-black leading-tight" style={{ color: blk.text, fontSize: buildFluidClamp(28, 56) }}>
             {d.title}
           </h2>
           <ul className="space-y-1.5">

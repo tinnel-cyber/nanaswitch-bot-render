@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
 import { MODULAR_PRO_BLOCK_TYPES, MODULAR_PRO_BLOCKS } from './FunnelModularProCatalog';
+import {
+  RATIO_PRESETS,
+  SAAS_SPACING_SCALE,
+  snapToSaasScale,
+  checkContrastWCAG,
+} from './saasDesignEngine';
 
 interface Props {
   block: any;
@@ -97,6 +103,23 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
           healthScore -= 10;
           watchdogAlerts.push({ id: 'empty', severity: 'info', title: 'Conteneur vide' });
         }
+
+        const ps = block.pixelStyle || {};
+        const textHex = d.textColor || ps.textColor || '#f4f4f5';
+        const bgHex = d.bgColor || ps.bgColor || '#09090d';
+        const wcag = checkContrastWCAG(textHex, bgHex);
+        if (wcag && !wcag.aaNormal) {
+          healthScore -= 18;
+          const bgCheckLight = checkContrastWCAG('#0f172a', bgHex);
+          const suggestedText = bgCheckLight && bgCheckLight.ratio >= 4.5 ? '#0f172a' : '#ffffff';
+          watchdogAlerts.push({
+            id: 'wcag',
+            severity: 'danger',
+            title: `Contraste WCAG faible (${wcag.ratio}:1 < 4.5:1)`,
+            fixLabel: 'Corriger WCAG',
+            onFix: () => updateField('textColor', suggestedText),
+          });
+        }
         healthScore = Math.max(0, healthScore);
 
         const applyColumnCount = (cnt: number) => {
@@ -126,13 +149,52 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
               order: idx + 1,
               mobileOrder: idx + 1,
               alignSelf: 'auto',
+              colSpan: 1,
+              rowSpan: 1,
               subPills: [],
               children: [],
             };
           });
+          updateField('bentoMode', false);
+          updateField('ratioPreset', '');
           updateField('columnsCount', cnt);
           updateField('flexDirection', cnt === 1 ? 'column' : 'row');
           updateField('flexWrap', cnt > 1 ? 'wrap' : 'nowrap');
+          updateField('flexItems', nextItems);
+        };
+
+        const applyAsymmetricPreset = (presetKey: string) => {
+          const weights = RATIO_PRESETS[presetKey];
+          if (!weights) return;
+          const nextItems = Array.from({ length: weights.length }, (_, idx) => {
+            const weight = weights[idx];
+            const existing = items[idx];
+            const base = existing || {
+              id: `fx_${Date.now()}_${idx}`,
+              title: `Colonne ${idx + 1}`,
+              text: 'Contenu flexible...',
+              imageUrl: '',
+              buttonText: '',
+              order: idx + 1,
+              mobileOrder: idx + 1,
+              alignSelf: 'auto',
+              colSpan: 1,
+              rowSpan: 1,
+              subPills: [],
+              children: [],
+            };
+            return {
+              ...base,
+              flexGrow: weight,
+              flexShrink: 1,
+              basisPercent: '0%',
+            };
+          });
+          updateField('bentoMode', false);
+          updateField('ratioPreset', presetKey);
+          updateField('columnsCount', weights.length);
+          updateField('flexDirection', 'row');
+          updateField('flexWrap', 'wrap');
           updateField('flexItems', nextItems);
         };
 
@@ -168,7 +230,7 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                   type="button"
                   onClick={() => applyColumnCount(cnt)}
                   className={`py-1.5 rounded text-[10.5px] font-black border cursor-pointer transition ${
-                    activeCols === cnt
+                    activeCols === cnt && !d.ratioPreset && !d.bentoMode
                       ? 'bg-indigo-600 text-white border-indigo-400'
                       : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
                   }`}
@@ -177,6 +239,56 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Ratios Asymétriques en 1 clic */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className={LABEL_CLASS + ' mb-0'}>Ratios Asymétriques</label>
+              {d.ratioPreset && (
+                <span className="text-[9.5px] font-mono text-cyan-300">{d.ratioPreset}</span>
+              )}
+            </div>
+            <div className="grid grid-cols-5 gap-1">
+              {Object.keys(RATIO_PRESETS).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => applyAsymmetricPreset(key)}
+                  className={`py-1 rounded text-[9.5px] font-bold border cursor-pointer transition ${
+                    d.ratioPreset === key && !d.bentoMode
+                      ? 'bg-cyan-600 text-white border-cyan-400'
+                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+                  }`}
+                >
+                  {key}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Effets SaaS & Mode Bento */}
+          <div className="grid grid-cols-2 gap-1.5">
+            {[
+              { key: 'bentoMode', label: 'Grille Bento' },
+              { key: 'saasSpotlight', label: 'Spotlight Souris' },
+              { key: 'saasGlass', label: 'Glass SaaS' },
+              { key: 'saasReveal', label: 'Scroll Reveal' },
+            ].map((fx) => (
+              <button
+                key={fx.key}
+                type="button"
+                onClick={() => updateField(fx.key, !d[fx.key])}
+                className={`py-1 px-2 rounded text-[9.5px] font-bold border cursor-pointer transition text-left ${
+                  d[fx.key]
+                    ? 'bg-indigo-500/20 text-indigo-200 border-indigo-400/50'
+                    : 'bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-600'
+                }`}
+              >
+                {d[fx.key] ? '✓ ' : '+ '}
+                {fx.label}
+              </button>
+            ))}
           </div>
 
           {/* Surveillance & Score Flexbox Pur Code */}
@@ -298,14 +410,14 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
               </select>
             </div>
             <div>
-              <label className={LABEL_CLASS}>Gap ({d.gapPx ?? 16}px)</label>
+              <label className={LABEL_CLASS}>Gap ({d.gapPx ?? 16}px • 8px)</label>
               <input
                 type="range"
                 min={0}
-                max={64}
+                max={SAAS_SPACING_SCALE[SAAS_SPACING_SCALE.length - 1]}
                 step={4}
                 value={d.gapPx ?? 16}
-                onChange={(e) => updateField('gapPx', Number(e.target.value))}
+                onChange={(e) => updateField('gapPx', snapToSaasScale(Number(e.target.value)))}
                 className="w-full accent-amber-500"
               />
             </div>
@@ -506,6 +618,42 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                     </select>
                   </div>
                 </div>
+                {d.bentoMode && (
+                  <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-800/70">
+                    <div>
+                      <label className="text-[9px] text-cyan-300">Bento Col-Span (1-4)</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={4}
+                        value={item.colSpan ?? 1}
+                        onChange={(e) => {
+                          const next = (d.flexItems || []).map((it: any, i: number) =>
+                            i === idx ? { ...it, colSpan: Math.min(4, Math.max(1, Number(e.target.value) || 1)) } : it
+                          );
+                          updateField('flexItems', next);
+                        }}
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[9px] text-cyan-300">Bento Row-Span (1-3)</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={3}
+                        value={item.rowSpan ?? 1}
+                        onChange={(e) => {
+                          const next = (d.flexItems || []).map((it: any, i: number) =>
+                            i === idx ? { ...it, rowSpan: Math.min(3, Math.max(1, Number(e.target.value) || 1)) } : it
+                          );
+                          updateField('flexItems', next);
+                        }}
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-1.5">
                   <input
                     type="text"
@@ -756,6 +904,221 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
           />
         </div>
       )}
+
+      {/* ⚡ Moteur Web App : Boucles, Conditions & Workflows */}
+      <div className="p-3 rounded-xl bg-slate-950 border border-indigo-500/30 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-black uppercase text-indigo-300">
+            ⚡ Logique App & Workflows
+          </span>
+          <span className="text-[9px] font-mono text-slate-400">AppState</span>
+        </div>
+
+        {block.type === 'flex_container' && (
+          <div>
+            <label className={LABEL_CLASS}>Boucle Conteneur (repeatOn)</label>
+            <input
+              type="text"
+              value={d.repeatOn || ''}
+              onChange={(e) => updateField('repeatOn', e.target.value.trim())}
+              placeholder="ex: products (puis {{$item.title}})"
+              className={INPUT_CLASS}
+            />
+          </div>
+        )}
+
+        <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+          <label className={LABEL_CLASS}>Condition d&apos;affichage (visibleIf)</label>
+          <div className="grid grid-cols-3 gap-1">
+            <input
+              type="text"
+              value={d.visibleIf?.path || ''}
+              onChange={(e) => {
+                const path = e.target.value.trim();
+                updateField('visibleIf', path ? { ...(d.visibleIf || {}), path } : undefined);
+              }}
+              placeholder="path (ex: isModalOpen)"
+              className={INPUT_CLASS}
+            />
+            <select
+              value={
+                d.visibleIf && 'equals' in d.visibleIf
+                  ? 'equals'
+                  : d.visibleIf && 'notEquals' in d.visibleIf
+                  ? 'notEquals'
+                  : d.visibleIf && 'gt' in d.visibleIf
+                  ? 'gt'
+                  : d.visibleIf && 'lt' in d.visibleIf
+                  ? 'lt'
+                  : 'truthy'
+              }
+              onChange={(e) => {
+                const op = e.target.value;
+                const path = d.visibleIf?.path || '';
+                if (!path) return;
+                if (op === 'truthy') {
+                  updateField('visibleIf', { path });
+                } else {
+                  updateField('visibleIf', { path, [op]: op === 'gt' || op === 'lt' ? 0 : true });
+                }
+              }}
+              className={INPUT_CLASS}
+            >
+              <option value="truthy">Est vrai</option>
+              <option value="equals">Égal à</option>
+              <option value="notEquals">Différent</option>
+              <option value="gt">&gt; (Sup.)</option>
+              <option value="lt">&lt; (Inf.)</option>
+            </select>
+            <input
+              type="text"
+              value={
+                d.visibleIf?.equals !== undefined
+                  ? String(d.visibleIf.equals)
+                  : d.visibleIf?.notEquals !== undefined
+                  ? String(d.visibleIf.notEquals)
+                  : d.visibleIf?.gt !== undefined
+                  ? String(d.visibleIf.gt)
+                  : d.visibleIf?.lt !== undefined
+                  ? String(d.visibleIf.lt)
+                  : ''
+              }
+              onChange={(e) => {
+                if (!d.visibleIf?.path) return;
+                const raw = e.target.value;
+                const parsed =
+                  raw === 'true' ? true : raw === 'false' ? false : raw !== '' && !Number.isNaN(Number(raw)) ? Number(raw) : raw;
+                const op =
+                  'equals' in d.visibleIf
+                    ? 'equals'
+                    : 'notEquals' in d.visibleIf
+                    ? 'notEquals'
+                    : 'gt' in d.visibleIf
+                    ? 'gt'
+                    : 'lt' in d.visibleIf
+                    ? 'lt'
+                    : 'equals';
+                updateField('visibleIf', { path: d.visibleIf.path, [op]: parsed });
+              }}
+              placeholder="valeur (true/10)"
+              className={INPUT_CLASS}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+          <div className="flex items-center justify-between">
+            <label className={LABEL_CLASS + ' mb-0'}>
+              Workflow au clic ({Array.isArray(d.onClickWorkflow) ? d.onClickWorkflow.length : 0})
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                const cur = Array.isArray(d.onClickWorkflow) ? d.onClickWorkflow : [];
+                updateField('onClickWorkflow', [...cur, { type: 'toggleState', path: 'isModalOpen' }]);
+              }}
+              className="px-2 py-0.5 rounded bg-indigo-600/30 text-indigo-200 border border-indigo-500/40 text-[9.5px] font-bold cursor-pointer"
+            >
+              + Action
+            </button>
+          </div>
+          {(Array.isArray(d.onClickWorkflow) ? d.onClickWorkflow : []).map((act: any, aIdx: number) => (
+            <div key={aIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+              <div className="flex items-center gap-1">
+                <select
+                  value={act.type || 'toggleState'}
+                  onChange={(e) => {
+                    const next = [...(d.onClickWorkflow || [])];
+                    next[aIdx] = { ...act, type: e.target.value };
+                    updateField('onClickWorkflow', next);
+                  }}
+                  className={INPUT_CLASS}
+                >
+                  <option value="toggleState">toggleState</option>
+                  <option value="setState">setState</option>
+                  <option value="navigate">navigate</option>
+                  <option value="fetchApi">fetchApi</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = (d.onClickWorkflow || []).filter((_: any, i: number) => i !== aIdx);
+                    updateField('onClickWorkflow', next);
+                  }}
+                  className="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              {act.type === 'navigate' ? (
+                <input
+                  type="text"
+                  value={act.to || ''}
+                  onChange={(e) => {
+                    const next = [...(d.onClickWorkflow || [])];
+                    next[aIdx] = { ...act, to: e.target.value };
+                    updateField('onClickWorkflow', next);
+                  }}
+                  placeholder="Route (ex: /checkout)"
+                  className={INPUT_CLASS}
+                />
+              ) : act.type === 'fetchApi' ? (
+                <div className="grid grid-cols-2 gap-1">
+                  <input
+                    type="text"
+                    value={act.url || ''}
+                    onChange={(e) => {
+                      const next = [...(d.onClickWorkflow || [])];
+                      next[aIdx] = { ...act, url: e.target.value };
+                      updateField('onClickWorkflow', next);
+                    }}
+                    placeholder="URL API"
+                    className={INPUT_CLASS}
+                  />
+                  <input
+                    type="text"
+                    value={act.saveTo || ''}
+                    onChange={(e) => {
+                      const next = [...(d.onClickWorkflow || [])];
+                      next[aIdx] = { ...act, saveTo: e.target.value };
+                      updateField('onClickWorkflow', next);
+                    }}
+                    placeholder="saveTo (ex: products)"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-1">
+                  <input
+                    type="text"
+                    value={act.path || ''}
+                    onChange={(e) => {
+                      const next = [...(d.onClickWorkflow || [])];
+                      next[aIdx] = { ...act, path: e.target.value };
+                      updateField('onClickWorkflow', next);
+                    }}
+                    placeholder="path (ex: isModalOpen)"
+                    className={INPUT_CLASS}
+                  />
+                  {act.type === 'setState' && (
+                    <input
+                      type="text"
+                      value={act.value !== undefined ? String(act.value) : ''}
+                      onChange={(e) => {
+                        const next = [...(d.onClickWorkflow || [])];
+                        next[aIdx] = { ...act, value: e.target.value };
+                        updateField('onClickWorkflow', next);
+                      }}
+                      placeholder="Valeur ({{$item.title}})"
+                      className={INPUT_CLASS}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 };
