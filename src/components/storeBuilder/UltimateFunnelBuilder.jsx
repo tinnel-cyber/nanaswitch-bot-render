@@ -3363,7 +3363,7 @@ export const UltimateFunnelBuilder = ({
                             Canvas prêt à bâtir
                           </h3>
                           <p className="text-xs sm:text-sm text-blue-200/75 leading-relaxed">
-                            Ajoutez un bloc depuis la Banque d&apos;Outils, générez votre page avec l&apos;IA ou clonez un modèle professionnel depuis AppsMarket.
+                            Créez votre <strong>Application Web / SaaS</strong>, <strong>Site professionnel</strong> ou <strong>Funnel complet</strong> : ajoutez un bloc, générez avec l&apos;IA ou clonez un modèle depuis AppsMarket.
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
