@@ -76,7 +76,8 @@ import {
   Image as ImageIcon,
   BarChart3,
   Sparkles,
-  History
+  History,
+  Home
 } from 'lucide-react';
 import { formatCFA, playTapBeep, playValidationBeep, playCancelSound, playCashChime } from '../../utils/audio';
 import { incrementStoredFunnelsCount, isFeatureUnlocked, triggerProFeatureUpsell } from '../../utils/planFeatures';
@@ -2401,12 +2402,12 @@ export const UltimateFunnelBuilder = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[200] h-[100dvh] w-full overflow-hidden bg-[#040711] flex flex-col font-sans select-none text-slate-100">
+    <div className="fixed inset-0 z-[200] h-[100dvh] w-full overflow-hidden bg-[#020612] flex flex-col font-sans select-none text-slate-100">
       
       {/* ================================================================== */}
       {/* 1. LE MENU SUPÉRIEUR FIXE (NAVIGATION & HUB DE PUBLICATION)       */}
       {/* ================================================================== */}
-      <header className="sticky top-0 z-40 h-14 sm:h-16 w-full px-2.5 sm:px-4 bg-slate-900/95 border-b border-slate-800/80 flex items-center justify-between gap-2 shrink-0 backdrop-blur-xl shadow-2xl select-none">
+      <header className="sticky top-0 z-40 h-14 sm:h-16 w-full px-2.5 sm:px-4 bg-[#071126]/95 border-b border-blue-900/50 flex items-center justify-between gap-2 shrink-0 backdrop-blur-xl shadow-2xl select-none">
         
         {/* Identité & Données reçues du Cours/Webinaire */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0 lg:min-w-0">
@@ -2417,22 +2418,22 @@ export const UltimateFunnelBuilder = ({
               try { playTapBeep(); } catch (e) {}
               if (onClose) onClose();
             }}
-            className="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 transition active:scale-95 cursor-pointer flex items-center gap-1.5 shrink-0 shadow-sm"
+            className="p-2 sm:px-3 sm:py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white border border-blue-500/35 transition active:scale-95 cursor-pointer flex items-center gap-1.5 shrink-0 shadow-sm"
             title="Retour au Dashboard"
           >
-            <ArrowLeft className="w-4 h-4 text-amber-400" />
+            <ArrowLeft className="w-4 h-4 text-blue-400" />
             <span className="hidden md:inline text-xs font-bold">Retour</span>
           </button>
 
-          <div className="hidden lg:flex w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-amber-400 items-center justify-center shadow-lg shadow-amber-500/25 text-slate-950 font-black shrink-0">
-            <Zap className="w-4 h-4 sm:w-5 sm:h-5 fill-slate-950" />
+          <div className="hidden lg:flex w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-blue-700 via-blue-600 to-blue-500 items-center justify-center shadow-lg shadow-blue-600/30 text-white font-black shrink-0">
+            <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
           </div>
 
           <div className="hidden lg:block truncate">
             <div className="flex items-center gap-2">
               <h1 className="text-xs sm:text-base font-black text-white tracking-tight flex items-center gap-1.5 truncate">
                 <span className="truncate">Appsforger</span>
-                <span className="text-amber-400 shrink-0">⚡</span>
+                <Zap className="w-4 h-4 text-blue-400 shrink-0" />
               </h1>
 
               {/* Badge du type de source */}
@@ -2449,7 +2450,7 @@ export const UltimateFunnelBuilder = ({
         </div>
 
         {/* Sélecteur de Pages & Parcours Client (Multi-Pages & Site Web Complet) */}
-        <div className="hidden lg:flex items-center bg-slate-950/80 p-1 rounded-2xl border border-slate-800/80 max-w-[46vw] overflow-x-auto no-scrollbar">
+        <div className="hidden lg:flex items-center bg-[#040a18]/90 p-1 rounded-2xl border border-blue-900/50 max-w-[46vw] overflow-x-auto no-scrollbar">
           {allPages.map((step) => {
             const Icon = step.icon || Layout;
             const isActive = activeStepId === step.id;
@@ -2468,14 +2469,14 @@ export const UltimateFunnelBuilder = ({
                   {isActive && (
                     <motion.div
                       layoutId="ultimateStepperIndicator"
-                      className="absolute inset-0 bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/40 rounded-xl"
+                      className="absolute inset-0 bg-gradient-to-r from-blue-700/40 to-blue-500/30 border border-blue-500/50 rounded-xl"
                       transition={{ type: 'spring', stiffness: 500, damping: 35 }}
                     />
                   )}
-                  <Icon className={`w-3.5 h-3.5 relative z-10 ${isActive ? 'text-amber-400' : 'text-slate-400'}`} />
-                  {step.isHome && <span className="relative z-10 text-[11px]" title="Page d'Accueil">🏠</span>}
+                  <Icon className={`w-3.5 h-3.5 relative z-10 ${isActive ? 'text-blue-400' : 'text-slate-400'}`} />
+                  {step.isHome && <Home className="w-3 h-3 relative z-10 text-blue-400" title="Page d'Accueil" />}
                   <span className="relative z-10 whitespace-nowrap">{step.name}</span>
-                  <span className="relative z-10 text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded-md border border-emerald-500/20">
+                  <span className="relative z-10 text-[10px] font-mono text-blue-300 bg-blue-500/15 px-1.5 py-0.2 rounded-md border border-blue-500/30">
                     {step.conversion}
                   </span>
                 </button>
@@ -2488,9 +2489,9 @@ export const UltimateFunnelBuilder = ({
                         handleRenamePage(step.id, step.name);
                       }}
                       title="Renommer cette page"
-                      className="relative z-10 p-1 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-amber-500/10 cursor-pointer text-[11px]"
+                      className="relative z-10 p-1 rounded-lg text-slate-400 hover:text-blue-300 hover:bg-blue-500/10 cursor-pointer"
                     >
-                      ✏️
+                      <Type className="w-3 h-3" />
                     </button>
                     {!step.isHome && (
                       <button
@@ -2500,9 +2501,9 @@ export const UltimateFunnelBuilder = ({
                           handleSetHomePage(step.id);
                         }}
                         title="Définir comme page d'Accueil"
-                        className="relative z-10 p-1 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer text-[11px]"
+                        className="relative z-10 p-1 rounded-lg text-slate-400 hover:text-blue-300 hover:bg-blue-500/10 cursor-pointer"
                       >
-                        🏠
+                        <Home className="w-3 h-3" />
                       </button>
                     )}
                   </>
@@ -2529,7 +2530,7 @@ export const UltimateFunnelBuilder = ({
               try { playTapBeep(); } catch (e) {}
               setIsAddPageModalOpen(true);
             }}
-            className="ml-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-[11px] font-black flex items-center gap-1 cursor-pointer shrink-0 transition"
+            className="ml-1 px-2.5 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/40 text-[11px] font-black flex items-center gap-1 cursor-pointer shrink-0 transition"
             title="Ajouter une nouvelle page (Accueil, À propos, Catalogue, Contact...)"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -2568,10 +2569,10 @@ export const UltimateFunnelBuilder = ({
               try { playTapBeep(); } catch (e) {}
               setIsVersionsDrawerOpen(true);
             }}
-            className="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0"
+            className="px-2.5 sm:px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/35 hover:border-blue-400 text-blue-100 hover:text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0 shadow-sm"
             title="Historique des versions (LocalStorage + Supabase TTL)"
           >
-            <History className="w-3.5 h-3.5 text-indigo-400" />
+            <History className="w-3.5 h-3.5 text-blue-400" />
             <span className="hidden xl:inline">Versions ({builderVersions.length})</span>
           </button>
 
@@ -2580,14 +2581,14 @@ export const UltimateFunnelBuilder = ({
             <button
               type="button"
               onClick={() => setIsCollabPopoverOpen((o) => !o)}
-              className={`px-2.5 sm:px-3 py-2 rounded-xl border font-bold text-xs flex items-center gap-1.5 transition cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-2 rounded-xl border font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-sm ${
                 isCollabEnabled
-                  ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
-                  : 'bg-slate-800/90 hover:bg-slate-700 border-slate-700 text-slate-200'
+                  ? 'bg-blue-600/25 border-blue-400 text-white'
+                  : 'bg-[#0d1b38] hover:bg-[#13264d] border-blue-500/35 hover:border-blue-400 text-blue-100 hover:text-white'
               }`}
               title="Collaboration temps réel & curseurs partagés"
             >
-              <Users className="w-3.5 h-3.5" />
+              <Users className="w-3.5 h-3.5 text-blue-400" />
               <span className="hidden xl:inline">
                 {isCollabEnabled
                   ? `Live (${collabPeers.length + 1})`
@@ -2700,10 +2701,10 @@ export const UltimateFunnelBuilder = ({
               try { playTapBeep(); } catch (e) {}
               setIsCustomizationModalOpen(true);
             }}
-            className="hidden lg:flex px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-amber-300 hover:text-white border border-amber-500/40 hover:border-amber-400 font-bold text-xs items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm group shrink-0"
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white border border-blue-500/35 hover:border-blue-400 font-bold text-xs items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm group shrink-0"
             title="Paramètres généraux, branding, design et personnalisation du tunnel"
           >
-            <Settings className="w-3.5 h-3.5 text-amber-400 group-hover:rotate-90 transition-transform duration-300" />
+            <Settings className="w-3.5 h-3.5 text-blue-400 group-hover:rotate-90 transition-transform duration-300" />
             <span>Paramètres &amp; Personnalisation</span>
           </button>
 
@@ -2714,10 +2715,10 @@ export const UltimateFunnelBuilder = ({
               try { playTapBeep(); } catch (e) {}
               setIsAiChatOpen(true);
             }}
-            className="hidden lg:flex px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600/90 to-amber-500/90 hover:from-indigo-500 hover:to-amber-400 text-white text-xs font-black items-center gap-1.5 transition cursor-pointer shadow-md shrink-0"
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white border border-blue-500/35 hover:border-blue-400 text-xs font-bold items-center gap-1.5 transition cursor-pointer shadow-sm shrink-0"
             title="Construire ou modifier votre site avec Aïcha IA"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-3.5 h-3.5 text-blue-400" />
             <span>IA Canvas</span>
           </button>
 
@@ -2728,10 +2729,10 @@ export const UltimateFunnelBuilder = ({
               try { playTapBeep(); } catch (e) {}
               setIsThemeKitsModalOpen(true);
             }}
-            className="hidden lg:flex px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-amber-300 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-amber-500/30 shadow-sm shrink-0"
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-blue-500/35 hover:border-blue-400 shadow-sm shrink-0"
             title="Explorer la Marketplace de Thèmes ou vendre votre création (80% créateur)"
           >
-            <Palette className="w-3.5 h-3.5 text-amber-400" />
+            <Palette className="w-3.5 h-3.5 text-blue-400" />
             <span>Marketplace Thèmes</span>
           </button>
 
@@ -2742,15 +2743,15 @@ export const UltimateFunnelBuilder = ({
               try { playTapBeep(); } catch (e) {}
               setIsElementorModalOpen(true);
             }}
-            className="hidden lg:flex px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-slate-700/60 shadow-sm shrink-0"
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-blue-500/35 hover:border-blue-400 shadow-sm shrink-0"
             title="Exporter en HTML/CSS autonome, CSS global, Thème Kit JSON ou Structure Page JSON"
           >
-            <FileCode2 className="w-3.5 h-3.5 text-indigo-400" />
+            <FileCode2 className="w-3.5 h-3.5 text-blue-400" />
             <span>Exporter HTML / JSON</span>
           </button>
 
           {/* ============================================================== */}
-          {/* BOUTON D'ACTION PRINCIPAL CLIGNOTANT : PUBLIER LE FUNNEL 🚀    */}
+          {/* BOUTON D'ACTION PRINCIPAL : PUBLIER L'APP / SITE               */}
           {/* ============================================================== */}
           <div className="relative" ref={publishDropdownRef}>
             
@@ -2759,12 +2760,10 @@ export const UltimateFunnelBuilder = ({
                 try { playTapBeep(); } catch (e) {}
                 setIsPublishDropdownOpen(!isPublishDropdownOpen);
               }}
-              className="relative px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-400 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs flex items-center gap-1.5 transition cursor-pointer shadow-lg shadow-amber-500/30 active:scale-95 group overflow-hidden"
+              className="relative px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-blue-700 via-blue-600 to-blue-500 hover:from-blue-600 hover:to-blue-400 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-lg shadow-blue-600/35 active:scale-95 group overflow-hidden border border-blue-400/40"
             >
-              {/* Effet clignotant / palpitant Silicon Valley */}
-              <span className="absolute -inset-1 rounded-xl bg-amber-400/30 animate-pulse pointer-events-none" />
-              <Rocket className="w-4 h-4 text-slate-950 relative z-10 group-hover:rotate-12 transition-transform" />
-              <span className="relative z-10 hidden sm:inline">Publier App / Site 🚀</span>
+              <Rocket className="w-4 h-4 text-white relative z-10 group-hover:rotate-12 transition-transform" />
+              <span className="relative z-10 hidden sm:inline">Publier App / Site</span>
               <span className="relative z-10 sm:hidden">Publier</span>
               <ChevronDown className={`w-3.5 h-3.5 relative z-10 transition-transform ${isPublishDropdownOpen ? 'rotate-180' : ''}`} />
             </button>
@@ -2979,20 +2978,20 @@ export const UltimateFunnelBuilder = ({
           <div className="p-4 border-b border-slate-800/80 space-y-3 shrink-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-amber-400" />
+                <Layers className="w-4 h-4 text-blue-400" />
                 <h2 className="text-xs font-black uppercase tracking-wider text-slate-200">
-                  Banque d'Outils ⚡
+                  Banque d&apos;Outils
                 </h2>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
+                <span className="text-[10px] font-mono text-blue-300 bg-blue-500/15 px-1.5 py-0.5 rounded border border-blue-500/30">
                   Prêt au Drop
                 </span>
                 {/* Bouton Fermer sur Mobile */}
                 <button
                   type="button"
                   onClick={() => setIsModulesOpen(false)}
-                  className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition lg:hidden cursor-pointer"
+                  className="p-1.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-200 hover:text-white transition lg:hidden cursor-pointer border border-blue-500/30"
                   title="Fermer la banque d'outils"
                 >
                   <X className="w-4 h-4" />
@@ -3001,20 +3000,21 @@ export const UltimateFunnelBuilder = ({
             </div>
 
             {/* Onglets Elementor : Outils de Base vs Sections Pré-faites */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#040a18] border border-blue-900/50">
               <button
                 type="button"
                 onClick={() => {
                   setToolboxTab('elements');
                   try { playTapBeep(); } catch {}
                 }}
-                className={`py-1.5 px-2 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                   toolboxTab === 'elements'
-                    ? 'bg-amber-500 text-slate-950 shadow'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                🧰 Outils de Base
+                <Sliders className="w-3.5 h-3.5" />
+                <span>Outils de Base</span>
               </button>
               <button
                 type="button"
@@ -3022,25 +3022,26 @@ export const UltimateFunnelBuilder = ({
                   setToolboxTab('sections');
                   try { playTapBeep(); } catch {}
                 }}
-                className={`py-1.5 px-2 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                   toolboxTab === 'sections'
-                    ? 'bg-amber-500 text-slate-950 shadow'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                📦 Sections Pro
+                <Layers className="w-3.5 h-3.5" />
+                <span>Sections Pro</span>
               </button>
             </div>
 
             {/* Recherche de blocs */}
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-500" />
+              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-blue-400/70" />
               <input
                 type="text"
                 value={toolSearchQuery}
                 onChange={(e) => setToolSearchQuery(e.target.value)}
                 placeholder={toolboxTab === 'elements' ? 'Chercher un outil (Flexbox, Titre, Image...)' : 'Chercher une section (Hero, CRO, Paiement...)'}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 transition"
+                className="w-full bg-[#040a18] border border-blue-900/50 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500 transition"
               />
             </div>
 
@@ -3053,8 +3054,8 @@ export const UltimateFunnelBuilder = ({
                     onClick={() => setSelectedCategory(cat.id)}
                     className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold shrink-0 transition cursor-pointer ${
                       selectedCategory === cat.id
-                        ? 'bg-amber-500 text-slate-950'
-                        : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-[#040a18] text-slate-400 hover:text-white border border-blue-900/40'
                     }`}
                   >
                     {cat.label}
@@ -3111,9 +3112,9 @@ export const UltimateFunnelBuilder = ({
                           setIsModulesOpen(false);
                         }
                       }}
-                      className="p-3 rounded-2xl bg-slate-950/90 border border-slate-800 hover:border-amber-500/70 hover:bg-slate-900 active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-2 cursor-pointer group shadow-sm"
+                      className="p-3 rounded-2xl bg-[#040a18]/90 border border-blue-900/40 hover:border-blue-500/70 hover:bg-[#08142c] active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-2 cursor-pointer group shadow-sm"
                     >
-                      <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center group-hover:scale-110 transition-transform">
                         <Icon className="w-4 h-4" />
                       </div>
                       <span className="text-[11px] font-bold text-slate-100 leading-tight line-clamp-2">
@@ -3375,7 +3376,7 @@ export const UltimateFunnelBuilder = ({
                 Math.round(e.clientY - rect.top + e.currentTarget.scrollTop)
               );
             }}
-            className="flex-1 overflow-y-auto overflow-x-hidden h-full min-h-0 overscroll-contain p-0 pb-28 lg:p-8 lg:pb-24 flex flex-col items-center custom-scrollbar relative"
+            className="flex-1 overflow-y-auto overflow-x-hidden h-full min-h-0 overscroll-contain p-0 pb-28 lg:p-8 lg:pb-24 flex flex-col items-center custom-scrollbar relative bg-gradient-to-b from-[#08142c] via-[#040a18] to-[#02040a]"
           >
             {/* Curseurs en direct des collaborateurs */}
             {isCollabEnabled &&
@@ -7836,7 +7837,7 @@ export const UltimateFunnelBuilder = ({
             try { playTapBeep(); } catch (e) {}
             setIsCustomizationModalOpen(true);
           }}
-          className="flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-amber-400 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs shadow-2xl shadow-amber-500/50 border border-amber-300 active:scale-95 transition cursor-pointer"
+          className="flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-blue-700 via-blue-600 to-blue-500 hover:from-blue-600 hover:to-blue-400 text-white font-bold text-xs shadow-2xl shadow-blue-600/40 border border-blue-400/50 active:scale-95 transition cursor-pointer"
           title="Ouvrir les paramètres du tunnel"
         >
           <Settings className="w-4 h-4" />
@@ -8014,7 +8015,7 @@ export const UltimateFunnelBuilder = ({
 // ============================================================================
 // 5. MOTEUR DE RENDU DES BLOCS DU CANVAS (WYSIWYG RENDERER)
 // ============================================================================
-function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}, canvasDevice = 'desktop', depth = 0) {
+function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}, canvasDevice = 'desktop', depth = 0, appCtx = null) {
   const d = block.data || {};
   const resolvedTheme = resolveFunnelTheme({ settings: customizationSettings });
   const blk = resolveBlockTheme(d, resolvedTheme);
