@@ -32,6 +32,7 @@ import { ScrollytellingBlock } from '../cro/ScrollytellingBlock';
 import StealthYouTubePlayer, { extractYouTubeVideoId } from '../lms/video/StealthYouTubePlayer';
 import { computeBlockContainerStyle, compileScopedCustomCss } from './funnelPixelEngine';
 import { buildFluidClamp } from './saasDesignEngine';
+import { compileMonacoToSandboxDoc } from './esbuildSandboxCompiler';
 import {
   AppStore,
   AppRouter,
@@ -330,6 +331,50 @@ const PixelPromoBanner: React.FC<{ data: any; blk: BlockTheme; resolvedBtn: Reso
           {data.ctaText || 'Profiter'}
         </span>
       </div>
+    </div>
+  );
+};
+
+const PixelCustomTsxPreview: React.FC<{ code: string; title?: string; blk: BlockTheme }> = ({
+  code,
+  title,
+  blk,
+}) => {
+  const [srcDoc, setSrcDoc] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    compileMonacoToSandboxDoc(code || '')
+      .then((res) => {
+        if (!active) return;
+        if (res.ok) {
+          setSrcDoc(res.srcDoc);
+          setErr(null);
+        } else {
+          setErr(res.error || 'Erreur compilation');
+        }
+      })
+      .catch((e) => active && setErr(e?.message || 'Erreur compilation'));
+    return () => {
+      active = false;
+    };
+  }, [code]);
+
+  return (
+    <div className="rounded-2xl border overflow-hidden" style={{ borderColor: blk.border, backgroundColor: blk.cardBg }}>
+      <div className="px-3 py-1.5 border-b flex items-center justify-between text-[10px] font-mono" style={{ borderColor: blk.border, color: blk.mutedText }}>
+        <span>⚛️ {title || 'Composant React / App IA'}</span>
+        {err ? <span className="text-rose-400">Erreur: {err}</span> : <span className="text-emerald-400">Sandbox actif</span>}
+      </div>
+      {srcDoc && (
+        <iframe
+          title={title || 'React App'}
+          sandbox="allow-scripts"
+          srcDoc={srcDoc}
+          className="w-full h-64 bg-white border-0"
+        />
+      )}
     </div>
   );
 };
@@ -1344,6 +1389,9 @@ export function renderModularProBlock(
           </a>
         </div>
       );
+
+    case 'custom_tsx_app':
+      return <PixelCustomTsxPreview code={d.code || block.code || ''} title={t(d.title) || block.name} blk={blk} />;
 
     default:
       return null;

@@ -1042,6 +1042,15 @@ ${topBarHtml}
 </section>`;
     }
 
+    case 'custom_tsx_app': {
+      return `
+<section class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+  <div class="nf-container">
+    <div id="mount_${escapeHtml(block.id)}"></div>
+  </div>
+</section>`;
+    }
+
     case 'flex_container': {
       const flexItems: Array<Record<string, any>> = Array.isArray(d.flexItems) ? d.flexItems : [];
       const flexDir = d.flexDirection || 'row';

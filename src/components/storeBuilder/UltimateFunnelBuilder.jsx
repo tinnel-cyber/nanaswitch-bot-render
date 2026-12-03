@@ -98,6 +98,8 @@ import { CanvasDebugBar } from './CanvasDebugBar';
 import { runPrePublishAudit } from './prePublishAudit';
 import { PrePublishChecklist } from './PrePublishChecklist';
 import { OnlineCodeWorkbench } from './OnlineCodeWorkbench';
+import { onApplyAgentResultToBuilder, compileCustomTsxBlocksForPublish } from './agentBuilderBridge';
+import { compileMonacoToSandboxDoc } from './esbuildSandboxCompiler';
 import { PRESET_THEME_KITS } from './funnelThemeKits';
 import { ThemeMarketplaceModal } from './ThemeMarketplaceModal';
 import { CanvasAiChatDrawer } from './CanvasAiChatDrawer';
@@ -1038,6 +1040,12 @@ export const UltimateFunnelBuilder = ({
   const [isPublishAuditModalOpen, setIsPublishAuditModalOpen] = useState(false);
   const [hasSpaFallback, setHasSpaFallback] = useState(true);
   const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(false);
+  const [declaredRoutes, setDeclaredRoutes] = useState(['/', '/dashboard', '/produit/:id', '/checkout']);
+  const addDeclaredRoute = (path) => {
+    const clean = String(path || '').trim();
+    if (!clean) return;
+    setDeclaredRoutes((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+  };
 
   // Pages personnalisées (Site Multi-Pages & Thèmes Complets)
   const [customPages, setCustomPages] = useState(() => {
@@ -7059,7 +7067,7 @@ export const UltimateFunnelBuilder = ({
         const audit = runPrePublishAudit({
           blocksByPage: stepBlocks,
           appState: appStore.getAll(),
-          declaredRoutes: ['/', '/dashboard', '/produit/:id', '/checkout'],
+          declaredRoutes,
           seo: {
             title: customizationSettings?.brandName || funnelName || '',
             description: customizationSettings?.tagline || '',
@@ -7083,7 +7091,7 @@ export const UltimateFunnelBuilder = ({
               onPublish={async () => {
                 try {
                   setIsPublishingApp(true);
-                  const html = generateStandaloneSiteHtml({
+                  let html = generateStandaloneSiteHtml({
                     title: customizationSettings?.brandName || funnelName || 'Mon App',
                     subtitle: customizationSettings?.tagline || '',
                     primaryColor: customizationSettings?.primaryColor || '#6366f1',
@@ -7093,6 +7101,16 @@ export const UltimateFunnelBuilder = ({
                     blocksByPage: stepBlocks,
                     settings: customizationSettings,
                   });
+                  const { importMapTag, compiledHtmlBlocks } = await compileCustomTsxBlocksForPublish(
+                    stepBlocks,
+                    compileMonacoToSandboxDoc
+                  );
+                  if (importMapTag) {
+                    html = html.replace('</head>', `${importMapTag}\n</head>`);
+                  }
+                  if (compiledHtmlBlocks) {
+                    html = html.replace('</body>', `${compiledHtmlBlocks}\n</body>`);
+                  }
                   const res = await publishFunnelBundle(html, slug);
                   setPublishedAppUrl(res.publicUrl);
                   setIsPublishAuditModalOpen(false);
@@ -7128,13 +7146,19 @@ export const UltimateFunnelBuilder = ({
                 initialCode={currentHtml}
                 currentTree={stepBlocks}
                 appState={appStore.getAll()}
+                declaredRoutes={declaredRoutes}
                 onClose={() => setIsWorkbenchOpen(false)}
-                onApplyCodeToBuilder={(_code, aiResult) => {
-                  if (aiResult?.workflowActions?.length && selectedBlockId) {
-                    updateBlockData(selectedBlockId, 'onClickWorkflow', aiResult.workflowActions);
-                  }
+                onApplyCodeToBuilder={async (_code, aiResult) => {
+                  await onApplyAgentResultToBuilder({
+                    aiResult,
+                    activePageId: activeStepId,
+                    selectedBlockId,
+                    setStepBlocks,
+                    appStore,
+                    addDeclaredRoute,
+                  });
                   if (typeof triggerToast === 'function') {
-                    triggerToast('🤖 Code & workflow testés dans le Workbench !');
+                    triggerToast('🤖 Agent IA appliqué au builder (blocs, outils & workflows) !');
                   }
                 }}
               />

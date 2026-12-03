@@ -91,6 +91,18 @@ export const MODULAR_PRO_BLOCKS = [
       ],
     },
   },
+  {
+    type: 'custom_tsx_app',
+    category: 'layout_pro',
+    name: 'Composant React / App IA',
+    badge: 'TSX / React',
+    description: 'Bloc de code React TSX ou HTML généré par l’Agent IA et compilé à la volée.',
+    icon: Sparkles,
+    defaultData: {
+      title: 'Composant React / App IA',
+      code: '<div style="padding:20px;border-radius:16px;background:#111827;color:#fff;">Composant IA prêt</div>',
+    },
+  },
   // ==========================================================================
   // 1. CRO & CONVERSION AVANCÉE
   // ==========================================================================

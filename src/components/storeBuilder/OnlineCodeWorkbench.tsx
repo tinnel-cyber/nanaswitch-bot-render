@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { compileMonacoToSandboxDoc } from './esbuildSandboxCompiler';
+import { runAgentAutoFixLoop } from './agentBuilderBridge';
 
 export interface AiAgentResponse {
   explanation: string;
+  toolCalls?: any[];
   workflowActions?: any[];
   updatedTree?: any;
   customCode?: string;
+  auditWarnings?: any[];
 }
 
 export async function callAiWorkflowAgent(params: {
@@ -13,6 +16,7 @@ export async function callAiWorkflowAgent(params: {
   provider: 'gemini' | 'openai' | 'anthropic';
   currentTree: any;
   appState: Record<string, any>;
+  declaredRoutes?: string[];
   lastRuntimeError?: string | null;
   endpoint?: string;
 }): Promise<AiAgentResponse> {
@@ -24,6 +28,7 @@ export async function callAiWorkflowAgent(params: {
       provider: params.provider,
       tree: params.currentTree,
       appStateKeys: Object.keys(params.appState || {}),
+      declaredRoutes: params.declaredRoutes || ['/', '/dashboard', '/produit/:id', '/checkout'],
       lastRuntimeError: params.lastRuntimeError || null,
     }),
   });
@@ -39,6 +44,7 @@ export interface OnlineCodeWorkbenchProps {
   initialCode: string;
   currentTree: any;
   appState: Record<string, any>;
+  declaredRoutes?: string[];
   onApplyCodeToBuilder: (code: string, aiResult?: AiAgentResponse) => void;
   onClose?: () => void;
 }
@@ -47,6 +53,7 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
   initialCode,
   currentTree,
   appState,
+  declaredRoutes,
   onApplyCodeToBuilder,
   onClose,
 }) => {
@@ -163,7 +170,7 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
     }
   };
 
-  // D. Envoi à l'Agent IA (ou auto-correction si erreur détectée)
+  // D. Envoi à l'Agent IA avec boucle automatique Compiler -> Tester -> Auto-corriger (max 3 passes)
   const handleAskAgent = async (autoFixError?: string) => {
     const finalPrompt = autoFixError
       ? `Corrige cette erreur détectée dans le sandbox : ${autoFixError}`
@@ -171,20 +178,38 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
     if (!finalPrompt) return;
 
     setIsThinking(true);
+    setConsoleLogs([]);
     try {
-      const result = await callAiWorkflowAgent({
-        prompt: finalPrompt,
+      const loopRes = await runAgentAutoFixLoop({
+        initialPrompt: finalPrompt,
         provider,
         currentTree,
         appState,
-        lastRuntimeError: autoFixError || null,
+        compileMonacoToSandboxDoc,
+        callAiWorkflowAgent: (p) => callAiWorkflowAgent({ ...p, declaredRoutes }),
+        onStepUpdate: (stepCode, srcDoc, attempt) => {
+          updateEditorCode(stepCode);
+          setPreviewDoc(srcDoc);
+          setConsoleLogs((prev) => [
+            ...prev,
+            { type: 'log', msg: `Passe #${attempt} compilée et injectée dans le Sandbox.` },
+          ]);
+        },
+        maxAttempts: 3,
       });
-      if (result.explanation) setAiExplanation(result.explanation);
-      if (result.customCode) {
-        updateEditorCode(result.customCode);
-        await runInSandbox(result.customCode);
+
+      const result = loopRes.result;
+      if (result?.explanation) {
+        setAiExplanation(
+          `${result.explanation}${loopRes.attempts > 1 ? ` (auto-corrigé en ${loopRes.attempts} passes)` : ''}`
+        );
       }
-      onApplyCodeToBuilder(result.customCode || code, result);
+      if (!loopRes.success && loopRes.lastError) {
+        setConsoleLogs((prev) => [...prev, { type: 'error', msg: loopRes.lastError! }]);
+      }
+      if (result) {
+        onApplyCodeToBuilder(result.customCode || code, result);
+      }
       if (!autoFixError) setPrompt('');
     } catch (err: any) {
       setConsoleLogs((prev) => [...prev, { type: 'error', msg: err.message }]);

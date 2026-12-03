@@ -14024,24 +14024,55 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
     }
   });
 
+  app.post('/api/baas/collections/:collection/init', (req, res) => {
+    try {
+      const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
+      const col = String(req.params.collection || 'items').replace(/[^a-zA-Z0-9_-]/g, '') || 'items';
+      const projDir = path.join(BAAS_DATA_DIR, projectId);
+      fs.mkdirSync(projDir, { recursive: true });
+      const colFile = path.join(projDir, `${col}.json`);
+      const seedItems = Array.isArray(req.body?.seedItems) ? req.body.seedItems : [];
+      if (!fs.existsSync(colFile)) {
+        fs.writeFileSync(colFile, JSON.stringify(seedItems, null, 2), 'utf8');
+      }
+      return res.json({ ok: true, collection: col });
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message || 'Erreur init collection.' });
+    }
+  });
+
   // ============================================================================
   // PROXY SÉCURISÉ AGENT IA (/api/ai-agent) — GARDE LES CLÉS CÔTÉ SERVEUR
   // ============================================================================
   app.post('/api/ai-agent', async (req, res) => {
     try {
-      const { prompt, provider = 'gemini', tree, appStateKeys = [], lastRuntimeError } = req.body || {};
+      const { prompt, provider = 'gemini', tree, appStateKeys = [], declaredRoutes = ['/'], lastRuntimeError } = req.body || {};
       if (!prompt || typeof prompt !== 'string') {
         return res.status(400).json({ message: 'Prompt requis.' });
       }
 
-      const systemInstruction = `Tu es un ingénieur full-stack senior pour FlexStudio Pro.
-Réponds UNIQUEMENT en JSON valide sans markdown autour, avec la structure exacte :
+      const systemInstruction = `Tu es l'architecte code du constructeur FlexStudio. Réponds UNIQUEMENT en JSON valide sans markdown :
 {
-  "explanation": "Explication concise en français",
+  "explanation": "résumé court en français",
+  "toolCalls": [
+    { "name": "set_app_state", "args": { "path": "cle", "value": {} } },
+    { "name": "add_route", "args": { "path": "/nouvelle-route" } },
+    { "name": "create_baas_collection", "args": { "collection": "nom", "seedItems": [] } }
+  ],
   "workflowActions": [],
-  "customCode": "<!DOCTYPE html><html>...</html>"
+  "updatedTree": null,
+  "customCode": ""
 }
-Clés AppState disponibles : ${JSON.stringify(appStateKeys)}.
+CAPACITÉS NATIVES :
+- Blocs : flex_container (columns 1..6, direction, gap, repeatOn, visibleIf, isForm, onSubmitWorkflow), custom_tsx_app, hero_studio_showcase_3d, pricing_table, booking_whatsapp_momo.
+- Classes CSS SaaS : .saas-bento-grid, .saas-bento-item, .saas-glass, .saas-spotlight, .saas-mesh-bg, .saas-input, .saas-select, .saas-pricing-switch.
+- Routes déclarées : ${JSON.stringify(declaredRoutes)} (supporte /produit/:id via routeParams.id).
+- Variables AppState actuelles : ${JSON.stringify(appStateKeys)}.
+- Endpoints BaaS : POST /api/baas/auth/login, POST /api/baas/auth/register, GET/POST /api/baas/collections/:collection.
+RÈGLES STRICTES :
+1. N'expose jamais de clé secrète dans AppState ou les headers.
+2. Toute variable utilisée dans bindPath ou repeatOn doit être initialisée via toolCalls (set_app_state).
+3. Si tu écris du React TSX dans customCode, monte le composant sur document.getElementById('root').
 ${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRuntimeError}` : ''}`;
 
       const userContent = `Demande : ${prompt}\nContexte arbre (résumé) : ${JSON.stringify(tree || {}).slice(0, 4000)}`;
@@ -14110,6 +14141,21 @@ ${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRunt
         parsed = JSON.parse(cleaned);
       } catch {
         parsed = { explanation: 'Réponse générée', customCode: rawText };
+      }
+      if (parsed?.updatedTree && typeof parsed.updatedTree === 'object') {
+        try {
+          const { runPrePublishAudit } = await import('./src/components/storeBuilder/prePublishAudit');
+          const fakeAppState = Object.fromEntries((appStateKeys || []).map((k: string) => [k, true]));
+          const audit = runPrePublishAudit({
+            blocksByPage: parsed.updatedTree,
+            appState: fakeAppState,
+            declaredRoutes,
+            seo: { title: 'Preview', description: 'Preview' },
+            subdomain: 'preview-app',
+            hasSpaFallback: true,
+          });
+          parsed.auditWarnings = audit.issues;
+        } catch (_) {}
       }
       return res.json(parsed);
     } catch (err: any) {
