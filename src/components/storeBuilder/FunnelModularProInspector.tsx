@@ -6,19 +6,24 @@ import {
   snapToSaasScale,
   checkContrastWCAG,
 } from './saasDesignEngine';
+import type { AppStore } from './appLogicEngine';
 
 interface Props {
   block: any;
   updateField: (field: string, value: any) => void;
   depth?: number;
+  appStore?: AppStore;
 }
 
 const INPUT_CLASS =
   'w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs outline-none focus:border-amber-500';
 const LABEL_CLASS = 'block text-[10px] font-bold text-slate-400 uppercase mb-1';
 
-export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField, depth = 0 }) => {
+export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField, depth = 0, appStore }) => {
   const [expandedChildKey, setExpandedChildKey] = useState<string | null>(null);
+  const [newVarKey, setNewVarKey] = useState('');
+  const [newVarType, setNewVarType] = useState<'string' | 'number' | 'boolean' | 'json'>('string');
+  const [newVarVal, setNewVarVal] = useState('');
   if (!block || !MODULAR_PRO_BLOCK_TYPES.has(block.type)) return null;
   const d = block.data || {};
 
@@ -680,6 +685,47 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                     className={INPUT_CLASS}
                   />
                 </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <input
+                    type="text"
+                    value={item.bindPath || ''}
+                    onChange={(e) => {
+                      const next = (d.flexItems || []).map((it: any, i: number) =>
+                        i === idx ? { ...it, bindPath: e.target.value.trim() } : it
+                      );
+                      updateField('flexItems', next);
+                    }}
+                    placeholder="Champ AppState (ex: searchQuery)"
+                    className={INPUT_CLASS}
+                  />
+                  <select
+                    value={item.inputType || 'text'}
+                    onChange={(e) => {
+                      const next = (d.flexItems || []).map((it: any, i: number) =>
+                        i === idx ? { ...it, inputType: e.target.value } : it
+                      );
+                      updateField('flexItems', next);
+                    }}
+                    className={INPUT_CLASS}
+                  >
+                    <option value="text">Input Text</option>
+                    <option value="email">Input Email</option>
+                    <option value="number">Input Number</option>
+                    <option value="select">Select</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={item.placeholder || ''}
+                    onChange={(e) => {
+                      const next = (d.flexItems || []).map((it: any, i: number) =>
+                        i === idx ? { ...it, placeholder: e.target.value } : it
+                      );
+                      updateField('flexItems', next);
+                    }}
+                    placeholder="Placeholder"
+                    className={INPUT_CLASS}
+                  />
+                </div>
 
                 {depth < 10 && (
                   <div className="pt-2 mt-1 border-t border-slate-800 space-y-2">
@@ -1063,29 +1109,73 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
                   className={INPUT_CLASS}
                 />
               ) : act.type === 'fetchApi' ? (
-                <div className="grid grid-cols-2 gap-1">
-                  <input
-                    type="text"
-                    value={act.url || ''}
-                    onChange={(e) => {
-                      const next = [...(d.onClickWorkflow || [])];
-                      next[aIdx] = { ...act, url: e.target.value };
-                      updateField('onClickWorkflow', next);
-                    }}
-                    placeholder="URL API"
-                    className={INPUT_CLASS}
-                  />
-                  <input
-                    type="text"
-                    value={act.saveTo || ''}
-                    onChange={(e) => {
-                      const next = [...(d.onClickWorkflow || [])];
-                      next[aIdx] = { ...act, saveTo: e.target.value };
-                      updateField('onClickWorkflow', next);
-                    }}
-                    placeholder="saveTo (ex: products)"
-                    className={INPUT_CLASS}
-                  />
+                <div className="space-y-1">
+                  <div className="grid grid-cols-3 gap-1">
+                    <select
+                      value={act.method || 'GET'}
+                      onChange={(e) => {
+                        const next = [...(d.onClickWorkflow || [])];
+                        next[aIdx] = { ...act, method: e.target.value };
+                        updateField('onClickWorkflow', next);
+                      }}
+                      className={INPUT_CLASS}
+                    >
+                      <option value="GET">GET</option>
+                      <option value="POST">POST</option>
+                      <option value="PUT">PUT</option>
+                      <option value="DELETE">DELETE</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={act.url || ''}
+                      onChange={(e) => {
+                        const next = [...(d.onClickWorkflow || [])];
+                        next[aIdx] = { ...act, url: e.target.value };
+                        updateField('onClickWorkflow', next);
+                      }}
+                      placeholder="URL API"
+                      className={INPUT_CLASS}
+                    />
+                    <input
+                      type="text"
+                      value={act.saveTo || ''}
+                      onChange={(e) => {
+                        const next = [...(d.onClickWorkflow || [])];
+                        next[aIdx] = { ...act, saveTo: e.target.value };
+                        updateField('onClickWorkflow', next);
+                      }}
+                      placeholder="saveTo (ex: products)"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <input
+                      type="text"
+                      value={act.headers?.Authorization || ''}
+                      onChange={(e) => {
+                        const next = [...(d.onClickWorkflow || [])];
+                        const val = e.target.value;
+                        next[aIdx] = {
+                          ...act,
+                          headers: val ? { ...(act.headers || {}), Authorization: val } : undefined,
+                        };
+                        updateField('onClickWorkflow', next);
+                      }}
+                      placeholder="Bearer {{auth.token}}"
+                      className={INPUT_CLASS}
+                    />
+                    <input
+                      type="text"
+                      value={act.bodyFromPath || ''}
+                      onChange={(e) => {
+                        const next = [...(d.onClickWorkflow || [])];
+                        next[aIdx] = { ...act, bodyFromPath: e.target.value.trim() };
+                        updateField('onClickWorkflow', next);
+                      }}
+                      placeholder="bodyFromPath (ex: form)"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-1">
@@ -1118,6 +1208,89 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
             </div>
           ))}
         </div>
+
+        {appStore && (
+          <div className="saas-state-panel space-y-2 pt-2 border-t border-slate-800/80">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase text-indigo-300">Variables AppState</span>
+              <button
+                type="button"
+                onClick={() => appStore.reset()}
+                className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[9.5px] font-bold cursor-pointer hover:bg-slate-700"
+              >
+                Reset
+              </button>
+            </div>
+            <div className="max-h-36 overflow-y-auto space-y-1">
+              {Object.entries(appStore.getAll()).map(([k, v]) => (
+                <div key={k} className="saas-state-row">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10px] font-bold text-indigo-300 truncate">{k}</div>
+                    <div className="text-[9.5px] text-slate-400 truncate font-mono">
+                      {typeof v === 'object' ? JSON.stringify(v) : String(v)}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => appStore.deleteKey(k)}
+                    className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-bold cursor-pointer shrink-0"
+                  >
+                    Suppr.
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              <input
+                type="text"
+                value={newVarKey}
+                onChange={(e) => setNewVarKey(e.target.value)}
+                placeholder="Nom (ex: searchQuery)"
+                className={INPUT_CLASS}
+              />
+              <select
+                value={newVarType}
+                onChange={(e) => setNewVarType(e.target.value as any)}
+                className={INPUT_CLASS}
+              >
+                <option value="string">Texte</option>
+                <option value="number">Nombre</option>
+                <option value="boolean">Booléen</option>
+                <option value="json">JSON</option>
+              </select>
+              <input
+                type="text"
+                value={newVarVal}
+                onChange={(e) => setNewVarVal(e.target.value)}
+                placeholder="Valeur"
+                className={INPUT_CLASS}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const k = newVarKey.trim();
+                if (!k) return;
+                let parsed: any = newVarVal;
+                if (newVarType === 'number') parsed = Number(newVarVal) || 0;
+                else if (newVarType === 'boolean') parsed = newVarVal.trim().toLowerCase() === 'true';
+                else if (newVarType === 'json') {
+                  try {
+                    parsed = JSON.parse(newVarVal || '[]');
+                  } catch (_) {
+                    parsed = [];
+                  }
+                }
+                appStore.set(k, parsed);
+                setNewVarKey('');
+                setNewVarVal('');
+              }}
+              className="w-full py-1.5 rounded-lg bg-indigo-600 text-white text-[10px] font-black cursor-pointer hover:bg-indigo-500"
+            >
+              + Ajouter Variable
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

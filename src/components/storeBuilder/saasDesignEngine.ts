@@ -350,6 +350,47 @@ export const SAAS_DESIGN_CSS = `
   background: rgba(16, 185, 129, 0.2);
   color: #34d399;
 }
+
+/* BLOC 4 : FORMULAIRES & ÉDITEUR VISUEL APPSTATE */
+.saas-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+.saas-input, .saas-select {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--saas-surface, #14141c);
+  border: 1px solid var(--saas-border, rgba(255, 255, 255, 0.12));
+  color: var(--saas-text, #f4f4f5);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.saas-input:focus, .saas-select:focus {
+  border-color: var(--saas-accent, #6366f1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--saas-accent, #6366f1) 20%, transparent);
+}
+.saas-state-panel {
+  background: #111117;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 12px;
+  color: #e4e4e7;
+  font-size: 12px;
+}
+.saas-state-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  margin-bottom: 6px;
+}
 `;
 
 export const SAAS_DESIGN_RUNTIME_JS = `

@@ -34,6 +34,7 @@ import { computeBlockContainerStyle, compileScopedCustomCss } from './funnelPixe
 import { buildFluidClamp } from './saasDesignEngine';
 import {
   AppStore,
+  AppRouter,
   interpolateText,
   isNodeVisible,
   resolveRepeatScopes,
@@ -340,7 +341,7 @@ export function renderModularProBlock(
   canvasDevice: 'desktop' | 'tablet' | 'mobile' = 'desktop',
   renderChildBlock?: (childBlock: any, nextDepth: number) => React.ReactNode,
   depth = 0,
-  appCtx?: { appStore?: AppStore; localScope?: Record<string, any>; isPreview?: boolean }
+  appCtx?: { appStore?: AppStore; router?: AppRouter | null; localScope?: Record<string, any>; isPreview?: boolean }
 ): React.ReactNode | null {
   const d = block.data || {};
   const storeData = appCtx?.appStore ? appCtx.appStore.getAll() : {};
@@ -495,7 +496,7 @@ export function renderModularProBlock(
                       hasWorkflow && appCtx?.appStore
                         ? (e) => {
                             e.stopPropagation();
-                            runWorkflow(d.onClickWorkflow, appCtx.appStore!, itemScope);
+                            runWorkflow(d.onClickWorkflow, appCtx.appStore!, itemScope, appCtx?.router || null);
                           }
                         : undefined
                     }
@@ -523,6 +524,38 @@ export function renderModularProBlock(
                       <p className="text-xs leading-relaxed" style={{ color: blk.bodyText }}>
                         {itemText}
                       </p>
+                    )}
+                    {item.bindPath && appCtx?.appStore && (
+                      <div className="pt-1" onClick={(e) => e.stopPropagation()}>
+                        {item.inputType === 'select' ? (
+                          <select
+                            className="saas-select"
+                            value={String(appCtx.appStore.get(item.bindPath) ?? '')}
+                            onChange={(e) => appCtx.appStore!.set(item.bindPath, e.target.value)}
+                          >
+                            {(Array.isArray(item.options) && item.options.length > 0
+                              ? item.options
+                              : [
+                                  { value: '', label: item.placeholder || 'Choisir...' },
+                                  { value: 'option1', label: 'Option 1' },
+                                  { value: 'option2', label: 'Option 2' },
+                                ]
+                            ).map((opt: any, oIdx: number) => (
+                              <option key={oIdx} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type={item.inputType || 'text'}
+                            className="saas-input"
+                            placeholder={item.placeholder || item.bindPath}
+                            value={String(appCtx.appStore.get(item.bindPath) ?? '')}
+                            onChange={(e) => appCtx.appStore!.set(item.bindPath, e.target.value)}
+                          />
+                        )}
+                      </div>
                     )}
                     {Array.isArray(item.subPills) && item.subPills.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 pt-1">

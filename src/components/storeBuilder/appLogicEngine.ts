@@ -1,4 +1,5 @@
-// Moteur Web App No-Code : AppState Réactif, Data Binding ({{...}}), Conditions (visibleIf), Boucles (repeatOn) & Workflows (runWorkflow)
+// Moteur Web App No-Code : AppState Persistant (localStorage), Data Binding ({{...}}),
+// Conditions (visibleIf), Boucles (repeatOn), Routeur URL (/produit/:id) & Workflows (runWorkflow)
 
 export function getByPath(obj: any, path?: string): any {
   if (!obj || !path) return undefined;
@@ -30,36 +31,83 @@ export interface AppStore {
   getAll: () => Record<string, any>;
   get: (path: string) => any;
   set: (path: string, value: any) => void;
+  deleteKey: (key: string) => void;
   toggle: (path: string) => void;
   push: (path: string, item: any) => void;
+  reset: () => void;
 }
 
-export function createAppStore(
-  initialData: Record<string, any> = {},
+export function createPersistentAppStore(
+  storageKey = 'flexstudio_app_state',
+  defaultState: Record<string, any> = {},
   onChange: (data: Record<string, any>) => void = () => {}
 ): AppStore {
-  const data: Record<string, any> = JSON.parse(JSON.stringify(initialData));
+  let data: Record<string, any> = JSON.parse(JSON.stringify(defaultState));
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          data = { ...data, ...parsed };
+        }
+      }
+    }
+  } catch (_) {
+    // Fallback silencieux si localStorage est bloqué
+  }
+
+  const persistAndNotify = () => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(storageKey, JSON.stringify(data));
+      }
+    } catch (_) {}
+    onChange(data);
+  };
 
   return {
     getAll: () => data,
     get: (path: string) => getByPath(data, path),
     set: (path: string, value: any) => {
       setByPath(data, path, value);
-      onChange(data);
+      persistAndNotify();
+    },
+    deleteKey: (key: string) => {
+      if (FORBIDDEN_KEYS.has(key)) return;
+      delete data[key];
+      persistAndNotify();
     },
     toggle: (path: string) => {
       const next = !Boolean(getByPath(data, path));
       setByPath(data, path, next);
-      onChange(data);
+      persistAndNotify();
     },
     push: (path: string, item: any) => {
       const arr = getByPath(data, path);
       if (Array.isArray(arr)) {
         arr.push(item);
-        onChange(data);
+        persistAndNotify();
       }
     },
+    reset: () => {
+      data = JSON.parse(JSON.stringify(defaultState));
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem(storageKey);
+        }
+      } catch (_) {}
+      onChange(data);
+    },
   };
+}
+
+export function createAppStore(
+  initialData: Record<string, any> = {},
+  onChange: (data: Record<string, any>) => void = () => {}
+): AppStore {
+  return createPersistentAppStore('flexstudio_app_state', initialData, onChange);
 }
 
 export function interpolateText(
@@ -74,6 +122,25 @@ export function interpolateText(
     const val = getByPath(mergedScope, path.trim());
     return val !== undefined && val !== null ? String(val) : '';
   });
+}
+
+export function interpolateDeep(
+  value: any,
+  storeData: Record<string, any>,
+  localScope: Record<string, any> = {}
+): any {
+  if (typeof value === 'string') return interpolateText(value, storeData, localScope);
+  if (Array.isArray(value)) return value.map((item) => interpolateDeep(item, storeData, localScope));
+  if (value && typeof value === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (!FORBIDDEN_KEYS.has(k)) {
+        out[k] = interpolateDeep(v, storeData, localScope);
+      }
+    }
+    return out;
+  }
+  return value;
 }
 
 export interface VisibleIfRule {
@@ -116,6 +183,79 @@ export function resolveRepeatScopes(
   }));
 }
 
+export interface AppRouter {
+  navigate: (path: string) => void;
+  matchRoute: (pattern: string, currentPath: string) => { matched: boolean; params: Record<string, string> };
+  destroy: () => void;
+}
+
+export function matchRoute(
+  pattern: string,
+  currentPath: string
+): { matched: boolean; params: Record<string, string> } {
+  const pParts = pattern.split('/').filter(Boolean);
+  const cParts = currentPath.split('/').filter(Boolean);
+  if (pParts.length !== cParts.length) return { matched: false, params: {} };
+
+  const params: Record<string, string> = {};
+  for (let i = 0; i < pParts.length; i++) {
+    if (pParts[i].startsWith(':')) {
+      params[pParts[i].slice(1)] = decodeURIComponent(cParts[i]);
+    } else if (pParts[i] !== cParts[i]) {
+      return { matched: false, params: {} };
+    }
+  }
+  return { matched: true, params };
+}
+
+export function createRouter(
+  store: AppStore,
+  routePatterns: string[] = ['/'],
+  useHistoryPushState = false
+): AppRouter {
+  const syncRouteToStore = (path: string) => {
+    let matchedParams: Record<string, string> = {};
+    for (const pattern of routePatterns) {
+      const res = matchRoute(pattern, path);
+      if (res.matched) {
+        matchedParams = res.params;
+        break;
+      }
+    }
+    store.set('route', path);
+    store.set('routeParams', matchedParams);
+  };
+
+  const navigate = (path: string) => {
+    if (useHistoryPushState && typeof window !== 'undefined') {
+      try {
+        window.history.pushState({ path }, '', path);
+      } catch (_) {}
+    }
+    syncRouteToStore(path);
+  };
+
+  const onPopState = () => {
+    if (typeof window !== 'undefined') {
+      syncRouteToStore(window.location.pathname || '/');
+    }
+  };
+
+  if (useHistoryPushState && typeof window !== 'undefined') {
+    window.addEventListener('popstate', onPopState);
+  }
+
+  return {
+    navigate,
+    matchRoute,
+    destroy: () => {
+      if (useHistoryPushState && typeof window !== 'undefined') {
+        window.removeEventListener('popstate', onPopState);
+      }
+    },
+  };
+}
+
 export interface WorkflowAction {
   type: 'setState' | 'toggleState' | 'navigate' | 'fetchApi';
   path?: string;
@@ -125,6 +265,7 @@ export interface WorkflowAction {
   method?: string;
   headers?: Record<string, string>;
   body?: any;
+  bodyFromPath?: string;
   saveTo?: string;
   loadingPath?: string;
   errorPath?: string;
@@ -133,7 +274,8 @@ export interface WorkflowAction {
 export async function runWorkflow(
   actions: WorkflowAction[] = [],
   store: AppStore,
-  localScope: Record<string, any> = {}
+  localScope: Record<string, any> = {},
+  router: AppRouter | null = null
 ): Promise<void> {
   if (!Array.isArray(actions) || !store) return;
 
@@ -155,25 +297,45 @@ export async function runWorkflow(
       }
 
       case 'navigate': {
-        if (act.to) store.set('route', act.to);
+        const target = interpolateText(act.to || '', store.getAll(), localScope);
+        if (!target) break;
+        if (router) router.navigate(target);
+        else store.set('route', target);
         break;
       }
 
       case 'fetchApi': {
         const loadingPath = act.loadingPath || 'isLoading';
+        const errorPath = act.errorPath || 'apiError';
         try {
           store.set(loadingPath, true);
-          const url = interpolateText(act.url || '', store.getAll(), localScope);
+          const stateSnapshot = store.getAll();
+          const url = interpolateText(act.url || '', stateSnapshot, localScope);
+
+          const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+          if (act.headers) {
+            for (const [k, v] of Object.entries(act.headers)) {
+              headers[k] = String(interpolateText(String(v), stateSnapshot, localScope));
+            }
+          }
+
+          let payload = act.bodyFromPath ? store.get(act.bodyFromPath) : act.body;
+          if (payload !== undefined) {
+            payload = interpolateDeep(payload, stateSnapshot, localScope);
+          }
+
+          const method = (act.method || 'GET').toUpperCase();
           const res = await fetch(url, {
-            method: act.method || 'GET',
-            headers: act.headers || { 'Content-Type': 'application/json' },
-            body: act.body ? JSON.stringify(act.body) : undefined,
+            method,
+            headers,
+            body: payload !== undefined && method !== 'GET' ? JSON.stringify(payload) : undefined,
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const json = await res.json();
           if (act.saveTo) store.set(act.saveTo, json);
+          store.set(errorPath, null);
         } catch (err: any) {
-          store.set(act.errorPath || 'apiError', err?.message || 'Erreur API');
+          store.set(errorPath, err?.message || 'Erreur API');
         } finally {
           store.set(loadingPath, false);
         }
@@ -185,9 +347,12 @@ export async function runWorkflow(
 
 export const DEFAULT_APP_STATE: Record<string, any> = {
   route: '/dashboard',
+  routeParams: {},
   isModalOpen: false,
   isLoading: false,
-  apiError: '',
+  apiError: null,
+  searchQuery: '',
+  auth: { token: '' },
   products: [
     { title: 'Offre Starter', price: '19€' },
     { title: 'Offre Pro', price: '49€' },
@@ -225,6 +390,20 @@ export const APP_LOGIC_RUNTIME_JS = `
       return v !== undefined && v !== null ? String(v) : '';
     });
   }
+  function interpolateDeep(val, storeData, localScope) {
+    if (typeof val === 'string') return interpolateText(val, storeData, localScope);
+    if (Array.isArray(val)) return val.map(function(x) { return interpolateDeep(x, storeData, localScope); });
+    if (val && typeof val === 'object') {
+      var out = {};
+      Object.keys(val).forEach(function(k) {
+        if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') {
+          out[k] = interpolateDeep(val[k], storeData, localScope);
+        }
+      });
+      return out;
+    }
+    return val;
+  }
   function isNodeVisible(rule, storeData, localScope) {
     if (!rule || !rule.path) return true;
     var merged = Object.assign({}, storeData, localScope || {});
@@ -235,20 +414,68 @@ export const APP_LOGIC_RUNTIME_JS = `
     if ('lt' in rule && rule.lt !== undefined) return Number(val) < Number(rule.lt);
     return Boolean(val);
   }
-  function createAppStore(initialData, onChange) {
-    var data = JSON.parse(JSON.stringify(initialData || {}));
+  function createPersistentAppStore(storageKey, defaultState, onChange) {
+    var data = JSON.parse(JSON.stringify(defaultState || {}));
+    try {
+      var saved = localStorage.getItem(storageKey);
+      if (saved) data = Object.assign({}, data, JSON.parse(saved));
+    } catch (_) {}
+    function persist() {
+      try { localStorage.setItem(storageKey, JSON.stringify(data)); } catch (_) {}
+      onChange(data);
+    }
     return {
       getAll: function() { return data; },
       get: function(p) { return getByPath(data, p); },
-      set: function(p, v) { setByPath(data, p, v); onChange(data); },
-      toggle: function(p) { setByPath(data, p, !Boolean(getByPath(data, p))); onChange(data); },
+      set: function(p, v) { setByPath(data, p, v); persist(); },
+      deleteKey: function(k) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+        delete data[k];
+        persist();
+      },
+      toggle: function(p) { setByPath(data, p, !Boolean(getByPath(data, p))); persist(); },
       push: function(p, item) {
         var arr = getByPath(data, p);
-        if (Array.isArray(arr)) { arr.push(item); onChange(data); }
+        if (Array.isArray(arr)) { arr.push(item); persist(); }
+      },
+      reset: function() {
+        data = JSON.parse(JSON.stringify(defaultState || {}));
+        try { localStorage.removeItem(storageKey); } catch (_) {}
+        onChange(data);
       }
     };
   }
-  async function runWorkflow(actions, store, localScope) {
+  function matchRoute(pattern, currentPath) {
+    var pParts = pattern.split('/').filter(Boolean);
+    var cParts = currentPath.split('/').filter(Boolean);
+    if (pParts.length !== cParts.length) return { matched: false, params: {} };
+    var params = {};
+    for (var i = 0; i < pParts.length; i++) {
+      if (pParts[i].charAt(0) === ':') params[pParts[i].slice(1)] = decodeURIComponent(cParts[i]);
+      else if (pParts[i] !== cParts[i]) return { matched: false, params: {} };
+    }
+    return { matched: true, params: params };
+  }
+  function createRouter(store, routePatterns) {
+    function sync(path) {
+      var matchedParams = {};
+      (routePatterns || ['/']).forEach(function(pt) {
+        var r = matchRoute(pt, path);
+        if (r.matched) matchedParams = r.params;
+      });
+      store.set('route', path);
+      store.set('routeParams', matchedParams);
+    }
+    window.addEventListener('popstate', function() { sync(window.location.pathname || '/'); });
+    return {
+      navigate: function(path) {
+        try { window.history.pushState({ path: path }, '', path); } catch (_) {}
+        sync(path);
+      },
+      matchRoute: matchRoute
+    };
+  }
+  async function runWorkflow(actions, store, localScope, router) {
     if (!Array.isArray(actions)) return;
     for (var i = 0; i < actions.length; i++) {
       var act = actions[i];
@@ -258,22 +485,36 @@ export const APP_LOGIC_RUNTIME_JS = `
       } else if (act.type === 'toggleState' && act.path) {
         store.toggle(act.path);
       } else if (act.type === 'navigate' && act.to) {
-        store.set('route', act.to);
+        var target = interpolateText(act.to, store.getAll(), localScope);
+        if (router) router.navigate(target);
+        else store.set('route', target);
       } else if (act.type === 'fetchApi') {
         var lp = act.loadingPath || 'isLoading';
+        var ep = act.errorPath || 'apiError';
         try {
           store.set(lp, true);
-          var url = interpolateText(act.url || '', store.getAll(), localScope);
+          var snap = store.getAll();
+          var url = interpolateText(act.url || '', snap, localScope);
+          var headers = { 'Content-Type': 'application/json' };
+          if (act.headers) {
+            Object.keys(act.headers).forEach(function(k) {
+              headers[k] = interpolateText(String(act.headers[k]), snap, localScope);
+            });
+          }
+          var payload = act.bodyFromPath ? store.get(act.bodyFromPath) : act.body;
+          if (payload !== undefined) payload = interpolateDeep(payload, snap, localScope);
+          var method = (act.method || 'GET').toUpperCase();
           var res = await fetch(url, {
-            method: act.method || 'GET',
-            headers: act.headers || { 'Content-Type': 'application/json' },
-            body: act.body ? JSON.stringify(act.body) : undefined
+            method: method,
+            headers: headers,
+            body: payload !== undefined && method !== 'GET' ? JSON.stringify(payload) : undefined
           });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           var json = await res.json();
           if (act.saveTo) store.set(act.saveTo, json);
+          store.set(ep, null);
         } catch (err) {
-          store.set(act.errorPath || 'apiError', err.message || 'Erreur API');
+          store.set(ep, err.message || 'Erreur API');
         } finally {
           store.set(lp, false);
         }
@@ -292,15 +533,42 @@ export const APP_LOGIC_RUNTIME_JS = `
       var tpl = el.getAttribute('data-bind-template');
       if (tpl !== null) el.textContent = interpolateText(tpl, data, {});
     });
+    document.querySelectorAll('[data-bind-path]').forEach(function(el) {
+      var v = getByPath(data, el.getAttribute('data-bind-path'));
+      if (v !== undefined && document.activeElement !== el) {
+        if (el.type === 'checkbox') el.checked = Boolean(v);
+        else el.value = String(v);
+      }
+    });
   }
-  window.nfAppStore = createAppStore(window.__NF_INITIAL_APP_STATE__ || ${JSON.stringify(DEFAULT_APP_STATE)}, renderAppBindings);
-  window.nfRunWorkflow = function(actions, scope) { return runWorkflow(actions, window.nfAppStore, scope || {}); };
+  window.nfAppStore = createPersistentAppStore('flexstudio_app_state', window.__NF_INITIAL_APP_STATE__ || ${JSON.stringify(DEFAULT_APP_STATE)}, renderAppBindings);
+  window.nfRouter = createRouter(window.nfAppStore, ['/', '/dashboard', '/produit/:id', '/checkout']);
+  window.nfRunWorkflow = function(actions, scope) { return runWorkflow(actions, window.nfAppStore, scope || {}, window.nfRouter); };
+  document.addEventListener('input', function(e) {
+    var el = e.target instanceof Element ? e.target.closest('[data-bind-path]') : null;
+    if (!el || el.tagName === 'SELECT' || el.type === 'checkbox') return;
+    window.nfAppStore.set(el.getAttribute('data-bind-path'), el.value);
+  });
+  document.addEventListener('change', function(e) {
+    var el = e.target instanceof Element ? e.target.closest('[data-bind-path]') : null;
+    if (!el) return;
+    window.nfAppStore.set(el.getAttribute('data-bind-path'), el.type === 'checkbox' ? el.checked : el.value);
+  });
   document.addEventListener('click', function(e) {
     var target = e.target instanceof Element ? e.target.closest('[data-on-click]') : null;
     if (!target) return;
     try {
       var actions = JSON.parse(target.getAttribute('data-on-click') || '[]');
-      runWorkflow(actions, window.nfAppStore, {});
+      runWorkflow(actions, window.nfAppStore, {}, window.nfRouter);
+    } catch (err) {}
+  });
+  document.addEventListener('submit', function(e) {
+    var form = e.target instanceof Element ? e.target.closest('form[data-on-submit]') : null;
+    if (!form) return;
+    e.preventDefault();
+    try {
+      var actions = JSON.parse(form.getAttribute('data-on-submit') || '[]');
+      runWorkflow(actions, window.nfAppStore, {}, window.nfRouter);
     } catch (err) {}
   });
   renderAppBindings();

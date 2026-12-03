@@ -115,7 +115,7 @@ import { MODULAR_PRO_CATEGORIES, MODULAR_PRO_BLOCKS } from './FunnelModularProCa
 import { renderModularProBlock } from './FunnelModularProRenderer';
 import { FunnelModularProInspector } from './FunnelModularProInspector';
 import { SAAS_DESIGN_CSS, initSpotlightHover, initScrollReveal } from './saasDesignEngine';
-import { createAppStore, DEFAULT_APP_STATE } from './appLogicEngine';
+import { createPersistentAppStore, createRouter, DEFAULT_APP_STATE } from './appLogicEngine';
 export { extractYouTubeVideoId } from './FunnelBuilder';
 
 // ============================================================================
@@ -1019,12 +1019,15 @@ export const UltimateFunnelBuilder = ({
 
   const [, setAppStateSnapshot] = useState(() => DEFAULT_APP_STATE);
   const appStoreRef = useRef(null);
+  const appRouterRef = useRef(null);
   if (!appStoreRef.current) {
-    appStoreRef.current = createAppStore(DEFAULT_APP_STATE, (nextData) => {
+    appStoreRef.current = createPersistentAppStore('nanaswitch_app_state', DEFAULT_APP_STATE, (nextData) => {
       setAppStateSnapshot({ ...nextData });
     });
+    appRouterRef.current = createRouter(appStoreRef.current, ['/', '/dashboard', '/produit/:id', '/checkout'], false);
   }
   const appStore = appStoreRef.current;
+  const appRouter = appRouterRef.current;
 
   // Pages personnalisées (Site Multi-Pages & Thèmes Complets)
   const [customPages, setCustomPages] = useState(() => {
@@ -3258,7 +3261,7 @@ export const UltimateFunnelBuilder = ({
                             </div>
 
                             {/* Composant Visuel de Rendu WYSIWYG */}
-                            {renderWYSIWYGBlock(block, activeSource, customizationSettings, canvasDevice, 0, { appStore })}
+                            {renderWYSIWYGBlock(block, activeSource, customizationSettings, canvasDevice, 0, { appStore, router: appRouter })}
 
                           </motion.div>
 
@@ -5205,6 +5208,7 @@ export const UltimateFunnelBuilder = ({
                     <FunnelModularProInspector
                       block={currentSelectedBlock}
                       updateField={updateSelectedBlock}
+                      appStore={appStore}
                     />
                     </>
                   )}

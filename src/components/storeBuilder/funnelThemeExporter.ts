@@ -1084,21 +1084,43 @@ ${topBarHtml}
             ? `--col-span:${colSpan};--row-span:${rowSpan};order:${itemOrder};align-self:${escapeHtml(alignSelf)};display:flex;flex-direction:column;gap:10px;`
             : `flex-grow:${growVal};flex-shrink:${shrinkVal};flex-basis:${escapeHtml(basis)};min-width:0;order:${itemOrder};align-self:${escapeHtml(alignSelf)};display:flex;flex-direction:column;gap:10px;`;
           const colorStyle = d.textColor ? `color:${escapeHtml(d.textColor)};` : '';
+          const boundFieldHtml = item.bindPath
+            ? item.inputType === 'select'
+              ? `<select class="saas-select" data-bind-path="${escapeHtml(item.bindPath)}">${(Array.isArray(item.options) && item.options.length > 0
+                  ? item.options
+                  : [
+                      { value: '', label: item.placeholder || 'Choisir...' },
+                      { value: 'option1', label: 'Option 1' },
+                      { value: 'option2', label: 'Option 2' },
+                    ]
+                )
+                  .map((o: any) => `<option value="${escapeHtml(o.value || '')}">${escapeHtml(o.label || '')}</option>`)
+                  .join('')}</select>`
+              : `<input type="${escapeHtml(item.inputType || 'text')}" class="saas-input" placeholder="${escapeHtml(item.placeholder || item.bindPath)}" data-bind-path="${escapeHtml(item.bindPath)}" />`
+            : '';
+          const workflowAttr =
+            Array.isArray(d.onClickWorkflow) && d.onClickWorkflow.length > 0
+              ? ` data-on-click="${escapeHtml(JSON.stringify(d.onClickWorkflow))}"`
+              : '';
           return `
-      <div class="${itemExtraClasses}" style="${layoutStyle}${colorStyle}">
+      <div class="${itemExtraClasses}" style="${layoutStyle}${colorStyle}"${workflowAttr}>
         ${item.imageUrl ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title || '')}" style="width:100%;height:176px;object-fit:cover;border-radius:12px;" />` : ''}
         ${item.title ? `<h4 style="margin:0;font-size:1rem;font-weight:800;">${escapeHtml(item.title)}</h4>` : ''}
         ${item.text ? `<p style="margin:0;font-size:0.875rem;line-height:1.5;color:var(--nf-muted);">${escapeHtml(item.text)}</p>` : ''}
+        ${boundFieldHtml}
         ${subPillsHtml}
         ${nestedHtml}
       </div>`;
         })
         .join('');
+      const visibleAttr = d.visibleIf?.path
+        ? ` data-visible-if="${escapeHtml(JSON.stringify(d.visibleIf))}"`
+        : '';
       const containerAttrs = isBento
         ? `class="saas-bento-grid" style="--bento-cols:${Math.max(1, Number(d.columnsCount) || 4)};--bento-gap:${gapPx}px;"`
         : `style="display:flex;flex-direction:${escapeHtml(flexDir)};justify-content:${escapeHtml(justify)};align-items:${escapeHtml(align)};flex-wrap:${escapeHtml(wrap)};gap:${gapPx}px;"`;
       return `
-<section class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}>
+<section class="nf-block nf-section" data-funnel-block-id="${escapeHtml(block.id)}"${styleAttr}${visibleAttr}>
   <div class="nf-container">
     ${d.headline || d.title ? `<h2 class="nf-section-title">${escapeHtml(d.headline || d.title)}</h2>` : ''}
     ${d.subtitle ? `<p class="nf-section-sub">${escapeHtml(d.subtitle)}</p>` : ''}
