@@ -14262,6 +14262,28 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
     }
   });
 
+  app.delete('/api/marketplace/templates/:id', async (req, res) => {
+    try {
+      const tplId = String(req.params.id || '').trim();
+      if (!tplId) {
+        return res.status(400).json({ message: 'ID template requis.' });
+      }
+      if (!supabaseAdmin) {
+        return res.json({ ok: true, deleted: tplId, localOnly: true });
+      }
+      const { error } = await supabaseAdmin
+        .from('flexmarket_templates')
+        .delete()
+        .eq('id', tplId);
+      if (error) {
+        return res.status(200).json({ ok: false, warning: error.message });
+      }
+      return res.json({ ok: true, deleted: tplId });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur suppression template.' });
+    }
+  });
+
   app.post('/api/marketplace/purchase', async (req, res) => {
     try {
       const {

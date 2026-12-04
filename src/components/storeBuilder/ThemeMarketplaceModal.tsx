@@ -17,7 +17,10 @@ import {
   Puzzle,
   Trash2,
   ExternalLink,
-  CreditCard
+  CreditCard,
+  Maximize2,
+  Minimize2,
+  Globe
 } from 'lucide-react';
 import {
   STORE_EXTENSIONS_CATALOG,
@@ -30,7 +33,12 @@ import {
   purchaseOrActivateMarketplaceTheme,
   getPurchasedThemeIds
 } from '../../services/themeMarketplaceService';
-import { ThemeKitExportParams, ExportableBlock, ExportablePage } from './funnelThemeExporter';
+import {
+  ThemeKitExportParams,
+  ExportableBlock,
+  ExportablePage,
+  generateStandaloneSiteHtml
+} from './funnelThemeExporter';
 import { UltimateCheckout } from '../payment/UltimateCheckout';
 import { getSupabaseClient } from '../../lib/supabase';
 import { scanBuilderProjectSecurity, SecurityFinding } from './builderSecurityScanner';
@@ -80,6 +88,10 @@ export interface FlexMarketItem {
     responsive: string;
   };
   blocks: ExportableBlock[];
+  pages?: ExportablePage[];
+  stepsData?: Record<string, ExportableBlock[]>;
+  themeMeta?: Record<string, any>;
+  isUserPublished?: boolean;
 }
 
 const STORAGE_INSTALLED_KEY = 'flexmarket_installed_v1';
@@ -474,6 +486,8 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
 
   const [selectedItem, setSelectedItem] = useState<FlexMarketItem | null>(null);
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [previewPageId, setPreviewPageId] = useState<string>('');
+  const [isFullscreenPreview, setIsFullscreenPreview] = useState(false);
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [isPublishOpen, setIsPublishOpen] = useState(false);
   const [publishSecurityFindings, setPublishSecurityFindings] = useState<SecurityFinding[]>([]);
@@ -558,7 +572,11 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
             routes: Array.isArray(row.routes) ? row.routes : ['/'],
             appState: row.app_state || {},
             specs: row.specs || { pages: 1, cols: '1 à 4 cols Flex', tokens: 'Custom', responsive: '100% Mobile' },
-            blocks: Array.isArray(row.blocks) ? row.blocks : []
+            blocks: Array.isArray(row.blocks) ? row.blocks : [],
+            pages: Array.isArray(row.app_state?.pages) ? row.app_state.pages : undefined,
+            stepsData: row.app_state?.stepsData && typeof row.app_state.stepsData === 'object' ? row.app_state.stepsData : undefined,
+            themeMeta: row.app_state?.themeMeta && typeof row.app_state.themeMeta === 'object' ? row.app_state.themeMeta : undefined,
+            isUserPublished: true
           }));
           setRemoteItems(mapped);
         }
@@ -579,12 +597,11 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
     };
   }, [isOpen, isPageMode, defaultAuthorName, currentUserId]);
 
-  // Fusionner les 6 templates FlexMarket Pro + créations distantes/locales + thèmes existants
+  // Fusionner tous les templates FlexMarket Pro + créations distantes/locales + kits complets PRESET_THEME_KITS
   const allItems = useMemo<FlexMarketItem[]>(() => {
     const legacyThemes = listMarketplaceThemes();
     const mappedLegacy: FlexMarketItem[] = legacyThemes
       .filter((t) => !INITIAL_MARKET_ITEMS.some((i) => i.id === t.id))
-      .slice(0, 6)
       .map((t) => {
         const lowerCat = (t.category || '').toLowerCase();
         const cat: FlexMarketItem['cat'] = lowerCat.includes('funnel')
@@ -594,6 +611,7 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
           : lowerCat.includes('thème') || lowerCat.includes('theme')
           ? 'theme'
           : 'site';
+        const isOfficialKit = (t.authorName || '').toLowerCase().includes('nanaswitch');
         return {
           id: t.id,
           title: t.name,
@@ -616,15 +634,20 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
           specs: {
             pages: (t.pages || []).length || 1,
             cols: '1 à 4 cols Flex',
-            tokens: 'Custom Kit',
+            tokens: t.themeMeta?.designPreset || 'Custom Kit',
             responsive: '100% Mobile'
           },
-          blocks: Object.values(t.stepsData || {}).flat()
+          blocks: Object.values(t.stepsData || {}).flat(),
+          pages: t.pages,
+          stepsData: t.stepsData,
+          themeMeta: t.themeMeta,
+          isUserPublished: !isOfficialKit
         };
       });
 
+    const taggedCustom = customItems.map((c) => ({ ...c, isUserPublished: true }));
     const mergedMap = new Map<string, FlexMarketItem>();
-    [...remoteItems, ...customItems, ...INITIAL_MARKET_ITEMS, ...mappedLegacy].forEach((item) => {
+    [...remoteItems, ...taggedCustom, ...mappedLegacy, ...INITIAL_MARKET_ITEMS].forEach((item) => {
       if (!mergedMap.has(item.id)) mergedMap.set(item.id, item);
     });
     return Array.from(mergedMap.values());
@@ -661,50 +684,152 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
     [allItems, installedIds]
   );
 
-  if (!isOpen && !isPageMode) return null;
-
-  const notify = (msg: string) => {
-    if (onNotify) onNotify(msg);
-  };
-
   const buildThemePayloadForBuilder = (
     item: FlexMarketItem
   ): MarketplaceThemeItem & { themeKit?: any } => {
-    const pages: ExportablePage[] = (item.routes.length > 0 ? item.routes : ['/']).map((route, idx) => {
-      const cleanId = route.replace(/^\//, '').replace(/[^a-zA-Z0-9_-]+/g, '_') || (idx === 0 ? 'home' : `page_${idx + 1}`);
-      const label =
-        cleanId === 'home'
-          ? 'Accueil'
-          : cleanId.charAt(0).toUpperCase() + cleanId.slice(1).replace(/_/g, ' ');
-      return {
-        id: cleanId,
-        name: label,
-        slug: cleanId,
-        isCustom: idx > 0
-      };
-    });
+    const hasFullPages =
+      Array.isArray(item.pages) &&
+      item.pages.length > 0 &&
+      item.stepsData &&
+      Object.keys(item.stepsData).length > 0;
 
-    const firstPageId = pages[0]?.id || 'home';
+    const pages: ExportablePage[] = hasFullPages
+      ? item.pages!
+      : (item.routes.length > 0 ? item.routes : ['/']).map((route, idx) => {
+          const cleanId =
+            route.replace(/^\//, '').replace(/[^a-zA-Z0-9_-]+/g, '_') ||
+            (idx === 0 ? 'home' : `page_${idx + 1}`);
+          const label =
+            cleanId === 'home'
+              ? 'Accueil'
+              : cleanId.charAt(0).toUpperCase() + cleanId.slice(1).replace(/_/g, ' ');
+          return {
+            id: cleanId,
+            name: label,
+            slug: cleanId,
+            isCustom: idx > 0
+          };
+        });
+
+    const navLinks = pages.map((p) => ({
+      id: `nav_${p.id}`,
+      label: p.name,
+      href: `#page-${p.id}`
+    }));
+
+    const sharedHeader: ExportableBlock = {
+      id: `${item.id}_hdr`,
+      type: 'header',
+      name: 'Navigation Principale',
+      data: {
+        brandName: item.title.split('—')[0].trim(),
+        links: navLinks,
+        ctaText: item.cat === 'app' ? 'Ouvrir l’App' : 'Démarrer',
+        ctaHref: `#page-${pages[pages.length - 1]?.id || 'home'}`
+      }
+    };
+
+    const sharedFooter: ExportableBlock = {
+      id: `${item.id}_ftr`,
+      type: 'footer',
+      name: 'Pied de Page',
+      data: {
+        brandName: item.title.split('—')[0].trim(),
+        tagline: item.desc,
+        links: navLinks,
+        copyright: `© ${new Date().getFullYear()} ${item.title.split('—')[0].trim()} — Propulsé par NaNaSwitch`
+      }
+    };
+
     const stepsData: Record<string, ExportableBlock[]> = {};
-    pages.forEach((p, idx) => {
-      stepsData[p.id] =
-        idx === 0
-          ? item.blocks
-          : [
-              {
-                id: `${item.id}_${p.id}_blk`,
-                type: 'hero',
-                name: p.name,
-                data: {
-                  title: `${item.title} — ${p.name}`,
-                  subtitle: item.desc,
-                  primaryColor: item.primaryColor
-                }
+    if (hasFullPages) {
+      pages.forEach((p) => {
+        stepsData[p.id] = item.stepsData![p.id] || [];
+      });
+    } else {
+      pages.forEach((p, idx) => {
+        if (idx === 0) {
+          stepsData[p.id] = [
+            sharedHeader,
+            ...item.blocks,
+            {
+              id: `${item.id}_${p.id}_pricing`,
+              type: 'pricing',
+              name: 'Offres & Tarifs',
+              data: {
+                title: 'Des formules claires pour passer à l’action',
+                plans: [
+                  {
+                    name: 'Starter',
+                    price: '29 € / mois',
+                    features: ['Accès complet', 'Support prioritaire', 'Mises à jour incluses'],
+                    ctaText: 'Choisir Starter'
+                  },
+                  {
+                    name: 'Pro Studio',
+                    price: '79 € / mois',
+                    highlighted: true,
+                    features: ['Multi-utilisateurs', 'Automatisations IA', 'Accompagnement dédié'],
+                    ctaText: 'Choisir Pro Studio'
+                  }
+                ]
               }
-            ];
-    });
+            },
+            {
+              id: `${item.id}_${p.id}_faq`,
+              type: 'faq',
+              name: 'Questions Fréquentes',
+              data: {
+                title: 'Questions fréquentes',
+                items: [
+                  {
+                    question: 'Le site est-il prêt pour mobile et desktop ?',
+                    answer: 'Oui, toutes les pages et grilles s’adaptent automatiquement à chaque écran.'
+                  },
+                  {
+                    question: 'Puis-je personnaliser les textes et paiements ?',
+                    answer: 'Oui, chaque bloc est modifiable en direct dans le Builder avec Mobile Money et Carte.'
+                  }
+                ]
+              }
+            },
+            sharedFooter
+          ];
+        } else {
+          stepsData[p.id] = [
+            sharedHeader,
+            {
+              id: `${item.id}_${p.id}_hero`,
+              type: 'hero',
+              name: p.name,
+              data: {
+                title: `${p.name} — ${item.title.split('—')[0].trim()}`,
+                subtitle: item.desc,
+                ctaText: 'Passer à l’action',
+                primaryColor: item.primaryColor
+              }
+            },
+            {
+              id: `${item.id}_${p.id}_feat`,
+              type: 'features',
+              name: `Points clés ${p.name}`,
+              data: {
+                title: `Ce que vous obtenez dans ${p.name}`,
+                items: [
+                  { title: 'Expérience fluide', description: 'Navigation instantanée et interface haute conversion.' },
+                  { title: 'Données synchronisées', description: 'Connecté à votre espace et à vos paiements.' },
+                  { title: 'Support 7j/7', description: 'Accompagnement dédié pour vos clients.' }
+                ]
+              }
+            },
+            sharedFooter
+          ];
+        }
+      });
+    }
 
     const themeMeta = {
+      ...(item.themeMeta || {}),
       title: item.title,
       subtitle: item.desc,
       primaryColor: item.primaryColor,
@@ -747,6 +872,64 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
         stepsData
       }
     };
+  };
+
+  const livePreviewPayload = useMemo(() => {
+    if (!selectedItem) return null;
+    return buildThemePayloadForBuilder(selectedItem);
+  }, [selectedItem]);
+
+  const livePreviewHtml = useMemo(() => {
+    if (!selectedItem || !livePreviewPayload) return '';
+    return generateStandaloneSiteHtml(
+      {
+        title: selectedItem.title,
+        subtitle: selectedItem.desc,
+        primaryColor: selectedItem.primaryColor,
+        accentColor: selectedItem.accentColor,
+        bgColor: selectedItem.bgColor,
+        surfaceColor: livePreviewPayload.themeMeta?.surfaceColor,
+        textColor: livePreviewPayload.themeMeta?.textColor,
+        mutedColor: livePreviewPayload.themeMeta?.mutedColor,
+        designPreset: livePreviewPayload.themeMeta?.designPreset,
+        pages: livePreviewPayload.pages,
+        stepsData: livePreviewPayload.stepsData
+      },
+      previewPageId ? { singlePageId: previewPageId } : undefined
+    );
+  }, [selectedItem, livePreviewPayload, previewPageId]);
+
+  if (!isOpen && !isPageMode) return null;
+
+  const notify = (msg: string) => {
+    if (onNotify) onNotify(msg);
+  };
+
+  const handleDeletePublishedItem = async (item: FlexMarketItem) => {
+    setCustomItems((prev) => prev.filter((c) => c.id !== item.id));
+    setRemoteItems((prev) => prev.filter((r) => r.id !== item.id));
+    try {
+      const raw = localStorage.getItem('nana_theme_marketplace_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          localStorage.setItem(
+            'nana_theme_marketplace_v1',
+            JSON.stringify(parsed.filter((t: any) => t?.id !== item.id && t?.name !== item.title))
+          );
+        }
+      }
+    } catch {}
+    try {
+      await fetch(`/api/marketplace/templates/${encodeURIComponent(item.id)}`, {
+        method: 'DELETE'
+      });
+    } catch {}
+    if (selectedItem?.id === item.id) {
+      setSelectedItem(null);
+      setIsFullscreenPreview(false);
+    }
+    notify(`🗑️ "${item.title}" supprimé de FlexMarket.`);
   };
 
   const getItemAmountFcfa = (item: FlexMarketItem): number => {
@@ -838,14 +1021,36 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
       routes: (currentProject?.pages || []).length
         ? (currentProject.pages || []).map((p) => `/${p.id}`)
         : ['/'],
-      appState: { publishedFrom: 'FlexBuilder', author: defaultAuthorName },
+      appState: {
+        publishedFrom: 'FlexBuilder',
+        author: defaultAuthorName,
+        pages: currentProject?.pages || [{ id: 'home', name: 'Accueil' }],
+        stepsData: currentProject?.stepsData || {},
+        themeMeta: {
+          title: pubTitle.trim(),
+          subtitle: pubDesc.trim(),
+          primaryColor: currentProject?.primaryColor || '#1d4ed8',
+          accentColor: currentProject?.accentColor || '#6366f1',
+          bgColor: currentProject?.bgColor || '#08080c'
+        }
+      },
       specs: {
         pages: (currentProject?.pages || []).length || 1,
         cols: '1 à 4 cols Flex',
         tokens: 'Custom',
         responsive: '100% Mobile'
       },
-      blocks: Object.values(currentProject?.stepsData || {}).flat()
+      blocks: Object.values(currentProject?.stepsData || {}).flat(),
+      pages: (currentProject?.pages || [{ id: 'home', name: 'Accueil' }]) as ExportablePage[],
+      stepsData: currentProject?.stepsData || {},
+      themeMeta: {
+        title: pubTitle.trim(),
+        subtitle: pubDesc.trim(),
+        primaryColor: currentProject?.primaryColor || '#1d4ed8',
+        accentColor: currentProject?.accentColor || '#6366f1',
+        bgColor: currentProject?.bgColor || '#08080c'
+      },
+      isUserPublished: true
     };
 
     // Scan de sécurité SAST avant soumission Marketplace
@@ -1482,14 +1687,27 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
+                        {item.isUserPublished && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePublishedItem(item)}
+                            title="Supprimer ce site publié"
+                            className="p-1.5 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-500/15 border border-red-500/30 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
                             setPreviewDevice('desktop');
+                            setPreviewPageId('');
+                            setIsFullscreenPreview(false);
                             setSelectedItem(item);
                           }}
-                          className="fm-btn-ghost px-2.5 py-1.5 rounded-xl text-xs font-semibold"
+                          className="fm-btn-ghost px-2.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1"
                         >
+                          <Globe className="w-3.5 h-3.5" />
                           Aperçu
                         </button>
                         <button
@@ -1523,18 +1741,23 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
           )}
         </div>
 
-        {/* DETAIL & CLONE MODAL */}
+        {/* DETAIL & CLONE MODAL — LIVE MULTI-PAGE PREVIEW */}
         {selectedItem && (
           <div
-            className="absolute inset-0 z-30 flex items-center justify-center p-2 sm:p-5 bg-black/70 backdrop-blur-sm"
-            onClick={() => setSelectedItem(null)}
+            className="absolute inset-0 z-30 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm"
+            onClick={() => {
+              setSelectedItem(null);
+              setIsFullscreenPreview(false);
+            }}
           >
             <div
-              className="fm-surface border w-full max-w-4xl max-h-[88vh] rounded-2xl overflow-hidden flex flex-col shadow-2xl"
+              className={`fm-surface border w-full rounded-2xl overflow-hidden flex flex-col shadow-2xl transition-all ${
+                isFullscreenPreview ? 'max-w-[98vw] h-[95vh]' : 'max-w-6xl max-h-[92vh]'
+              }`}
               onClick={(e) => e.stopPropagation()}
             >
               <div
-                className="px-4 sm:px-6 py-3.5 border-b flex items-center justify-between gap-3"
+                className="px-4 sm:px-6 py-3 border-b flex items-center justify-between gap-3"
                 style={{ borderColor: 'var(--border)' }}
               >
                 <div className="min-w-0">
@@ -1555,21 +1778,57 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
                   </h3>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setSelectedItem(null)}
-                  className="fm-btn-ghost p-1.5 rounded-xl shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {selectedItem.isUserPublished && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePublishedItem(selectedItem)}
+                      className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-500/15 border border-red-500/30 inline-flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Supprimer</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedItem(null);
+                      setIsFullscreenPreview(false);
+                    }}
+                    className="fm-btn-ghost p-1.5 rounded-xl shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-                {/* Preview Controls */}
+              <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4">
+                {/* Preview Controls & Multi-Page Bar */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-xs font-bold uppercase tracking-wider fm-muted">
-                    Aperçu interactif du blueprint
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPageId('')}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 ${
+                        previewPageId === '' ? 'fm-btn-primary' : 'fm-btn-ghost'
+                      }`}
+                    >
+                      <Layers className="w-3 h-3" /> Toutes les pages ({livePreviewPayload?.pages.length || 1})
+                    </button>
+                    {(livePreviewPayload?.pages || []).map((pg) => (
+                      <button
+                        key={pg.id}
+                        type="button"
+                        onClick={() => setPreviewPageId(pg.id)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                          previewPageId === pg.id ? 'fm-btn-primary' : 'fm-btn-ghost'
+                        }`}
+                      >
+                        {pg.name}
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -1589,39 +1848,53 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
                     >
                       <Smartphone className="w-3.5 h-3.5" /> Mobile
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsFullscreenPreview((v) => !v)}
+                      title={isFullscreenPreview ? 'Réduire' : 'Plein écran'}
+                      className="fm-btn-ghost p-1.5 rounded-lg"
+                    >
+                      {isFullscreenPreview ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!livePreviewHtml) return;
+                        const blob = new Blob([livePreviewHtml], { type: 'text/html;charset=utf-8' });
+                        const url = URL.createObjectURL(blob);
+                        window.open(url, '_blank', 'noopener,noreferrer');
+                      }}
+                      title="Ouvrir le site complet dans un nouvel onglet"
+                      className="fm-btn-ghost px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> Nouvel onglet
+                    </button>
                   </div>
                 </div>
 
-                {/* Live Wireframe Stage */}
+                {/* Live Interactive Site Stage */}
                 <div
-                  className="fm-surface-2 border rounded-2xl p-4 sm:p-6 flex justify-center"
+                  className="fm-surface-2 border rounded-2xl p-2 sm:p-3 flex justify-center overflow-hidden"
                   style={{ borderColor: 'var(--border)' }}
                 >
                   <div
-                    className={`transition-all duration-200 rounded-xl border p-4 space-y-3 ${
-                      previewDevice === 'mobile' ? 'w-[300px]' : 'w-full'
+                    className={`transition-all duration-200 rounded-xl border overflow-hidden shadow-2xl ${
+                      previewDevice === 'mobile' ? 'w-[375px] max-w-full' : 'w-full'
                     }`}
                     style={{
                       background: selectedItem.bgColor,
                       borderColor: selectedItem.primaryColor
                     }}
                   >
-                    <div className="h-[170px] rounded-xl overflow-hidden border" style={{ borderColor: 'var(--border)' }}>
-                      <div className="fm-thumb-box h-full">
-                        {renderWireframeThumbnail(selectedItem.thumbType, selectedItem.primaryColor)}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-bold text-white/90">
-                        Routes incluses : {selectedItem.routes.join(' • ')}
-                      </span>
-                      <span
-                        className="px-2 py-0.5 rounded-md text-[10px] font-bold text-white"
-                        style={{ background: selectedItem.primaryColor }}
-                      >
-                        {selectedItem.specs.cols}
-                      </span>
-                    </div>
+                    <iframe
+                      key={`${selectedItem.id}_${previewPageId}_${previewDevice}`}
+                      title={`Aperçu réel — ${selectedItem.title}`}
+                      srcDoc={livePreviewHtml}
+                      sandbox="allow-scripts allow-forms allow-popups"
+                      className={`w-full border-0 bg-white ${
+                        isFullscreenPreview ? 'h-[66vh]' : 'h-[480px] sm:h-[540px]'
+                      }`}
+                    />
                   </div>
                 </div>
 
