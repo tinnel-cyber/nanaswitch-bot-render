@@ -1111,6 +1111,7 @@ export const UltimateFunnelBuilder = ({
   const [isPublishAuditModalOpen, setIsPublishAuditModalOpen] = useState(false);
   const [hasSpaFallback, setHasSpaFallback] = useState(true);
   const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(false);
+  const [layoutSystemMode, setLayoutSystemMode] = useState('all'); // 'all' | 'flexbox' | 'classic'
   const [declaredRoutes, setDeclaredRoutes] = useState(['/', '/dashboard', '/produit/:id', '/checkout']);
   const addDeclaredRoute = (path) => {
     const clean = String(path || '').trim();
@@ -2982,9 +2983,10 @@ export const UltimateFunnelBuilder = ({
             {toolboxTab === 'elements' ? (
               (() => {
                 const q = toolSearchQuery.trim().toLowerCase();
-                const structureTypes = ['grid_row_container', 'custom_tsx_app', 'atomic_spacer'];
+                const structureTypes = ['custom_tsx_app', 'atomic_spacer'];
                 const basicTypes = [
-                  'flex_container',
+                  ...(layoutSystemMode !== 'classic' ? ['flex_container'] : []),
+                  ...(layoutSystemMode !== 'flexbox' ? ['grid_row_container'] : []),
                   'atomic_heading',
                   'atomic_text',
                   'atomic_image',
@@ -3039,6 +3041,28 @@ export const UltimateFunnelBuilder = ({
 
                 return (
                   <>
+                    {/* Sélecteur de système de mise en page (style Elementor : Flexbox vs Classique Colonnes) */}
+                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#040a18] border border-blue-900/50">
+                      {[
+                        { id: 'all', label: 'Tous' },
+                        { id: 'flexbox', label: 'Flexbox Pro' },
+                        { id: 'classic', label: 'Classique' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setLayoutSystemMode(opt.id)}
+                          className={`py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                            layoutSystemMode === opt.id
+                              ? 'bg-blue-600 text-white shadow'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
                     {basicBlocks.length > 0 && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between px-1">
@@ -3056,7 +3080,7 @@ export const UltimateFunnelBuilder = ({
                     {structureBlocks.length > 0 && (
                       <div className="space-y-2">
                         <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1 block">
-                          Structure (Mise en page)
+                          Structure avancée
                         </span>
                         <div className="grid grid-cols-2 gap-2">
                           {structureBlocks.map(renderTile)}
