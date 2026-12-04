@@ -14494,10 +14494,27 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
   // ============================================================================
   app.post('/api/ai-agent', async (req, res) => {
     try {
-      const { prompt, provider = 'gemini', tree, appStateKeys = [], declaredRoutes = ['/'], lastRuntimeError } = req.body || {};
+      const {
+        prompt,
+        provider = 'gemini',
+        tree,
+        appStateKeys = [],
+        declaredRoutes = ['/'],
+        lastRuntimeError,
+        attachments = []
+      } = req.body || {};
       if (!prompt || typeof prompt !== 'string') {
         return res.status(400).json({ message: 'Prompt requis.' });
       }
+
+      const safeAttachments = Array.isArray(attachments) ? attachments.slice(0, 5) : [];
+      const skillTextBlock = safeAttachments
+        .filter((a: any) => a?.kind !== 'image' && typeof a?.textContent === 'string' && a.textContent.trim())
+        .map((a: any) => `\n\n[SKILL / FICHIER JOINT : ${String(a.name || 'fichier')}]\n${String(a.textContent).slice(0, 12000)}`)
+        .join('');
+      const imageAttachments = safeAttachments.filter(
+        (a: any) => a?.kind === 'image' && typeof a?.dataUrl === 'string' && a.dataUrl.startsWith('data:image/')
+      );
 
       const systemInstruction = `Tu es l'architecte code du constructeur FlexStudio. Réponds UNIQUEMENT en JSON valide sans markdown :
 {
@@ -14523,12 +14540,22 @@ RÈGLES STRICTES :
 3. Si tu écris du React TSX dans customCode, monte le composant sur document.getElementById('root').
 ${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRuntimeError}` : ''}`;
 
-      const userContent = `Demande : ${prompt}\nContexte arbre (résumé) : ${JSON.stringify(tree || {}).slice(0, 4000)}`;
+      const userContent = `Demande : ${prompt}${skillTextBlock}\nContexte arbre (résumé) : ${JSON.stringify(tree || {}).slice(0, 4000)}`;
 
       let rawText = '';
       if (provider === 'openai') {
         const key = process.env.OPENAI_API_KEY;
         if (!key) return res.status(503).json({ message: 'OPENAI_API_KEY non configurée côté serveur.' });
+        const openAiUserContent: any =
+          imageAttachments.length > 0
+            ? [
+                { type: 'text', text: userContent },
+                ...imageAttachments.map((img: any) => ({
+                  type: 'image_url',
+                  image_url: { url: img.dataUrl }
+                }))
+              ]
+            : userContent;
         const r = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
@@ -14537,7 +14564,7 @@ ${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRunt
             response_format: { type: 'json_object' },
             messages: [
               { role: 'system', content: systemInstruction },
-              { role: 'user', content: userContent },
+              { role: 'user', content: openAiUserContent },
             ],
           }),
         });
@@ -14580,6 +14607,14 @@ ${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRunt
         const candidateModels = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
         const errors: string[] = [];
 
+        const geminiParts: any[] = [{ text: `${systemInstruction}\n\n${userContent}` }];
+        for (const img of imageAttachments) {
+          const match = String(img.dataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+          if (match) {
+            geminiParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+          }
+        }
+
         const tryAgentGemini = async (model: string, ver: 'v1beta' | 'v1' = 'v1beta'): Promise<string> => {
           const cleanModel = model.replace(/^models\//, '');
           const r = await fetch(
@@ -14588,7 +14623,7 @@ ${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRunt
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                contents: [{ role: 'user', parts: [{ text: `${systemInstruction}\n\n${userContent}` }] }],
+                contents: [{ role: 'user', parts: geminiParts }],
                 generationConfig: {
                   maxOutputTokens: 8192,
                   ...(ver === 'v1beta' ? { responseMimeType: 'application/json' } : {})

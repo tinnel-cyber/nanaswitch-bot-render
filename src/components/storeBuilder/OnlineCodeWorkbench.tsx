@@ -1,10 +1,37 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Plus,
+  Send,
+  Square,
+  ChevronUp,
+  Image as ImageIcon,
+  FileCode2,
+  X,
+  Sparkles,
+  Zap,
+  RefreshCw,
+  Check
+} from 'lucide-react';
+import {
   compileMonacoToSandboxDoc,
   compileMultiFileProjectWithEsbuild,
   VirtualFilesMap,
 } from './esbuildSandboxCompiler';
 import { runAgentAutoFixLoop } from './agentBuilderBridge';
+import {
+  getMarketingQuota,
+  consumeMarketingQuota,
+  MarketingQuotaInfo
+} from '../../services/marketingAiService';
+
+export interface AgentAttachment {
+  id: string;
+  name: string;
+  kind: 'image' | 'skill';
+  mimeType?: string;
+  dataUrl?: string;
+  textContent?: string;
+}
 
 export interface AiAgentResponse {
   explanation: string;
@@ -22,11 +49,14 @@ export async function callAiWorkflowAgent(params: {
   appState: Record<string, any>;
   declaredRoutes?: string[];
   lastRuntimeError?: string | null;
+  attachments?: AgentAttachment[];
+  signal?: AbortSignal;
   endpoint?: string;
 }): Promise<AiAgentResponse> {
   const res = await fetch(params.endpoint || '/api/ai-agent', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    signal: params.signal,
     body: JSON.stringify({
       prompt: params.prompt,
       provider: params.provider,
@@ -34,6 +64,7 @@ export async function callAiWorkflowAgent(params: {
       appStateKeys: Object.keys(params.appState || {}),
       declaredRoutes: params.declaredRoutes || ['/', '/dashboard', '/produit/:id', '/checkout'],
       lastRuntimeError: params.lastRuntimeError || null,
+      attachments: params.attachments || [],
     }),
   });
 
@@ -50,9 +81,18 @@ export interface OnlineCodeWorkbenchProps {
   appState: Record<string, any>;
   declaredRoutes?: string[];
   virtualFiles?: VirtualFilesMap;
+  userId?: string;
+  subscription?: any;
+  onOpenBillingModal?: () => void;
   onApplyCodeToBuilder: (code: string, aiResult?: AiAgentResponse) => void;
   onClose?: () => void;
 }
+
+const AGENT_MODELS: Array<{ id: 'gemini' | 'openai' | 'anthropic'; label: string; desc: string }> = [
+  { id: 'gemini', label: 'Agent Gemini', desc: 'Rapide & vision multi-modale' },
+  { id: 'openai', label: 'Agent OpenAI', desc: 'GPT-4o-mini architecture & code' },
+  { id: 'anthropic', label: 'Agent Claude', desc: 'Raisonnement long & TSX complexe' },
+];
 
 export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
   initialCode,
@@ -60,6 +100,9 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
   appState,
   declaredRoutes,
   virtualFiles,
+  userId,
+  subscription = null,
+  onOpenBillingModal,
   onApplyCodeToBuilder,
   onClose,
 }) => {
@@ -78,13 +121,22 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
   const [consoleLogs, setConsoleLogs] = useState<{ type: 'error' | 'log'; msg: string }[]>([]);
   const [previewDoc, setPreviewDoc] = useState('');
   const [mobileTab, setMobileTab] = useState<'chat' | 'preview' | 'code'>('chat');
+  const [attachments, setAttachments] = useState<AgentAttachment[]>([]);
+  const [isAgentMenuOpen, setIsAgentMenuOpen] = useState(false);
+  const [isQuotaModalOpen, setIsQuotaModalOpen] = useState(false);
+  const [quota, setQuota] = useState<MarketingQuotaInfo>({
+    used: 0,
+    limit: 5,
+    remaining: 5,
+    isUnlimited: false,
+  });
   const [chatHistory, setChatHistory] = useState<
-    Array<{ id: string; role: 'user' | 'agent'; text: string; isError?: boolean }>
+    Array<{ id: string; role: 'user' | 'agent'; text: string; attachments?: AgentAttachment[]; isError?: boolean }>
   >([
     {
       id: 'agent-welcome',
       role: 'agent',
-      text: 'Bonjour ! Je suis l’**Agent Codeur** d’Appsforger. Décrivez l’application, la page, le workflow ou le composant complet que vous voulez coder : je génère le code, le compile dans le Sandbox et l’applique directement à votre projet.'
+      text: 'Bonjour ! Je suis l’**Agent Codeur** d’Appsforger. Décrivez l’application, la page, le workflow ou le composant complet que vous voulez coder, ou joignez une image / un skill avec **+**.'
     }
   ]);
 
@@ -92,6 +144,15 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
   const monacoInstanceRef = useRef<any>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    getMarketingQuota(userId, subscription)
+      .then(setQuota)
+      .catch(() => {});
+  }, [userId, subscription]);
 
   const detectMonacoLang = (fileName: string): 'html' | 'typescript' | 'css' => {
     if (fileName.endsWith('.css')) return 'css';
@@ -263,31 +324,111 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
     }
   };
 
+  const handleSelectFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+    const loaded: AgentAttachment[] = [];
+    for (const file of Array.from(fileList).slice(0, 4)) {
+      if (file.type.startsWith('image/')) {
+        const dataUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(file);
+        });
+        if (dataUrl) {
+          loaded.push({
+            id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: file.name,
+            kind: 'image',
+            mimeType: file.type,
+            dataUrl
+          });
+        }
+      } else {
+        const textContent = await file.text().catch(() => '');
+        loaded.push({
+          id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: file.name,
+          kind: 'skill',
+          mimeType: file.type || 'text/plain',
+          textContent: textContent.slice(0, 12000)
+        });
+      }
+    }
+    setAttachments((prev) => [...prev, ...loaded].slice(0, 5));
+    e.target.value = '';
+  };
+
+  const handleCancelAgent = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsThinking(false);
+    setChatHistory((prev) => [
+      ...prev,
+      { id: `a-stop-${Date.now()}`, role: 'agent', text: '⏹️ Génération annulée par l’utilisateur.' }
+    ]);
+  };
+
   // D. Envoi à l'Agent IA avec boucle automatique Compiler -> Tester -> Auto-corriger (max 3 passes)
   const handleAskAgent = async (autoFixError?: string) => {
     const finalPrompt = autoFixError
       ? `Corrige cette erreur détectée dans le sandbox : ${autoFixError}`
       : prompt.trim();
-    if (!finalPrompt || isThinking) return;
+    if ((!finalPrompt && attachments.length === 0) || isThinking) return;
+
+    const latestQuota = await getMarketingQuota(userId, subscription).catch(() => quota);
+    setQuota(latestQuota);
+    if (!latestQuota.isUnlimited && latestQuota.remaining <= 0) {
+      setIsQuotaModalOpen(true);
+      return;
+    }
+
+    const activeAttachments = [...attachments];
+    const effectivePrompt =
+      finalPrompt ||
+      `Analyse les éléments joints (${activeAttachments.map((a) => a.name).join(', ')}) et génère le code correspondant.`;
 
     setChatHistory((prev) => [
       ...prev,
-      { id: `u-${Date.now()}`, role: 'user', text: finalPrompt }
+      {
+        id: `u-${Date.now()}`,
+        role: 'user',
+        text: finalPrompt || 'Pièce(s) jointe(s) envoyée(s)',
+        attachments: activeAttachments
+      }
     ]);
-    if (!autoFixError) setPrompt('');
+    if (!autoFixError) {
+      setPrompt('');
+      setAttachments([]);
+      if (textareaRef.current) textareaRef.current.style.height = '48px';
+    }
     setIsThinking(true);
+    setIsAgentMenuOpen(false);
     setConsoleLogs([]);
     setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
 
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     try {
       const loopRes = await runAgentAutoFixLoop({
-        initialPrompt: finalPrompt,
+        initialPrompt: effectivePrompt,
         provider,
         currentTree,
         appState,
         compileMonacoToSandboxDoc,
-        callAiWorkflowAgent: (p) => callAiWorkflowAgent({ ...p, declaredRoutes }),
+        callAiWorkflowAgent: (p) =>
+          callAiWorkflowAgent({
+            ...p,
+            declaredRoutes,
+            attachments: activeAttachments,
+            signal: controller.signal
+          }),
         onStepUpdate: (stepCode, srcDoc, attempt) => {
+          if (controller.signal.aborted) return;
           updateEditorCode(stepCode);
           setPreviewDoc(srcDoc);
           setConsoleLogs((prev) => [
@@ -297,6 +438,11 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
         },
         maxAttempts: 3,
       });
+
+      if (controller.signal.aborted) return;
+
+      const updatedQuota = await consumeMarketingQuota(userId, subscription).catch(() => latestQuota);
+      setQuota(updatedQuota);
 
       const result = loopRes.result;
       const summaryText = result?.explanation
@@ -321,6 +467,7 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
         onApplyCodeToBuilder(result.customCode || code, result);
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError' || controller.signal.aborted) return;
       const errMsg = err?.message || 'Erreur inconnue lors de l’appel à l’Agent.';
       setConsoleLogs((prev) => [...prev, { type: 'error', msg: errMsg }]);
       setChatHistory((prev) => [
@@ -328,28 +475,34 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
         { id: `a-fail-${Date.now()}`, role: 'agent', text: `❌ ${errMsg}`, isError: true }
       ]);
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setIsThinking(false);
       setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 80);
     }
   };
 
+  const quotaRatio = quota.isUnlimited ? 1 : quota.limit > 0 ? quota.remaining / quota.limit : 0;
+  const quotaDotColor =
+    quota.isUnlimited || quotaRatio > 0.5
+      ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+      : quota.remaining > 0
+      ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]'
+      : 'bg-rose-500 animate-pulse shadow-[0_0_8px_rgba(244,63,94,0.9)]';
+
+  const currentAgentObj = AGENT_MODELS.find((a) => a.id === provider) || AGENT_MODELS[0];
   const lastError = [...consoleLogs].reverse().find((l) => l.type === 'error')?.msg;
 
   return (
-    <div className="flex flex-col h-full bg-[#040a18] text-slate-100 border border-blue-900/60 rounded-2xl overflow-hidden text-xs shadow-2xl">
-      {/* En-tête unifié Bleu Royal */}
-      <div className="px-3 py-2.5 bg-[#071126] border-b border-blue-900/60 flex items-center justify-between gap-2 flex-wrap">
+    <div className="relative flex flex-col h-full bg-[#040a18] text-slate-100 border border-blue-900/60 rounded-2xl overflow-hidden text-xs shadow-2xl">
+      {/* En-tête unifié Bleu Royal (épuré sans sélecteur d'agent en haut) */}
+      <div className="px-3 py-2.5 bg-[#071126] border-b border-blue-900/60 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow">
+            <Sparkles className="w-3.5 h-3.5" />
+          </div>
           <span className="font-black text-sm text-white tracking-tight">Agent Codeur</span>
-          <select
-            value={provider}
-            onChange={(e) => setProvider(e.target.value as any)}
-            className="px-2 py-1 rounded-lg bg-[#0d1b38] border border-blue-800/60 text-blue-100 text-[11px] font-semibold focus:outline-none focus:border-blue-500"
-          >
-            <option value="gemini">Gemini</option>
-            <option value="openai">OpenAI</option>
-            <option value="anthropic">Claude</option>
-          </select>
           <select
             value={editorLang}
             onChange={(e) => {
@@ -404,7 +557,7 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
               : 'text-blue-200/70 hover:text-white'
           }`}
         >
-          💬 Chat Agent
+          Chat Agent
         </button>
         <button
           type="button"
@@ -415,7 +568,7 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
               : 'text-blue-200/70 hover:text-white'
           }`}
         >
-          👁️ Aperçu Live
+          Aperçu Live
         </button>
         <button
           type="button"
@@ -453,6 +606,27 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
                       : 'bg-[#071126] border border-blue-900/60 text-slate-200 rounded-bl-sm'
                   }`}
                 >
+                  {m.attachments && m.attachments.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {m.attachments.map((att) =>
+                        att.kind === 'image' && att.dataUrl ? (
+                          <img
+                            key={att.id}
+                            src={att.dataUrl}
+                            alt={att.name}
+                            className="w-16 h-16 object-cover rounded-lg border border-white/20"
+                          />
+                        ) : (
+                          <span
+                            key={att.id}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/25 text-[10px] font-mono"
+                          >
+                            <FileCode2 className="w-3 h-3" /> {att.name}
+                          </span>
+                        )
+                      )}
+                    </div>
+                  )}
                   {m.text}
                 </div>
               </div>
@@ -460,35 +634,158 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
             {isThinking && (
               <div className="flex items-center gap-2 text-xs text-blue-300 font-bold px-1">
                 <span className="inline-block w-2 h-2 rounded-full bg-blue-400 animate-ping" />
-                <span>L’Agent code et compile votre demande...</span>
+                <span>{currentAgentObj.label} code et compile votre demande...</span>
               </div>
             )}
             <div ref={chatEndRef} />
           </div>
 
-          {/* Zone de saisie confortable en bas du Chat */}
-          <div className="p-3 border-t border-blue-900/50 bg-[#071126] flex items-end gap-2">
+          {/* Zone de saisie professionnelle + barre Agent / + / Voyant Quota / Envoyer-Arrêter */}
+          <div className="p-3 border-t border-blue-900/50 bg-[#071126] space-y-2.5">
+            {attachments.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {attachments.map((att) => (
+                  <div
+                    key={att.id}
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#0d1b38] border border-blue-700/50 text-[11px] text-blue-100"
+                  >
+                    {att.kind === 'image' ? (
+                      <ImageIcon className="w-3.5 h-3.5 text-blue-400" />
+                    ) : (
+                      <FileCode2 className="w-3.5 h-3.5 text-blue-400" />
+                    )}
+                    <span className="max-w-[140px] truncate">{att.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
+                      className="text-slate-400 hover:text-rose-400 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Champ de saisie moyen auto-extensible */}
             <textarea
+              ref={textareaRef}
               rows={2}
               value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
+              onChange={(e) => {
+                setPrompt(e.target.value);
+                const el = e.target;
+                el.style.height = 'auto';
+                el.style.height = `${Math.min(Math.max(el.scrollHeight, 48), 160)}px`;
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
-                  void handleAskAgent();
+                  if (!isThinking) void handleAskAgent();
                 }
               }}
               placeholder="Décrivez ce que l’Agent doit coder (site, app, page, paiement, workflow)..."
-              className="flex-1 px-3 py-2 rounded-xl bg-[#040a18] border border-blue-900/60 text-xs text-white focus:outline-none focus:border-blue-500 resize-none"
+              className="w-full min-h-[48px] max-h-[160px] px-3.5 py-2.5 rounded-xl bg-[#040a18] border border-blue-800/70 text-xs sm:text-[13px] text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 resize-none leading-relaxed transition-[height]"
             />
-            <button
-              type="button"
-              disabled={isThinking || !prompt.trim()}
-              onClick={() => handleAskAgent()}
-              className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-bold cursor-pointer shrink-0"
-            >
-              {isThinking ? '...' : 'Envoyer'}
-            </button>
+
+            {/* Barre juste en bas du champ : Agent (gauche) + Bouton + + Voyant Quota + Envoyer/Arrêter alternés (droite) */}
+            <div className="relative flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {/* Sélecteur d'agent (ouvre popover au clic) */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsAgentMenuOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-700/50 text-[11px] font-bold text-blue-100 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+                    <span>{currentAgentObj.label}</span>
+                    <ChevronUp className={`w-3 h-3 transition-transform ${isAgentMenuOpen ? '' : 'rotate-180'}`} />
+                  </button>
+
+                  {isAgentMenuOpen && (
+                    <div className="absolute bottom-full left-0 mb-2 w-60 rounded-xl bg-[#071126] border border-blue-700/60 shadow-2xl p-1.5 z-30 space-y-1">
+                      {AGENT_MODELS.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            setProvider(m.id);
+                            setIsAgentMenuOpen(false);
+                          }}
+                          className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 transition cursor-pointer ${
+                            provider === m.id
+                              ? 'bg-blue-600 text-white'
+                              : 'hover:bg-[#0d1b38] text-slate-200'
+                          }`}
+                        >
+                          <div>
+                            <div className="text-[11px] font-bold">{m.label}</div>
+                            <div className="text-[10px] opacity-75">{m.desc}</div>
+                          </div>
+                          {provider === m.id && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Bouton + pour charger un skill ou une image */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept="image/*,.md,.txt,.json,.tsx,.ts,.jsx,.js,.html,.css"
+                  onChange={handleSelectFiles}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  title="Joindre une image ou un skill / fichier"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-8 h-8 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-700/50 text-blue-200 hover:text-white flex items-center justify-center cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+
+                {/* Voyant lumineux de quotas (cliquable pour recharge & renouvellement) */}
+                <button
+                  type="button"
+                  onClick={() => setIsQuotaModalOpen(true)}
+                  title="État des quotas IA — Cliquer pour voir consommation et recharge"
+                  className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-800/50 text-[10px] font-bold text-slate-200 cursor-pointer"
+                >
+                  <span className={`w-2.5 h-2.5 rounded-full ${quotaDotColor}`} />
+                  <span className="hidden sm:inline">
+                    {quota.isUnlimited ? 'Illimité' : `${quota.remaining}/${quota.limit}`}
+                  </span>
+                </button>
+              </div>
+
+              {/* Bouton Envoyer & Bouton Arrêter (rouge) exactement au même endroit, alternés */}
+              <div>
+                {isThinking ? (
+                  <button
+                    type="button"
+                    onClick={handleCancelAgent}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer shadow-lg shadow-rose-900/40"
+                  >
+                    <Square className="w-3.5 h-3.5 fill-current" />
+                    <span>Arrêter</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!prompt.trim() && attachments.length === 0}
+                    onClick={() => handleAskAgent()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-bold cursor-pointer shadow-lg shadow-blue-900/40"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Envoyer</span>
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -600,6 +897,86 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
           </div>
         </div>
       </div>
+
+      {/* MODALE QUOTAS, CONSOMMATION, RENOUVELLEMENT & RECHARGE */}
+      {isQuotaModalOpen && (
+        <div
+          className="absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setIsQuotaModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-[#071126] border border-blue-700/60 shadow-2xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className={`w-3 h-3 rounded-full ${quotaDotColor}`} />
+                <h4 className="font-black text-sm text-white">Quotas &amp; Consommation IA</h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsQuotaModalOpen(false)}
+                className="p-1.5 rounded-lg bg-[#0d1b38] hover:bg-blue-900/60 text-blue-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#040a18] border border-blue-900/60 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-400">Crédits disponibles</span>
+                <span className="font-black text-white">
+                  {quota.isUnlimited ? 'Illimité (Plan Pro)' : `${quota.remaining} / ${quota.limit}`}
+                </span>
+              </div>
+              {!quota.isUnlimited && (
+                <>
+                  <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className={`h-full transition-all ${
+                        quotaRatio > 0.5 ? 'bg-emerald-400' : quota.remaining > 0 ? 'bg-amber-400' : 'bg-rose-500'
+                      }`}
+                      style={{ width: `${Math.max(4, Math.min(100, Math.round(quotaRatio * 100)))}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Consommé : {quota.used}</span>
+                    <span>Renouvellement : mensuel</span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  getMarketingQuota(userId, subscription).then(setQuota).catch(() => {});
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-700/50 text-blue-100 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Actualiser
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsQuotaModalOpen(false);
+                  if (onOpenBillingModal) {
+                    onOpenBillingModal();
+                  } else {
+                    window.location.href = '/dashboard?tab=billing';
+                  }
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-lg shadow-blue-900/40"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                Recharger / Pro
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

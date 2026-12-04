@@ -7467,6 +7467,8 @@ export const UltimateFunnelBuilder = ({
                 currentTree={stepBlocks}
                 appState={appStore.getAll()}
                 declaredRoutes={declaredRoutes}
+                userId={initialData?.userId || initialData?.ownerId}
+                subscription={initialData?.subscription || null}
                 onClose={() => setIsWorkbenchOpen(false)}
                 onApplyCodeToBuilder={async (_code, aiResult) => {
                   await onApplyAgentResultToBuilder({
