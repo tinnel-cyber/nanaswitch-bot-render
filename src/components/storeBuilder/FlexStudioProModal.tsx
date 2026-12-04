@@ -30,9 +30,10 @@ export interface FlexStudioNode {
   stackOnMobile?: boolean;
   children?: FlexStudioNode[];
   // Widget props
-  widgetType?: 'heading' | 'text' | 'button' | 'badge' | 'image';
+  widgetType?: 'heading' | 'text' | 'button' | 'badge' | 'image' | 'video' | 'input' | 'card' | 'list' | 'divider' | 'html';
   content?: string;
   fontSize?: number;
+  textAlign?: 'left' | 'center' | 'right';
   color?: string;
   bgColor?: string;
   href?: string;
@@ -197,19 +198,39 @@ export function generateFlexStudioHtmlCss(root: FlexStudioNode): {
     if (node.kind === 'widget') {
       const wt = node.widgetType || 'text';
       const content = escapeHtml(node.content || node.name);
+      const align = node.textAlign || 'left';
       if (wt === 'heading') {
-        return `${indent}<div class="widget-heading" style="font-size:${node.fontSize || 20}px;font-weight:800;color:${node.color || '#ffffff'};">${content}</div>`;
+        return `${indent}<div class="widget-heading" style="font-size:${node.fontSize || 20}px;font-weight:800;text-align:${align};color:${node.color || '#ffffff'};">${content}</div>`;
       }
       if (wt === 'button') {
-        return `${indent}<a href="${escapeHtml(node.href || '#')}" class="widget-button" style="display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:10px;font-weight:700;font-size:13px;text-decoration:none;background:${node.bgColor || '#2563eb'};color:${node.color || '#ffffff'};">${content}</a>`;
+        return `${indent}<div style="text-align:${align};"><a href="${escapeHtml(node.href || '#')}" class="widget-button" style="display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:10px;font-weight:700;font-size:13px;text-decoration:none;background:${node.bgColor || '#2563eb'};color:${node.color || '#ffffff'};">${content}</a></div>`;
       }
       if (wt === 'badge') {
-        return `${indent}<span class="widget-badge" style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:${node.bgColor || '#1e3a8a'};color:${node.color || '#93c5fd'};">${content}</span>`;
+        return `${indent}<div style="text-align:${align};"><span class="widget-badge" style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:${node.bgColor || '#1e3a8a'};color:${node.color || '#93c5fd'};">${content}</span></div>`;
       }
       if (wt === 'image') {
         return `${indent}<img src="${escapeHtml(node.content || 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=700&q=80')}" alt="${escapeHtml(node.name)}" style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;" />`;
       }
-      return `${indent}<div class="widget-text" style="font-size:${node.fontSize || 13}px;line-height:1.5;color:${node.color || '#cbd5e1'};">${content}</div>`;
+      if (wt === 'video') {
+        return `${indent}<video src="${escapeHtml(node.content || '')}" controls style="width:100%;max-height:260px;border-radius:12px;background:#02040a;"></video>`;
+      }
+      if (wt === 'input') {
+        return `${indent}<input type="text" placeholder="${content}" style="width:100%;padding:10px 14px;border-radius:10px;border:1px solid rgba(59,130,246,0.4);background:#071126;color:#ffffff;font-size:13px;" />`;
+      }
+      if (wt === 'card') {
+        return `${indent}<div class="widget-card" style="padding:16px;border-radius:14px;background:${node.bgColor || '#071126'};border:1px solid rgba(59,130,246,0.35);text-align:${align};color:${node.color || '#ffffff'};font-size:${node.fontSize || 14}px;">${content}</div>`;
+      }
+      if (wt === 'list') {
+        const items = String(node.content || '').split(',').map((s) => s.trim()).filter(Boolean);
+        return `${indent}<ul class="widget-list" style="margin:0;padding-left:18px;text-align:${align};color:${node.color || '#cbd5e1'};font-size:${node.fontSize || 13}px;line-height:1.7;">${items.map((it) => `<li>${escapeHtml(it)}</li>`).join('')}</ul>`;
+      }
+      if (wt === 'divider') {
+        return `${indent}<hr style="border:none;border-top:1px solid rgba(59,130,246,0.35);margin:8px 0;width:100%;" />`;
+      }
+      if (wt === 'html') {
+        return `${indent}<div class="widget-html">${node.content || ''}</div>`;
+      }
+      return `${indent}<div class="widget-text" style="font-size:${node.fontSize || 13}px;line-height:1.5;text-align:${align};color:${node.color || '#cbd5e1'};">${content}</div>`;
     }
 
     const cls = depth === 0 ? `flex-box-${node.id}` : `flex-box-${node.id}`;
@@ -457,20 +478,28 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
     setSelectedId(newCont.id);
   };
 
-  const handleAddWidget = (widgetType: 'heading' | 'text' | 'button' | 'badge' | 'image') => {
+  const handleAddWidget = (
+    widgetType: 'heading' | 'text' | 'button' | 'badge' | 'image' | 'video' | 'input' | 'card' | 'list' | 'divider' | 'html'
+  ) => {
     const defaults: Record<string, Partial<FlexStudioNode>> = {
-      heading: { name: 'Nouveau Titre', content: 'Titre accrocheur', fontSize: 20, color: '#ffffff' },
-      text: { name: 'Nouveau Texte', content: 'Paragraphe descriptif clair et persuasif.', fontSize: 13, color: '#cbd5e1' },
-      button: { name: 'Nouveau Bouton', content: 'Passer à l’action', color: '#ffffff', bgColor: '#2563eb' },
-      badge: { name: 'Nouveau Badge', content: 'Nouveau', color: '#93c5fd', bgColor: '#1e3a8a' },
-      image: { name: 'Nouvelle Image', content: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=700&q=80' }
+      heading: { name: 'Nouveau Titre', content: 'Titre accrocheur', fontSize: 20, textAlign: 'left', color: '#ffffff' },
+      text: { name: 'Nouveau Texte', content: 'Paragraphe descriptif clair et persuasif.', fontSize: 13, textAlign: 'left', color: '#cbd5e1' },
+      button: { name: 'Nouveau Bouton', content: 'Passer à l’action', textAlign: 'left', color: '#ffffff', bgColor: '#2563eb' },
+      badge: { name: 'Nouveau Badge', content: 'Nouveau', textAlign: 'left', color: '#93c5fd', bgColor: '#1e3a8a' },
+      image: { name: 'Nouvelle Image', content: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=700&q=80' },
+      video: { name: 'Nouvelle Vidéo', content: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4' },
+      input: { name: 'Champ Formulaire', content: 'Votre adresse e-mail ou téléphone...' },
+      card: { name: 'Carte KPI / Info', content: '98% Satisfaction • Livraison Express 24h', fontSize: 14, textAlign: 'left', color: '#ffffff', bgColor: '#071126' },
+      list: { name: 'Liste Avantages', content: 'Paiement Mobile Money, Support 7j/7, Accès immédiat', fontSize: 13, textAlign: 'left', color: '#cbd5e1' },
+      divider: { name: 'Séparateur', content: '---' },
+      html: { name: 'Bloc HTML Custom', content: '<div style="padding:10px;color:#93c5fd;font-weight:700;">Bloc HTML Libre</div>' }
     };
     const wNode: FlexStudioNode = {
       id: uid('w'),
       kind: 'widget',
       widgetType,
-      name: defaults[widgetType].name || 'Bloc',
-      ...defaults[widgetType]
+      name: defaults[widgetType]?.name || 'Bloc',
+      ...(defaults[widgetType] || {})
     };
     setTree((prev) =>
       updateNodeInTree(prev, selectedContainer.id, (c) => ({
@@ -503,6 +532,7 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
 
     if (node.kind === 'widget') {
       const wt = node.widgetType || 'text';
+      const align = node.textAlign || 'left';
       return (
         <div
           key={node.id}
@@ -516,7 +546,7 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
               : 'bg-[#071126]/90 border-blue-900/50 hover:border-blue-500/60'
           }`}
         >
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1" style={{ textAlign: align }}>
             {wt === 'heading' && (
               <div className="font-black truncate" style={{ fontSize: Math.min(node.fontSize || 18, 22), color: node.color || '#fff' }}>
                 {node.content}
@@ -545,6 +575,31 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
             )}
             {wt === 'image' && (
               <img src={node.content} alt={node.name} className="w-full h-16 object-cover rounded-lg" />
+            )}
+            {wt === 'video' && (
+              <div className="text-[11px] text-cyan-300 font-semibold truncate">▶ Vidéo : {node.content}</div>
+            )}
+            {wt === 'input' && (
+              <div className="px-2.5 py-1.5 rounded-lg bg-[#040a18] border border-blue-800/60 text-[11px] text-slate-400 truncate">
+                {node.content}
+              </div>
+            )}
+            {wt === 'card' && (
+              <div
+                className="p-2 rounded-lg border border-blue-800/50 text-xs font-semibold"
+                style={{ backgroundColor: node.bgColor || '#071126', color: node.color || '#fff' }}
+              >
+                {node.content}
+              </div>
+            )}
+            {wt === 'list' && (
+              <div className="text-[11px] truncate" style={{ color: node.color || '#cbd5e1' }}>
+                • {String(node.content || '').split(',').join(' • ')}
+              </div>
+            )}
+            {wt === 'divider' && <hr className="border-blue-800/60 my-1" />}
+            {wt === 'html' && (
+              <div className="text-[10.5px] font-mono text-cyan-300 truncate">{node.content}</div>
             )}
           </div>
           <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-black/40 text-blue-300 shrink-0">
@@ -828,13 +883,19 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                       <Plus className="w-3.5 h-3.5" /> Bloc
                     </button>
                     {isAddBlockOpen && (
-                      <div className="absolute left-0 top-full mt-1.5 w-48 rounded-xl bg-[#071126] border border-blue-700/70 shadow-2xl p-1.5 z-30 space-y-1">
+                      <div className="absolute left-0 top-full mt-1.5 w-56 max-h-64 overflow-y-auto rounded-xl bg-[#071126] border border-blue-700/70 shadow-2xl p-1.5 z-30 space-y-1">
                         {[
                           { id: 'heading', label: 'Titre (Heading)' },
                           { id: 'text', label: 'Texte (Paragraphe)' },
                           { id: 'button', label: 'Bouton CTA' },
                           { id: 'badge', label: 'Badge' },
-                          { id: 'image', label: 'Image' }
+                          { id: 'image', label: 'Image' },
+                          { id: 'video', label: 'Vidéo (MP4)' },
+                          { id: 'input', label: 'Champ Formulaire' },
+                          { id: 'card', label: 'Carte KPI / Info' },
+                          { id: 'list', label: 'Liste à puces' },
+                          { id: 'divider', label: 'Séparateur' },
+                          { id: 'html', label: 'Code HTML Libre' }
                         ].map((opt) => (
                           <button
                             key={opt.id}
@@ -904,6 +965,33 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                         className="w-full accent-blue-600 cursor-pointer"
                       />
                     </div>
+                    <div>
+                      <label className="block text-[10.5px] font-bold text-slate-400 mb-1">Alignement (Centrer)</label>
+                      <div className="grid grid-cols-3 gap-1">
+                        {[
+                          { id: 'left', label: 'Gauche' },
+                          { id: 'center', label: 'Centre' },
+                          { id: 'right', label: 'Droite' }
+                        ].map((al) => (
+                          <button
+                            key={al.id}
+                            type="button"
+                            onClick={() =>
+                              setTree((prev) =>
+                                updateNodeInTree(prev, selectedNode.id, (n) => ({ ...n, textAlign: al.id as any }))
+                              )
+                            }
+                            className={`py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                              (selectedNode.textAlign || 'left') === al.id
+                                ? 'bg-blue-600 border-blue-400 text-white'
+                                : 'bg-[#040a18] border-blue-900/60 text-slate-300'
+                            }`}
+                          >
+                            {al.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     <div className="flex items-center gap-3">
                       <div>
                         <label className="block text-[10.5px] font-bold text-slate-400 mb-1">Couleur texte</label>
@@ -918,7 +1006,7 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                           className="w-9 h-8 rounded bg-transparent border border-blue-900/60 cursor-pointer"
                         />
                       </div>
-                      {(selectedNode.widgetType === 'button' || selectedNode.widgetType === 'badge') && (
+                      {(selectedNode.widgetType === 'button' || selectedNode.widgetType === 'badge' || selectedNode.widgetType === 'card') && (
                         <div>
                           <label className="block text-[10.5px] font-bold text-slate-400 mb-1">Couleur fond</label>
                           <input
