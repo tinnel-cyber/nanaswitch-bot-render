@@ -2554,7 +2554,7 @@ export const UltimateFunnelBuilder = ({
               setIsAiChatOpen(true);
             }}
             className="hidden lg:flex px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white border border-blue-500/35 hover:border-blue-400 text-xs font-bold items-center gap-1.5 transition cursor-pointer shadow-sm shrink-0"
-            title="Construire ou modifier votre site avec Aïcha IA"
+            title="Demander conseil ou générer un bloc essentiel avec Teacher"
           >
             <Sparkles className="w-3.5 h-3.5 text-blue-400" />
             <span>IA Canvas</span>
@@ -7708,8 +7708,17 @@ export const UltimateFunnelBuilder = ({
         onClose={() => setIsAiChatOpen(false)}
         currentTitle={customizationSettings?.funnelTitle || activeSource?.title || 'Mon Site Web'}
         currentPages={allPages.map(({ id, name, isCustom }) => ({ id, name, slug: id, isCustom: Boolean(isCustom) }))}
+        activePageId={activeStep}
         userId={initialData?.userId || initialData?.ownerId}
         subscription={initialData?.subscription || null}
+        onAppendBlocks={(newBlocks, targetPageId) => {
+          const pageKey = targetPageId || activeStep || 'sales';
+          setStepsData((prev) => ({
+            ...prev,
+            [pageKey]: [...(prev[pageKey] || []), ...newBlocks]
+          }));
+          triggerToast(`Partie essentielle ajoutée par Teacher sur la page "${pageKey}".`);
+        }}
         onApplyGeneratedSite={(generated) => {
           handleApplyPresetThemeKit({
             name: generated.themeMeta?.title || 'Site IA',

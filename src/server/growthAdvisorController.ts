@@ -557,11 +557,18 @@ CONTEXTE RÉEL DU MARCHAND (À UTILISER DIRECTEMENT DANS TON RAISONNEMENT) :
   });
 
   // ============================================================================
-  // ROUTE IA CONVERSATIONNELLE CANVAS BUILDER (Aïcha Studio Architect)
+  // ============================================================================
+  // ROUTE IA CONVERSATIONNELLE CANVAS BUILDER (Teacher — Guide & Mentor Code)
   // ============================================================================
   app.post('/api/ai/canvas-builder', async (req: Request, res: Response): Promise<void> => {
     try {
-      const { prompt = '', messages = [], currentTitle = 'Mon Site Web', currentPages = [] } = req.body || {};
+      const {
+        prompt = '',
+        messages = [],
+        currentTitle = 'Mon Site Web',
+        currentPages = [],
+        activePageId = 'sales'
+      } = req.body || {};
       const cleanPrompt = String(prompt || '').trim();
       if (!cleanPrompt) {
         res.status(400).json({ error: 'Le prompt ne peut pas être vide.' });
@@ -570,7 +577,8 @@ CONTEXTE RÉEL DU MARCHAND (À UTILISER DIRECTEMENT DANS TON RAISONNEMENT) :
 
       if (detectCredentialLeakAttempt(cleanPrompt)) {
         res.json({
-          reply: 'Pour des raisons de sécurité, je ne peux pas accéder aux clés ou données internes. Décrivez simplement le site ou les modifications visuelles souhaitées !',
+          reply:
+            'Pour des raisons de sécurité, je ne peux pas accéder aux clés ou données internes. Posez-moi plutôt une question de code, d’architecture ou demandez un bloc essentiel pour votre Canvas !',
           action: 'message_only'
         });
         return;
@@ -587,112 +595,198 @@ CONTEXTE RÉEL DU MARCHAND (À UTILISER DIRECTEMENT DANS TON RAISONNEMENT) :
 
       if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
         res.status(503).json({
-          error: 'Aucune clé IA réelle (GEMINI_API_KEY) configurée sur le serveur. Aucun template codé en dur ne sera généré.'
+          error: 'Aucune clé IA réelle (GEMINI_API_KEY) configurée sur le serveur.'
         });
         return;
       }
 
-      const systemPrompt = `Tu es Aïcha Canvas Architect, une IA experte en architecture web, SaaS, UX/UI et copywriting de conversion.
-Réfléchis en profondeur à la demande de l'utilisateur (secteur, cible, offre, ton, pages nécessaires, structure de conversion, design system cohérent) et crée un site web ou une application SaaS 100% original et complet.
-N'utilise jamais de textes génériques de remplissage : rédige de vrais titres, bénéfices, chiffres, tarifs, témoignages et FAQ adaptés au projet demandé.
-Tu dois répondre UNIQUEMENT avec un objet JSON valide (sans markdown) avec la structure exacte suivante :
+      const systemPrompt = `Tu es **Teacher**, le Guide, Enseignant et Mentor Technique officiel d'Appsforger (NANASORE).
+TON RÔLE EXACT (COMME LE DIRECTEUR DE CROISSANCE EN MARKETING, MAIS TOI EN PROGRAMMATION, CODE & ARCHITECTURE WEB) :
+1. **Raisonnement pédagogique & technique** : Tu réfléchis étape par étape, expliques le *pourquoi* et le *comment* (architecture HTML/CSS/Tailwind/React/JS, logique d'état, performance, accessibilité, sécurité, conversion UX).
+2. **Génère uniquement des parties essentielles, PAS tout un site complet** :
+   - Tu ne génères JAMAIS un site complet entier ni un template codé en dur.
+   - Si l'utilisateur veut construire ou coder un site complet ou une application complète de A à Z, guide-le sur l'architecture à suivre et rappelle-lui qu'il doit utiliser **l'Agent** (ou l'éditeur de code dédié) pour assembler l'application complète.
+   - Si l'utilisateur pose une question de code, d'architecture, de débogage ou demande un composant/extrait de code à comprendre, réponds avec \`"action": "message_only"\`, une explication structurée et du code propre.
+   - Si l'utilisateur demande explicitement d'ajouter ou créer **une partie essentielle précise** sur son Canvas (ex. un Hero, une grille de Tarifs, une FAQ, un formulaire de capture, un bandeau de stats), réponds avec \`"action": "apply_blocks"\` contenant **1 à 2 blocs essentiels maximum** (\`"blocks": [...]\`) adaptés au contexte, tout en expliquant ton choix technique dans \`"reply"\`.
+
+Tu dois répondre UNIQUEMENT avec un objet JSON valide (sans markdown autour du JSON) respectant l'un des deux formats :
+Format A (Enseignement, code, architecture, débogage, conseil) :
 {
-  "reply": "Explication concise en français de ton architecture et de ce que tu as conçu",
-  "action": "apply_site",
-  "themeMeta": {
-    "title": "Nom de la marque / du projet",
-    "subtitle": "Slogan ou promesse claire",
-    "primaryColor": "#hex",
-    "accentColor": "#hex",
-    "bgColor": "#hex"
-  },
-  "pages": [
-    { "id": "sales", "name": "Accueil", "slug": "accueil", "isCustom": false },
-    { "id": "services", "name": "Services", "slug": "services", "isCustom": true }
-  ],
-  "stepsData": {
-    "sales": [
-      { "id": "hdr-1", "type": "funnel_header_pro", "name": "Entête", "data": { "brandName": "...", "ctaText": "...", "links": [{ "id": "l1", "label": "Accueil", "href": "#page-sales" }] } },
-      { "id": "hero-1", "type": "hero_live_masterclass", "name": "Hero", "data": { "promoBadge": "...", "headline": "...", "subheadline": "...", "buttonText": "..." } },
-      { "id": "stats-1", "type": "stats_counters_pro", "name": "Chiffres clés", "data": { "headline": "...", "stats": [{ "value": "...", "label": "..." }] } },
-      { "id": "feat-1", "type": "icon_feature_box_pro", "name": "Avantages", "data": { "headline": "...", "features": [{ "title": "...", "description": "..." }] } },
-      { "id": "testi-1", "type": "testimonials", "name": "Témoignages", "data": { "headline": "...", "items": [{ "name": "...", "role": "...", "quote": "..." }] } },
-      { "id": "ftr-1", "type": "funnel_footer_pro", "name": "Pied de page", "data": { "brandName": "...", "description": "...", "copyright": "..." } }
-    ],
-    "services": [
-      { "id": "hdr-2", "type": "funnel_header_pro", "name": "Entête", "data": { "brandName": "...", "ctaText": "...", "links": [{ "id": "l1", "label": "Accueil", "href": "#page-sales" }] } },
-      { "id": "price-1", "type": "pricing", "name": "Tarifs", "data": { "headline": "...", "plans": [{ "name": "...", "price": "...", "features": ["..."], "buttonText": "..." }] } },
-      { "id": "faq-1", "type": "accordion_pro", "name": "FAQ", "data": { "headline": "Questions fréquentes", "items": [{ "question": "...", "answer": "..." }] } },
-      { "id": "ftr-2", "type": "funnel_footer_pro", "name": "Pied de page", "data": { "brandName": "...", "description": "...", "copyright": "..." } }
-    ]
-  }
+  "reply": "Explication claire, raisonnée et pédagogique en français (avec extraits de code si pertinent)",
+  "action": "message_only"
 }
-Types de blocs autorisés : "funnel_header_pro", "hero_live_masterclass", "stats_counters_pro", "icon_feature_box_pro", "tabs_toggle_pro", "accordion_pro", "pricing", "testimonials", "optin_form", "contact_form", "funnel_footer_pro".
-Contexte actuel : Titre="${currentTitle}", Pages existantes=${JSON.stringify(currentPages)}.`;
 
-      const geminiContents = [
-        ...(Array.isArray(messages) ? messages.slice(-6) : []).map((m: any) => ({
-          role: m.from === 'user' ? 'user' : 'model',
-          parts: [{ text: String(m.text || '') }]
-        })),
-        { role: 'user', parts: [{ text: cleanPrompt }] }
-      ];
+Format B (Injection d'une partie essentielle ciblée sur la page active du Canvas) :
+{
+  "reply": "Explication pédagogique de la partie essentielle créée et comment l'adapter",
+  "action": "apply_blocks",
+  "targetPageId": "${String(activePageId || 'sales')}",
+  "blocks": [
+    {
+      "id": "blk-unique",
+      "type": "hero_live_masterclass",
+      "name": "Nom clair du bloc",
+      "data": { "promoBadge": "...", "headline": "...", "subheadline": "...", "buttonText": "..." }
+    }
+  ]
+}
 
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-      const gemRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: geminiContents,
+Types de blocs Canvas autorisés pour \`apply_blocks\` : "funnel_header_pro", "hero_live_masterclass", "stats_counters_pro", "icon_feature_box_pro", "tabs_toggle_pro", "accordion_pro", "pricing", "testimonials", "optin_form", "contact_form", "funnel_footer_pro".
+Contexte actuel : Projet="${currentTitle}", Page active="${activePageId}", Pages=${JSON.stringify(currentPages)}.`;
+
+      const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+      const historySlice = Array.isArray(messages) ? messages.slice(-8) : [];
+      for (const m of historySlice) {
+        const txt = sanitizeSensitiveContent(String(m?.text || '')).trim();
+        if (!txt) continue;
+        const role: 'user' | 'model' = m?.from === 'user' ? 'user' : 'model';
+        if (contents.length === 0 && role === 'model') continue;
+        if (contents.length > 0 && contents[contents.length - 1].role === role) {
+          contents[contents.length - 1].parts[0].text += `\n${txt}`;
+        } else {
+          contents.push({ role, parts: [{ text: txt }] });
+        }
+      }
+      const lastTurn = contents[contents.length - 1];
+      if (!lastTurn || lastTurn.role !== 'user' || lastTurn.parts[0].text.trim() !== cleanPrompt) {
+        if (lastTurn && lastTurn.role === 'user') {
+          lastTurn.parts[0].text += `\n${cleanPrompt}`;
+        } else {
+          contents.push({ role: 'user', parts: [{ text: cleanPrompt }] });
+        }
+      }
+
+      const candidateModels = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+      let rawText = '';
+      let modelUsed = '';
+      const modelErrors: string[] = [];
+
+      const tryCallTeacherModel = async (model: string, apiVersion: 'v1beta' | 'v1' = 'v1beta'): Promise<string> => {
+        const cleanModel = model.replace(/^models\//, '');
+        const endpoint = `https://generativelanguage.googleapis.com/${apiVersion}/models/${cleanModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const payload: any = {
+          contents,
           generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 16384,
-            responseMimeType: 'application/json'
+            temperature: 0.65,
+            maxOutputTokens: 4096,
+            ...(apiVersion === 'v1beta' ? { responseMimeType: 'application/json' } : {})
           }
-        })
-      });
+        };
+        if (apiVersion === 'v1beta') {
+          payload.systemInstruction = { parts: [{ text: systemPrompt }] };
+        } else {
+          payload.contents = [
+            { role: 'user', parts: [{ text: `[CONSIGNES SYSTÈME]\n${systemPrompt}\n\n[DEMANDE]\n${contents[0]?.parts?.[0]?.text || cleanPrompt}` }] },
+            ...contents.slice(1)
+          ];
+        }
 
-      if (!gemRes.ok) {
-        const errText = await gemRes.text().catch(() => '');
+        const apiRes = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!apiRes.ok) {
+          const errJson: any = await apiRes.json().catch(() => ({}));
+          const errMsg = errJson?.error?.status || errJson?.error?.message || `HTTP ${apiRes.status}`;
+          modelErrors.push(`${cleanModel}(${apiVersion}): ${apiRes.status} ${String(errMsg).slice(0, 55)}`);
+          return '';
+        }
+        const data: any = await apiRes.json();
+        const parts = data?.candidates?.[0]?.content?.parts;
+        const extracted = Array.isArray(parts)
+          ? parts.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('')
+          : '';
+        return extracted.trim();
+      };
+
+      for (const model of candidateModels) {
+        try {
+          const text = await tryCallTeacherModel(model, 'v1beta');
+          if (text) {
+            rawText = text;
+            modelUsed = model;
+            break;
+          }
+        } catch (e: any) {
+          modelErrors.push(`${model}: ${String(e?.message || 'NETWORK_ERR').slice(0, 55)}`);
+        }
+      }
+
+      if (!rawText) {
+        for (const ver of ['v1beta', 'v1'] as const) {
+          try {
+            const listRes = await fetch(`https://generativelanguage.googleapis.com/${ver}/models?key=${encodeURIComponent(apiKey)}`);
+            if (!listRes.ok) continue;
+            const listJson: any = await listRes.json();
+            const available: string[] = (listJson?.models || [])
+              .filter((m: any) => Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+              .map((m: any) => String(m.name || '').replace(/^models\//, ''))
+              .filter(Boolean);
+            const ranked = [
+              ...available.filter((n) => n.includes('flash') && !n.includes('vision') && !n.includes('image') && !n.includes('tts')),
+              ...available.filter((n) => n.includes('pro') && !n.includes('vision')),
+              ...available
+            ];
+            for (const m of ranked.slice(0, 4)) {
+              const text = await tryCallTeacherModel(m, ver);
+              if (text) {
+                rawText = text;
+                modelUsed = `${m}(${ver})`;
+                break;
+              }
+            }
+            if (rawText) break;
+          } catch {}
+        }
+      }
+
+      if (!rawText) {
         res.status(502).json({
-          error: `Le moteur IA Gemini a retourné une erreur (${gemRes.status}). Vérifiez votre clé ou quota API.`,
-          detail: errText.slice(0, 200)
+          error: 'Teacher n’a pas pu joindre le moteur IA pour le moment.',
+          detail: modelErrors.slice(0, 3).join(' | ')
         });
         return;
       }
 
-      const gemJson: any = await gemRes.json();
-      const text = gemJson?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) {
-        res.status(502).json({ error: 'Réponse vide du moteur IA. Réessayez avec une description plus précise.' });
-        return;
-      }
+      // Nettoyer d'éventuels backticks markdown si le modèle en a ajouté
+      const cleanedJsonText = rawText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
 
       let parsed: any = null;
       try {
-        parsed = JSON.parse(text);
+        parsed = JSON.parse(cleanedJsonText);
       } catch {
-        res.status(502).json({ error: 'Le moteur IA a retourné un format JSON invalide. Réessayez.' });
-        return;
-      }
-
-      if (parsed && parsed.stepsData && Array.isArray(parsed.pages)) {
+        // Si le modèle a répondu en texte pédagogique naturel, on le renvoie proprement en message_only
         res.json({
-          reply: sanitizeSensitiveContent(parsed.reply || '✨ Site conçu par l’IA et appliqué sur le Canvas !'),
-          action: parsed.action || 'apply_site',
-          themeMeta: parsed.themeMeta,
-          pages: parsed.pages,
-          stepsData: parsed.stepsData,
-          source: 'aicha-gemini-2.5-flash'
+          reply: sanitizeSensitiveContent(rawText),
+          action: 'message_only',
+          source: `teacher-${modelUsed}`
         });
         return;
       }
 
-      res.status(502).json({ error: 'Structure de site incomplète retournée par l’IA. Réessayez.' });
+      if (parsed?.action === 'apply_blocks' && Array.isArray(parsed?.blocks) && parsed.blocks.length > 0) {
+        res.json({
+          reply: sanitizeSensitiveContent(parsed.reply || 'Voici la partie essentielle générée pour votre Canvas.'),
+          action: 'apply_blocks',
+          targetPageId: String(parsed.targetPageId || activePageId || 'sales'),
+          blocks: parsed.blocks.slice(0, 2),
+          source: `teacher-${modelUsed}`
+        });
+        return;
+      }
+
+      res.json({
+        reply: sanitizeSensitiveContent(parsed?.reply || rawText),
+        action: 'message_only',
+        source: `teacher-${modelUsed}`
+      });
     } catch (err: any) {
-      console.error('[CANVAS_AI_BUILDER] Error:', err?.message);
-      res.status(500).json({ error: `Erreur serveur lors de la génération IA : ${err?.message || 'inconnue'}` });
+      console.error('[TEACHER_BUILDER] Error:', err?.message);
+      res.status(500).json({ error: `Erreur serveur Teacher : ${err?.message || 'inconnue'}` });
     }
   });
 }

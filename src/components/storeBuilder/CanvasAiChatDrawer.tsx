@@ -25,9 +25,11 @@ interface CanvasAiChatDrawerProps {
   onClose: () => void;
   currentTitle: string;
   currentPages: ExportablePage[];
+  activePageId?: string;
   userId?: string;
   subscription?: StoreSubscription | null;
   onApplyGeneratedSite: (payload: CanvasAiGeneratedPayload) => void;
+  onAppendBlocks?: (blocks: ExportableBlock[], targetPageId?: string) => void;
   onNotify?: (msg: string) => void;
 }
 
@@ -40,10 +42,10 @@ interface ChatEntry {
 }
 
 const QUICK_PROMPTS = [
-  'Crée un site de clinique médicale 3 pages en bleu et blanc',
-  'Crée un site de restaurant gastronomique avec carte et réservation',
-  'Crée un site vitrine d’agence digitale moderne avec tarifs',
-  'Crée un site de coaching & formation en or et noir'
+  'Explique-moi comment structurer une app web ou SaaS performante',
+  'Génère uniquement une section Hero haute conversion pour ma page active',
+  'Ajoute une grille de Tarifs claire sur cette page',
+  'Comment corriger et optimiser mon layout responsive mobile ?'
 ];
 
 export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
@@ -51,16 +53,18 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
   onClose,
   currentTitle,
   currentPages,
+  activePageId = 'sales',
   userId,
   subscription = null,
   onApplyGeneratedSite,
+  onAppendBlocks,
   onNotify
 }) => {
   const [messages, setMessages] = useState<ChatEntry[]>([
     {
       id: 'welcome',
       from: 'bot',
-      text: 'Bonjour ! Je suis **Aïcha Canvas Architect** ✨ Décrivez-moi le site web ou le thème que vous souhaitez créer, et je le construis directement sur votre Canvas.'
+      text: 'Bonjour ! Je suis **Teacher**, votre guide et mentor en programmation, architecture web & UI/UX. Posez-moi vos questions de code ou demandez-moi une partie essentielle ciblée pour votre Canvas. (Pour coder un site ou une application complète de A à Z, utilisez l’Agent.)'
     }
   ]);
   const [input, setInput] = useState('');
@@ -94,7 +98,7 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
         {
           id: `err-${Date.now()}`,
           from: 'bot',
-          text: `⚠️ Vos crédits IA gratuits (${latestQuota.limit}/${latestQuota.limit}) sont épuisés. Passez au plan Pro ou rechargez vos crédits IA pour continuer à générer des sites.`
+          text: `⚠️ Vos crédits IA gratuits (${latestQuota.limit}/${latestQuota.limit}) sont épuisés. Passez au plan Pro ou rechargez vos crédits IA pour continuer.`
         }
       ]);
       if (onNotify) onNotify('⚠️ Crédits IA épuisés. Rechargez ou passez au plan Pro.');
@@ -115,11 +119,13 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
           prompt: promptText,
           currentTitle,
           currentPages,
+          activePageId,
           messages: nextHistory.slice(-8).map((m) => ({ from: m.from, text: m.text }))
         })
       });
 
       const data = await res.json().catch(() => ({}));
+      const hasBlocksPayload = data?.action === 'apply_blocks' && Array.isArray(data?.blocks) && data.blocks.length > 0;
       const hasSitePayload = Boolean(data?.stepsData && Array.isArray(data?.pages) && data.pages.length > 0);
 
       if (res.ok && data?.reply) {
@@ -127,12 +133,17 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
         const updatedQuota = await consumeMarketingQuota(userId, subscription).catch(() => latestQuota);
         setQuota(updatedQuota);
 
-        if (hasSitePayload) {
+        let applied = false;
+        if (hasBlocksPayload && onAppendBlocks) {
+          onAppendBlocks(data.blocks, data.targetPageId || activePageId);
+          applied = true;
+        } else if (hasSitePayload) {
           onApplyGeneratedSite({
             themeMeta: data.themeMeta,
             pages: data.pages,
             stepsData: data.stepsData
           });
+          applied = true;
         }
 
         setMessages((prev) => [
@@ -141,7 +152,7 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
             id: `b-${Date.now()}`,
             from: 'bot',
             text: data.reply,
-            applied: hasSitePayload,
+            applied,
             source: data.source
           }
         ]);
@@ -151,7 +162,7 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
           {
             id: `b-err-${Date.now()}`,
             from: 'bot',
-            text: data?.error || 'Impossible de contacter le moteur IA pour le moment. Réessayez dans quelques secondes.'
+            text: data?.error || 'Impossible de contacter Teacher pour le moment. Réessayez dans quelques secondes.'
           }
         ]);
       }
@@ -161,7 +172,7 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
         {
           id: `b-net-${Date.now()}`,
           from: 'bot',
-          text: 'Erreur réseau lors de la connexion à Aïcha Canvas Architect.'
+          text: 'Erreur réseau lors de la connexion à Teacher.'
         }
       ]);
     } finally {
@@ -170,17 +181,17 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-y-0 right-0 z-[145] w-full max-w-md bg-slate-950 border-l border-slate-800 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
+    <div className="fixed inset-y-0 right-0 z-[145] w-full max-w-md bg-[#040a18] border-l border-blue-900/60 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
       {/* Header */}
-      <div className="p-4 border-b border-slate-800 bg-slate-900/90 flex items-center justify-between gap-3">
+      <div className="p-4 border-b border-blue-900/50 bg-[#071126] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-indigo-600 flex items-center justify-center text-white shadow">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-lg shadow-blue-900/40">
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-black text-white">Aïcha • IA Canvas Builder</h3>
-            <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
-              <Zap className="w-3 h-3 text-amber-400" />
+            <h3 className="text-sm font-black text-white">Teacher • Guide & Mentor Code</h3>
+            <div className="flex items-center gap-1.5 text-[10px] text-blue-200/80">
+              <Zap className="w-3 h-3 text-blue-400" />
               <span>
                 {quota.isUnlimited
                   ? 'Crédits IA : Illimité (Pro)'
@@ -192,23 +203,23 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="p-2 rounded-full hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+          className="p-2 rounded-full hover:bg-blue-900/40 text-blue-200/70 hover:text-white cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
       {/* Quick prompts */}
-      <div className="px-4 py-2.5 border-b border-slate-800/80 bg-slate-900/40 flex gap-1.5 overflow-x-auto no-scrollbar">
+      <div className="px-4 py-2.5 border-b border-blue-900/40 bg-[#071126]/60 flex gap-1.5 overflow-x-auto no-scrollbar">
         {QUICK_PROMPTS.map((qp) => (
           <button
             key={qp}
             type="button"
             disabled={isLoading}
             onClick={() => handleSend(qp)}
-            className="px-2.5 py-1 rounded-full bg-slate-900 hover:bg-amber-500/15 border border-slate-700 hover:border-amber-500/40 text-[10px] font-bold text-slate-300 hover:text-amber-300 whitespace-nowrap shrink-0 cursor-pointer transition"
+            className="px-2.5 py-1 rounded-full bg-[#0d1b38] hover:bg-blue-600/25 border border-blue-800/60 hover:border-blue-500 text-[10px] font-bold text-blue-100 whitespace-nowrap shrink-0 cursor-pointer transition"
           >
-            ✨ {qp}
+            {qp}
           </button>
         ))}
       </div>
@@ -221,32 +232,32 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
             className={`flex flex-col ${m.from === 'user' ? 'items-end' : 'items-start'}`}
           >
             <div
-              className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${
+              className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap ${
                 m.from === 'user'
-                  ? 'bg-amber-500 text-slate-950 font-bold rounded-br-sm'
-                  : 'bg-slate-900 border border-slate-800 text-slate-200 rounded-bl-sm'
+                  ? 'bg-blue-600 text-white font-bold rounded-br-sm'
+                  : 'bg-[#071126] border border-blue-900/60 text-slate-200 rounded-bl-sm'
               }`}
             >
               {m.text}
               {m.applied && (
-                <div className="mt-2 pt-1.5 border-t border-slate-800 flex items-center gap-1 text-[10px] font-bold text-emerald-400">
+                <div className="mt-2 pt-1.5 border-t border-blue-900/50 flex items-center gap-1 text-[10px] font-bold text-emerald-400">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Appliqué automatiquement sur le Canvas</span>
+                  <span>Partie essentielle ajoutée au Canvas</span>
                 </div>
               )}
             </div>
           </div>
         ))}
         {isLoading && (
-          <div className="flex items-center gap-2 text-xs text-amber-300 font-bold">
+          <div className="flex items-center gap-2 text-xs text-blue-300 font-bold">
             <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Aïcha génère votre site sur le Canvas...</span>
+            <span>Teacher réfléchit et prépare votre réponse...</span>
           </div>
         )}
       </div>
 
       {/* Input */}
-      <div className="p-3 border-t border-slate-800 bg-slate-900/80 flex items-center gap-2">
+      <div className="p-3 border-t border-blue-900/50 bg-[#071126]/90 flex items-center gap-2">
         <input
           type="text"
           value={input}
@@ -254,14 +265,14 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
           onKeyDown={(e) => {
             if (e.key === 'Enter') handleSend();
           }}
-          placeholder="Décrivez le site à créer (secteur, pages, couleurs)..."
-          className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-amber-500"
+          placeholder="Posez une question de code ou demandez une section..."
+          className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#040a18] border border-blue-900/60 text-xs text-white focus:outline-none focus:border-blue-500"
         />
         <button
           type="button"
           disabled={isLoading || !input.trim()}
           onClick={() => handleSend()}
-          className="p-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-black cursor-pointer"
+          className="p-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-black cursor-pointer"
         >
           <Send className="w-4 h-4" />
         </button>
