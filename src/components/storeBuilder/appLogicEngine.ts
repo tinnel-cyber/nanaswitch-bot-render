@@ -161,6 +161,7 @@ export function isNodeVisible(
   const mergedScope = { ...storeData, ...localScope };
   const val = getByPath(mergedScope, visibleIf.path);
 
+  if ((visibleIf as any).not) return !Boolean(val);
   if ('equals' in visibleIf && visibleIf.equals !== undefined) return val === visibleIf.equals;
   if ('notEquals' in visibleIf && visibleIf.notEquals !== undefined) return val !== visibleIf.notEquals;
   if ('gt' in visibleIf && visibleIf.gt !== undefined) return Number(val) > Number(visibleIf.gt);
@@ -302,7 +303,19 @@ export function triggerRouteMountWorkflow(
 }
 
 export interface WorkflowAction {
-  type: 'setState' | 'toggleState' | 'navigate' | 'fetchApi';
+  type: 'setState' | 'toggleState' | 'navigate' | 'fetchApi' | 'baas';
+  /** Action 'baas' : opération sur le backend intégré (collections + comptes) */
+  op?: 'list' | 'get' | 'insert' | 'update' | 'delete' | 'login' | 'register' | 'logout' | 'me';
+  collection?: string;
+  id?: string;
+  /** Données (interpolées avec {{...}}) ou chemin AppState contenant l'objet */
+  data?: any;
+  dataFromPath?: string;
+  /** Filtres de liste : { champ: valeur, _q, _sort, _order, _limit, _offset } */
+  query?: Record<string, string | number>;
+  projectId?: string;
+  /** Workflow à exécuter après succès */
+  onSuccess?: WorkflowAction[];
   path?: string;
   value?: any;
   to?: string;
@@ -346,6 +359,36 @@ export async function runWorkflow(
         if (!target) break;
         if (router) router.navigate(target);
         else store.set('route', target);
+        break;
+      }
+
+      case 'baas': {
+        const snap = store.getAll();
+        const pid = String(act.projectId || store.get('baas.projectId') || 'default');
+        const client = createBaaSClient('/api/baas', pid, store);
+        const collection = interpolateText(act.collection || '', snap, localScope);
+        const id = interpolateText(act.id || '', snap, localScope);
+        const target = act.saveTo || collection;
+        const rawData = act.dataFromPath ? store.get(act.dataFromPath) : act.data;
+        const data = rawData !== undefined ? interpolateDeep(rawData, snap, localScope) : {};
+        const query = act.query ? interpolateDeep(act.query, snap, localScope) : undefined;
+        try {
+          switch (act.op) {
+            case 'list': await client.listCollection(collection, target, query); break;
+            case 'get': store.set(target, await client.getItem(collection, id)); break;
+            case 'insert': await client.insertItem(collection, data, target); break;
+            case 'update': await client.updateItem(collection, id, data, target); break;
+            case 'delete': await client.deleteItem(collection, id, target); break;
+            case 'login': await client.login(data.email, data.password); break;
+            case 'register': await client.register(data.email, data.password, data.name); break;
+            case 'logout': client.logout(); break;
+            case 'me': await client.me(); break;
+          }
+          if (act.onSuccess?.length) await runWorkflow(act.onSuccess, store, localScope, router);
+        } catch {
+          // l'erreur est déjà exposée dans apiError ; on interrompt la suite du workflow
+          return;
+        }
         break;
       }
 
@@ -407,9 +450,13 @@ export function createBaaSClient(
           'X-Project-Id': projectId,
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: body ? JSON.stringify(body) : undefined,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 401 && token) {
+        // Session expirée / invalide : on déconnecte proprement
+        store.set('auth', { token: null, user: null });
+      }
       if (!res.ok) throw new Error(json?.message || `HTTP ${res.status}`);
       return json;
     } catch (err: any) {
@@ -418,6 +465,17 @@ export function createBaaSClient(
     } finally {
       store.set('isLoading', false);
     }
+  };
+
+  const col = (c: string) => encodeURIComponent(c);
+  const qs = (query?: Record<string, string | number>) => {
+    if (!query) return '';
+    const p = new URLSearchParams();
+    Object.entries(query).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') p.set(k, String(v));
+    });
+    const str = p.toString();
+    return str ? `?${str}` : '';
   };
 
   return {
@@ -431,23 +489,63 @@ export function createBaaSClient(
       store.set('auth', { token: data.token, user: data.user });
       return data;
     },
+    me: async () => {
+      const data = await call('/auth/me', 'GET');
+      store.set('auth.user', data.user);
+      return data.user;
+    },
+    changePassword: (currentPassword: string, newPassword: string) =>
+      call('/auth/change-password', 'POST', { currentPassword, newPassword }),
     logout: () => {
       store.set('auth', { token: null, user: null });
     },
-    listCollection: async (collection: string, saveToPath = collection) => {
-      const rows = await call(`/collections/${encodeURIComponent(collection)}`, 'GET');
+    listCollection: async (
+      collection: string,
+      saveToPath = collection,
+      query?: Record<string, string | number>
+    ) => {
+      const rows = await call(`/collections/${col(collection)}${qs(query)}`, 'GET');
       store.set(saveToPath, rows);
       return rows;
     },
+    getItem: (collection: string, id: string) =>
+      call(`/collections/${col(collection)}/${encodeURIComponent(id)}`, 'GET'),
     insertItem: async (
       collection: string,
       item: Record<string, any>,
       saveToPath = collection
     ) => {
-      const created = await call(`/collections/${encodeURIComponent(collection)}`, 'POST', item);
+      const created = await call(`/collections/${col(collection)}`, 'POST', item);
       const current = store.get(saveToPath);
       store.set(saveToPath, Array.isArray(current) ? [...current, created] : [created]);
       return created;
+    },
+    /** merge=true : PATCH (fusion) ; merge=false : PUT (remplacement) */
+    updateItem: async (
+      collection: string,
+      id: string,
+      patch: Record<string, any>,
+      saveToPath = collection,
+      merge = true
+    ) => {
+      const updated = await call(
+        `/collections/${col(collection)}/${encodeURIComponent(id)}`,
+        merge ? 'PATCH' : 'PUT',
+        patch
+      );
+      const current = store.get(saveToPath);
+      if (Array.isArray(current)) {
+        store.set(saveToPath, current.map((r: any) => (r && r.id === id ? updated : r)));
+      }
+      return updated;
+    },
+    deleteItem: async (collection: string, id: string, saveToPath = collection) => {
+      await call(`/collections/${col(collection)}/${encodeURIComponent(id)}`, 'DELETE');
+      const current = store.get(saveToPath);
+      if (Array.isArray(current)) {
+        store.set(saveToPath, current.filter((r: any) => !(r && r.id === id)));
+      }
+      return true;
     },
   };
 }
@@ -515,6 +613,7 @@ export const APP_LOGIC_RUNTIME_JS = `
     if (!rule || !rule.path) return true;
     var merged = Object.assign({}, storeData, localScope || {});
     var val = getByPath(merged, rule.path);
+    if (rule.not) return !Boolean(val);
     if ('equals' in rule && rule.equals !== undefined) return val === rule.equals;
     if ('notEquals' in rule && rule.notEquals !== undefined) return val !== rule.notEquals;
     if ('gt' in rule && rule.gt !== undefined) return Number(val) > Number(rule.gt);
@@ -595,6 +694,63 @@ export const APP_LOGIC_RUNTIME_JS = `
         var target = interpolateText(act.to, store.getAll(), localScope);
         if (router) router.navigate(target);
         else store.set('route', target);
+      } else if (act.type === 'baas') {
+        try {
+          var bs = store.getAll();
+          var pid = String(act.projectId || store.get('baas.projectId') || 'default');
+          var colName = interpolateText(act.collection || '', bs, localScope);
+          var itemId = interpolateText(act.id || '', bs, localScope);
+          var tgt = act.saveTo || colName;
+          var rawData = act.dataFromPath ? store.get(act.dataFromPath) : act.data;
+          var bdata = rawData !== undefined ? interpolateDeep(rawData, bs, localScope) : {};
+          var bq = act.query ? interpolateDeep(act.query, bs, localScope) : null;
+          var qstr = '';
+          if (bq) {
+            var up = new URLSearchParams();
+            Object.keys(bq).forEach(function(k) { if (bq[k] !== '' && bq[k] != null) up.set(k, String(bq[k])); });
+            qstr = up.toString() ? '?' + up.toString() : '';
+          }
+          var base = '/api/baas';
+          var tok = store.get('auth.token');
+          var bcall = async function(path, method, body) {
+            store.set('isLoading', true);
+            store.set('apiError', null);
+            try {
+              var r = await fetch(base + path, {
+                method: method,
+                headers: Object.assign({ 'Content-Type': 'application/json', 'X-Project-Id': pid }, tok ? { Authorization: 'Bearer ' + tok } : {}),
+                body: body !== undefined ? JSON.stringify(body) : undefined
+              });
+              var j = await r.json().catch(function() { return {}; });
+              if (r.status === 401 && tok) store.set('auth', { token: null, user: null });
+              if (!r.ok) throw new Error(j.message || ('HTTP ' + r.status));
+              return j;
+            } catch (e) { store.set('apiError', e.message || 'Erreur BaaS'); throw e; }
+            finally { store.set('isLoading', false); }
+          };
+          var cp = '/collections/' + encodeURIComponent(colName);
+          var ip = cp + '/' + encodeURIComponent(itemId);
+          var cur;
+          if (act.op === 'list') store.set(tgt, await bcall(cp + qstr, 'GET'));
+          else if (act.op === 'get') store.set(tgt, await bcall(ip, 'GET'));
+          else if (act.op === 'insert') {
+            var created = await bcall(cp, 'POST', bdata);
+            cur = store.get(tgt); store.set(tgt, Array.isArray(cur) ? cur.concat([created]) : [created]);
+          } else if (act.op === 'update') {
+            var upd = await bcall(ip, 'PATCH', bdata);
+            cur = store.get(tgt);
+            if (Array.isArray(cur)) store.set(tgt, cur.map(function(r) { return r && r.id === itemId ? upd : r; }));
+          } else if (act.op === 'delete') {
+            await bcall(ip, 'DELETE');
+            cur = store.get(tgt);
+            if (Array.isArray(cur)) store.set(tgt, cur.filter(function(r) { return !(r && r.id === itemId); }));
+          } else if (act.op === 'login' || act.op === 'register') {
+            var ad = await bcall('/auth/' + act.op, 'POST', bdata);
+            store.set('auth', { token: ad.token, user: ad.user });
+          } else if (act.op === 'logout') store.set('auth', { token: null, user: null });
+          else if (act.op === 'me') store.set('auth.user', (await bcall('/auth/me', 'GET')).user);
+          if (act.onSuccess && act.onSuccess.length) await runWorkflow(act.onSuccess, store, localScope, router);
+        } catch (e) { return; }
       } else if (act.type === 'fetchApi') {
         var lp = act.loadingPath || 'isLoading';
         var ep = act.errorPath || 'apiError';
@@ -628,8 +784,27 @@ export const APP_LOGIC_RUNTIME_JS = `
       }
     }
   }
+  function nfEsc(v) {
+    return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function renderRepeats(data) {
+    document.querySelectorAll('[data-fs-repeat]').forEach(function(el) {
+      if (el.__nfTpl === undefined) el.__nfTpl = el.innerHTML;
+      var rows = getByPath(data, el.getAttribute('data-fs-repeat'));
+      if (!Array.isArray(rows)) rows = [];
+      var sig = JSON.stringify(rows);
+      if (el.__nfSig === sig) return;
+      el.__nfSig = sig;
+      var tpl = el.__nfTpl;
+      var emptyHtml = el.getAttribute('data-fs-empty') || '';
+      el.innerHTML = rows.length ? rows.map(function(row) {
+        return tpl.replace(/\\{\\{\\s*item\\.([A-Za-z0-9_.-]+)\\s*\\}\\}/g, function(_, f) { return nfEsc(getByPath(row, f)); });
+      }).join('') : emptyHtml;
+    });
+  }
   function renderAppBindings() {
     var data = window.nfAppStore.getAll();
+    renderRepeats(data);
     document.querySelectorAll('[data-visible-if]').forEach(function(el) {
       try {
         var rule = JSON.parse(el.getAttribute('data-visible-if') || 'null');

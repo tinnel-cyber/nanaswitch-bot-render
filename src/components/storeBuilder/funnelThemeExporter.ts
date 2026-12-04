@@ -2458,18 +2458,22 @@ export function buildSpaHostConfigs(): { _redirects: string; _headers: string; '
 }
 
 export async function publishFunnelBundle(
-  bundleHtml: string,
+  bundleOrFiles: string | Record<string, string | { content: string; encoding?: 'base64' | 'utf8' }>,
   subdomain: string,
   deployEndpoint = '/api/deploy'
 ): Promise<PublishResult> {
   const spaConfigs = buildSpaHostConfigs();
+  const baseFiles =
+    typeof bundleOrFiles === 'string'
+      ? { 'index.html': bundleOrFiles }
+      : bundleOrFiles;
   const res = await fetch(deployEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       subdomain,
       files: {
-        'index.html': bundleHtml,
+        ...baseFiles,
         ...spaConfigs,
       },
     }),

@@ -2334,7 +2334,7 @@ export const UltimateFunnelBuilder = ({
           <div className="hidden lg:block truncate">
             <div className="flex items-center gap-2">
               <h1 className="text-xs sm:text-base font-black text-white tracking-tight flex items-center gap-1.5 truncate">
-                <span className="truncate">Appsforger</span>
+                <span className="truncate">Apps Forger</span>
                 <Zap className="w-4 h-4 text-blue-400 shrink-0" />
               </h1>
 
