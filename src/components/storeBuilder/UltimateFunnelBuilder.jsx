@@ -132,6 +132,7 @@ import { ImageUploadInput } from '../common/ImageUploadInput';
 import { MODULAR_PRO_CATEGORIES, MODULAR_PRO_BLOCKS } from './FunnelModularProCatalog';
 import { renderModularProBlock } from './FunnelModularProRenderer';
 import { FunnelModularProInspector } from './FunnelModularProInspector';
+import { FlexStudioProModal } from './FlexStudioProModal';
 import { SAAS_DESIGN_CSS, initSpotlightHover, initScrollReveal } from './saasDesignEngine';
 import { createPersistentAppStore, createRouter, DEFAULT_APP_STATE } from './appLogicEngine';
 export { extractYouTubeVideoId } from './FunnelBuilder';
@@ -1113,6 +1114,7 @@ export const UltimateFunnelBuilder = ({
   const [hasSpaFallback, setHasSpaFallback] = useState(true);
   const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(false);
   const [layoutSystemMode, setLayoutSystemMode] = useState('all'); // 'all' | 'flexbox' | 'classic'
+  const [flexStudioBlockId, setFlexStudioBlockId] = useState(null);
   const [declaredRoutes, setDeclaredRoutes] = useState(['/', '/dashboard', '/produit/:id', '/checkout']);
   const addDeclaredRoute = (path) => {
     const clean = String(path || '').trim();
@@ -3592,6 +3594,21 @@ export const UltimateFunnelBuilder = ({
                                   <DuplicateIcon className="w-3.5 h-3.5" />
                                 </button>
 
+                                {block.type === 'flex_container' && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setFlexStudioBlockId(block.id);
+                                    }}
+                                    className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                    title="Ouvrir FlexStudio Pro (3 Onglets, Imbrication & Export)"
+                                  >
+                                    <Layers className="w-3 h-3" />
+                                    <span>FlexStudio Pro</span>
+                                  </button>
+                                )}
+
                                 <button
                                   type="button"
                                   onClick={(e) => { e.stopPropagation(); deleteBlock(index); }}
@@ -5621,6 +5638,17 @@ export const UltimateFunnelBuilder = ({
                       <input type="text" value={currentSelectedBlock.data?.modalTitle || ''} onChange={(e) => updateSelectedBlock('modalTitle', e.target.value)} placeholder="Titre Modale Brief" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-blue-300" />
                     </div>
                   )}
+
+                    {currentSelectedBlock.type === 'flex_container' && (
+                      <button
+                        type="button"
+                        onClick={() => setFlexStudioBlockId(currentSelectedBlock.id)}
+                        className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-blue-700 via-blue-600 to-cyan-600 hover:brightness-110 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-900/40 cursor-pointer"
+                      >
+                        <Layers className="w-4 h-4" />
+                        <span>Ouvrir FlexStudio Pro (3 Onglets &amp; Export)</span>
+                      </button>
+                    )}
 
                     <FunnelModularProInspector
                       block={currentSelectedBlock}
@@ -7810,6 +7838,38 @@ export const UltimateFunnelBuilder = ({
           </div>
         </div>
       )}
+
+      {/* ================================================================== */}
+      {flexStudioBlockId && (() => {
+        const targetBlock = currentStepBlocks.find((b) => b.id === flexStudioBlockId);
+        return (
+          <FlexStudioProModal
+            isOpen={Boolean(flexStudioBlockId)}
+            initialTree={targetBlock?.data?.flexStudioTree || null}
+            projectTitle={customizationSettings?.funnelTitle || activeSource?.title || 'FlexStudio Pro'}
+            onClose={() => setFlexStudioBlockId(null)}
+            onApplyToBuilder={({ tree, columnsCount, gapPx }) => {
+              setFunnelCanvasData((prev) => ({
+                ...prev,
+                [activeStepId]: (prev[activeStepId] || []).map((b) =>
+                  b.id === flexStudioBlockId
+                    ? {
+                        ...b,
+                        data: {
+                          ...(b.data || {}),
+                          columnsCount,
+                          gapPx,
+                          flexStudioTree: tree
+                        }
+                      }
+                    : b
+                )
+              }));
+              triggerToast('FlexStudio Pro appliqué et synchronisé sur le Canvas !');
+            }}
+          />
+        );
+      })()}
 
       {/* ================================================================== */}
       {/* MODALE : MARKETPLACE DE THÈMES & SITES WEB                         */}

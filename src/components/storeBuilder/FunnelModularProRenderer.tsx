@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { generateFlexStudioHtmlCss } from './FlexStudioProModal';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -489,6 +490,15 @@ export function renderModularProBlock(
     // CONTENEUR FLEXBOX PRO (ELEMENTOR / WEBFLOW STYLE - IMBRICATION RÉCURSIVE)
     // ------------------------------------------------------------------------
     case 'flex_container': {
+      if (d.flexStudioTree && d.flexStudioTree.kind === 'container') {
+        const compiled = generateFlexStudioHtmlCss(d.flexStudioTree);
+        return (
+          <div className="w-full">
+            <style dangerouslySetInnerHTML={{ __html: compiled.css }} />
+            <div dangerouslySetInnerHTML={{ __html: compiled.html }} />
+          </div>
+        );
+      }
       const items = Array.isArray(d.flexItems) ? d.flexItems : [];
       const isMobile = canvasDevice === 'mobile';
       const activeDirection =

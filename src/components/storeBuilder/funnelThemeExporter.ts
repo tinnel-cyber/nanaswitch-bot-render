@@ -1,5 +1,6 @@
 import { compileScopedCustomCss, FunnelPixelStyle } from './funnelPixelEngine';
 import { SAAS_DESIGN_CSS, SAAS_DESIGN_RUNTIME_JS } from './saasDesignEngine';
+import { generateFlexStudioHtmlCss } from './FlexStudioProModal';
 import { APP_LOGIC_RUNTIME_JS } from './appLogicEngine';
 import { buildProductionSecurityHeaders } from './builderSecurityScanner';
 
@@ -1053,6 +1054,10 @@ ${topBarHtml}
     }
 
     case 'flex_container': {
+      if (d.flexStudioTree && d.flexStudioTree.kind === 'container') {
+        const compiled = generateFlexStudioHtmlCss(d.flexStudioTree);
+        return `<section class="nf-section"><div class="nf-container"><style>${compiled.css}</style>${compiled.html}</div></section>`;
+      }
       const flexItems: Array<Record<string, any>> = Array.isArray(d.flexItems) ? d.flexItems : [];
       const flexDir = d.flexDirection || 'row';
       const justify = d.justifyContent || 'flex-start';
