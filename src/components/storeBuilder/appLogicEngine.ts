@@ -826,14 +826,47 @@ export const APP_LOGIC_RUNTIME_JS = `
   window.nfAppStore = createPersistentAppStore('flexstudio_app_state', window.__NF_INITIAL_APP_STATE__ || ${JSON.stringify(DEFAULT_APP_STATE)}, renderAppBindings);
   window.nfRouter = createRouter(window.nfAppStore, ['/', '/dashboard', '/produit/:id', '/checkout']);
   window.nfRunWorkflow = function(actions, scope) { return runWorkflow(actions, window.nfAppStore, scope || {}, window.nfRouter); };
+  function setFieldError(el, msg) {
+    var wrap = el.closest('[data-fs-field]') || el.parentElement;
+    var errEl = wrap ? wrap.querySelector('.fs-field-error') : null;
+    if (errEl) {
+      errEl.textContent = msg || '';
+      errEl.style.display = msg ? 'block' : 'none';
+    }
+    el.style.borderColor = msg ? '#f43f5e' : '';
+  }
+  function validateFormFields() {
+    var ok = true;
+    document.querySelectorAll('[data-bind-path]').forEach(function(el) {
+      if (el.closest('[hidden]')) return;
+      var msg = '';
+      var custom = el.getAttribute('data-error-msg') || '';
+      if (el.hasAttribute('required')) {
+        if (el.type === 'checkbox' && !el.checked) msg = custom || 'Ce champ est requis.';
+        else if (el.type !== 'checkbox' && !String(el.value || '').trim()) msg = custom || 'Ce champ est requis.';
+      }
+      if (!msg && el.type === 'email' && el.value && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(el.value)) {
+        msg = custom || 'Adresse e-mail invalide.';
+      }
+      var minL = parseInt(el.getAttribute('minlength') || '0', 10);
+      if (!msg && minL > 0 && String(el.value || '').length < minL) {
+        msg = custom || ('Minimum ' + minL + ' caractères requis.');
+      }
+      setFieldError(el, msg);
+      if (msg) ok = false;
+    });
+    return ok;
+  }
   document.addEventListener('input', function(e) {
     var el = e.target instanceof Element ? e.target.closest('[data-bind-path]') : null;
     if (!el || el.tagName === 'SELECT' || el.type === 'checkbox') return;
+    setFieldError(el, '');
     window.nfAppStore.set(el.getAttribute('data-bind-path'), el.value);
   });
   document.addEventListener('change', function(e) {
     var el = e.target instanceof Element ? e.target.closest('[data-bind-path]') : null;
     if (!el) return;
+    setFieldError(el, '');
     window.nfAppStore.set(el.getAttribute('data-bind-path'), el.type === 'checkbox' ? el.checked : el.value);
   });
   document.addEventListener('click', function(e) {
@@ -841,6 +874,10 @@ export const APP_LOGIC_RUNTIME_JS = `
     if (!target) return;
     try {
       var actions = JSON.parse(target.getAttribute('data-on-click') || '[]');
+      var needsValidation = Array.isArray(actions) && actions.some(function(a) {
+        return a && a.type === 'baas' && (a.op === 'insert' || a.op === 'update' || a.op === 'login' || a.op === 'register');
+      });
+      if (needsValidation && !validateFormFields()) return;
       runWorkflow(actions, window.nfAppStore, {}, window.nfRouter);
     } catch (err) {}
   });
