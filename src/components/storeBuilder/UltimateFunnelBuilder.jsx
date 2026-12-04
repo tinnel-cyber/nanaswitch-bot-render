@@ -7460,8 +7460,8 @@ export const UltimateFunnelBuilder = ({
           settings: customizationSettings,
         });
         return (
-          <div className="fixed inset-0 z-[137] bg-black/85 flex items-center justify-center p-4 backdrop-blur-md">
-            <div className="w-full max-w-6xl h-[82vh]">
+          <div className="fixed inset-0 z-[137] bg-black/85 flex items-center justify-center p-2 sm:p-4 backdrop-blur-md">
+            <div className="w-full max-w-6xl h-[92vh] sm:h-[85vh]">
               <OnlineCodeWorkbench
                 initialCode={currentHtml}
                 currentTree={stepBlocks}

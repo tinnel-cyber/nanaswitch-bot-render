@@ -14565,22 +14565,92 @@ ${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRunt
         if (!r.ok) return res.status(r.status).json({ message: j?.error?.message || 'Erreur Anthropic' });
         rawText = j?.content?.[0]?.text || '{}';
       } else {
-        const key = process.env.GEMINI_API_KEY;
-        if (!key) return res.status(503).json({ message: 'GEMINI_API_KEY non configurée côté serveur.' });
-        const r = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ role: 'user', parts: [{ text: `${systemInstruction}\n\n${userContent}` }] }],
-              generationConfig: { responseMimeType: 'application/json' },
-            }),
+        const key = (
+          process.env.GEMINI_API_KEY ||
+          process.env.VITE_GEMINI_API_KEY ||
+          process.env.GOOGLE_API_KEY ||
+          ''
+        )
+          .replace(/^["'\s]+|["'\s]+$/g, '')
+          .trim();
+        if (!key || key === 'MY_GEMINI_API_KEY') {
+          return res.status(503).json({ message: 'GEMINI_API_KEY non configurée côté serveur.' });
+        }
+
+        const candidateModels = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+        const errors: string[] = [];
+
+        const tryAgentGemini = async (model: string, ver: 'v1beta' | 'v1' = 'v1beta'): Promise<string> => {
+          const cleanModel = model.replace(/^models\//, '');
+          const r = await fetch(
+            `https://generativelanguage.googleapis.com/${ver}/models/${cleanModel}:generateContent?key=${encodeURIComponent(key)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: `${systemInstruction}\n\n${userContent}` }] }],
+                generationConfig: {
+                  maxOutputTokens: 8192,
+                  ...(ver === 'v1beta' ? { responseMimeType: 'application/json' } : {})
+                }
+              })
+            }
+          );
+          const j: any = await r.json().catch(() => ({}));
+          if (!r.ok) {
+            errors.push(`${cleanModel}(${ver}): ${r.status} ${String(j?.error?.message || '').slice(0, 60)}`);
+            return '';
           }
-        );
-        const j: any = await r.json();
-        if (!r.ok) return res.status(r.status).json({ message: j?.error?.message || 'Erreur Gemini' });
-        rawText = j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+          const parts = j?.candidates?.[0]?.content?.parts;
+          return Array.isArray(parts)
+            ? parts.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('').trim()
+            : '';
+        };
+
+        for (const m of candidateModels) {
+          try {
+            const txt = await tryAgentGemini(m, 'v1beta');
+            if (txt) {
+              rawText = txt;
+              break;
+            }
+          } catch (e: any) {
+            errors.push(`${m}: ${String(e?.message || 'NET_ERR').slice(0, 50)}`);
+          }
+        }
+
+        if (!rawText) {
+          for (const ver of ['v1beta', 'v1'] as const) {
+            try {
+              const listRes = await fetch(`https://generativelanguage.googleapis.com/${ver}/models?key=${encodeURIComponent(key)}`);
+              if (!listRes.ok) continue;
+              const listJson: any = await listRes.json();
+              const available: string[] = (listJson?.models || [])
+                .filter((m: any) => Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                .map((m: any) => String(m.name || '').replace(/^models\//, ''))
+                .filter(Boolean);
+              const ranked = [
+                ...available.filter((n) => n.includes('flash') && !n.includes('vision') && !n.includes('image') && !n.includes('tts')),
+                ...available.filter((n) => n.includes('pro') && !n.includes('vision')),
+                ...available
+              ];
+              for (const m of ranked.slice(0, 4)) {
+                const txt = await tryAgentGemini(m, ver);
+                if (txt) {
+                  rawText = txt;
+                  break;
+                }
+              }
+              if (rawText) break;
+            } catch {}
+          }
+        }
+
+        if (!rawText) {
+          return res.status(502).json({
+            message: `Erreur Gemini Agent (${errors.slice(0, 2).join(' | ') || 'aucun modèle disponible'})`
+          });
+        }
       }
 
       const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
