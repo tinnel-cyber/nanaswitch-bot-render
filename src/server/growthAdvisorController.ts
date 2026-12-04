@@ -558,7 +558,7 @@ CONTEXTE RÉEL DU MARCHAND (À UTILISER DIRECTEMENT DANS TON RAISONNEMENT) :
 
   // ============================================================================
   // ============================================================================
-  // ROUTE IA CONVERSATIONNELLE CANVAS BUILDER (Teacher — Guide & Mentor Code)
+  // ROUTE IA CONVERSATIONNELLE CANVAS BUILDER (Mentor code — Guide & Architecture)
   // ============================================================================
   app.post('/api/ai/canvas-builder', async (req: Request, res: Response): Promise<void> => {
     try {
@@ -600,7 +600,7 @@ CONTEXTE RÉEL DU MARCHAND (À UTILISER DIRECTEMENT DANS TON RAISONNEMENT) :
         return;
       }
 
-      const systemPrompt = `Tu es **Teacher**, le Guide, Enseignant et Mentor Technique officiel d'Appsforger (NANASORE).
+      const systemPrompt = `Tu es **Mentor code**, le Guide, Enseignant et Mentor Technique officiel d'Appsforger (NANASORE).
 TON RÔLE EXACT (COMME LE DIRECTEUR DE CROISSANCE EN MARKETING, MAIS TOI EN PROGRAMMATION, CODE & ARCHITECTURE WEB) :
 1. **Raisonnement pédagogique & technique** : Tu réfléchis étape par étape, expliques le *pourquoi* et le *comment* (architecture HTML/CSS/Tailwind/React/JS, logique d'état, performance, accessibilité, sécurité, conversion UX).
 2. **Génère uniquement des parties essentielles, PAS tout un site complet** :
@@ -743,7 +743,7 @@ Contexte actuel : Projet="${currentTitle}", Page active="${activePageId}", Pages
 
       if (!rawText) {
         res.status(502).json({
-          error: 'Teacher n’a pas pu joindre le moteur IA pour le moment.',
+          error: 'Mentor code n’a pas pu joindre le moteur IA pour le moment.',
           detail: modelErrors.slice(0, 3).join(' | ')
         });
         return;
@@ -763,7 +763,7 @@ Contexte actuel : Projet="${currentTitle}", Page active="${activePageId}", Pages
         res.json({
           reply: sanitizeSensitiveContent(rawText),
           action: 'message_only',
-          source: `teacher-${modelUsed}`
+          source: `mentor-code-${modelUsed}`
         });
         return;
       }
@@ -774,7 +774,7 @@ Contexte actuel : Projet="${currentTitle}", Page active="${activePageId}", Pages
           action: 'apply_blocks',
           targetPageId: String(parsed.targetPageId || activePageId || 'sales'),
           blocks: parsed.blocks.slice(0, 2),
-          source: `teacher-${modelUsed}`
+          source: `mentor-code-${modelUsed}`
         });
         return;
       }
@@ -782,11 +782,11 @@ Contexte actuel : Projet="${currentTitle}", Page active="${activePageId}", Pages
       res.json({
         reply: sanitizeSensitiveContent(parsed?.reply || rawText),
         action: 'message_only',
-        source: `teacher-${modelUsed}`
+        source: `mentor-code-${modelUsed}`
       });
     } catch (err: any) {
-      console.error('[TEACHER_BUILDER] Error:', err?.message);
-      res.status(500).json({ error: `Erreur serveur Teacher : ${err?.message || 'inconnue'}` });
+      console.error('[MENTOR_CODE_BUILDER] Error:', err?.message);
+      res.status(500).json({ error: `Erreur serveur Mentor code : ${err?.message || 'inconnue'}` });
     }
   });
 }

@@ -64,7 +64,7 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
     {
       id: 'welcome',
       from: 'bot',
-      text: 'Bonjour ! Je suis **Teacher**, votre guide et mentor en programmation, architecture web & UI/UX. Posez-moi vos questions de code ou demandez-moi une partie essentielle ciblée pour votre Canvas. (Pour coder un site ou une application complète de A à Z, utilisez l’Agent.)'
+      text: 'Bonjour ! Je suis **Mentor code**, votre guide et mentor en programmation, architecture web & UI/UX. Posez-moi vos questions de code ou demandez-moi une partie essentielle ciblée pour votre Canvas. (Pour coder un site ou une application complète de A à Z, utilisez l’Agent.)'
     }
   ]);
   const [input, setInput] = useState('');
@@ -162,7 +162,7 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
           {
             id: `b-err-${Date.now()}`,
             from: 'bot',
-            text: data?.error || 'Impossible de contacter Teacher pour le moment. Réessayez dans quelques secondes.'
+            text: data?.error || 'Impossible de contacter Mentor code pour le moment. Réessayez dans quelques secondes.'
           }
         ]);
       }
@@ -172,7 +172,7 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
         {
           id: `b-net-${Date.now()}`,
           from: 'bot',
-          text: 'Erreur réseau lors de la connexion à Teacher.'
+          text: 'Erreur réseau lors de la connexion à Mentor code.'
         }
       ]);
     } finally {
@@ -189,7 +189,7 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-black text-white">Teacher • Guide & Mentor Code</h3>
+            <h3 className="text-sm font-black text-white">Mentor code • Guide & Architecture</h3>
             <div className="flex items-center gap-1.5 text-[10px] text-blue-200/80">
               <Zap className="w-3 h-3 text-blue-400" />
               <span>
@@ -251,7 +251,7 @@ export const CanvasAiChatDrawer: React.FC<CanvasAiChatDrawerProps> = ({
         {isLoading && (
           <div className="flex items-center gap-2 text-xs text-blue-300 font-bold">
             <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Teacher réfléchit et prépare votre réponse...</span>
+            <span>Mentor code réfléchit et prépare votre réponse...</span>
           </div>
         )}
       </div>

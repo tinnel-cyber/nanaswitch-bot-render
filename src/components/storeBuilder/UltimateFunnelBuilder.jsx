@@ -2554,7 +2554,7 @@ export const UltimateFunnelBuilder = ({
               setIsAiChatOpen(true);
             }}
             className="hidden lg:flex px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white border border-blue-500/35 hover:border-blue-400 text-xs font-bold items-center gap-1.5 transition cursor-pointer shadow-sm shrink-0"
-            title="Demander conseil ou générer un bloc essentiel avec Teacher"
+            title="Demander conseil ou générer un bloc essentiel avec Mentor code"
           >
             <Sparkles className="w-3.5 h-3.5 text-blue-400" />
             <span>IA Canvas</span>
@@ -7717,7 +7717,7 @@ export const UltimateFunnelBuilder = ({
             ...prev,
             [pageKey]: [...(prev[pageKey] || []), ...newBlocks]
           }));
-          triggerToast(`Partie essentielle ajoutée par Teacher sur la page "${pageKey}".`);
+          triggerToast(`Partie essentielle ajoutée par Mentor code sur la page "${pageKey}".`);
         }}
         onApplyGeneratedSite={(generated) => {
           handleApplyPresetThemeKit({
