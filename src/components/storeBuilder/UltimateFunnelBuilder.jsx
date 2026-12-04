@@ -7453,11 +7453,11 @@ export const UltimateFunnelBuilder = ({
           title: customizationSettings?.brandName || funnelName || 'Mon App',
           subtitle: customizationSettings?.tagline || '',
           primaryColor: customizationSettings?.primaryColor || '#6366f1',
-          brandColor: customizationSettings?.primaryColor || '#6366f1',
-          presetId: customizationSettings?.themePreset || 'saas_dark',
+          accentColor: customizationSettings?.accentColor || '#3b82f6',
+          bgColor: customizationSettings?.bgColor || '#08080c',
+          designPreset: customizationSettings?.themePreset || 'saas_dark',
           pages: allPages,
-          blocksByPage: stepBlocks,
-          settings: customizationSettings,
+          stepsData: stepBlocks || {},
         });
         return (
           <div className="fixed inset-0 z-[137] bg-black/85 flex items-center justify-center p-2 sm:p-4 backdrop-blur-md">
@@ -7708,12 +7708,12 @@ export const UltimateFunnelBuilder = ({
         onClose={() => setIsAiChatOpen(false)}
         currentTitle={customizationSettings?.funnelTitle || activeSource?.title || 'Mon Site Web'}
         currentPages={allPages.map(({ id, name, isCustom }) => ({ id, name, slug: id, isCustom: Boolean(isCustom) }))}
-        activePageId={activeStep}
+        activePageId={activeStepId}
         userId={initialData?.userId || initialData?.ownerId}
         subscription={initialData?.subscription || null}
         onAppendBlocks={(newBlocks, targetPageId) => {
-          const pageKey = targetPageId || activeStep || 'sales';
-          setStepsData((prev) => ({
+          const pageKey = targetPageId || activeStepId || 'sales';
+          setFunnelCanvasData((prev) => ({
             ...prev,
             [pageKey]: [...(prev[pageKey] || []), ...newBlocks]
           }));

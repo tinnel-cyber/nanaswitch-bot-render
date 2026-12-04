@@ -1892,9 +1892,10 @@ export function generateStandaloneSiteHtml(
 </nav>`
     : '';
 
+  const stepsMap = params.stepsData || (params as any).blocksByPage || {};
   const pagesHtml = pagesToRender
     .map((page, idx) => {
-      const blocks = params.stepsData[page.id] || [];
+      const blocks = stepsMap[page.id] || [];
       const blocksHtml = blocks.map((b) => renderBlockHtml(b, params, linkMode)).join('\n');
       if (!isMultiPage) return blocksHtml;
       return `<main id="page-${escapeHtml(page.id)}" class="nf-page-view${idx === 0 ? ' is-active' : ''}" data-nf-page="${escapeHtml(page.id)}">
