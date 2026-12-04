@@ -289,6 +289,7 @@ export const READY_TO_USE_BLOCKS = [
     icon: Layers,
     defaultData: {
       title: 'Section FlexStudio Pro',
+      showGuides: true,
       columnsCount: 2,
       flexDirection: 'row',
       mobileFlexDirection: 'column',
@@ -4123,20 +4124,94 @@ export const UltimateFunnelBuilder = ({
                     </div>
                   )}
 
-                  {/* Éditeur Titre Libre (atomic_heading) */}
-                  {currentSelectedBlock.type === 'atomic_heading' && (
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-300 mb-1">Balise HTML (H1–H4)</label>
-                      <select
-                        value={currentSelectedBlock.data?.tag || 'h2'}
-                        onChange={(e) => updateSelectedBlock('tag', e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white outline-none"
-                      >
-                        <option value="h1">H1 (Très grand titre)</option>
-                        <option value="h2">H2 (Titre de section)</option>
-                        <option value="h3">H3 (Sous-titre)</option>
-                        <option value="h4">H4 (Petit titre)</option>
-                      </select>
+                  {/* Éditeur Titre Libre & Texte Libre (atomic_heading / atomic_text) */}
+                  {(currentSelectedBlock.type === 'atomic_heading' || currentSelectedBlock.type === 'atomic_text') && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-blue-900/50 space-y-3">
+                      {currentSelectedBlock.type === 'atomic_heading' && (
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">Balise HTML (H1–H4)</label>
+                          <select
+                            value={currentSelectedBlock.data?.tag || 'h2'}
+                            onChange={(e) => updateSelectedBlock('tag', e.target.value)}
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white outline-none"
+                          >
+                            <option value="h1">H1 (Très grand titre)</option>
+                            <option value="h2">H2 (Titre de section)</option>
+                            <option value="h3">H3 (Sous-titre)</option>
+                            <option value="h4">H4 (Petit titre)</option>
+                          </select>
+                        </div>
+                      )}
+
+                      <div>
+                        <div className="flex justify-between text-[11px] font-bold text-slate-300 mb-1">
+                          <span>Taille du texte</span>
+                          <span className="text-blue-400 font-mono">
+                            {currentSelectedBlock.data?.fontSize || (currentSelectedBlock.type === 'atomic_heading' ? 32 : 16)}px
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={12}
+                          max={72}
+                          step={1}
+                          value={currentSelectedBlock.data?.fontSize || (currentSelectedBlock.type === 'atomic_heading' ? 32 : 16)}
+                          onChange={(e) => updateSelectedBlock('fontSize', Number(e.target.value))}
+                          className="w-full accent-blue-600 cursor-pointer"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-300 mb-1.5">Couleur du texte</label>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <input
+                            type="color"
+                            value={currentSelectedBlock.data?.textColor || '#ffffff'}
+                            onChange={(e) => updateSelectedBlock('textColor', e.target.value)}
+                            className="w-8 h-8 rounded-lg bg-transparent border border-slate-700 cursor-pointer"
+                          />
+                          {['#ffffff', '#60a5fa', '#22d3ee', '#34d399', '#f59e0b', '#0f172a'].map((col) => (
+                            <button
+                              key={col}
+                              type="button"
+                              onClick={() => updateSelectedBlock('textColor', col)}
+                              className={`w-6 h-6 rounded-full border cursor-pointer ${
+                                currentSelectedBlock.data?.textColor === col ? 'border-white scale-110' : 'border-slate-700'
+                              }`}
+                              style={{ backgroundColor: col }}
+                              title={col}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[10.5px] font-bold text-slate-300 mb-1">Alignement</label>
+                          <select
+                            value={currentSelectedBlock.data?.textAlign || 'left'}
+                            onChange={(e) => updateSelectedBlock('textAlign', e.target.value)}
+                            className="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-white"
+                          >
+                            <option value="left">Gauche</option>
+                            <option value="center">Centré</option>
+                            <option value="right">Droite</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10.5px] font-bold text-slate-300 mb-1">Épaisseur</label>
+                          <select
+                            value={currentSelectedBlock.data?.fontWeight || (currentSelectedBlock.type === 'atomic_heading' ? '800' : '400')}
+                            onChange={(e) => updateSelectedBlock('fontWeight', e.target.value)}
+                            className="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-white"
+                          >
+                            <option value="400">Normal</option>
+                            <option value="600">Semi-gras</option>
+                            <option value="700">Gras</option>
+                            <option value="800">Extra-gras</option>
+                          </select>
+                        </div>
+                      </div>
                     </div>
                   )}
 
@@ -8135,7 +8210,15 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}, can
       const defaultSize =
         Tag === 'h1' ? 'text-3xl sm:text-5xl' : Tag === 'h3' ? 'text-xl sm:text-2xl' : Tag === 'h4' ? 'text-lg' : 'text-2xl sm:text-4xl';
       return (
-        <Tag className={`${defaultSize} font-black tracking-tight`} style={{ color: blk.text }}>
+        <Tag
+          className={`${d.fontSize ? '' : defaultSize} font-black tracking-tight`}
+          style={{
+            color: d.textColor || blk.text,
+            fontSize: d.fontSize ? `${d.fontSize}px` : undefined,
+            textAlign: d.textAlign || undefined,
+            fontWeight: d.fontWeight || undefined,
+          }}
+        >
           {d.headline || 'Votre Titre Ici'}
         </Tag>
       );
@@ -8143,7 +8226,15 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}, can
 
     case 'atomic_text':
       return (
-        <p className="text-sm sm:text-base leading-relaxed opacity-90" style={{ color: blk.text }}>
+        <p
+          className={`${d.fontSize ? '' : 'text-sm sm:text-base'} leading-relaxed opacity-90`}
+          style={{
+            color: d.textColor || blk.text,
+            fontSize: d.fontSize ? `${d.fontSize}px` : undefined,
+            textAlign: d.textAlign || undefined,
+            fontWeight: d.fontWeight || undefined,
+          }}
+        >
           {d.subheadline || 'Votre paragraphe ici...'}
         </p>
       );

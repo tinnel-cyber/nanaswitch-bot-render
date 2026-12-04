@@ -513,6 +513,7 @@ export function renderModularProBlock(
               ? {
                   outline: `1.5px dashed ${depthColor}`,
                   outlineOffset: '4px',
+                  boxShadow: `0 0 22px -4px ${depthColor}66, inset 0 0 14px -6px ${depthColor}33`,
                   padding: '24px 10px 10px',
                 }
               : undefined
@@ -528,7 +529,8 @@ export function renderModularProBlock(
           {showGuides && (
             <div className="flex items-center justify-between gap-2 text-[10px] font-mono pointer-events-none px-1 -mt-4 mb-1">
               <div className="flex items-center gap-1.5">
-                <span className="px-1.5 py-0.5 rounded bg-slate-900/90 border border-white/15 text-cyan-300 font-bold">
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-900/95 border border-cyan-400/40 text-cyan-300 font-bold shadow-sm">
+                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
                   {dirLabels[activeDirection] || activeDirection}
                 </span>
                 {items.length > 1 && (
