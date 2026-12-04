@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 const NfcBatchManagerPanel = React.lazy(() => import('../../components/nfc/NfcBatchManagerPanel'));
+const SentinelWatchPanel = React.lazy(() => import('../../components/admin/SentinelWatchPanel'));
 import { CommissionContractsAdminPanel } from '../CommissionContractsAdminPanel';
 import { 
   SaasStore, 
@@ -218,7 +219,7 @@ export const SaasAdminDashboard: React.FC<SaasAdminDashboardProps> = ({
 
   // Navigation Tabs for SaaS Admin
   const [adminActiveTab, setAdminActiveTab] = useState<
-    'NETWORK' | 'UPSELL' | 'APPROVALS' | 'KYC' | 'AFFILIATION' | 'PRIVACY' | 'SUBSCRIPTIONS_PAYMENTS' | 'COMMISSION_CONTRACTS' | 'COMPARISON_MATRIX' | 'ESCROW_MEDIATION' | 'MARKET_CARDS' | 'LANDING_CMS' | 'PENDING_PAYMENTS' | 'TUTORIALS' | 'NFC_FACTORY'
+    'NETWORK' | 'UPSELL' | 'APPROVALS' | 'KYC' | 'AFFILIATION' | 'PRIVACY' | 'SUBSCRIPTIONS_PAYMENTS' | 'COMMISSION_CONTRACTS' | 'COMPARISON_MATRIX' | 'ESCROW_MEDIATION' | 'MARKET_CARDS' | 'LANDING_CMS' | 'PENDING_PAYMENTS' | 'TUTORIALS' | 'NFC_FACTORY' | 'SENTINEL'
   >('NETWORK');
   const [marketCards, setMarketCards] = useState<any[]>([]);
 
@@ -2106,6 +2107,22 @@ export const SaasAdminDashboard: React.FC<SaasAdminDashboardProps> = ({
             type="button"
             onClick={() => {
               playTapBeep();
+              setAdminActiveTab('SENTINEL');
+            }}
+            className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition cursor-pointer shrink-0 ${
+              adminActiveTab === 'SENTINEL'
+                ? 'bg-blue-600 text-white shadow-md shadow-blue-900/30'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
+            <span>Sentinelle IA</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
               setAdminActiveTab('UPSELL');
             }}
             className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition cursor-pointer shrink-0 ${
@@ -3275,6 +3292,12 @@ export const SaasAdminDashboard: React.FC<SaasAdminDashboardProps> = ({
     {adminActiveTab === 'NFC_FACTORY' && (
       <React.Suspense fallback={<div className="p-8 text-center text-xs text-slate-400">Chargement de l&apos;Usine à Plaques NFC...</div>}>
         <NfcBatchManagerPanel />
+      </React.Suspense>
+    )}
+
+    {adminActiveTab === 'SENTINEL' && (
+      <React.Suspense fallback={<div className="p-8 text-center text-xs text-slate-400">Chargement de la Sentinelle IA...</div>}>
+        <SentinelWatchPanel />
       </React.Suspense>
     )}
 

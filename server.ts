@@ -14717,6 +14717,234 @@ ${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRunt
     }
   });
 
+  // ============================================================================
+  // SENTINELLE IA — VEILLE CRASHS, DIAGNOSTIC & PULL REQUEST GITHUB AUTO
+  // ============================================================================
+  const sentinelIncidents: any[] = [];
+
+  app.post('/api/sentinel/report', (req, res) => {
+    try {
+      const { source = 'client_window', moduleName, message, stack, componentStack, url } = req.body || {};
+      const cleanMsg = String(message || '').trim().slice(0, 600);
+      if (!cleanMsg) return res.status(400).json({ message: 'message requis' });
+
+      const now = new Date().toISOString();
+      const existing = sentinelIncidents.find(
+        (it) => it.message === cleanMsg && it.moduleName === (moduleName || undefined) && it.source === source
+      );
+      if (existing) {
+        existing.occurrences += 1;
+        existing.lastSeenAt = now;
+        if (stack && !existing.stack) existing.stack = String(stack).slice(0, 3000);
+        return res.json({ ok: true, incident: existing });
+      }
+
+      const incident = {
+        id: `inc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        source,
+        moduleName: moduleName ? String(moduleName) : undefined,
+        message: cleanMsg,
+        stack: stack ? String(stack).slice(0, 3000) : '',
+        componentStack: componentStack ? String(componentStack).slice(0, 2000) : '',
+        url: url ? String(url).slice(0, 300) : '',
+        occurrences: 1,
+        firstSeenAt: now,
+        lastSeenAt: now,
+        status: 'open',
+      };
+      sentinelIncidents.unshift(incident);
+      if (sentinelIncidents.length > 60) sentinelIncidents.length = 60;
+      return res.json({ ok: true, incident });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur Sentinelle report' });
+    }
+  });
+
+  app.get('/api/sentinel/incidents', (_req, res) => {
+    return res.json({ ok: true, incidents: sentinelIncidents });
+  });
+
+  app.post('/api/sentinel/diagnose/:id', async (req, res) => {
+    try {
+      const inc = sentinelIncidents.find((i) => i.id === req.params.id);
+      if (!inc) return res.status(404).json({ message: 'Incident introuvable.' });
+
+      const key = (
+        process.env.GEMINI_API_KEY ||
+        process.env.VITE_GEMINI_API_KEY ||
+        process.env.GOOGLE_API_KEY ||
+        ''
+      )
+        .replace(/^["'\s]+|["'\s]+$/g, '')
+        .trim();
+      if (!key || key === 'MY_GEMINI_API_KEY') {
+        return res.status(503).json({ message: 'GEMINI_API_KEY non configurée côté serveur.' });
+      }
+
+      const diagPrompt = `Tu es l'ingénieur Sentinelle Senior de Nanasore (React 18 + TypeScript/JSX + Express/Node 22).
+Analyse ce crash réel en production et réponds UNIQUEMENT en JSON valide sans markdown :
+{
+  "summary": "Explication claire de la cause racine en français",
+  "probableFiles": ["src/..."],
+  "recommendedPatch": "Diff ou code exact de correction prêt à appliquer"
+}
+Incident :
+- Source : ${inc.source}
+- Module : ${inc.moduleName || 'Global'}
+- URL : ${inc.url || 'N/A'}
+- Message : ${inc.message}
+- Stack : ${(inc.stack || '').slice(0, 2000)}
+- ComponentStack : ${(inc.componentStack || '').slice(0, 1200)}`;
+
+      const models = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+      let rawText = '';
+      let modelUsed = '';
+
+      for (const m of models) {
+        try {
+          const r = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: diagPrompt }] }],
+                generationConfig: { maxOutputTokens: 4096, responseMimeType: 'application/json' },
+              }),
+            }
+          );
+          if (!r.ok) continue;
+          const j: any = await r.json();
+          const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (txt.trim()) {
+            rawText = txt.trim();
+            modelUsed = m;
+            break;
+          }
+        } catch {}
+      }
+
+      if (!rawText) {
+        return res.status(502).json({ message: 'Le moteur IA n’a pas pu diagnostiquer cet incident.' });
+      }
+
+      let parsed: any = {};
+      try {
+        parsed = JSON.parse(rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim());
+      } catch {
+        parsed = { summary: rawText, probableFiles: [], recommendedPatch: '' };
+      }
+
+      inc.diagnosis = {
+        summary: String(parsed.summary || 'Analyse générée.'),
+        probableFiles: Array.isArray(parsed.probableFiles) ? parsed.probableFiles : [],
+        recommendedPatch: String(parsed.recommendedPatch || ''),
+        modelUsed,
+        diagnosedAt: new Date().toISOString(),
+      };
+      if (inc.status === 'open') inc.status = 'diagnosed';
+      return res.json({ ok: true, incident: inc });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur diagnostic Sentinelle.' });
+    }
+  });
+
+  app.post('/api/sentinel/create-pr/:id', async (req, res) => {
+    try {
+      const inc = sentinelIncidents.find((i) => i.id === req.params.id);
+      if (!inc) return res.status(404).json({ message: 'Incident introuvable.' });
+
+      const ghToken = (process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '').trim();
+      const ghRepo = (process.env.GITHUB_REPO || 'tinnel-cyber/nanaswitch-bot-render').trim();
+      if (!ghToken) {
+        return res.status(503).json({
+          message: 'Variable GITHUB_TOKEN manquante sur le serveur Northflank pour ouvrir une Pull Request GitHub.',
+        });
+      }
+
+      const ghHeaders = {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${ghToken}`,
+        'Content-Type': 'application/json',
+        'User-Agent': 'Nanasore-Sentinel-Agent',
+      };
+
+      const refRes = await fetch(`https://api.github.com/repos/${ghRepo}/git/ref/heads/main`, { headers: ghHeaders });
+      const refJson: any = await refRes.json().catch(() => ({}));
+      if (!refRes.ok || !refJson?.object?.sha) {
+        return res.status(502).json({ message: `Impossible de lire la branche main sur ${ghRepo}.` });
+      }
+      const baseSha = refJson.object.sha;
+      const branchName = `sentinel/fix-${inc.id}`;
+
+      const createRefRes = await fetch(`https://api.github.com/repos/${ghRepo}/git/refs`, {
+        method: 'POST',
+        headers: ghHeaders,
+        body: JSON.stringify({ ref: `refs/heads/${branchName}`, sha: baseSha }),
+      });
+      if (!createRefRes.ok && createRefRes.status !== 422) {
+        const ej: any = await createRefRes.json().catch(() => ({}));
+        return res.status(502).json({ message: ej?.message || 'Erreur création branche GitHub.' });
+      }
+
+      const mdContent = [
+        `# Correctif Sentinelle IA — ${inc.id}`,
+        '',
+        `- **Source** : \`${inc.source}\``,
+        `- **Module** : \`${inc.moduleName || 'Global'}\``,
+        `- **Message** : ${inc.message}`,
+        `- **Occurrences** : ${inc.occurrences}`,
+        '',
+        '## Diagnostic IA',
+        inc.diagnosis?.summary || 'Diagnostic non exécuté avant PR.',
+        '',
+        '## Fichiers probables',
+        ...(inc.diagnosis?.probableFiles || []).map((f: string) => `- \`${f}\``),
+        '',
+        '## Patch recommandé',
+        '```diff',
+        inc.diagnosis?.recommendedPatch || '// Aucun patch fourni',
+        '```',
+      ].join('\n');
+
+      const putRes = await fetch(`https://api.github.com/repos/${ghRepo}/contents/.sentinel-patches/${inc.id}.md`, {
+        method: 'PUT',
+        headers: ghHeaders,
+        body: JSON.stringify({
+          message: `chore(sentinel): AI crash diagnosis & patch for ${inc.id}`,
+          content: Buffer.from(mdContent, 'utf8').toString('base64'),
+          branch: branchName,
+        }),
+      });
+      if (!putRes.ok) {
+        const pj: any = await putRes.json().catch(() => ({}));
+        return res.status(502).json({ message: pj?.message || 'Erreur commit patch sur GitHub.' });
+      }
+
+      const prRes = await fetch(`https://api.github.com/repos/${ghRepo}/pulls`, {
+        method: 'POST',
+        headers: ghHeaders,
+        body: JSON.stringify({
+          title: `[Sentinelle IA] Fix: ${inc.message.slice(0, 72)}`,
+          head: branchName,
+          base: 'main',
+          body: `Pull Request générée automatiquement par la Sentinelle IA Nanasore.\n\n### Cause racine\n${inc.diagnosis?.summary || inc.message}\n\nRelisez le patch dans \`.sentinel-patches/${inc.id}.md\` avant de fusionner.`,
+        }),
+      });
+      const prJson: any = await prRes.json().catch(() => ({}));
+      if (!prRes.ok) {
+        return res.status(502).json({ message: prJson?.message || 'Erreur ouverture Pull Request GitHub.' });
+      }
+
+      inc.status = 'pr_opened';
+      inc.prUrl = prJson.html_url;
+      inc.prNumber = prJson.number;
+      return res.json({ ok: true, incident: inc });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur création Pull Request.' });
+    }
+  });
+
   // Vite & Static middleware with SSR Theme Injection (Anti-FOUC)
   const distPath = path.join(process.cwd(), 'dist');
 

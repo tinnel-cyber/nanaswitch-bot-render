@@ -1,4 +1,6 @@
 import './initGlobalReact';
+import { installGlobalSentinelListeners } from './services/sentinelService';
+installGlobalSentinelListeners();
 
 // Bouclier console absolu : interdiction stricte de tout log ou trace Firebase/Firestore dans la console du navigateur
 if (typeof window !== 'undefined') {

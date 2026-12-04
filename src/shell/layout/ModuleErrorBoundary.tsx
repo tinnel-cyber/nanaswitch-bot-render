@@ -1,4 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from "react";
+import { reportSentinelError } from "../../services/sentinelService";
 
 interface Props {
   children: ReactNode;
@@ -23,6 +24,13 @@ export class ModuleErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error(`[CRASH MODULE ISOLÉ] - ${this.props.moduleName}:`, error, errorInfo);
+    void reportSentinelError({
+      source: 'module_boundary',
+      moduleName: this.props.moduleName,
+      message: error?.message || String(error),
+      stack: error?.stack || '',
+      componentStack: errorInfo?.componentStack || '',
+    });
     // Optionnel : Envoyer l'alerte ciblée à Sentry avec le tag du module
     if (typeof window !== "undefined" && (window as any).Sentry) {
       (window as any).Sentry.captureException(error, {
