@@ -1,4 +1,5 @@
 import { APP_LOGIC_RUNTIME_JS, DEFAULT_APP_STATE } from './appLogicEngine';
+import { publishFunnelBundle } from './funnelThemeExporter';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -6,12 +7,21 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
+  Clipboard,
   Code2,
   Copy,
+  CopyPlus,
+  Palette,
   Layers,
   Monitor,
   Plus,
   Redo2,
+  Rocket,
+  ExternalLink,
+  Bookmark,
+  FileText,
+  RefreshCw,
+  Unlink,
   ShieldCheck,
   Smartphone,
   Tablet,
@@ -70,15 +80,23 @@ export interface FlexStudioNode {
   dataSource?: FlexStudioDataSource;
   /** Visibilité selon la session utilisateur */
   showWhen?: 'always' | 'loggedIn' | 'loggedOut';
-  /** Widget input : chemin AppState lié (ex: form.title) */
+  /** Widget formulaire : chemin AppState lié (ex: form.title) */
   bindPath?: string;
+  inputType?: 'text' | 'email' | 'password' | 'number' | 'tel';
+  /** Options séparées par des virgules pour widget select */
+  options?: string;
+  required?: boolean;
+  minLength?: number;
+  errorMessage?: string;
+  /** ID du composant réutilisable maître dont ce nœud est une instance */
+  componentId?: string;
   /** Workflow exécuté au clic (actions baas / navigate / setState…) */
   onClickActions?: any[];
   /** Masquer ce nœud sur certains breakpoints */
   hideOn?: FlexStudioBreakpoint[] | FlexStudioBreakpointAll[];
   children?: FlexStudioNode[];
   // Widget props
-  widgetType?: 'heading' | 'text' | 'button' | 'badge' | 'image' | 'video' | 'input' | 'card' | 'list' | 'divider' | 'html';
+  widgetType?: 'heading' | 'text' | 'button' | 'badge' | 'image' | 'video' | 'input' | 'select' | 'checkbox' | 'card' | 'list' | 'divider' | 'html';
   content?: string;
   fontSize?: number;
   textAlign?: 'left' | 'center' | 'right';
@@ -87,9 +105,42 @@ export interface FlexStudioNode {
   href?: string;
 }
 
+export interface FlexStudioDesignTokens {
+  primaryColor: string;
+  bgColor: string;
+  surfaceColor: string;
+  textColor: string;
+  fontFamily: string;
+  radiusPx: number;
+}
+
+export const DEFAULT_DESIGN_TOKENS: FlexStudioDesignTokens = {
+  primaryColor: '#2563eb',
+  bgColor: '#040a18',
+  surfaceColor: '#071126',
+  textColor: '#f8fafc',
+  fontFamily: 'system-ui, -apple-system, sans-serif',
+  radiusPx: 12
+};
+
+export interface FlexStudioComponent {
+  id: string;
+  name: string;
+  root: FlexStudioNode;
+  updatedAt: string;
+}
+
+export interface FlexStudioPage {
+  id: string;
+  name: string;
+  slug: string; // ex: '/' pour Accueil, '/tarifs' pour Tarifs
+  tree: FlexStudioNode;
+}
+
 export interface FlexStudioProModalProps {
   isOpen: boolean;
   initialTree?: FlexStudioNode | null;
+  initialPages?: FlexStudioPage[] | null;
   projectTitle?: string;
   onClose: () => void;
   onApplyToBuilder: (payload: {
@@ -97,6 +148,7 @@ export interface FlexStudioProModalProps {
     exportedCode: string;
     columnsCount: number;
     gapPx: number;
+    pages?: FlexStudioPage[];
   }) => void;
 }
 
@@ -263,7 +315,7 @@ const collKey = (c: string) => String(c || '').replace(/[^a-zA-Z0-9_-]/g, '');
 
 function nodeUsesData(node: FlexStudioNode): boolean {
   if (node.dataSource?.collection || (node.showWhen && node.showWhen !== 'always')) return true;
-  if (node.bindPath || (node.onClickActions && node.onClickActions.length)) return true;
+  if (node.bindPath || node.required || (node.onClickActions && node.onClickActions.length)) return true;
   if (node.kind === 'widget' && typeof node.content === 'string' && node.content.includes('{{')) return true;
   return (node.children || []).some(nodeUsesData);
 }
@@ -280,7 +332,7 @@ function dataAttrs(node: FlexStudioNode): string {
 
 export function generateFlexStudioHtmlCss(
   root: FlexStudioNode,
-  options: { projectId?: string } = {}
+  options: { projectId?: string; tokens?: FlexStudioDesignTokens } = {}
 ): {
   html: string;
   css: string;
@@ -303,9 +355,7 @@ export function generateFlexStudioHtmlCss(
         `class="$1" data-bind-template="${escapeHtml(node.content)}"`
       );
     }
-    if (node.widgetType === 'input' && node.bindPath) {
-      raw = raw.replace('<input ', `<input data-bind-path="${escapeHtml(node.bindPath)}" `);
-    }
+
     const rules = buildResponsiveRules(node, `.rsp-${node.id}`);
     if (rules) cssRules.push(rules);
     const attrs = dataAttrs(node);
@@ -341,7 +391,32 @@ export function generateFlexStudioHtmlCss(
         return `${indent}<video src="${escapeHtml(node.content || '')}" controls style="width:100%;max-height:260px;border-radius:12px;background:#02040a;"></video>`;
       }
       if (wt === 'input') {
-        return `${indent}<input type="text" placeholder="${content}" style="width:100%;padding:10px 14px;border-radius:10px;border:1px solid rgba(59,130,246,0.4);background:#071126;color:#ffffff;font-size:13px;" />`;
+        const itype = node.inputType || 'text';
+        const reqAttr = node.required ? ' required' : '';
+        const minAttr = node.minLength ? ` minlength="${node.minLength}"` : '';
+        const errAttr = node.errorMessage ? ` data-error-msg="${escapeHtml(node.errorMessage)}"` : '';
+        const bindAttr = node.bindPath ? ` data-bind-path="${escapeHtml(node.bindPath)}"` : '';
+        return `${indent}<div data-fs-field style="width:100%;"><input type="${itype}" placeholder="${content}"${bindAttr}${reqAttr}${minAttr}${errAttr} style="width:100%;padding:10px 14px;border-radius:10px;border:1px solid rgba(59,130,246,0.4);background:#071126;color:#ffffff;font-size:13px;" /><div class="fs-field-error" style="display:none;color:#fb7185;font-size:11px;margin-top:4px;font-weight:600;"></div></div>`;
+      }
+      if (wt === 'select') {
+        const opts = String(node.options || 'Option 1, Option 2, Option 3')
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean);
+        const reqAttr = node.required ? ' required' : '';
+        const errAttr = node.errorMessage ? ` data-error-msg="${escapeHtml(node.errorMessage)}"` : '';
+        const bindAttr = node.bindPath ? ` data-bind-path="${escapeHtml(node.bindPath)}"` : '';
+        const optTags = [
+          `<option value="">${content || 'Choisir...'}</option>`,
+          ...opts.map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`)
+        ].join('');
+        return `${indent}<div data-fs-field style="width:100%;"><select${bindAttr}${reqAttr}${errAttr} style="width:100%;padding:10px 14px;border-radius:10px;border:1px solid rgba(59,130,246,0.4);background:#071126;color:#ffffff;font-size:13px;">${optTags}</select><div class="fs-field-error" style="display:none;color:#fb7185;font-size:11px;margin-top:4px;font-weight:600;"></div></div>`;
+      }
+      if (wt === 'checkbox') {
+        const reqAttr = node.required ? ' required' : '';
+        const errAttr = node.errorMessage ? ` data-error-msg="${escapeHtml(node.errorMessage)}"` : '';
+        const bindAttr = node.bindPath ? ` data-bind-path="${escapeHtml(node.bindPath)}"` : '';
+        return `${indent}<div data-fs-field style="width:100%;"><label style="display:flex;align-items:center;gap:8px;font-size:13px;color:${node.color || '#e2e8f0'};cursor:pointer;"><input type="checkbox"${bindAttr}${reqAttr}${errAttr} style="width:16px;height:16px;accent-color:#2563eb;" /><span>${content}</span></label><div class="fs-field-error" style="display:none;color:#fb7185;font-size:11px;margin-top:4px;font-weight:600;"></div></div>`;
       }
       if (wt === 'card') {
         return `${indent}<div class="widget-card" style="padding:16px;border-radius:14px;background:${node.bgColor || '#071126'};border:1px solid rgba(59,130,246,0.35);text-align:${align};color:${node.color || '#ffffff'};font-size:${node.fontSize || 14}px;">${content}</div>`;
@@ -418,7 +493,9 @@ export function generateFlexStudioHtmlCss(
   };
 
   const html = renderNode(root, 0, 1, 0);
-  const css = cssRules.join('\n\n');
+  const tk = options.tokens || DEFAULT_DESIGN_TOKENS;
+  const rootVars = `:root { --fs-primary: ${tk.primaryColor}; --fs-bg: ${tk.bgColor}; --fs-surface: ${tk.surfaceColor}; --fs-text: ${tk.textColor}; --fs-font: ${tk.fontFamily}; --fs-radius: ${tk.radiusPx}px; }`;
+  const css = `${rootVars}\n\n${cssRules.join('\n\n')}`;
   let fullCode = `<!-- HTML Structure -->\n${html}\n\n<style>\n${css}\n</style>`;
   if (nodeUsesData(root)) {
     const initial = { ...DEFAULT_APP_STATE, baas: { projectId: options.projectId || 'default' } };
@@ -427,6 +504,81 @@ export function generateFlexStudioHtmlCss(
     fullCode += `\n\n<!-- Runtime données (AppState, collections BaaS, comptes) -->\n<script>window.__NF_INITIAL_APP_STATE__ = ${safeJson};</script>\n<script>${runtime}</script>`;
   }
   return { html, css, fullCode };
+}
+
+const slugToFile = (slug: string, index: number): string => {
+  const clean = String(slug || '').replace(/^\/+|\/+$/g, '').replace(/[^a-zA-Z0-9_-]/g, '-');
+  if (!clean || index === 0 && slug === '/') return 'index.html';
+  return `${clean}.html`;
+};
+
+const buildStandaloneHtmlDoc = (title: string, bodyHtml: string, css: string, extraScripts = '', tokens: FlexStudioDesignTokens = DEFAULT_DESIGN_TOKENS): string => `<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; font-family: ${tokens.fontFamily}; background: ${tokens.bgColor}; color: ${tokens.textColor}; padding: 16px; }
+${css}
+  </style>
+</head>
+<body>
+${bodyHtml}
+${extraScripts}
+</body>
+</html>`;
+
+export function generateFlexStudioMultiPageBundle(
+  pages: FlexStudioPage[],
+  options: { projectId?: string; projectTitle?: string; tokens?: FlexStudioDesignTokens } = {}
+): Record<string, string> {
+  const files: Record<string, string> = {};
+  const list = pages.length ? pages : [{ id: 'p_home', name: 'Accueil', slug: '/', tree: createDefaultFlexStudioTree() }];
+  list.forEach((pg, idx) => {
+    const fileName = slugToFile(pg.slug, idx);
+    const { html, css, fullCode } = generateFlexStudioHtmlCss(pg.tree, options);
+    const scriptMarker = '<!-- Runtime données';
+    const scriptIdx = fullCode.indexOf(scriptMarker);
+    const extraScripts = scriptIdx >= 0 ? fullCode.slice(scriptIdx) : '';
+    const title = options.projectTitle ? `${pg.name} — ${options.projectTitle}` : pg.name;
+    files[fileName] = buildStandaloneHtmlDoc(title, html, css, extraScripts, options.tokens || DEFAULT_DESIGN_TOKENS);
+  });
+  if (!files['index.html'] && list[0]) {
+    const firstFile = slugToFile(list[0].slug, 0);
+    files['index.html'] = files[firstFile];
+  }
+  return files;
+}
+
+function cloneNodeWithFreshIds(node: FlexStudioNode, componentId?: string): FlexStudioNode {
+  const cloned: FlexStudioNode = {
+    ...JSON.parse(JSON.stringify(node)),
+    id: uid(node.kind === 'container' ? 'box' : 'w')
+  };
+  if (componentId) cloned.componentId = componentId;
+  if (Array.isArray(cloned.children)) {
+    cloned.children = cloned.children.map((ch) => cloneNodeWithFreshIds(ch));
+  }
+  return cloned;
+}
+
+function syncComponentInstancesInTree(
+  node: FlexStudioNode,
+  componentId: string,
+  masterRoot: FlexStudioNode
+): FlexStudioNode {
+  if (node.componentId === componentId) {
+    const fresh = cloneNodeWithFreshIds(masterRoot, componentId);
+    fresh.id = node.id;
+    return fresh;
+  }
+  if (!Array.isArray(node.children)) return node;
+  return {
+    ...node,
+    children: node.children.map((ch) => syncComponentInstancesInTree(ch, componentId, masterRoot))
+  };
 }
 
 function findNodeById(node: FlexStudioNode, id: string): FlexStudioNode | null {
@@ -533,8 +685,25 @@ function computeSurveillance(root: FlexStudioNode): {
   const issues: Array<{ id: string; nodeId: string; msg: string; severity: 'warn' | 'err' }> = [];
   let totalNodes = 0;
 
+  let headingCount = 0;
   const walk = (n: FlexStudioNode, depth: number) => {
     totalNodes += 1;
+    if (n.kind === 'widget') {
+      const wt = n.widgetType || 'text';
+      if (wt === 'heading') headingCount += 1;
+      if (wt === 'image' && (!n.name || n.name === 'Nouvelle Image')) {
+        issues.push({ id: `alt_${n.id}`, nodeId: n.id, msg: `Accessibilité : "${n.name || 'Image'}" a un texte alternatif générique.`, severity: 'warn' });
+      }
+      if (wt === 'button' && !String(n.content || '').trim()) {
+        issues.push({ id: `btn_${n.id}`, nodeId: n.id, msg: `Accessibilité : le bouton "${n.name}" n'a pas de libellé.`, severity: 'err' });
+      }
+      if ((wt === 'input' || wt === 'select' || wt === 'checkbox') && !String(n.content || '').trim()) {
+        issues.push({ id: `lbl_${n.id}`, nodeId: n.id, msg: `Accessibilité : le champ "${n.name}" n'a ni placeholder ni libellé.`, severity: 'warn' });
+      }
+      if ((wt === 'text' || wt === 'heading') && typeof n.fontSize === 'number' && n.fontSize < 12) {
+        issues.push({ id: `fs_${n.id}`, nodeId: n.id, msg: `Lisibilité : "${n.name}" a une taille < 12px (${n.fontSize}px).`, severity: 'warn' });
+      }
+    }
     if (n.kind === 'container') {
       const ch = n.children || [];
       if (ch.length === 0) {
@@ -589,9 +758,37 @@ const DEPTH_COLORS = ['#22d3ee', '#6366f1', '#10b981', '#f59e0b', '#ec4899'];
 export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
   isOpen,
   initialTree,
+  initialPages,
+  projectTitle = 'Mon Projet',
   onClose,
   onApplyToBuilder
 }) => {
+  const [pages, setPages] = useState<FlexStudioPage[]>(() => {
+    if (initialPages && initialPages.length > 0) {
+      return JSON.parse(JSON.stringify(initialPages));
+    }
+    const baseTree = initialTree ? JSON.parse(JSON.stringify(initialTree)) : createDefaultFlexStudioTree();
+    return [{ id: 'page_home', name: 'Accueil', slug: '/', tree: baseTree }];
+  });
+  const [activePageId, setActivePageId] = useState<string>(() =>
+    initialPages && initialPages.length > 0 ? initialPages[0].id : 'page_home'
+  );
+  const activePage = useMemo(
+    () => pages.find((pg) => pg.id === activePageId) || pages[0],
+    [pages, activePageId]
+  );
+
+  const [isPublishOpen, setIsPublishOpen] = useState(false);
+  const [publishSubdomain, setPublishSubdomain] = useState(() =>
+    String(projectTitle || 'mon-app')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'mon-app'
+  );
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [publishResult, setPublishResult] = useState<{ publicUrl: string; fileCount?: number } | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const [tree, setTreeRaw] = useState<FlexStudioNode>(() =>
     initialTree ? JSON.parse(JSON.stringify(initialTree)) : createDefaultFlexStudioTree()
   );
@@ -612,6 +809,7 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
       futureRef.current = [];
       treeRef.current = next;
       setTreeRaw(next);
+      setPages((ps) => ps.map((pg) => (pg.id === activePageId ? { ...pg, tree: next } : pg)));
       setHistoryTick((t) => t + 1);
     },
     []
@@ -635,6 +833,66 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
     setHistoryTick((t) => t + 1);
   }, []);
 
+  const [clickCollection, setClickCollection] = useState('');
+  const [designTokens, setDesignTokens] = useState<FlexStudioDesignTokens>(() => {
+    try {
+      const saved = localStorage.getItem('flexstudio_design_tokens_v1');
+      return saved ? { ...DEFAULT_DESIGN_TOKENS, ...JSON.parse(saved) } : DEFAULT_DESIGN_TOKENS;
+    } catch {
+      return DEFAULT_DESIGN_TOKENS;
+    }
+  });
+  const updateDesignTokens = (patch: Partial<FlexStudioDesignTokens>) => {
+    setDesignTokens((prev) => {
+      const next = { ...prev, ...patch };
+      try { localStorage.setItem('flexstudio_design_tokens_v1', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+  const [clipboardNode, setClipboardNode] = useState<FlexStudioNode | null>(null);
+  const [previewDevice, setPreviewDevice] = useState<FlexStudioPreviewDevice>('desktop');
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropHint, setDropHint] = useState<{ id: string; pos: 'before' | 'after' | 'inside' } | null>(null);
+  const [activeTab, setActiveTab] = useState<'editor' | 'controls' | 'surveillance'>('editor');
+  const [selectedId, setSelectedId] = useState<string>(() => (initialTree || createDefaultFlexStudioTree()).id);
+
+  const duplicateSelected = useCallback(() => {
+    const target = findNodeById(treeRef.current, selectedId);
+    if (!target || target.id === treeRef.current.id) return;
+    const copy = cloneNodeWithFreshIds(target);
+    copy.name = `${target.name} (copie)`;
+    const parentId = findParentId(treeRef.current, target.id) || treeRef.current.id;
+    setTree((prev) =>
+      updateNodeInTree(prev, parentId, (p) => {
+        const kids = [...(p.children || [])];
+        const idx = kids.findIndex((k) => k.id === target.id);
+        kids.splice(idx >= 0 ? idx + 1 : kids.length, 0, copy);
+        return { ...p, children: kids };
+      })
+    );
+    setSelectedId(copy.id);
+  }, [selectedId, setTree]);
+
+  const copySelected = useCallback(() => {
+    const target = findNodeById(treeRef.current, selectedId);
+    if (!target || target.id === treeRef.current.id) return;
+    setClipboardNode(JSON.parse(JSON.stringify(target)));
+  }, [selectedId]);
+
+  const pasteClipboard = useCallback(() => {
+    if (!clipboardNode) return;
+    const pasted = cloneNodeWithFreshIds(clipboardNode);
+    const sel = findNodeById(treeRef.current, selectedId);
+    const targetContainerId = sel?.kind === 'container' ? sel.id : findParentId(treeRef.current, selectedId) || treeRef.current.id;
+    setTree((prev) =>
+      updateNodeInTree(prev, targetContainerId, (c) => ({
+        ...c,
+        children: [...(c.children || []), pasted]
+      }))
+    );
+    setSelectedId(pasted.id);
+  }, [clipboardNode, selectedId, setTree]);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -644,18 +902,80 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
       else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+      else if (k === 'd') { e.preventDefault(); duplicateSelected(); }
+      else if (k === 'c') { e.preventDefault(); copySelected(); }
+      else if (k === 'v') { e.preventDefault(); pasteClipboard(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, undo, redo]);
+  }, [isOpen, undo, redo, duplicateSelected, copySelected, pasteClipboard]);
 
-  const [clickCollection, setClickCollection] = useState('');
-  const [previewDevice, setPreviewDevice] = useState<FlexStudioPreviewDevice>('desktop');
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [dropHint, setDropHint] = useState<{ id: string; pos: 'before' | 'after' | 'inside' } | null>(null);
-  const [activeTab, setActiveTab] = useState<'editor' | 'controls' | 'surveillance'>('editor');
-  const [selectedId, setSelectedId] = useState<string>(() => (initialTree || createDefaultFlexStudioTree()).id);
   const [isAddBlockOpen, setIsAddBlockOpen] = useState(false);
+  const [isComponentsOpen, setIsComponentsOpen] = useState(false);
+  const [components, setComponents] = useState<FlexStudioComponent[]>(() => {
+    try {
+      const saved = localStorage.getItem('flexstudio_components_v1');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const persistComponents = (next: FlexStudioComponent[]) => {
+    setComponents(next);
+    try { localStorage.setItem('flexstudio_components_v1', JSON.stringify(next)); } catch {}
+  };
+
+  const saveNodeAsComponent = (node: FlexStudioNode) => {
+    const compId = uid('comp');
+    const masterRoot = cloneNodeWithFreshIds(node);
+    delete masterRoot.componentId;
+    const newComp: FlexStudioComponent = {
+      id: compId,
+      name: node.name || 'Composant',
+      root: masterRoot,
+      updatedAt: new Date().toISOString()
+    };
+    persistComponents([...components, newComp]);
+    patchNode(node.id, { componentId: compId });
+  };
+
+  const updateMasterComponentFromInstance = (node: FlexStudioNode) => {
+    if (!node.componentId) return;
+    const compId = node.componentId;
+    const masterRoot = cloneNodeWithFreshIds(node);
+    delete masterRoot.componentId;
+    persistComponents(
+      components.map((c) =>
+        c.id === compId ? { ...c, name: node.name || c.name, root: masterRoot, updatedAt: new Date().toISOString() } : c
+      )
+    );
+    // Synchronise toutes les instances sur toutes les pages
+    const syncedAll = pages.map((pg) => {
+      const currentTree = pg.id === activePageId ? treeRef.current : pg.tree;
+      return { ...pg, tree: syncComponentInstancesInTree(currentTree, compId, masterRoot) };
+    });
+    setPages(syncedAll);
+    const activeSynced = syncedAll.find((pg) => pg.id === activePageId);
+    if (activeSynced) {
+      treeRef.current = activeSynced.tree;
+      setTreeRaw(activeSynced.tree);
+    }
+  };
+
+  const insertComponentInstance = (comp: FlexStudioComponent) => {
+    const instance = cloneNodeWithFreshIds(comp.root, comp.id);
+    setTree((prev) =>
+      updateNodeInTree(prev, selectedContainer.id, (c) => ({
+        ...c,
+        children: [...(c.children || []), instance]
+      }))
+    );
+    setSelectedId(instance.id);
+    setIsComponentsOpen(false);
+  };
+
+
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [baasToken, setBaasToken] = useState<string>(() => {
@@ -679,10 +999,10 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
   const [rulesBusy, setRulesBusy] = useState(false);
   const [rulesMsg, setRulesMsg] = useState<string | null>(null);
 
-  const loadRulesAdmin = async (tok = baasToken, pid = backendProjectId) => {
+  const loadRulesAdmin = async (tok = baasToken, pid = backendProjectId, preserveMsg = false) => {
     if (!tok) return;
     setRulesBusy(true);
-    setRulesMsg(null);
+    if (!preserveMsg) setRulesMsg(null);
     try {
       const meRes = await fetch('/api/baas/auth/me', {
         headers: { 'X-Project-Id': pid, Authorization: `Bearer ${tok}` }
@@ -745,8 +1065,8 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.message || `HTTP ${res.status}`);
       setColRules(json);
+      await loadRulesAdmin(baasToken, backendProjectId, true);
       setRulesMsg(`Règles enregistrées pour "${c}".`);
-      loadRulesAdmin(baasToken, backendProjectId);
     } catch (e: any) {
       setRulesMsg(e?.message || 'Erreur sauvegarde.');
     } finally {
@@ -866,11 +1186,92 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
     patchNode(id, { onClickActions: actions });
   };
 
+  const switchToPage = (targetId: string) => {
+    if (targetId === activePageId) return;
+    const synced = pages.map((pg) => (pg.id === activePageId ? { ...pg, tree: treeRef.current } : pg));
+    const target = synced.find((pg) => pg.id === targetId);
+    if (!target) return;
+    setPages(synced);
+    setActivePageId(target.id);
+    pastRef.current = [];
+    futureRef.current = [];
+    treeRef.current = target.tree;
+    setTreeRaw(target.tree);
+    setSelectedId(target.tree.id);
+  };
+
+  const addNewPage = () => {
+    const idx = pages.length + 1;
+    const newTree: FlexStudioNode = {
+      id: uid('root'),
+      name: `Page ${idx}`,
+      kind: 'container',
+      flexDirection: 'column',
+      justifyContent: 'flex-start',
+      alignItems: 'stretch',
+      flexWrap: 'wrap',
+      gapPx: 16,
+      stackOnMobile: true,
+      children: [
+        {
+          id: uid('w'),
+          name: `Titre Page ${idx}`,
+          kind: 'widget',
+          widgetType: 'heading',
+          content: `Page ${idx}`,
+          fontSize: 24,
+          color: '#ffffff'
+        }
+      ]
+    };
+    const newPage: FlexStudioPage = {
+      id: uid('page'),
+      name: `Page ${idx}`,
+      slug: `/page-${idx}`,
+      tree: newTree
+    };
+    const synced = pages.map((pg) => (pg.id === activePageId ? { ...pg, tree: treeRef.current } : pg));
+    setPages([...synced, newPage]);
+    setActivePageId(newPage.id);
+    pastRef.current = [];
+    futureRef.current = [];
+    treeRef.current = newTree;
+    setTreeRaw(newTree);
+    setSelectedId(newTree.id);
+  };
+
+  const deletePage = (targetId: string) => {
+    if (pages.length <= 1) return;
+    const remaining = pages.filter((pg) => pg.id !== targetId);
+    setPages(remaining);
+    if (activePageId === targetId) {
+      const next = remaining[0];
+      setActivePageId(next.id);
+      pastRef.current = [];
+      futureRef.current = [];
+      treeRef.current = next.tree;
+      setTreeRaw(next.tree);
+      setSelectedId(next.tree.id);
+    }
+  };
+
+  const updateActivePageMeta = (patch: Partial<Pick<FlexStudioPage, 'name' | 'slug'>>) => {
+    setPages((ps) => ps.map((pg) => (pg.id === activePageId ? { ...pg, ...patch } : pg)));
+  };
+
   const surveillance = useMemo(() => computeSurveillance(tree), [tree]);
   const [backendProjectId, setBackendProjectId] = useState('default');
+  const syncedPages = useMemo(
+    () => pages.map((pg) => (pg.id === activePageId ? { ...pg, tree } : pg)),
+    [pages, activePageId, tree]
+  );
+  const multiPageBundle = useMemo(
+    () => generateFlexStudioMultiPageBundle(syncedPages, { projectId: backendProjectId, projectTitle, tokens: designTokens }),
+    [syncedPages, backendProjectId, projectTitle, designTokens]
+  );
   const exported = useMemo(
-    () => generateFlexStudioHtmlCss(tree, { projectId: backendProjectId }),
-    [tree, backendProjectId]
+    () => generateFlexStudioHtmlCss(tree, { projectId: backendProjectId, tokens: designTokens }),
+    [tree, backendProjectId, designTokens]
   );
 
   if (!isOpen) return null;
@@ -952,7 +1353,7 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
   };
 
   const handleAddWidget = (
-    widgetType: 'heading' | 'text' | 'button' | 'badge' | 'image' | 'video' | 'input' | 'card' | 'list' | 'divider' | 'html'
+    widgetType: 'heading' | 'text' | 'button' | 'badge' | 'image' | 'video' | 'input' | 'select' | 'checkbox' | 'card' | 'list' | 'divider' | 'html'
   ) => {
     const defaults: Record<string, Partial<FlexStudioNode>> = {
       heading: { name: 'Nouveau Titre', content: 'Titre accrocheur', fontSize: 20, textAlign: 'left', color: '#ffffff' },
@@ -961,7 +1362,9 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
       badge: { name: 'Nouveau Badge', content: 'Nouveau', textAlign: 'left', color: '#93c5fd', bgColor: '#1e3a8a' },
       image: { name: 'Nouvelle Image', content: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=700&q=80' },
       video: { name: 'Nouvelle Vidéo', content: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4' },
-      input: { name: 'Champ Formulaire', content: 'Votre adresse e-mail ou téléphone...' },
+      input: { name: 'Champ Formulaire', content: 'Votre adresse e-mail...', inputType: 'text', bindPath: 'form.champ' },
+      select: { name: 'Liste Déroulante', content: 'Choisir une option...', options: 'Starter, Pro, Enterprise', bindPath: 'form.option' },
+      checkbox: { name: 'Case à cocher', content: "J'accepte les conditions", bindPath: 'form.accept' },
       card: { name: 'Carte KPI / Info', content: '98% Satisfaction • Livraison Express 24h', fontSize: 14, textAlign: 'left', color: '#ffffff', bgColor: '#071126' },
       list: { name: 'Liste Avantages', content: 'Paiement Mobile Money, Support 7j/7, Accès immédiat', fontSize: 13, textAlign: 'left', color: '#cbd5e1' },
       divider: { name: 'Séparateur', content: '---' },
@@ -1102,7 +1505,19 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
             )}
             {wt === 'input' && (
               <div className="px-2.5 py-1.5 rounded-lg bg-[#040a18] border border-blue-800/60 text-[11px] text-slate-400 truncate">
-                {node.content}
+                {node.content} {node.required ? '*' : ''}
+              </div>
+            )}
+            {wt === 'select' && (
+              <div className="px-2.5 py-1.5 rounded-lg bg-[#040a18] border border-blue-800/60 text-[11px] text-slate-300 flex items-center justify-between gap-2">
+                <span className="truncate">{node.content || 'Choisir...'} {node.required ? '*' : ''}</span>
+                <span className="text-cyan-400">▾</span>
+              </div>
+            )}
+            {wt === 'checkbox' && (
+              <div className="flex items-center gap-2 text-[11px] text-slate-200">
+                <span className="w-3.5 h-3.5 rounded border border-blue-500 bg-blue-600/20 inline-flex items-center justify-center text-[9px]">✓</span>
+                <span className="truncate">{node.content} {node.required ? '*' : ''}</span>
               </div>
             )}
             {wt === 'card' && (
@@ -1123,9 +1538,16 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
               <div className="text-[10.5px] font-mono text-cyan-300 truncate">{node.content}</div>
             )}
           </div>
-          <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-black/40 text-blue-300 shrink-0">
-            {wt}
-          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            {origNode.componentId && (
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-purple-200">
+                ◆ Comp
+              </span>
+            )}
+            <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-black/40 text-blue-300">
+              {wt}
+            </span>
+          </div>
         </div>
       );
     }
@@ -1177,6 +1599,11 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
             {origNode.dataSource?.collection && (
               <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 font-bold">
                 ⛁ {origNode.dataSource.collection}
+              </span>
+            )}
+            {origNode.componentId && (
+              <span className="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-purple-200 font-bold">
+                ◆ Composant
               </span>
             )}
             {origNode.showWhen && origNode.showWhen !== 'always' && (
@@ -1315,6 +1742,18 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
 
             <button
               type="button"
+              onClick={() => {
+                setPublishError(null);
+                setIsPublishOpen(true);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shadow-lg shadow-emerald-900/40"
+            >
+              <Rocket className="w-3.5 h-3.5" />
+              <span>Publier</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsExportOpen(true)}
               className="px-3 py-1.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-700/60 text-blue-100 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
@@ -1329,7 +1768,8 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                   tree,
                   exportedCode: exported.fullCode,
                   columnsCount: Math.max(1, (tree.children || []).length),
-                  gapPx: tree.gapPx ?? 16
+                  gapPx: tree.gapPx ?? 16,
+                  pages: syncedPages
                 });
                 onClose();
               }}
@@ -1370,6 +1810,74 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
             </button>
           ))}
         </div>
+
+        {/* Barre des pages multiples */}
+        <div className="px-3 py-1.5 bg-[#050d20] border-b border-blue-900/50 flex items-center gap-1.5 overflow-x-auto text-[11px]">
+          <span className="text-slate-400 font-bold uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1">
+            <FileText className="w-3 h-3 text-cyan-400" />
+            Pages :
+          </span>
+          {pages.map((pg, idx) => {
+            const isAct = pg.id === activePageId;
+            return (
+              <div
+                key={pg.id}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 shrink-0 ${
+                  isAct
+                    ? 'bg-blue-600/25 border-blue-500 text-white font-bold'
+                    : 'bg-[#071126] border-blue-900/50 text-slate-300 hover:border-blue-600/60'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => switchToPage(pg.id)}
+                  className="cursor-pointer inline-flex items-center gap-1"
+                >
+                  <span>{pg.name}</span>
+                  <span className="text-[10px] font-mono text-cyan-300/80">{pg.slug}</span>
+                </button>
+                {pages.length > 1 && idx > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => deletePage(pg.id)}
+                    title="Supprimer cette page"
+                    className="ml-0.5 text-rose-400 hover:text-rose-300 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            onClick={addNewPage}
+            className="px-2 py-1 rounded-lg bg-[#0d1b38] hover:bg-blue-600/30 border border-blue-800/60 text-cyan-300 font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+          >
+            <Plus className="w-3 h-3" />
+            <span>Page</span>
+          </button>
+          {activePage && (
+            <div className="ml-auto flex items-center gap-1 shrink-0">
+              <input
+                value={activePage.name}
+                onChange={(e) => updateActivePageMeta({ name: e.target.value })}
+                title="Nom de la page active"
+                className="w-24 px-1.5 py-0.5 rounded bg-[#071126] border border-blue-900/60 text-white text-[10.5px]"
+              />
+              <input
+                value={activePage.slug}
+                onChange={(e) => {
+                  const v = '/' + e.target.value.replace(/^\/+/, '').replace(/[^a-zA-Z0-9_-]/g, '-');
+                  updateActivePageMeta({ slug: v === '/' ? '/' : v });
+                }}
+                title="Route / slug de la page"
+                className="w-24 px-1.5 py-0.5 rounded bg-[#071126] border border-blue-900/60 text-cyan-300 font-mono text-[10.5px]"
+              />
+            </div>
+          )}
+        </div>
+
 
         {/* Contenu de l'onglet actif */}
         <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-4">
@@ -1426,6 +1934,8 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                           { id: 'image', label: 'Image' },
                           { id: 'video', label: 'Vidéo (MP4)' },
                           { id: 'input', label: 'Champ Formulaire' },
+                          { id: 'select', label: 'Liste Déroulante (Select)' },
+                          { id: 'checkbox', label: 'Case à cocher (Checkbox)' },
                           { id: 'card', label: 'Carte KPI / Info' },
                           { id: 'list', label: 'Liste à puces' },
                           { id: 'divider', label: 'Séparateur' },
@@ -1440,6 +1950,56 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                             + {opt.label}
                           </button>
                         ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setIsComponentsOpen((v) => !v)}
+                      className="px-3 py-1.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-purple-500/40 text-purple-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Bookmark className="w-3.5 h-3.5 text-purple-300" />
+                      <span>Composants ({components.length})</span>
+                    </button>
+                    {isComponentsOpen && (
+                      <div className="absolute left-0 top-full mt-1.5 w-64 max-h-64 overflow-y-auto rounded-xl bg-[#071126] border border-purple-700/70 shadow-2xl p-2 z-30 space-y-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            saveNodeAsComponent(selectedNode);
+                            setIsComponentsOpen(false);
+                          }}
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold bg-purple-600/25 hover:bg-purple-600 text-purple-100 cursor-pointer"
+                        >
+                          + Enregistrer « {selectedNode.name} »
+                        </button>
+                        {components.length === 0 ? (
+                          <div className="text-[11px] text-slate-400 px-2 py-1">
+                            Aucun composant enregistré.
+                          </div>
+                        ) : (
+                          components.map((c) => (
+                            <div key={c.id} className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => insertComponentInstance(c)}
+                                className="flex-1 text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:bg-blue-600 hover:text-white truncate cursor-pointer"
+                              >
+                                ◆ {c.name}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => persistComponents(components.filter((x) => x.id !== c.id))}
+                                title="Supprimer de la bibliothèque"
+                                className="p-1 rounded text-rose-400 hover:bg-rose-500/20 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ))
+                        )}
                       </div>
                     )}
                   </div>
@@ -1466,6 +2026,33 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                     className="p-1.5 rounded-lg bg-[#0d1b38] border border-blue-800/60 text-blue-200 disabled:opacity-30 cursor-pointer"
                   >
                     <Redo2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={duplicateSelected}
+                    disabled={selectedId === tree.id}
+                    title="Dupliquer la sélection (Ctrl+D)"
+                    className="p-1.5 rounded-lg bg-[#0d1b38] border border-blue-800/60 text-blue-200 disabled:opacity-30 cursor-pointer"
+                  >
+                    <CopyPlus className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={copySelected}
+                    disabled={selectedId === tree.id}
+                    title="Copier (Ctrl+C)"
+                    className="p-1.5 rounded-lg bg-[#0d1b38] border border-blue-800/60 text-blue-200 disabled:opacity-30 cursor-pointer"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={pasteClipboard}
+                    disabled={!clipboardNode}
+                    title="Coller (Ctrl+V)"
+                    className="p-1.5 rounded-lg bg-[#0d1b38] border border-blue-800/60 text-blue-200 disabled:opacity-30 cursor-pointer"
+                  >
+                    <Clipboard className="w-4 h-4" />
                   </button>
                 </div>
                 <div className="flex items-center gap-1">
@@ -1768,6 +2355,69 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                 </div>
               </div>
 
+              {/* Variables de design globales */}
+              <div className="p-3.5 rounded-2xl bg-[#071126] border border-blue-900/60 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-black uppercase tracking-wider text-slate-300 inline-flex items-center gap-1.5">
+                    <Palette className="w-3.5 h-3.5 text-cyan-300" />
+                    Variables de design
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => updateDesignTokens(DEFAULT_DESIGN_TOKENS)}
+                    className="text-[10.5px] text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    Réinitialiser
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    { k: 'primaryColor', label: 'Primaire' },
+                    { k: 'bgColor', label: 'Fond' },
+                    { k: 'surfaceColor', label: 'Surface' },
+                    { k: 'textColor', label: 'Texte' }
+                  ].map(({ k, label }) => (
+                    <label key={k} className="flex items-center gap-1.5 bg-[#040a18] border border-blue-900/60 rounded-lg px-2 py-1">
+                      <input
+                        type="color"
+                        value={(designTokens as any)[k]}
+                        onChange={(e) => updateDesignTokens({ [k]: e.target.value } as any)}
+                        className="w-5 h-5 bg-transparent cursor-pointer"
+                      />
+                      <span className="text-[11px] text-slate-300">{label}</span>
+                    </label>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex items-center gap-2">
+                    <span className="text-slate-400 font-bold">Police</span>
+                    <select
+                      value={designTokens.fontFamily}
+                      onChange={(e) => updateDesignTokens({ fontFamily: e.target.value })}
+                      className="flex-1 px-2 py-1 rounded-lg bg-[#040a18] border border-blue-900/60 text-white text-[11px]"
+                    >
+                      <option value="system-ui, -apple-system, sans-serif">System UI</option>
+                      <option value="'Inter', sans-serif">Inter</option>
+                      <option value="'Poppins', sans-serif">Poppins</option>
+                      <option value="Georgia, serif">Georgia Serif</option>
+                      <option value="'JetBrains Mono', monospace">Monospace</option>
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <span className="text-slate-400 font-bold">Arrondi</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={28}
+                      value={designTokens.radiusPx}
+                      onChange={(e) => updateDesignTokens({ radiusPx: Number(e.target.value) })}
+                      className="flex-1 accent-blue-600"
+                    />
+                    <span className="font-mono text-cyan-300 w-8 text-right">{designTokens.radiusPx}px</span>
+                  </label>
+                </div>
+              </div>
+
               {/* Responsive : surcharges Tablette / Mobile + masquage */}
               <div className="p-3.5 rounded-2xl bg-[#071126] border border-blue-900/60 space-y-3">
                 <div className="flex items-center justify-between">
@@ -1893,6 +2543,47 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                 </div>
               </div>
 
+              {/* Composant réutilisable */}
+              <div className="p-3.5 rounded-2xl bg-[#071126] border border-purple-800/50 flex items-center justify-between gap-2 flex-wrap text-xs">
+                <div className="flex items-center gap-1.5">
+                  <Bookmark className="w-3.5 h-3.5 text-purple-300" />
+                  <span className="font-bold text-white">
+                    {selectedNode.componentId ? 'Instance de composant' : 'Composant réutilisable'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {selectedNode.componentId ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => updateMasterComponentFromInstance(selectedNode)}
+                        className="px-2.5 py-1 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 border border-purple-400/50 text-purple-100 font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Mettre à jour partout</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => patchNode(selectedNode.id, { componentId: undefined })}
+                        className="px-2.5 py-1 rounded-lg bg-[#040a18] border border-blue-900/60 text-slate-300 font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Unlink className="w-3 h-3" />
+                        <span>Détacher</span>
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => saveNodeAsComponent(selectedNode)}
+                      className="px-2.5 py-1 rounded-lg bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/50 text-purple-100 font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Bookmark className="w-3 h-3" />
+                      <span>Enregistrer comme composant</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
               {/* Données : liaison aux collections BaaS, comptes, actions */}
               <div className="p-3.5 rounded-2xl bg-[#071126] border border-blue-900/60 space-y-3">
                 <div className="flex items-center justify-between">
@@ -2013,19 +2704,90 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                   </select>
                 </label>
 
-                {selectedNode.kind === 'widget' && selectedNode.widgetType === 'input' && (
-                  <label className="flex items-center gap-2 text-xs">
-                    <span className="font-bold text-white w-24 shrink-0">Lié à (AppState)</span>
-                    <input
-                      value={selectedNode.bindPath || ''}
-                      placeholder="form.titre"
-                      onChange={(e) =>
-                        patchNode(selectedNode.id, { bindPath: e.target.value.replace(/[^a-zA-Z0-9_.]/g, '') || undefined })
-                      }
-                      className="flex-1 px-2 py-1 rounded-lg bg-[#040a18] border border-blue-900/60 text-white font-mono text-[11px]"
-                    />
-                  </label>
-                )}
+                {selectedNode.kind === 'widget' &&
+                  (selectedNode.widgetType === 'input' ||
+                    selectedNode.widgetType === 'select' ||
+                    selectedNode.widgetType === 'checkbox') && (
+                    <div className="space-y-2 pt-2 border-t border-blue-900/40 text-xs">
+                      <label className="flex items-center gap-2">
+                        <span className="font-bold text-white w-24 shrink-0">Lié à (AppState)</span>
+                        <input
+                          value={selectedNode.bindPath || ''}
+                          placeholder="form.titre"
+                          onChange={(e) =>
+                            patchNode(selectedNode.id, {
+                              bindPath: e.target.value.replace(/[^a-zA-Z0-9_.]/g, '') || undefined
+                            })
+                          }
+                          className="flex-1 px-2 py-1 rounded-lg bg-[#040a18] border border-blue-900/60 text-white font-mono text-[11px]"
+                        />
+                      </label>
+                      {selectedNode.widgetType === 'input' && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="flex items-center gap-1.5">
+                            <span className="text-slate-400 font-bold">Type</span>
+                            <select
+                              value={selectedNode.inputType || 'text'}
+                              onChange={(e) => patchNode(selectedNode.id, { inputType: e.target.value as any })}
+                              className="flex-1 px-2 py-1 rounded-lg bg-[#040a18] border border-blue-900/60 text-white text-[11px]"
+                            >
+                              <option value="text">Texte</option>
+                              <option value="email">Email</option>
+                              <option value="password">Mot de passe</option>
+                              <option value="number">Nombre</option>
+                              <option value="tel">Téléphone</option>
+                            </select>
+                          </label>
+                          <label className="flex items-center gap-1.5">
+                            <span className="text-slate-400 font-bold">Min. car.</span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={200}
+                              value={selectedNode.minLength ?? ''}
+                              placeholder="0"
+                              onChange={(e) =>
+                                patchNode(selectedNode.id, {
+                                  minLength: e.target.value ? Number(e.target.value) : undefined
+                                })
+                              }
+                              className="w-full px-2 py-1 rounded-lg bg-[#040a18] border border-blue-900/60 text-white font-mono text-[11px]"
+                            />
+                          </label>
+                        </div>
+                      )}
+                      {selectedNode.widgetType === 'select' && (
+                        <label className="block space-y-1">
+                          <span className="text-slate-400 font-bold block">Options (séparées par des virgules)</span>
+                          <input
+                            value={selectedNode.options || ''}
+                            placeholder="Starter, Pro, Enterprise"
+                            onChange={(e) => patchNode(selectedNode.id, { options: e.target.value })}
+                            className="w-full px-2 py-1 rounded-lg bg-[#040a18] border border-blue-900/60 text-white text-[11px]"
+                          />
+                        </label>
+                      )}
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selectedNode.required)}
+                            onChange={(e) => patchNode(selectedNode.id, { required: e.target.checked })}
+                            className="w-4 h-4 accent-blue-600"
+                          />
+                          <span className="font-bold text-white">Obligatoire</span>
+                        </label>
+                        <input
+                          value={selectedNode.errorMessage || ''}
+                          placeholder="Message d'erreur personnalisé"
+                          onChange={(e) =>
+                            patchNode(selectedNode.id, { errorMessage: e.target.value || undefined })
+                          }
+                          className="flex-1 px-2 py-1 rounded-lg bg-[#040a18] border border-blue-900/60 text-white text-[11px]"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                 {selectedNode.kind === 'widget' && (
                   <div className="space-y-1.5 pt-2 border-t border-blue-900/40">
@@ -2465,6 +3227,124 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                     )}
                   </>
                 )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modale Publier en ligne (/api/deploy multi-fichiers) */}
+        {isPublishOpen && (
+          <div
+            className="absolute inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+            onClick={() => setIsPublishOpen(false)}
+          >
+            <div
+              className="w-full max-w-lg bg-[#071126] border border-emerald-600/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 py-3 border-b border-blue-900/60 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Rocket className="w-4 h-4 text-emerald-400" />
+                  <span className="font-black text-sm text-white">Publier l&apos;application en ligne</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsPublishOpen(false)}
+                  className="p-1.5 rounded-xl bg-[#0d1b38] text-blue-200 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-4 space-y-3 text-xs">
+                <label className="space-y-1 block">
+                  <span className="font-bold text-slate-300 block">Sous-domaine</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-slate-400 font-mono">/app/</span>
+                    <input
+                      value={publishSubdomain}
+                      onChange={(e) =>
+                        setPublishSubdomain(
+                          e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-')
+                        )
+                      }
+                      placeholder="mon-app"
+                      className="flex-1 px-3 py-2 rounded-xl bg-[#040a18] border border-blue-900/60 text-white font-mono"
+                    />
+                  </div>
+                </label>
+
+                <div className="p-3 rounded-xl bg-[#040a18] border border-blue-900/60 space-y-1.5">
+                  <span className="font-bold text-slate-300 block">
+                    Fichiers générés ({Object.keys(multiPageBundle).length} page{Object.keys(multiPageBundle).length > 1 ? 's' : ''})
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Object.keys(multiPageBundle).map((fname) => (
+                      <span
+                        key={fname}
+                        className="px-2 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 text-cyan-200 font-mono text-[10.5px]"
+                      >
+                        {fname}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {publishError && (
+                  <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 font-semibold">
+                    {publishError}
+                  </div>
+                )}
+
+                {publishResult && (
+                  <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 space-y-2">
+                    <div className="font-bold text-emerald-300">
+                      Déployé ({publishResult.fileCount || Object.keys(multiPageBundle).length} fichiers) !
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={publishResult.publicUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 truncate text-cyan-300 underline font-mono inline-flex items-center gap-1"
+                      >
+                        <span>{publishResult.publicUrl}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(publishResult.publicUrl).catch(() => {});
+                          setCopiedUrl(true);
+                          setTimeout(() => setCopiedUrl(false), 1800);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer shrink-0"
+                      >
+                        {copiedUrl ? 'Copié !' : 'Copier'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={publishBusy || !publishSubdomain}
+                  onClick={async () => {
+                    setPublishBusy(true);
+                    setPublishError(null);
+                    try {
+                      const res = await publishFunnelBundle(multiPageBundle, publishSubdomain);
+                      setPublishResult(res as any);
+                    } catch (err: any) {
+                      setPublishError(err?.message || 'Erreur lors de la publication.');
+                    } finally {
+                      setPublishBusy(false);
+                    }
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {publishBusy ? 'Déploiement en cours...' : 'Déployer en ligne'}
+                </button>
               </div>
             </div>
           </div>
