@@ -1177,10 +1177,13 @@ export const UltimateFunnelBuilder = ({
     };
 
     try {
-      const slugToLoad = (customizationSettings?.subdomain || 'ia-masterclass').toLowerCase().trim().replace(/[^a-z0-9-]/g, '') || 'ia-masterclass';
-      const rawSaved = localStorage.getItem(`nana_funnel_f_${slugToLoad}`) ||
-        localStorage.getItem(`nana_funnel_f-${slugToLoad}`) ||
-        localStorage.getItem(`nana_funnel_${slugToLoad}`);
+      const explicitSub = String(customizationSettings?.subdomain || '').toLowerCase().trim().replace(/[^a-z0-9-]/g, '');
+      const slugToLoad = explicitSub && explicitSub !== 'ia-masterclass' ? explicitSub : '';
+      const rawSaved = slugToLoad
+        ? localStorage.getItem(`nana_funnel_f_${slugToLoad}`) ||
+          localStorage.getItem(`nana_funnel_f-${slugToLoad}`) ||
+          localStorage.getItem(`nana_funnel_${slugToLoad}`)
+        : null;
       if (rawSaved) {
         const parsed = JSON.parse(rawSaved);
         const payload = parsed.template_data || parsed;
@@ -1202,11 +1205,12 @@ export const UltimateFunnelBuilder = ({
     return defaultSteps;
   });
 
-  // Synchronisation au montage avec Supabase (Network-First) pour que l'éditeur affiche exactement ce qui est publié en ligne
+  // Synchronisation au montage avec Supabase (Network-First) uniquement si un sous-domaine utilisateur est défini
   useEffect(() => {
     let isCancelled = false;
-    const slugToLoad = (customizationSettings?.subdomain || 'ia-masterclass').toLowerCase().trim().replace(/[^a-z0-9-]/g, '') || 'ia-masterclass';
-    getFunnelBySlug(slugToLoad, 'f').then((remoteFunnel) => {
+    const explicitSub = String(customizationSettings?.subdomain || '').toLowerCase().trim().replace(/[^a-z0-9-]/g, '');
+    if (!explicitSub || explicitSub === 'ia-masterclass') return;
+    getFunnelBySlug(explicitSub, 'f').then((remoteFunnel) => {
       if (isCancelled || !remoteFunnel) return;
       const payload = remoteFunnel.template_data || remoteFunnel;
       if (!payload || typeof payload !== 'object') return;
@@ -2708,18 +2712,32 @@ export const UltimateFunnelBuilder = ({
             </AnimatePresence>
           </div>
 
-          {/* Bouton Unique Menu Outils sur Mobile (regroupe tous les boutons en 1 popup propre) */}
+          {/* Icône unique Paramètres (roue dentée en haut sur Mobile) */}
+          <button
+            type="button"
+            onClick={() => {
+              try { playTapBeep(); } catch (e) {}
+              setIsCustomizationModalOpen(true);
+            }}
+            className="lg:hidden p-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-300 hover:text-white border border-blue-500/35 cursor-pointer shrink-0 active:scale-95 transition"
+            title="Paramètres"
+            aria-label="Paramètres"
+          >
+            <Settings className="w-4 h-4 text-blue-400" />
+          </button>
+
+          {/* Bouton Sidebar Dépliable sur Mobile (regroupe tous les boutons par priorité) */}
           <button
             type="button"
             onClick={() => {
               try { playTapBeep(); } catch (e) {}
               setIsMobileMenuOpen(true);
             }}
-            className="lg:hidden px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-black text-xs flex items-center gap-1.5 cursor-pointer shrink-0 active:scale-95 transition"
-            title="Ouvrir tous les outils du constructeur"
+            className="lg:hidden px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white border border-blue-500/35 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 active:scale-95 transition"
+            title="Ouvrir le menu d'actions"
           >
             <Layers className="w-4 h-4 text-blue-400" />
-            <span>Outils</span>
+            <span>Menu</span>
           </button>
 
           {/* Bouton Voir le Rendu en Direct (Desktop) */}
@@ -3210,7 +3228,7 @@ export const UltimateFunnelBuilder = ({
                 Math.round(e.clientY - rect.top + e.currentTarget.scrollTop)
               );
             }}
-            className="flex-1 overflow-y-auto overflow-x-hidden h-full min-h-0 overscroll-contain p-0 pb-28 lg:p-8 lg:pb-24 flex flex-col items-center custom-scrollbar relative bg-gradient-to-b from-[#08142c] via-[#040a18] to-[#02040a]"
+            className="flex-1 overflow-y-auto overflow-x-hidden h-full min-h-0 overscroll-contain p-0 pb-4 lg:p-8 lg:pb-24 flex flex-col items-center custom-scrollbar relative bg-gradient-to-b from-[#08142c] via-[#040a18] to-[#02040a]"
           >
             {/* Curseurs en direct des collaborateurs */}
             {isCollabEnabled &&
@@ -5605,166 +5623,234 @@ export const UltimateFunnelBuilder = ({
       </div>
 
       {/* ================================================================== */}
-      {/* POPUP UNIFIÉ & DÉCOCHABLE : TOUS LES OUTILS DU CONSTRUCTEUR         */}
+      {/* SIDEBAR MOBILE DÉPLIABLE CLASSÉE PAR PRIORITÉ & PLAN D'ACTION         */}
       {/* ================================================================== */}
       {isMobileMenuOpen && (
         <div
-          className="fixed inset-0 z-[260] bg-black/75 backdrop-blur-sm flex items-start justify-center p-3 pt-16 animate-in fade-in duration-150"
+          className="fixed inset-0 z-[260] bg-black/75 backdrop-blur-sm flex justify-end animate-in fade-in duration-150"
           onClick={() => setIsMobileMenuOpen(false)}
         >
-          <div
-            className="w-full max-w-md bg-slate-950 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden text-white"
+          <aside
+            className="w-[86vw] max-w-xs h-full bg-[#071126] border-l border-blue-900/60 shadow-2xl flex flex-col text-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-slate-800 bg-slate-900/95 flex items-center justify-between">
+            <div className="px-4 py-3.5 border-b border-blue-900/50 bg-[#040a18] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-blue-400" />
-                <span className="text-sm font-black">Tous les Outils</span>
+                <span className="text-sm font-black tracking-tight">Plan d&apos;Action Builder</span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer"
+                className="p-1.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-200 hover:text-white border border-blue-500/30 cursor-pointer"
                 title="Fermer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-4 grid grid-cols-2 gap-2.5 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsModulesOpen(true);
-                  setIsSettingsOpen(false);
-                  try { playTapBeep(); } catch {}
-                }}
-                className="p-3 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 text-white font-bold flex items-center gap-2 shadow-md cursor-pointer active:scale-95"
-              >
-                <Plus className="w-4 h-4 stroke-[3]" />
-                <span>Modules &amp; Outils</span>
-              </button>
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-5 text-xs">
+              {/* PRIORITÉ 1 : CONSTRUIRE */}
+              <div className="space-y-2">
+                <div className="text-[10px] font-black uppercase tracking-wider text-blue-400 px-1">
+                  1. Construire
+                </div>
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsModulesOpen(true);
+                      setIsSettingsOpen(false);
+                      try { playTapBeep(); } catch {}
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-blue-700 via-blue-600 to-blue-500 text-white font-bold flex items-center gap-2.5 shadow-md cursor-pointer active:scale-95"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Ajouter un Bloc / Outils</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsSettingsOpen(true);
-                  setIsModulesOpen(false);
-                  try { playTapBeep(); } catch {}
-                }}
-                className="p-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-white font-bold flex items-center gap-2 cursor-pointer active:scale-95"
-              >
-                <Sliders className="w-4 h-4 text-indigo-400" />
-                <span>Éditer le bloc</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsAiChatOpen(true);
+                      try { playTapBeep(); } catch {}
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Sparkles className="w-4 h-4 text-blue-400" />
+                    <span>Générer avec IA Canvas</span>
+                  </button>
 
-              <a
-                href={publicFunnelUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  try { playTapBeep(); } catch {}
-                  void handleSave();
-                }}
-                className="p-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-bold flex items-center gap-2 cursor-pointer active:scale-95"
-              >
-                <Eye className="w-4 h-4" />
-                <span>Voir en direct</span>
-              </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsThemeKitsModalOpen(true);
+                      try { playTapBeep(); } catch {}
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Palette className="w-4 h-4 text-blue-400" />
+                    <span>Modèles AppsMarket</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsThemeKitsModalOpen(true);
-                  try { playTapBeep(); } catch {}
-                }}
-                className="p-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-blue-300 font-bold flex items-center gap-2 cursor-pointer active:scale-95"
-              >
-                <Palette className="w-4 h-4 text-blue-400" />
-                <span>Thèmes &amp; Kits</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsAddPageModalOpen(true);
+                      try { playTapBeep(); } catch {}
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Layout className="w-4 h-4 text-blue-400" />
+                    <span>Ajouter une Page</span>
+                  </button>
+                </div>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsAiChatOpen(true);
-                  try { playTapBeep(); } catch {}
-                }}
-                className="p-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-indigo-300 font-bold flex items-center gap-2 cursor-pointer active:scale-95"
-              >
-                <Sparkles className="w-4 h-4 text-indigo-400" />
-                <span>IA Canvas</span>
-              </button>
+              {/* PRIORITÉ 2 : ÉDITER & COLLABORER */}
+              <div className="space-y-2">
+                <div className="text-[10px] font-black uppercase tracking-wider text-blue-400 px-1">
+                  2. Éditer &amp; Collaborer
+                </div>
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsSettingsOpen(true);
+                      setIsModulesOpen(false);
+                      try { playTapBeep(); } catch {}
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Sliders className="w-4 h-4 text-blue-400" />
+                    <span>Inspecteur du Bloc</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsCustomizationModalOpen(true);
-                  try { playTapBeep(); } catch {}
-                }}
-                className="p-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold flex items-center gap-2 cursor-pointer active:scale-95"
-              >
-                <Settings className="w-4 h-4 text-slate-300" />
-                <span>Paramètres</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsCollabPopoverOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center justify-between cursor-pointer active:scale-95"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Users className="w-4 h-4 text-blue-400" />
+                      <span>Live Collab</span>
+                    </span>
+                    <span className="text-[10px] text-blue-300">
+                      {isCollabEnabled ? `${collabPeers.length + 1} actif(s)` : 'Off'}
+                    </span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsAddPageModalOpen(true);
-                  try { playTapBeep(); } catch {}
-                }}
-                className="p-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold flex items-center gap-2 cursor-pointer active:scale-95"
-              >
-                <Layout className="w-4 h-4 text-blue-400" />
-                <span>+ Nouvelle Page</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsVersionsDrawerOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center justify-between cursor-pointer active:scale-95"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <History className="w-4 h-4 text-blue-400" />
+                      <span>Versions &amp; Rollback</span>
+                    </span>
+                    <span className="text-[10px] text-blue-300">{builderVersions.length}</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  void handleSave();
-                }}
-                className="p-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold flex items-center gap-2 cursor-pointer active:scale-95"
-              >
-                <Save className="w-4 h-4 text-emerald-400" />
-                <span>{saveStatus === 'saved' ? 'Enregistré ✓' : 'Sauvegarder'}</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      void handleSave();
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Save className="w-4 h-4 text-blue-400" />
+                    <span>{saveStatus === 'saved' ? 'Enregistré' : 'Sauvegarder'}</span>
+                  </button>
+                </div>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsElementorModalOpen(true);
-                  try { playTapBeep(); } catch {}
-                }}
-                className="p-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold flex items-center gap-2 cursor-pointer active:scale-95"
-              >
-                <FileCode2 className="w-4 h-4 text-indigo-400" />
-                <span>Exporter Code</span>
-              </button>
+              {/* PRIORITÉ 3 : TESTER, EXPORTER & PUBLIER */}
+              <div className="space-y-2">
+                <div className="text-[10px] font-black uppercase tracking-wider text-blue-400 px-1">
+                  3. Tester, Exporter &amp; Publier
+                </div>
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIsMobileMenuOpen(false);
+                      await handleSave();
+                      setIsPublishAuditModalOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-blue-700 via-blue-600 to-blue-500 text-white font-bold flex items-center gap-2.5 shadow-md cursor-pointer active:scale-95"
+                  >
+                    <Rocket className="w-4 h-4" />
+                    <span>Audit &amp; Publier (1-Clic)</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsDeleteModalOpen(true);
-                }}
-                className="p-3 rounded-2xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/30 text-rose-300 font-bold flex items-center gap-2 cursor-pointer active:scale-95"
-              >
-                <Trash2 className="w-4 h-4 text-rose-400" />
-                <span>Supprimer</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsWorkbenchOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Terminal className="w-4 h-4 text-blue-400" />
+                    <span>Code &amp; Agent IA</span>
+                  </button>
+
+                  <a
+                    href={publicFunnelUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      try { playTapBeep(); } catch {}
+                      void handleSave();
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Eye className="w-4 h-4 text-blue-400" />
+                    <span>Voir en direct</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsElementorModalOpen(true);
+                      try { playTapBeep(); } catch {}
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <FileCode2 className="w-4 h-4 text-blue-400" />
+                    <span>Exporter HTML / JSON</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsDeleteModalOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/30 text-rose-300 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Trash2 className="w-4 h-4 text-rose-400" />
+                    <span>Supprimer le projet</span>
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
+          </aside>
         </div>
       )}
 
@@ -7701,24 +7787,6 @@ export const UltimateFunnelBuilder = ({
           </div>
         </div>
       )}
-
-      {/* ================================================================== */}
-      {/* BOUTON FLOTTANT PARAMÈTRES POUR MOBILE (IMAGE 124)                 */}
-      {/* ================================================================== */}
-      <div className="md:hidden fixed bottom-5 right-5 z-40">
-        <button
-          type="button"
-          onClick={() => {
-            try { playTapBeep(); } catch (e) {}
-            setIsCustomizationModalOpen(true);
-          }}
-          className="flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-blue-700 via-blue-600 to-blue-500 hover:from-blue-600 hover:to-blue-400 text-white font-bold text-xs shadow-2xl shadow-blue-600/40 border border-blue-400/50 active:scale-95 transition cursor-pointer"
-          title="Ouvrir les paramètres du tunnel"
-        >
-          <Settings className="w-4 h-4" />
-          <span>Paramètres</span>
-        </button>
-      </div>
 
       {/* ================================================================== */}
       {/* TIROIR : VERSIONING VISUEL LÉGER (LOCALSTORAGE + SUPABASE TTL)     */}
