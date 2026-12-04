@@ -2982,8 +2982,9 @@ export const UltimateFunnelBuilder = ({
             {toolboxTab === 'elements' ? (
               (() => {
                 const q = toolSearchQuery.trim().toLowerCase();
-                const structureTypes = ['flex_container', 'grid_row_container', 'custom_tsx_app', 'atomic_spacer'];
+                const structureTypes = ['grid_row_container', 'custom_tsx_app', 'atomic_spacer'];
                 const basicTypes = [
+                  'flex_container',
                   'atomic_heading',
                   'atomic_text',
                   'atomic_image',
@@ -3038,27 +3039,27 @@ export const UltimateFunnelBuilder = ({
 
                 return (
                   <>
-                    {structureBlocks.length > 0 && (
+                    {basicBlocks.length > 0 && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between px-1">
                           <span className="text-[10px] font-black uppercase tracking-wider text-blue-400">
-                            🧱 Structure (Mise en page)
+                            Éléments de base
                           </span>
                           <span className="text-[9.5px] text-slate-500">Tap = Ajouter</span>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
-                          {structureBlocks.map(renderTile)}
+                          {basicBlocks.map(renderTile)}
                         </div>
                       </div>
                     )}
 
-                    {basicBlocks.length > 0 && (
+                    {structureBlocks.length > 0 && (
                       <div className="space-y-2">
                         <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1 block">
-                          ✨ Éléments de base
+                          Structure (Mise en page)
                         </span>
                         <div className="grid grid-cols-2 gap-2">
-                          {basicBlocks.map(renderTile)}
+                          {structureBlocks.map(renderTile)}
                         </div>
                       </div>
                     )}
