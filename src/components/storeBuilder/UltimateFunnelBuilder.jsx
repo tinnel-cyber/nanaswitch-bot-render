@@ -281,6 +281,66 @@ export const READY_TO_USE_BLOCKS = [
     }
   },
   {
+    type: 'flex_container',
+    category: 'sections',
+    name: 'Conteneur FlexStudio Pro (1–6 Cols)',
+    badge: 'FlexStudio Pro',
+    description: 'Grille Flexbox & Bento 1 à 6 colonnes, ratios asymétriques, repeatOn AppState, visibleIf et workflows.',
+    icon: Layers,
+    defaultData: {
+      title: 'Section FlexStudio Pro',
+      columnsCount: 2,
+      flexDirection: 'row',
+      mobileFlexDirection: 'column',
+      justifyContent: 'space-between',
+      alignItems: 'stretch',
+      flexWrap: 'wrap',
+      gapPx: 16,
+      flexItems: [
+        {
+          id: 'fx_1',
+          title: 'Colonne 1 (50%)',
+          text: 'Disposez vos contenus avec une précision FlexStudio Pro : 1 à 6 colonnes, Bento Grid et liaison AppState.',
+          imageUrl: '',
+          buttonText: 'Découvrir',
+          basisPercent: '48%',
+          flexGrow: 1,
+          order: 1,
+          mobileOrder: 1,
+          alignSelf: 'auto',
+          subPills: ['1–6 Colonnes', 'Bento Mode'],
+          children: [],
+        },
+        {
+          id: 'fx_2',
+          title: 'Colonne 2 (50%)',
+          text: 'Ajustez le nombre de colonnes (1 à 6) et le mode Bento depuis l’Inspecteur du Bloc.',
+          imageUrl: '',
+          buttonText: 'Configurer',
+          basisPercent: '48%',
+          flexGrow: 1,
+          order: 2,
+          mobileOrder: 2,
+          alignSelf: 'auto',
+          subPills: [],
+          children: [],
+        },
+      ],
+    },
+  },
+  {
+    type: 'custom_tsx_app',
+    category: 'sections',
+    name: 'Composant React / App IA',
+    badge: 'TSX / React',
+    description: 'Bloc de code React TSX ou HTML compilé à la volée dans votre page.',
+    icon: Code2,
+    defaultData: {
+      title: 'Composant React / App IA',
+      code: '<div style="padding:20px;border-radius:16px;background:#071126;color:#fff;border:1px solid #1d4ed8;">Composant FlexStudio prêt</div>',
+    },
+  },
+  {
     type: 'grid_row_container',
     category: 'sections',
     name: 'Rangée Multi-Colonnes (1–4 Cols)',
@@ -2922,7 +2982,7 @@ export const UltimateFunnelBuilder = ({
             {toolboxTab === 'elements' ? (
               (() => {
                 const q = toolSearchQuery.trim().toLowerCase();
-                const structureTypes = ['flex_container', 'grid_row_container', 'atomic_spacer'];
+                const structureTypes = ['flex_container', 'grid_row_container', 'custom_tsx_app', 'atomic_spacer'];
                 const basicTypes = [
                   'atomic_heading',
                   'atomic_text',
