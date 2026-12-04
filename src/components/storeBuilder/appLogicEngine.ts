@@ -662,8 +662,21 @@ export const APP_LOGIC_RUNTIME_JS = `
     }
     return { matched: true, params: params };
   }
+  function getAppBasePrefix() {
+    var m = (window.location.pathname || '').match(new RegExp('^(/app/[^/]+)(?:/|$)'));
+    return m ? m[1] : '';
+  }
+  function stripAppPrefix(path) {
+    var p = path || '/';
+    var prefix = getAppBasePrefix();
+    if (prefix && p.indexOf(prefix) === 0) {
+      p = p.slice(prefix.length) || '/';
+    }
+    return p;
+  }
   function createRouter(store, routePatterns) {
-    function sync(path) {
+    function sync(rawPath) {
+      var path = stripAppPrefix(rawPath);
       var matchedParams = {};
       (routePatterns || ['/']).forEach(function(pt) {
         var r = matchRoute(pt, path);
@@ -674,9 +687,13 @@ export const APP_LOGIC_RUNTIME_JS = `
     }
     window.addEventListener('popstate', function() { sync(window.location.pathname || '/'); });
     return {
+      sync: sync,
       navigate: function(path) {
-        try { window.history.pushState({ path: path }, '', path); } catch (_) {}
-        sync(path);
+        var clean = stripAppPrefix(path);
+        var prefix = getAppBasePrefix();
+        var full = prefix ? (prefix + (clean === '/' ? '' : clean)) : clean;
+        try { window.history.pushState({ path: clean }, '', full || '/'); } catch (_) {}
+        sync(clean);
       },
       matchRoute: matchRoute
     };
@@ -802,8 +819,37 @@ export const APP_LOGIC_RUNTIME_JS = `
       }).join('') : emptyHtml;
     });
   }
+  function renderRouteViews(data) {
+    var views = document.querySelectorAll('[data-fs-route]');
+    if (!views.length) return;
+    var cur = data.route || '/';
+    var matchedView = null;
+    views.forEach(function(v) {
+      var pat = v.getAttribute('data-fs-route') || '/';
+      if (pat !== '/' && matchRoute(pat, cur).matched) matchedView = v;
+    });
+    if (!matchedView) {
+      views.forEach(function(v) {
+        if ((v.getAttribute('data-fs-route') || '/') === '/') matchedView = v;
+      });
+    }
+    views.forEach(function(v) {
+      var active = v === matchedView;
+      v.hidden = !active;
+      if (active) {
+        var col = v.getAttribute('data-fs-detail-col');
+        var pName = v.getAttribute('data-fs-detail-param') || 'id';
+        var pVal = data.routeParams ? data.routeParams[pName] : '';
+        if (col && pVal && v.__nfLoadedId !== pVal) {
+          v.__nfLoadedId = pVal;
+          runWorkflow([{ type: 'baas', op: 'get', collection: col, id: String(pVal), saveTo: 'item' }], window.nfAppStore, {}, window.nfRouter);
+        }
+      }
+    });
+  }
   function renderAppBindings() {
     var data = window.nfAppStore.getAll();
+    renderRouteViews(data);
     renderRepeats(data);
     document.querySelectorAll('[data-visible-if]').forEach(function(el) {
       try {
@@ -824,7 +870,8 @@ export const APP_LOGIC_RUNTIME_JS = `
     });
   }
   window.nfAppStore = createPersistentAppStore('flexstudio_app_state', window.__NF_INITIAL_APP_STATE__ || ${JSON.stringify(DEFAULT_APP_STATE)}, renderAppBindings);
-  window.nfRouter = createRouter(window.nfAppStore, ['/', '/dashboard', '/produit/:id', '/checkout']);
+  window.nfRouter = createRouter(window.nfAppStore, window.__NF_ROUTE_PATTERNS__ || ['/']);
+  window.nfRouter.sync(window.location.pathname || '/');
   window.nfRunWorkflow = function(actions, scope) { return runWorkflow(actions, window.nfAppStore, scope || {}, window.nfRouter); };
   function setFieldError(el, msg) {
     var wrap = el.closest('[data-fs-field]') || el.parentElement;
@@ -870,6 +917,19 @@ export const APP_LOGIC_RUNTIME_JS = `
     window.nfAppStore.set(el.getAttribute('data-bind-path'), el.type === 'checkbox' ? el.checked : el.value);
   });
   document.addEventListener('click', function(e) {
+    var link = e.target instanceof Element ? e.target.closest('a[href]') : null;
+    if (link && !link.hasAttribute('data-on-click')) {
+      var href = link.getAttribute('href') || '';
+      if (href.charAt(0) === '/' && document.querySelector('[data-fs-route]')) {
+        var pats = window.__NF_ROUTE_PATTERNS__ || [];
+        var matchesSpa = pats.some(function(pt) { return pt !== '/' && matchRoute(pt, href).matched; }) || href === '/';
+        if (matchesSpa) {
+          e.preventDefault();
+          window.nfRouter.navigate(href);
+          return;
+        }
+      }
+    }
     var target = e.target instanceof Element ? e.target.closest('[data-on-click]') : null;
     if (!target) return;
     try {

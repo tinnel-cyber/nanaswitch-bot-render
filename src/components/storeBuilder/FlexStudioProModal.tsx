@@ -133,7 +133,8 @@ export interface FlexStudioComponent {
 export interface FlexStudioPage {
   id: string;
   name: string;
-  slug: string; // ex: '/' pour Accueil, '/tarifs' pour Tarifs
+  slug: string; // ex: '/' pour Accueil, '/tarifs' pour Tarifs, '/element/:id' pour route dynamique
+  detailCollection?: string;
   tree: FlexStudioNode;
 }
 
@@ -530,24 +531,79 @@ ${extraScripts}
 </body>
 </html>`;
 
+const extractParamName = (slug: string): string => {
+  const m = String(slug || '').match(/:([a-zA-Z0-9_]+)/);
+  return m ? m[1] : 'id';
+};
+
 export function generateFlexStudioMultiPageBundle(
   pages: FlexStudioPage[],
   options: { projectId?: string; projectTitle?: string; tokens?: FlexStudioDesignTokens } = {}
 ): Record<string, string> {
   const files: Record<string, string> = {};
-  const list = pages.length ? pages : [{ id: 'p_home', name: 'Accueil', slug: '/', tree: createDefaultFlexStudioTree() }];
-  list.forEach((pg, idx) => {
+  const list: FlexStudioPage[] = pages.length
+    ? pages
+    : [{ id: 'p_home', name: 'Accueil', slug: '/', tree: createDefaultFlexStudioTree() }];
+  const staticPages = list.filter((pg) => !pg.slug.includes(':'));
+  const dynamicPages = list.filter((pg) => pg.slug.includes(':'));
+  const routePatterns = list.map((pg) => pg.slug || '/');
+
+  const dynRendered = dynamicPages.map((pg) => {
+    const { html, css } = generateFlexStudioHtmlCss(pg.tree, options);
+    const colAttr = pg.detailCollection ? ` data-fs-detail-col="${escapeHtml(collKey(pg.detailCollection))}"` : '';
+    const paramAttr = ` data-fs-detail-param="${escapeHtml(extractParamName(pg.slug))}"`;
+    return {
+      css,
+      wrappedHtml: `<div data-fs-route="${escapeHtml(pg.slug)}"${colAttr}${paramAttr} hidden>\n${html}\n</div>`
+    };
+  });
+
+  const buildRuntime = (baseExtra: string, forceRuntime: boolean) => {
+    if (!forceRuntime && !baseExtra) return '';
+    const patScript = `<script>window.__NF_ROUTE_PATTERNS__ = ${JSON.stringify(routePatterns)};</script>`;
+    if (baseExtra) return `${patScript}\n${baseExtra}`;
+    const initial = { ...DEFAULT_APP_STATE, baas: { projectId: options.projectId || 'default' } };
+    const safeJson = JSON.stringify(initial).replace(/</g, '\\u003c');
+    const runtime = APP_LOGIC_RUNTIME_JS.replace(/<\/script/gi, '<\\/script');
+    return `${patScript}\n<script>window.__NF_INITIAL_APP_STATE__ = ${safeJson};</script>\n<script>${runtime}</script>`;
+  };
+
+  staticPages.forEach((pg, idx) => {
     const fileName = slugToFile(pg.slug, idx);
     const { html, css, fullCode } = generateFlexStudioHtmlCss(pg.tree, options);
     const scriptMarker = '<!-- Runtime données';
     const scriptIdx = fullCode.indexOf(scriptMarker);
-    const extraScripts = scriptIdx >= 0 ? fullCode.slice(scriptIdx) : '';
+    const baseExtra = scriptIdx >= 0 ? fullCode.slice(scriptIdx) : '';
+    const isIndex = fileName === 'index.html';
+    const combinedHtml =
+      isIndex && dynRendered.length > 0
+        ? `<div data-fs-route="/">\n${html}\n</div>\n${dynRendered.map((d) => d.wrappedHtml).join('\n')}`
+        : html;
+    const combinedCss =
+      isIndex && dynRendered.length > 0
+        ? `${css}\n\n${dynRendered.map((d) => d.css).join('\n\n')}`
+        : css;
+    const extraScripts = buildRuntime(baseExtra, isIndex && dynRendered.length > 0);
     const title = options.projectTitle ? `${pg.name} — ${options.projectTitle}` : pg.name;
-    files[fileName] = buildStandaloneHtmlDoc(title, html, css, extraScripts, options.tokens || DEFAULT_DESIGN_TOKENS);
+    files[fileName] = buildStandaloneHtmlDoc(
+      title,
+      combinedHtml,
+      combinedCss,
+      extraScripts,
+      options.tokens || DEFAULT_DESIGN_TOKENS
+    );
   });
-  if (!files['index.html'] && list[0]) {
-    const firstFile = slugToFile(list[0].slug, 0);
-    files['index.html'] = files[firstFile];
+
+  if (!files['index.html']) {
+    const fallbackHtml = dynRendered.map((d) => d.wrappedHtml).join('\n');
+    const fallbackCss = dynRendered.map((d) => d.css).join('\n\n');
+    files['index.html'] = buildStandaloneHtmlDoc(
+      options.projectTitle || 'Application',
+      fallbackHtml,
+      fallbackCss,
+      buildRuntime('', true),
+      options.tokens || DEFAULT_DESIGN_TOKENS
+    );
   }
   return files;
 }
@@ -1240,6 +1296,66 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
     setSelectedId(newTree.id);
   };
 
+  const addDynamicPage = () => {
+    const idx = pages.length + 1;
+    const newTree: FlexStudioNode = {
+      id: uid('root'),
+      name: `Page dynamique ${idx}`,
+      kind: 'container',
+      flexDirection: 'column',
+      justifyContent: 'flex-start',
+      alignItems: 'stretch',
+      flexWrap: 'wrap',
+      gapPx: 14,
+      stackOnMobile: true,
+      children: [
+        {
+          id: uid('w'),
+          name: 'Bouton Retour',
+          kind: 'widget',
+          widgetType: 'button',
+          content: '← Retour',
+          href: '/',
+          color: '#ffffff',
+          bgColor: '#1e293b'
+        },
+        {
+          id: uid('w'),
+          name: 'Titre Détail',
+          kind: 'widget',
+          widgetType: 'heading',
+          content: '{{item.title}}',
+          fontSize: 26,
+          color: '#ffffff'
+        },
+        {
+          id: uid('w'),
+          name: 'Description Détail',
+          kind: 'widget',
+          widgetType: 'text',
+          content: '{{item.description}}',
+          fontSize: 14,
+          color: '#cbd5e1'
+        }
+      ]
+    };
+    const newPage: FlexStudioPage = {
+      id: uid('page'),
+      name: `Détail ${idx}`,
+      slug: `/detail-${idx}/:id`,
+      detailCollection: '',
+      tree: newTree
+    };
+    const synced = pages.map((pg) => (pg.id === activePageId ? { ...pg, tree: treeRef.current } : pg));
+    setPages([...synced, newPage]);
+    setActivePageId(newPage.id);
+    pastRef.current = [];
+    futureRef.current = [];
+    treeRef.current = newTree;
+    setTreeRaw(newTree);
+    setSelectedId(newTree.id);
+  };
+
   const deletePage = (targetId: string) => {
     if (pages.length <= 1) return;
     const remaining = pages.filter((pg) => pg.id !== targetId);
@@ -1255,7 +1371,7 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
     }
   };
 
-  const updateActivePageMeta = (patch: Partial<Pick<FlexStudioPage, 'name' | 'slug'>>) => {
+  const updateActivePageMeta = (patch: Partial<Pick<FlexStudioPage, 'name' | 'slug' | 'detailCollection'>>) => {
     setPages((ps) => ps.map((pg) => (pg.id === activePageId ? { ...pg, ...patch } : pg)));
   };
 
@@ -1857,6 +1973,15 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
             <Plus className="w-3 h-3" />
             <span>Page</span>
           </button>
+          <button
+            type="button"
+            onClick={addDynamicPage}
+            title="Ajouter une page à route dynamique (ex: /article/:id)"
+            className="px-2 py-1 rounded-lg bg-[#0d1b38] hover:bg-purple-600/30 border border-purple-700/60 text-purple-300 font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+          >
+            <Plus className="w-3 h-3" />
+            <span>Route /:id</span>
+          </button>
           {activePage && (
             <div className="ml-auto flex items-center gap-1 shrink-0">
               <input
@@ -1868,12 +1993,21 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
               <input
                 value={activePage.slug}
                 onChange={(e) => {
-                  const v = '/' + e.target.value.replace(/^\/+/, '').replace(/[^a-zA-Z0-9_-]/g, '-');
+                  const v = '/' + e.target.value.replace(/^\/+/, '').replace(/[^a-zA-Z0-9_:/-]/g, '-');
                   updateActivePageMeta({ slug: v === '/' ? '/' : v });
                 }}
-                title="Route / slug de la page"
-                className="w-24 px-1.5 py-0.5 rounded bg-[#071126] border border-blue-900/60 text-cyan-300 font-mono text-[10.5px]"
+                title="Route / slug de la page (ex: /tarifs ou /article/:id)"
+                className="w-28 px-1.5 py-0.5 rounded bg-[#071126] border border-blue-900/60 text-cyan-300 font-mono text-[10.5px]"
               />
+              {activePage.slug.includes(':') && (
+                <input
+                  value={activePage.detailCollection || ''}
+                  onChange={(e) => updateActivePageMeta({ detailCollection: collKey(e.target.value) })}
+                  placeholder="collection"
+                  title="Collection BaaS source pour {{item.*}}"
+                  className="w-24 px-1.5 py-0.5 rounded bg-[#071126] border border-purple-700/60 text-purple-200 font-mono text-[10.5px]"
+                />
+              )}
             </div>
           )}
         </div>
@@ -2128,6 +2262,24 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                         className="w-full px-3 py-1.5 rounded-xl bg-[#040a18] border border-blue-900/60 text-xs text-white"
                       />
                     </div>
+                    {selectedNode.widgetType === 'button' && (
+                      <div>
+                        <label className="block text-[10.5px] font-bold text-slate-400 mb-1">
+                          Lien / Route (href)
+                        </label>
+                        <input
+                          type="text"
+                          value={selectedNode.href || ''}
+                          placeholder="/route/{{item.id}} ou page.html"
+                          onChange={(e) =>
+                            setTree((prev) =>
+                              updateNodeInTree(prev, selectedNode.id, (n) => ({ ...n, href: e.target.value || undefined }))
+                            )
+                          }
+                          className="w-full px-3 py-1.5 rounded-xl bg-[#040a18] border border-blue-900/60 text-xs text-cyan-200 font-mono"
+                        />
+                      </div>
+                    )}
                     <div>
                       <label className="block text-[10.5px] font-bold text-slate-400 mb-1">
                         Taille ({selectedNode.fontSize || 14}px)
