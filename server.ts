@@ -5467,7 +5467,7 @@ async function startServer() {
         .maybeSingle();
       if (!error && data) return data.metadata || data;
     }
-    return null;
+    return false;
   };
 
   /**
@@ -13913,26 +13913,86 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
   // ============================================================================
   const DEPLOYED_APPS_DIR = path.join(DATA_DIR, 'deployed_apps');
   const BAAS_DATA_DIR = path.join(DATA_DIR, 'baas_data');
-  const BAAS_SECRET = process.env.SESSION_SECRET || process.env.JWT_SECRET || 'flexstudio_baas_secret';
+  const BAAS_ENV_SECRET = process.env.SESSION_SECRET || process.env.JWT_SECRET;
+  if (!BAAS_ENV_SECRET) {
+    console.warn('[BAAS] SESSION_SECRET/JWT_SECRET absent : secret aléatoire temporaire (les sessions BaaS expirent au redémarrage).');
+  }
+  const BAAS_SECRET = BAAS_ENV_SECRET || crypto.randomBytes(32).toString('hex');
+
+  // --- Sécurité BaaS : tokens signés (HMAC) avec expiration, comparaison à temps constant ---
+  const BAAS_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
   const baasSignToken = (payload: Record<string, any>) => {
-    const body = Buffer.from(JSON.stringify({ ...payload, iat: Date.now() })).toString('base64url');
+    const now = Date.now();
+    const body = Buffer.from(JSON.stringify({ ...payload, iat: now, exp: now + BAAS_TOKEN_TTL_MS })).toString('base64url');
     const sig = crypto.createHmac('sha256', BAAS_SECRET).update(body).digest('base64url');
     return `${body}.${sig}`;
   };
 
-  const baasVerifyToken = (authHeader?: string): Record<string, any> | null => {
+  const baasVerifyToken = (authHeader?: string, projectId?: string): Record<string, any> | null => {
     if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
     const token = authHeader.slice(7).trim();
     const parts = token.split('.');
     if (parts.length !== 2) return null;
     const [body, sig] = parts;
     const expected = crypto.createHmac('sha256', BAAS_SECRET).update(body).digest('base64url');
-    if (sig !== expected) return null;
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
     try {
-      return JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+      const claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+      if (typeof claims.exp !== 'number' || claims.exp < Date.now()) return null;
+      if (projectId && claims.projectId !== projectId) return null; // token d'un autre projet
+      return claims;
     } catch {
       return null;
+    }
+  };
+
+  // --- Mots de passe : scrypt + sel aléatoire (les anciens hash SHA-256 sont migrés à la connexion) ---
+  const baasHashPassword = (password: string): string => {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+    return `scrypt$${salt}$${derived}`;
+  };
+
+  const baasVerifyPassword = (password: string, stored: string): { ok: boolean; legacy: boolean } => {
+    if (typeof stored === 'string' && stored.startsWith('scrypt$')) {
+      const [, salt, hash] = stored.split('$');
+      const derived = crypto.scryptSync(password, salt, 64);
+      const expected = Buffer.from(hash, 'hex');
+      return { ok: expected.length === derived.length && crypto.timingSafeEqual(derived, expected), legacy: false };
+    }
+    const legacyHash = crypto.createHash('sha256').update(password).digest('hex');
+    const a = Buffer.from(legacyHash);
+    const b = Buffer.from(String(stored || ''));
+    return { ok: a.length === b.length && crypto.timingSafeEqual(a, b), legacy: true };
+  };
+
+  // --- Anti brute-force : 10 tentatives / 15 min par IP + projet + email ---
+  const baasAttempts = new Map<string, { count: number; resetAt: number }>();
+  const baasRateLimited = (key: string): boolean => {
+    const now = Date.now();
+    const rec = baasAttempts.get(key);
+    if (!rec || rec.resetAt < now) {
+      baasAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      return false;
+    }
+    rec.count += 1;
+    return rec.count > 10;
+  };
+  const baasRateReset = (key: string) => baasAttempts.delete(key);
+
+  // --- Verrou d'écriture par collection (évite les écritures concurrentes qui s'écrasent) ---
+  const baasLocks = new Map<string, Promise<any>>();
+  const baasWithLock = async <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
+    const prev = baasLocks.get(key) || Promise.resolve();
+    const run = prev.catch(() => {}).then(fn);
+    baasLocks.set(key, run);
+    try {
+      return await run;
+    } finally {
+      if (baasLocks.get(key) === run) baasLocks.delete(key);
     }
   };
 
@@ -13962,7 +14022,24 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
     return null;
   };
 
-  const servePublishedAppHtml = async (safeSub: string, res: any) => {
+  const sanitizeDeployPath = (rawPath: string): string | null => {
+    const clean = String(rawPath || '')
+      .replace(/\\/g, '/')
+      .replace(/^\/+/, '')
+      .replace(/\0/g, '');
+    if (!clean) return null;
+    const parts = clean.split('/').filter(Boolean);
+    if (parts.length === 0 || parts.some((seg) => seg === '.' || seg === '..')) return null;
+    return parts.join('/');
+  };
+
+  const STATIC_ASSET_EXTS = new Set([
+    '.js', '.mjs', '.cjs', '.css', '.map', '.json', '.xml', '.txt',
+    '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.ico', '.avif',
+    '.woff', '.woff2', '.ttf', '.eot', '.mp4', '.webm', '.mp3', '.pdf', '.wasm'
+  ]);
+
+  const servePublishedAppHtml = async (safeSub: string, reqPath: string, res: any) => {
     const csp = [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' https://esm.sh https://cdn.jsdelivr.net https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com",
@@ -13979,17 +14056,60 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
-    const indexFile = path.join(DEPLOYED_APPS_DIR, safeSub, 'index.html');
-    if (fs.existsSync(indexFile)) {
-      return res.sendFile(indexFile);
-    }
+    const appDir = path.resolve(DEPLOYED_APPS_DIR, safeSub);
+    const cleanSubPath = sanitizeDeployPath(reqPath || 'index.html') || 'index.html';
+
+    const tryDiskFile = (rel: string): string | null => {
+      const candidate = path.resolve(appDir, rel);
+      if (!candidate.startsWith(appDir + path.sep)) return null;
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+      return null;
+    };
+
+    // 1. Fichier exact sur disque (ex: styles.css, app.js, assets/logo.png, about.html)
+    const exactDisk = tryDiskFile(cleanSubPath);
+    if (exactDisk) { res.sendFile(exactDisk); return true; }
+
+    // 2. Restauration depuis le registre cloud si le disque est vide (cold start)
     const cloudBundle = await loadCloudRegistry(`deployed_app_${safeSub}`);
+    if (cloudBundle?.files && typeof cloudBundle.files === 'object') {
+      try {
+        fs.mkdirSync(appDir, { recursive: true });
+        for (const [rel, val] of Object.entries(cloudBundle.files)) {
+          const safeRel = sanitizeDeployPath(rel);
+          if (!safeRel) continue;
+          const dest = path.resolve(appDir, safeRel);
+          if (!dest.startsWith(appDir + path.sep)) continue;
+          fs.mkdirSync(path.dirname(dest), { recursive: true });
+          if (typeof val === 'string') {
+            fs.writeFileSync(dest, val, 'utf8');
+          } else if (val && typeof (val as any).content === 'string') {
+            const enc = (val as any).encoding === 'base64' ? 'base64' : 'utf8';
+            fs.writeFileSync(dest, (val as any).content, enc);
+          }
+        }
+      } catch (_) {}
+      const restoredDisk = tryDiskFile(cleanSubPath);
+      if (restoredDisk) { res.sendFile(restoredDisk); return true; }
+    }
+
+    // 3. Si c'est un asset statique manquant, ne pas renvoyer index.html (évite erreur MIME)
+    const ext = path.extname(cleanSubPath).toLowerCase();
+    if (ext && STATIC_ASSET_EXTS.has(ext)) {
+      res.status(404).send('Fichier introuvable.');
+      return true;
+    }
+
+    // 4. Fallback SPA vers index.html (routes client /dashboard, /produit/:id…)
+    const indexFile = tryDiskFile('index.html');
+    if (indexFile) { res.sendFile(indexFile); return true; }
     if (cloudBundle?.indexHtml) {
       try {
-        fs.mkdirSync(path.join(DEPLOYED_APPS_DIR, safeSub), { recursive: true });
-        fs.writeFileSync(indexFile, cloudBundle.indexHtml, 'utf8');
+        fs.mkdirSync(appDir, { recursive: true });
+        fs.writeFileSync(path.join(appDir, 'index.html'), cloudBundle.indexHtml, 'utf8');
       } catch (_) {}
-      return res.type('text/html').send(cloudBundle.indexHtml);
+      res.type('text/html').send(cloudBundle.indexHtml);
+      return true;
     }
     return null;
   };
@@ -14001,7 +14121,7 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
     if (!rawHost || rawHost === 'localhost' || rawHost.endsWith('.onrender.com')) return next();
     const mapped = await loadCloudRegistry(`custom_app_domain_${rawHost}`);
     if (mapped?.subdomain) {
-      const served = await servePublishedAppHtml(mapped.subdomain, res);
+      const served = await servePublishedAppHtml(mapped.subdomain, req.path, res);
       if (served) return;
     }
     return next();
@@ -14014,25 +14134,61 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
         .toLowerCase()
         .replace(/[^a-z0-9-]/g, '-')
         .replace(/^-+|-+$/g, '') || 'app';
-      const indexHtml = files?.['index.html'];
+      if (!files || typeof files !== 'object' || Array.isArray(files)) {
+        return res.status(400).json({ message: 'Objet files requis pour le déploiement.' });
+      }
+      const rawIndex = files['index.html'];
+      const indexHtml = typeof rawIndex === 'string' ? rawIndex : rawIndex?.content;
       if (!indexHtml || typeof indexHtml !== 'string') {
         return res.status(400).json({ message: 'index.html requis pour le déploiement.' });
       }
-      const appDir = path.join(DEPLOYED_APPS_DIR, safeSub);
+
+      const entries = Object.entries(files);
+      if (entries.length > 200) {
+        return res.status(400).json({ message: 'Maximum 200 fichiers par déploiement.' });
+      }
+
+      const appDir = path.resolve(DEPLOYED_APPS_DIR, safeSub);
       fs.mkdirSync(appDir, { recursive: true });
-      fs.writeFileSync(path.join(appDir, 'index.html'), indexHtml, 'utf8');
-      if (typeof files?._redirects === 'string') {
-        fs.writeFileSync(path.join(appDir, '_redirects'), files._redirects, 'utf8');
+
+      const persistedFiles: Record<string, string | { content: string; encoding: 'base64' | 'utf8' }> = {};
+      let totalBytes = 0;
+      const MAX_TOTAL_BYTES = 10 * 1024 * 1024;
+      const deployedPaths: string[] = [];
+
+      for (const [rawRel, rawVal] of entries) {
+        const safeRel = sanitizeDeployPath(rawRel);
+        if (!safeRel) {
+          return res.status(400).json({ message: `Chemin de fichier invalide : ${rawRel}` });
+        }
+        const dest = path.resolve(appDir, safeRel);
+        if (!dest.startsWith(appDir + path.sep)) {
+          return res.status(400).json({ message: `Chemin interdit : ${rawRel}` });
+        }
+        let buf: Buffer;
+        if (typeof rawVal === 'string') {
+          buf = Buffer.from(rawVal, 'utf8');
+          persistedFiles[safeRel] = rawVal;
+        } else if (rawVal && typeof (rawVal as any).content === 'string') {
+          const enc = (rawVal as any).encoding === 'base64' ? 'base64' : 'utf8';
+          buf = Buffer.from((rawVal as any).content, enc);
+          persistedFiles[safeRel] = { content: (rawVal as any).content, encoding: enc };
+        } else {
+          continue;
+        }
+        totalBytes += buf.length;
+        if (totalBytes > MAX_TOTAL_BYTES) {
+          return res.status(413).json({ message: 'Taille totale du déploiement limitée à 10 Mo.' });
+        }
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, buf);
+        deployedPaths.push(safeRel);
       }
-      if (typeof files?._headers === 'string') {
-        fs.writeFileSync(path.join(appDir, '_headers'), files._headers, 'utf8');
-      }
-      if (typeof files?.['vercel.json'] === 'string') {
-        fs.writeFileSync(path.join(appDir, 'vercel.json'), files['vercel.json'], 'utf8');
-      }
+
       await saveCloudRegistry(`deployed_app_${safeSub}`, {
         subdomain: safeSub,
         indexHtml,
+        files: persistedFiles,
         updatedAt: new Date().toISOString(),
       });
       const deploymentId = `dep_${Date.now().toString(36)}`;
@@ -14044,7 +14200,7 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
         : host
         ? `${proto}://${host}/app/${safeSub}`
         : `/app/${safeSub}`;
-      return res.json({ publicUrl, deploymentId, subdomain: safeSub });
+      return res.json({ publicUrl, deploymentId, subdomain: safeSub, fileCount: deployedPaths.length, files: deployedPaths });
     } catch (err: any) {
       console.error('[DEPLOY ERROR]', err);
       return res.status(500).json({ message: err.message || 'Erreur lors du déploiement.' });
@@ -14070,7 +14226,9 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, '');
     if (!safeSub) return next();
-    const served = await servePublishedAppHtml(safeSub, res);
+    const prefix = `/app/${req.params.subdomain}`;
+    const subPath = req.path.startsWith(prefix) ? req.path.slice(prefix.length) : '';
+    const served = await servePublishedAppHtml(safeSub, subPath, res);
     if (!served) {
       return res.status(404).send('Application non publiée.');
     }
@@ -14099,95 +14257,412 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
     await saveCloudRegistry(`baas_${projectId}_${col}`, rows);
   };
 
+  // ============================================================================
+  // BAAS — AUTH SÉCURISÉE + CRUD COMPLET DES COLLECTIONS (règles d'accès par collection)
+  // ============================================================================
+  const baasProjectId = (req: any): string =>
+    String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
+  const baasCollectionName = (raw: any): string =>
+    String(raw || 'items').replace(/[^a-zA-Z0-9_-]/g, '') || 'items';
+  const BAAS_MAX_ROWS = 10000;
+  const BAAS_MAX_ITEM_BYTES = 64 * 1024;
+  const BAAS_PROTECTED_FIELDS = ['id', 'createdBy', 'createdAt', 'updatedAt', 'updatedBy'];
+  const BAAS_ACCESS_LEVELS = ['public', 'auth', 'owner', 'admin'] as const;
+  type BaasLevel = (typeof BAAS_ACCESS_LEVELS)[number];
+  type BaasRules = { read: BaasLevel; create: BaasLevel; update: BaasLevel; delete: BaasLevel };
+  // Défaut : lecture & création publiques (formulaires, listes), modification/suppression réservées au propriétaire ou admin.
+  const BAAS_DEFAULT_RULES: BaasRules = { read: 'public', create: 'public', update: 'owner', delete: 'owner' };
+
+  const baasValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
+
+  const baasLoadRules = async (projectId: string, col: string): Promise<BaasRules> => {
+    const all = await readBaasCollection(projectId, '_rules');
+    const found = all.find((r) => r.id === col);
+    return { ...BAAS_DEFAULT_RULES, ...(found?.rules || {}) };
+  };
+
+  const baasAuthorize = (
+    level: BaasLevel,
+    claims: Record<string, any> | null,
+    row?: any
+  ): { ok: boolean; status: number; message: string } => {
+    if (level === 'public') return { ok: true, status: 200, message: '' };
+    if (!claims) return { ok: false, status: 401, message: 'Authentification requise.' };
+    if (level === 'auth') return { ok: true, status: 200, message: '' };
+    if (claims.role === 'admin') return { ok: true, status: 200, message: '' };
+    if (level === 'admin') return { ok: false, status: 403, message: 'Réservé aux administrateurs.' };
+    // owner
+    if (row && row.createdBy && row.createdBy === claims.sub) return { ok: true, status: 200, message: '' };
+    if (!row) return { ok: true, status: 200, message: '' };
+    return { ok: false, status: 403, message: 'Vous ne pouvez modifier que vos propres éléments.' };
+  };
+
+  const baasCleanBody = (body: any): Record<string, any> | null => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(body)) {
+      if (BAAS_PROTECTED_FIELDS.includes(k) || k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      out[k] = v;
+    }
+    if (Buffer.byteLength(JSON.stringify(out), 'utf8') > BAAS_MAX_ITEM_BYTES) return null;
+    return out;
+  };
+
+  const baasSession = (req: any, projectId: string) => baasVerifyToken(req.headers.authorization, projectId);
+
   app.post('/api/baas/auth/register', async (req, res) => {
     try {
-      const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
-      const { email, password, name } = req.body || {};
-      if (!email || !password) return res.status(400).json({ message: 'Email et mot de passe requis.' });
-      const users = await readBaasCollection(projectId, '_users');
-      if (users.some((u) => u.email === email)) {
-        return res.status(409).json({ message: 'Un compte existe déjà avec cet email.' });
+      const projectId = baasProjectId(req);
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const password = String(req.body?.password || '');
+      const name = String(req.body?.name || '').trim().slice(0, 100);
+      if (!baasValidEmail(email)) return res.status(400).json({ message: 'Email invalide.' });
+      if (password.length < 8 || password.length > 200) {
+        return res.status(400).json({ message: 'Le mot de passe doit contenir au moins 8 caractères.' });
       }
-      const user = {
-        id: `usr_${Date.now().toString(36)}`,
-        email,
-        name: name || '',
-        passwordHash: crypto.createHash('sha256').update(String(password)).digest('hex'),
-      };
-      users.push(user);
-      await writeBaasCollection(projectId, '_users', users);
-      const token = baasSignToken({ sub: user.id, email: user.email, projectId });
-      return res.json({ token, user: { id: user.id, email: user.email, name: user.name } });
+      if (baasRateLimited(`reg:${req.ip}:${projectId}`)) {
+        return res.status(429).json({ message: 'Trop de tentatives. Réessayez dans quelques minutes.' });
+      }
+      const user = await baasWithLock(`${projectId}/_users`, async () => {
+        const users = await readBaasCollection(projectId, '_users');
+        if (users.some((u) => String(u.email).toLowerCase() === email)) return null;
+        const created = {
+          id: `usr_${crypto.randomBytes(8).toString('hex')}`,
+          email,
+          name,
+          role: users.length === 0 ? 'admin' : 'user', // 1er compte du projet = admin
+          passwordHash: baasHashPassword(password),
+          createdAt: new Date().toISOString(),
+        };
+        users.push(created);
+        await writeBaasCollection(projectId, '_users', users);
+        return created;
+      });
+      if (!user) return res.status(409).json({ message: 'Un compte existe déjà avec cet email.' });
+      const token = baasSignToken({ sub: user.id, email: user.email, role: user.role, projectId });
+      return res.status(201).json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role } });
     } catch (err: any) {
-      return res.status(500).json({ message: err.message || 'Erreur inscription BaaS.' });
+      return res.status(500).json({ message: 'Erreur inscription BaaS.' });
     }
   });
 
   app.post('/api/baas/auth/login', async (req, res) => {
     try {
-      const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
-      const { email, password } = req.body || {};
-      const users = await readBaasCollection(projectId, '_users');
-      const hash = crypto.createHash('sha256').update(String(password || '')).digest('hex');
-      const found = users.find((u) => u.email === email && u.passwordHash === hash);
-      if (!found) return res.status(401).json({ message: 'Identifiants invalides.' });
-      const token = baasSignToken({ sub: found.id, email: found.email, projectId });
-      return res.json({ token, user: { id: found.id, email: found.email, name: found.name } });
+      const projectId = baasProjectId(req);
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const password = String(req.body?.password || '');
+      const rlKey = `login:${req.ip}:${projectId}:${email}`;
+      if (baasRateLimited(rlKey)) {
+        return res.status(429).json({ message: 'Trop de tentatives. Réessayez dans quelques minutes.' });
+      }
+      const result = await baasWithLock(`${projectId}/_users`, async () => {
+        const users = await readBaasCollection(projectId, '_users');
+        const found = users.find((u) => String(u.email).toLowerCase() === email);
+        // Hash factice si l'utilisateur n'existe pas : même temps de réponse
+        const check = baasVerifyPassword(password, found?.passwordHash || 'scrypt$00$00');
+        if (!found || !check.ok) return null;
+        if (check.legacy) {
+          found.passwordHash = baasHashPassword(password); // migration SHA-256 → scrypt
+          await writeBaasCollection(projectId, '_users', users);
+        }
+        return found;
+      });
+      if (!result) return res.status(401).json({ message: 'Identifiants invalides.' });
+      baasRateReset(rlKey);
+      const role = result.role || 'user';
+      const token = baasSignToken({ sub: result.id, email: result.email, role, projectId });
+      return res.json({ token, user: { id: result.id, email: result.email, name: result.name, role } });
     } catch (err: any) {
-      return res.status(500).json({ message: err.message || 'Erreur connexion BaaS.' });
+      return res.status(500).json({ message: 'Erreur connexion BaaS.' });
     }
   });
 
+  app.get('/api/baas/auth/me', async (req, res) => {
+    const projectId = baasProjectId(req);
+    const claims = baasSession(req, projectId);
+    if (!claims) return res.status(401).json({ message: 'Session invalide ou expirée.' });
+    const users = await readBaasCollection(projectId, '_users');
+    const u = users.find((x) => x.id === claims.sub);
+    if (!u) return res.status(401).json({ message: 'Compte introuvable.' });
+    return res.json({ user: { id: u.id, email: u.email, name: u.name, role: u.role || 'user' } });
+  });
+
+  app.post('/api/baas/auth/change-password', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const claims = baasSession(req, projectId);
+      if (!claims) return res.status(401).json({ message: 'Authentification requise.' });
+      const current = String(req.body?.currentPassword || '');
+      const next = String(req.body?.newPassword || '');
+      if (next.length < 8 || next.length > 200) {
+        return res.status(400).json({ message: 'Le nouveau mot de passe doit contenir au moins 8 caractères.' });
+      }
+      const ok = await baasWithLock(`${projectId}/_users`, async () => {
+        const users = await readBaasCollection(projectId, '_users');
+        const u = users.find((x) => x.id === claims.sub);
+        if (!u || !baasVerifyPassword(current, u.passwordHash).ok) return false;
+        u.passwordHash = baasHashPassword(next);
+        await writeBaasCollection(projectId, '_users', users);
+        return true;
+      });
+      if (!ok) return res.status(403).json({ message: 'Mot de passe actuel incorrect.' });
+      return res.json({ ok: true });
+    } catch {
+      return res.status(500).json({ message: 'Erreur changement de mot de passe.' });
+    }
+  });
+
+  // Liste des collections du projet + leurs règles (admin uniquement)
+  app.get('/api/baas/collections', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const claims = baasSession(req, projectId);
+      if (claims?.role !== 'admin') return res.status(403).json({ message: 'Réservé aux administrateurs.' });
+      const projDir = path.join(BAAS_DATA_DIR, projectId);
+      const names = new Set<string>();
+      if (fs.existsSync(projDir)) {
+        for (const f of fs.readdirSync(projDir)) {
+          if (f.endsWith('.json') && !f.startsWith('_')) {
+            names.add(f.replace(/\.json$/, ''));
+          }
+        }
+      }
+      const allRules = await readBaasCollection(projectId, '_rules');
+      for (const r of allRules) {
+        if (r?.id && !String(r.id).startsWith('_')) names.add(String(r.id));
+      }
+      const list = await Promise.all(
+        Array.from(names).sort().map(async (name) => {
+          const rows = await readBaasCollection(projectId, name);
+          const rules = await baasLoadRules(projectId, name);
+          return { name, count: rows.length, rules };
+        })
+      );
+      return res.json(list);
+    } catch {
+      return res.status(500).json({ message: 'Erreur liste des collections.' });
+    }
+  });
+
+  // Liste : filtres ?champ=valeur, ?_q=texte, ?_sort=champ&_order=asc|desc, ?_limit=&_offset= (tableau + X-Total-Count)
   app.get('/api/baas/collections/:collection', async (req, res) => {
     try {
-      const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
-      const col = String(req.params.collection || 'items').replace(/[^a-zA-Z0-9_-]/g, '') || 'items';
-      if (col === '_users') return res.status(403).json({ message: 'Accès interdit.' });
-      const rows = await readBaasCollection(projectId, col);
-      return res.json(rows);
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      if (col.startsWith('_')) return res.status(403).json({ message: 'Accès interdit.' });
+      const claims = baasSession(req, projectId);
+      if (req.headers.authorization && !claims) return res.status(401).json({ message: 'Token BaaS invalide ou expiré.' });
+      const rules = await baasLoadRules(projectId, col);
+      const authz = baasAuthorize(rules.read, claims);
+      if (!authz.ok) return res.status(authz.status).json({ message: authz.message });
+      let rows = await readBaasCollection(projectId, col);
+      // 'owner' en lecture : chacun ne voit que ses éléments
+      if (rules.read === 'owner' && claims?.role !== 'admin') rows = rows.filter((r) => r.createdBy === claims?.sub);
+
+      const q = req.query as Record<string, any>;
+      const reserved = ['_q', '_sort', '_order', '_limit', '_offset'];
+      for (const [k, v] of Object.entries(q)) {
+        if (reserved.includes(k) || typeof v !== 'string') continue;
+        rows = rows.filter((r) => String(r[k]) === v);
+      }
+      if (typeof q._q === 'string' && q._q.trim()) {
+        const needle = q._q.trim().toLowerCase();
+        rows = rows.filter((r) => JSON.stringify(r).toLowerCase().includes(needle));
+      }
+      if (typeof q._sort === 'string' && q._sort) {
+        const dir = q._order === 'desc' ? -1 : 1;
+        const f = q._sort;
+        rows = [...rows].sort((a, b) => (a[f] > b[f] ? dir : a[f] < b[f] ? -dir : 0));
+      }
+      const total = rows.length;
+      const offset = Math.max(0, parseInt(String(q._offset ?? '0'), 10) || 0);
+      const limit = Math.min(1000, Math.max(1, parseInt(String(q._limit ?? '1000'), 10) || 1000));
+      res.setHeader('X-Total-Count', String(total));
+      res.setHeader('Access-Control-Expose-Headers', 'X-Total-Count');
+      return res.json(rows.slice(offset, offset + limit));
     } catch (err: any) {
-      return res.status(500).json({ message: err.message || 'Erreur lecture collection.' });
+      return res.status(500).json({ message: 'Erreur lecture collection.' });
+    }
+  });
+
+  app.get('/api/baas/collections/:collection/:id', async (req, res, next) => {
+    if (req.params.id === '_rules') return next();
+    try {
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      if (col.startsWith('_')) return res.status(403).json({ message: 'Accès interdit.' });
+      const claims = baasSession(req, projectId);
+      if (req.headers.authorization && !claims) return res.status(401).json({ message: 'Token BaaS invalide ou expiré.' });
+      const rules = await baasLoadRules(projectId, col);
+      const rows = await readBaasCollection(projectId, col);
+      const row = rows.find((r) => r.id === req.params.id);
+      if (!row) return res.status(404).json({ message: 'Élément introuvable.' });
+      const authz = baasAuthorize(rules.read, claims, row);
+      if (!authz.ok) return res.status(authz.status).json({ message: authz.message });
+      return res.json(row);
+    } catch {
+      return res.status(500).json({ message: 'Erreur lecture élément.' });
     }
   });
 
   app.post('/api/baas/collections/:collection', async (req, res) => {
     try {
-      const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
-      const col = String(req.params.collection || 'items').replace(/[^a-zA-Z0-9_-]/g, '') || 'items';
-      if (col === '_users') return res.status(403).json({ message: 'Accès interdit.' });
-      const authHeader = req.headers.authorization;
-      const claims = baasVerifyToken(authHeader);
-      if (authHeader && !claims) {
-        return res.status(401).json({ message: 'Token BaaS invalide ou expiré.' });
-      }
-      const rows = await readBaasCollection(projectId, col);
-      const created = {
-        id: `item_${Date.now().toString(36)}`,
-        ...(req.body || {}),
-        createdBy: claims?.sub || null,
-        createdAt: new Date().toISOString(),
-      };
-      rows.push(created);
-      await writeBaasCollection(projectId, col, rows);
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      if (col.startsWith('_')) return res.status(403).json({ message: 'Accès interdit.' });
+      const claims = baasSession(req, projectId);
+      if (req.headers.authorization && !claims) return res.status(401).json({ message: 'Token BaaS invalide ou expiré.' });
+      const rules = await baasLoadRules(projectId, col);
+      const authz = baasAuthorize(rules.create === 'owner' ? 'auth' : rules.create, claims);
+      if (!authz.ok) return res.status(authz.status).json({ message: authz.message });
+      const body = baasCleanBody(req.body);
+      if (!body) return res.status(400).json({ message: 'Corps invalide ou trop volumineux (64 Ko max).' });
+      const created = await baasWithLock(`${projectId}/${col}`, async () => {
+        const rows = await readBaasCollection(projectId, col);
+        if (rows.length >= BAAS_MAX_ROWS) return null;
+        const item = {
+          ...body,
+          id: `item_${crypto.randomBytes(8).toString('hex')}`,
+          createdBy: claims?.sub || null,
+          createdAt: new Date().toISOString(),
+        };
+        rows.push(item);
+        await writeBaasCollection(projectId, col, rows);
+        return item;
+      });
+      if (!created) return res.status(413).json({ message: `Collection pleine (${BAAS_MAX_ROWS} éléments max).` });
       return res.status(201).json(created);
     } catch (err: any) {
-      return res.status(500).json({ message: err.message || 'Erreur écriture collection.' });
+      return res.status(500).json({ message: 'Erreur écriture collection.' });
+    }
+  });
+
+  const baasUpdateHandler = (merge: boolean) => async (req: any, res: any, next: any) => {
+    if (req.params.id === '_rules') return next();
+    try {
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      if (col.startsWith('_')) return res.status(403).json({ message: 'Accès interdit.' });
+      const claims = baasSession(req, projectId);
+      if (req.headers.authorization && !claims) return res.status(401).json({ message: 'Token BaaS invalide ou expiré.' });
+      const body = baasCleanBody(req.body);
+      if (!body) return res.status(400).json({ message: 'Corps invalide ou trop volumineux (64 Ko max).' });
+      const rules = await baasLoadRules(projectId, col);
+      const out = await baasWithLock(`${projectId}/${col}`, async () => {
+        const rows = await readBaasCollection(projectId, col);
+        const idx = rows.findIndex((r) => r.id === req.params.id);
+        if (idx < 0) return { status: 404, message: 'Élément introuvable.' };
+        const authz = baasAuthorize(rules.update, claims, rows[idx]);
+        if (!authz.ok) return { status: authz.status, message: authz.message };
+        const prev = rows[idx];
+        const next = {
+          ...(merge ? prev : {}),
+          ...body,
+          id: prev.id,
+          createdBy: prev.createdBy ?? null,
+          createdAt: prev.createdAt,
+          updatedAt: new Date().toISOString(),
+          updatedBy: claims?.sub || null,
+        };
+        rows[idx] = next;
+        await writeBaasCollection(projectId, col, rows);
+        return { status: 200, item: next };
+      });
+      if ('message' in out) return res.status(out.status).json({ message: out.message });
+      return res.json(out.item);
+    } catch {
+      return res.status(500).json({ message: 'Erreur mise à jour élément.' });
+    }
+  };
+  app.put('/api/baas/collections/:collection/:id', baasUpdateHandler(false));
+  app.patch('/api/baas/collections/:collection/:id', baasUpdateHandler(true));
+
+  app.delete('/api/baas/collections/:collection/:id', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      if (col.startsWith('_')) return res.status(403).json({ message: 'Accès interdit.' });
+      const claims = baasSession(req, projectId);
+      if (req.headers.authorization && !claims) return res.status(401).json({ message: 'Token BaaS invalide ou expiré.' });
+      const rules = await baasLoadRules(projectId, col);
+      const out = await baasWithLock(`${projectId}/${col}`, async () => {
+        const rows = await readBaasCollection(projectId, col);
+        const idx = rows.findIndex((r) => r.id === req.params.id);
+        if (idx < 0) return { status: 404, message: 'Élément introuvable.' };
+        const authz = baasAuthorize(rules.delete, claims, rows[idx]);
+        if (!authz.ok) return { status: authz.status, message: authz.message };
+        rows.splice(idx, 1);
+        await writeBaasCollection(projectId, col, rows);
+        return { status: 200 };
+      });
+      if ('message' in out) return res.status(out.status).json({ message: out.message });
+      return res.json({ ok: true });
+    } catch {
+      return res.status(500).json({ message: 'Erreur suppression élément.' });
+    }
+  });
+
+  // Règles d'accès d'une collection (admin du projet uniquement)
+  app.get('/api/baas/collections/:collection/_rules', async (req, res) => {
+    const projectId = baasProjectId(req);
+    const col = baasCollectionName(req.params.collection);
+    const claims = baasSession(req, projectId);
+    if (claims?.role !== 'admin') return res.status(403).json({ message: 'Réservé aux administrateurs.' });
+    return res.json(await baasLoadRules(projectId, col));
+  });
+
+  app.put('/api/baas/collections/:collection/_rules', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      const claims = baasSession(req, projectId);
+      if (claims?.role !== 'admin') return res.status(403).json({ message: 'Réservé aux administrateurs.' });
+      const rules: Partial<BaasRules> = {};
+      for (const op of ['read', 'create', 'update', 'delete'] as const) {
+        const v = req.body?.[op];
+        if (v !== undefined) {
+          if (!BAAS_ACCESS_LEVELS.includes(v)) return res.status(400).json({ message: `Niveau invalide pour ${op}.` });
+          rules[op] = v;
+        }
+      }
+      await baasWithLock(`${projectId}/_rules`, async () => {
+        const all = await readBaasCollection(projectId, '_rules');
+        const i = all.findIndex((r) => r.id === col);
+        const entry = { id: col, rules: { ...(i >= 0 ? all[i].rules : {}), ...rules } };
+        if (i >= 0) all[i] = entry;
+        else all.push(entry);
+        await writeBaasCollection(projectId, '_rules', all);
+      });
+      return res.json(await baasLoadRules(projectId, col));
+    } catch {
+      return res.status(500).json({ message: 'Erreur mise à jour des règles.' });
     }
   });
 
   app.post('/api/baas/collections/:collection/init', async (req, res) => {
     try {
-      const projectId = String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
-      const col = String(req.params.collection || 'items').replace(/[^a-zA-Z0-9_-]/g, '') || 'items';
-      if (col === '_users') return res.status(403).json({ message: 'Accès interdit.' });
-      const existing = await readBaasCollection(projectId, col);
-      if (existing.length === 0) {
-        const seedItems = Array.isArray(req.body?.seedItems) ? req.body.seedItems : [];
-        await writeBaasCollection(projectId, col, seedItems);
-      }
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      if (col.startsWith('_')) return res.status(403).json({ message: 'Accès interdit.' });
+      await baasWithLock(`${projectId}/${col}`, async () => {
+        const existing = await readBaasCollection(projectId, col);
+        if (existing.length === 0) {
+          const seed = Array.isArray(req.body?.seedItems) ? req.body.seedItems.slice(0, 200) : [];
+          const rows = seed
+            .map((s: any) => baasCleanBody(s))
+            .filter(Boolean)
+            .map((s: any) => ({
+              ...s,
+              id: `item_${crypto.randomBytes(8).toString('hex')}`,
+              createdBy: null,
+              createdAt: new Date().toISOString(),
+            }));
+          await writeBaasCollection(projectId, col, rows);
+        }
+      });
       return res.json({ ok: true, collection: col });
-    } catch (err: any) {
-      return res.status(500).json({ message: err.message || 'Erreur init collection.' });
+    } catch {
+      return res.status(500).json({ message: 'Erreur init collection.' });
     }
   });
 

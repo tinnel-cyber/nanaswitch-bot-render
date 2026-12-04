@@ -595,7 +595,7 @@ export const ECOSYSTEM_COMPONENTS_DOCUMENTATION: ComponentDocItem[] = [
 
   {
     id: 'ultimate-funnel',
-    name: 'Ultimate Funnel Builder & Funnel Modulaire',
+    name: 'Apps Forger & Funnel Modulaire',
     taxonomy: 'APPLICATION',
     category: 'Tunnels de Vente',
     badge: 'CONVERSION MAXIMALE & UPSELLS 1-CLIC',
