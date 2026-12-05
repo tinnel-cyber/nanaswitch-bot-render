@@ -21,6 +21,7 @@ import {
 import { playTapBeep, playValidationBeep, playCancelSound } from '../../utils/audio';
 import { loginWithEmail, registerWithEmail, signInWithGoogle } from '../../services/supabaseAuthService';
 import { supabase } from '../../lib/supabase';
+import { TurnstileWidget } from './TurnstileWidget';
 import { Logo } from '../common/Logo';
 import { SellerMode } from '../../types';
 import { resolveSellerMode, persistSellerModeLocally } from '../../utils/planFeatures';
@@ -62,6 +63,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const isTeacher = sellerMode === 'creator_trainer' || (role === 'teacher' && sellerMode !== 'merchant_ecommerce');
 
@@ -113,6 +116,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       return;
     }
 
+    if (!captchaToken) {
+      setErrorMessage("Veuillez valider la vérification de sécurité (Turnstile).");
+      playCancelSound();
+      return;
+    }
+
     setIsLoading(true);
     playTapBeep();
 
@@ -120,7 +129,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       let resolvedName = fullName.trim() || (isTeacher ? "Prof. Formateur Nanasore" : "Commerçant Nanasore");
 
       if (isSignUp) {
-        const userCred = await registerWithEmail(email.trim(), password, resolvedName, sellerMode);
+        const userCred = await registerWithEmail(email.trim(), password, resolvedName, sellerMode, captchaToken);
         if (userCred?.displayName) {
           resolvedName = userCred.displayName;
         }
@@ -175,7 +184,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           }
         }, 800);
       } else {
-        const userCred = await loginWithEmail(email.trim(), password);
+        const userCred = await loginWithEmail(email.trim(), password, captchaToken);
         if (userCred?.displayName) {
           resolvedName = userCred.displayName;
         }
@@ -205,6 +214,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
     } catch (err: any) {
       setIsLoading(false);
+      setCaptchaReset((n) => n + 1);
       playCancelSound();
       if (err?.code === 'auth/email-already-in-use' || String(err?.message || '').includes('existe déjà')) {
         setIsSignUp(false);
@@ -669,6 +679,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </button>
               </div>
             </div>
+
+            <TurnstileWidget
+              action={isSignUp ? 'signup' : 'login'}
+              onToken={setCaptchaToken}
+              resetSignal={captchaReset}
+            />
 
             {/* 4. Bouton Principal de Validation (avec Spinner 1s) */}
             <button

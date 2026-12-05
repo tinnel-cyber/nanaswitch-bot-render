@@ -141,7 +141,7 @@ export async function signInWithGoogle(): Promise<SupabaseAuthUser | null> {
 /**
  * Connexion avec Email et Mot de passe via Supabase Auth
  */
-export async function loginWithEmail(email: string, password: string): Promise<SupabaseAuthUser> {
+export async function loginWithEmail(email: string, password: string, captchaToken?: string): Promise<SupabaseAuthUser> {
   const cleanEmail = email.trim().toLowerCase();
 
   if (typeof window !== 'undefined') {
@@ -153,6 +153,7 @@ export async function loginWithEmail(email: string, password: string): Promise<S
   const { data, error } = await supabase.auth.signInWithPassword({
     email: cleanEmail,
     password,
+    options: captchaToken ? { captchaToken } : undefined,
   });
 
   if (error) {
@@ -222,7 +223,8 @@ export async function registerWithEmail(
   email: string,
   password: string,
   fullName?: string,
-  sellerMode: string = 'merchant_ecommerce'
+  sellerMode: string = 'merchant_ecommerce',
+  captchaToken?: string
 ): Promise<SupabaseAuthUser> {
   const cleanEmail = email.trim().toLowerCase();
   const resolvedName = (fullName || cleanEmail.split('@')[0]).trim();
@@ -246,6 +248,7 @@ export async function registerWithEmail(
         seller_mode: sellerMode,
       },
       emailRedirectTo: redirectUrl,
+      ...(captchaToken ? { captchaToken } : {}),
     },
   });
 
