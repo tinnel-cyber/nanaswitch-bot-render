@@ -1,7 +1,18 @@
 import { APP_LOGIC_RUNTIME_JS, DEFAULT_APP_STATE } from './appLogicEngine';
 import { publishFunnelBundle } from './funnelThemeExporter';
 import { FlexGridSwitchInspector } from './FlexGridSwitchInspector';
-import { generateNodeLayoutCss, getChildItemStyle, getContainerLayoutStyle, isGrid } from './flexGridEngine';
+import { effectiveCols, generateNodeLayoutCss, getChildItemStyle, getContainerLayoutStyle, isGrid } from './flexGridEngine';
+import { CanvasDirectManipulator } from './CanvasDirectManipulator';
+import { InlineEditableText } from './InlineEditableText';
+import { ClassManagerPanel } from './ClassManagerPanel';
+import {
+  DEFAULT_CLASS_REGISTRY,
+  FlexStudioClassRegistry,
+  classPreviewStyle,
+  exportClassRegistryToCss,
+  resolveClassAttr,
+  slugClassName,
+} from './flexStudioClasses';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -87,6 +98,10 @@ export interface FlexStudioNode {
   /** Enfant d'un conteneur grid (cartes Bento) */
   colSpan?: number;
   rowSpan?: number;
+  /** Classes réutilisables du projet (noms du classRegistry) */
+  classNames?: string[];
+  /** Padding du bloc (pas de 4px, poignée basse du canevas) */
+  paddingPx?: number;
   /** Surcharges par breakpoint (tablette ≤1023px, mobile ≤767px) */
   responsive?: Partial<Record<FlexStudioBreakpoint, FlexStudioResponsiveOverride>>;
   /** Liaison aux données : ce conteneur répète ses enfants pour chaque élément de la collection ({{item.champ}}) */
@@ -346,7 +361,7 @@ function dataAttrs(node: FlexStudioNode): string {
 
 export function generateFlexStudioHtmlCss(
   root: FlexStudioNode,
-  options: { projectId?: string; tokens?: FlexStudioDesignTokens } = {}
+  options: { projectId?: string; tokens?: FlexStudioDesignTokens; classRegistry?: FlexStudioClassRegistry } = {}
 ): {
   html: string;
   css: string;
@@ -354,6 +369,7 @@ export function generateFlexStudioHtmlCss(
 } {
   const cssRules: string[] = [];
   const parentOf = new Map<string, FlexStudioNode>();
+  const registry = options.classRegistry || [];
 
   const renderNode = (
     node: FlexStudioNode,
@@ -377,8 +393,11 @@ export function generateFlexStudioHtmlCss(
     const gridParent = parentOf.get(node.id);
     const inGrid = isGrid(gridParent);
     if (inGrid) cssRules.push(generateNodeLayoutCss(node as any, gridParent as any, `.gs-${node.id}`));
-    if (!rules && !attrs && !inGrid) return raw;
-    const clsNames = [rules ? `rsp-${node.id}` : '', inGrid ? `gs-${node.id}` : ''].filter(Boolean).join(' ');
+    const userCls = resolveClassAttr(node.classNames, registry);
+    const hasPad = typeof node.paddingPx === 'number' && node.paddingPx > 0;
+    if (hasPad) cssRules.push(`.pd-${node.id} {\n  padding: ${Math.round(node.paddingPx as number)}px;\n}`);
+    if (!rules && !attrs && !inGrid && !userCls && !hasPad) return raw;
+    const clsNames = [rules ? `rsp-${node.id}` : '', inGrid ? `gs-${node.id}` : '', userCls, hasPad ? `pd-${node.id}` : ''].filter(Boolean).join(' ');
     const cls = clsNames ? ` class="${clsNames}"` : '';
     return `${'  '.repeat(depth)}<div${cls}${attrs}>\n${raw}\n${'  '.repeat(depth)}</div>`;
   };
@@ -517,13 +536,15 @@ export function generateFlexStudioHtmlCss(
       extra += ` data-fs-repeat="${escapeHtml(c)}" data-on-mount="${escapeHtml(JSON.stringify(mount))}"`;
       if (ds.emptyText) extra += ` data-fs-empty="${escapeHtml(escapeHtml(ds.emptyText))}"`;
     }
-    return `${indent}<div class="${cls}"${extra}>\n${childHtml}\n${indent}</div>`;
+    const containerUserCls = resolveClassAttr(node.classNames, registry);
+    return `${indent}<div class="${cls}${containerUserCls ? ' ' + containerUserCls : ''}"${extra}>\n${childHtml}\n${indent}</div>`;
   };
 
   const html = renderNode(root, 0, 1, 0);
   const tk = options.tokens || DEFAULT_DESIGN_TOKENS;
   const rootVars = `:root { --fs-primary: ${tk.primaryColor}; --fs-bg: ${tk.bgColor}; --fs-surface: ${tk.surfaceColor}; --fs-text: ${tk.textColor}; --fs-font: ${tk.fontFamily}; --fs-radius: ${tk.radiusPx}px; }`;
-  const css = `${rootVars}\n\n${cssRules.join('\n\n')}`;
+  const registryCss = exportClassRegistryToCss(registry);
+  const css = `${rootVars}\n\n${registryCss ? registryCss + '\n\n' : ''}${cssRules.join('\n\n')}`;
   let fullCode = `<!-- HTML Structure -->\n${html}\n\n<style>\n${css}\n</style>`;
   if (nodeUsesData(root)) {
     const initial = { ...DEFAULT_APP_STATE, baas: { projectId: options.projectId || 'default' } };
@@ -565,7 +586,7 @@ const extractParamName = (slug: string): string => {
 
 export function generateFlexStudioMultiPageBundle(
   pages: FlexStudioPage[],
-  options: { projectId?: string; projectTitle?: string; tokens?: FlexStudioDesignTokens } = {}
+  options: { projectId?: string; projectTitle?: string; tokens?: FlexStudioDesignTokens; classRegistry?: FlexStudioClassRegistry } = {}
 ): Record<string, string> {
   const files: Record<string, string> = {};
   const list: FlexStudioPage[] = pages.length
@@ -931,6 +952,18 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
       try { localStorage.setItem('flexstudio_design_tokens_v1', JSON.stringify(next)); } catch {}
       return next;
     });
+  };
+  const [classRegistry, setClassRegistry] = useState<FlexStudioClassRegistry>(() => {
+    try {
+      const saved = localStorage.getItem('flexstudio_class_registry_v1');
+      return saved ? JSON.parse(saved) : DEFAULT_CLASS_REGISTRY;
+    } catch {
+      return DEFAULT_CLASS_REGISTRY;
+    }
+  });
+  const updateClassRegistry = (next: FlexStudioClassRegistry) => {
+    setClassRegistry(next);
+    try { localStorage.setItem('flexstudio_class_registry_v1', JSON.stringify(next)); } catch {}
   };
   const [clipboardNode, setClipboardNode] = useState<FlexStudioNode | null>(null);
   const [previewDevice, setPreviewDevice] = useState<FlexStudioPreviewDevice>('desktop');
@@ -1409,12 +1442,12 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
     [pages, activePageId, tree]
   );
   const multiPageBundle = useMemo(
-    () => generateFlexStudioMultiPageBundle(syncedPages, { projectId: backendProjectId, projectTitle, tokens: designTokens }),
-    [syncedPages, backendProjectId, projectTitle, designTokens]
+    () => generateFlexStudioMultiPageBundle(syncedPages, { projectId: backendProjectId, projectTitle, tokens: designTokens, classRegistry }),
+    [syncedPages, backendProjectId, projectTitle, designTokens, classRegistry]
   );
   const exported = useMemo(
-    () => generateFlexStudioHtmlCss(tree, { projectId: backendProjectId, tokens: designTokens }),
-    [tree, backendProjectId, designTokens]
+    () => generateFlexStudioHtmlCss(tree, { projectId: backendProjectId, tokens: designTokens, classRegistry }),
+    [tree, backendProjectId, designTokens, classRegistry]
   );
 
   if (!isOpen) return null;
@@ -1590,6 +1623,36 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
   };
 
   const renderCanvasNode = (origNode: FlexStudioNode, depth = 0): React.ReactNode => {
+    const inner = renderCanvasNodeInner(origNode, depth);
+    if (origNode.id === tree.id) return inner;
+    const pid = findParentId(tree, origNode.id);
+    const parent = pid ? findNodeById(tree, pid) : null;
+    const pg = parent && isGrid(parent)
+      ? { cols: effectiveCols(parent, 'desktop'), gapPx: parent.colGap ?? parent.gapPx ?? 16 }
+      : null;
+    return (
+      <CanvasDirectManipulator
+        key={origNode.id}
+        selected={selectedId === origNode.id}
+        parentGrid={pg}
+        colSpan={origNode.colSpan ?? 1}
+        paddingPx={origNode.paddingPx ?? 0}
+        onColSpan={(v) => setTree((prev) => updateNodeInTree(prev, origNode.id, (n) => ({ ...n, colSpan: v })))}
+        onPadding={
+          origNode.kind === 'widget'
+            ? (v) => setTree((prev) => updateNodeInTree(prev, origNode.id, (n) => ({ ...n, paddingPx: v })))
+            : undefined
+        }
+      >
+        {inner}
+      </CanvasDirectManipulator>
+    );
+  };
+
+  const commitText = (id: string, v: string) =>
+    setTree((prev) => updateNodeInTree(prev, id, (n) => ({ ...n, content: v })));
+
+  const renderCanvasNodeInner = (origNode: FlexStudioNode, depth = 0): React.ReactNode => {
     const node = resolveForDevice(origNode, previewDevice);
     const hiddenHere = isHiddenOn(origNode, previewDevice);
     const isSelected = selectedId === node.id;
@@ -1606,7 +1669,12 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
             e.stopPropagation();
             setSelectedId(node.id);
           }}
-          style={{ ...dropOutline(node.id), opacity: hiddenHere ? 0.3 : dragId === node.id ? 0.4 : 1 }}
+          style={{
+            ...dropOutline(node.id),
+            ...classPreviewStyle(node.classNames, classRegistry),
+            ...(typeof node.paddingPx === 'number' && node.paddingPx > 0 ? { padding: node.paddingPx } : {}),
+            opacity: hiddenHere ? 0.3 : dragId === node.id ? 0.4 : 1
+          }}
           className={`px-3 py-2 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-2 ${
             isSelected
               ? 'bg-blue-950/70 border-blue-400 shadow-[0_0_12px_rgba(59,130,246,0.4)]'
@@ -1616,12 +1684,12 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
           <div className="min-w-0 flex-1" style={{ textAlign: align }}>
             {wt === 'heading' && (
               <div className="font-black truncate" style={{ fontSize: Math.min(node.fontSize || 18, 22), color: node.color || '#fff' }}>
-                {node.content}
+                <InlineEditableText value={String(node.content ?? '')} onCommit={(v) => commitText(origNode.id, v)} />
               </div>
             )}
             {wt === 'text' && (
               <div className="line-clamp-2" style={{ fontSize: node.fontSize || 12, color: node.color || '#cbd5e1' }}>
-                {node.content}
+                <InlineEditableText value={String(node.content ?? '')} onCommit={(v) => commitText(origNode.id, v)} />
               </div>
             )}
             {wt === 'button' && (
@@ -1629,7 +1697,7 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                 className="inline-block px-3 py-1 rounded-lg font-bold text-[11px]"
                 style={{ backgroundColor: node.bgColor || '#2563eb', color: node.color || '#fff' }}
               >
-                {node.content}
+                <InlineEditableText value={String(node.content ?? '')} onCommit={(v) => commitText(origNode.id, v)} />
               </span>
             )}
             {wt === 'badge' && (
@@ -1637,7 +1705,7 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                 className="inline-block px-2 py-0.5 rounded-full font-bold text-[10px]"
                 style={{ backgroundColor: node.bgColor || '#1e3a8a', color: node.color || '#93c5fd' }}
               >
-                {node.content}
+                <InlineEditableText value={String(node.content ?? '')} onCommit={(v) => commitText(origNode.id, v)} />
               </span>
             )}
             {wt === 'image' && (
@@ -1668,7 +1736,7 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                 className="p-2 rounded-lg border border-blue-800/50 text-xs font-semibold"
                 style={{ backgroundColor: node.bgColor || '#071126', color: node.color || '#fff' }}
               >
-                {node.content}
+                <InlineEditableText value={String(node.content ?? '')} onCommit={(v) => commitText(origNode.id, v)} />
               </div>
             )}
             {wt === 'list' && (
@@ -2401,6 +2469,22 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                 <span className="font-black text-blue-300">{selectedContainer.name}</span>
               </div>
 
+              <ClassManagerPanel
+                registry={classRegistry}
+                onChange={updateClassRegistry}
+                appliedNames={selectedNode.classNames || []}
+                onToggleApply={(name) =>
+                  setTree((prev) =>
+                    updateNodeInTree(prev, selectedNode.id, (n) => {
+                      const slug = slugClassName(name);
+                      const cur = n.classNames || [];
+                      const has = cur.some((x) => slugClassName(x) === slug);
+                      return { ...n, classNames: has ? cur.filter((x) => slugClassName(x) !== slug) : [...cur, slug] };
+                    })
+                  )
+                }
+              />
+
               <FlexGridSwitchInspector
                 node={selectedContainer as any}
                 selectedChild={selectedNode.id !== selectedContainer.id ? (selectedNode as any) : null}
@@ -2408,7 +2492,7 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                   const pid = findParentId(tree, selectedNode.id);
                   return pid ? (findNodeById(tree, pid) as any) : null;
                 })()}
-                onChangeNode={(id, patch) => setTree((prev) => updateNodeInTree(prev, id, (n) => ({ ...n, ...patch })))}
+                onChangeNode={(id, patch) => setTree((prev) => updateNodeInTree(prev, id, (n) => ({ ...n, ...(patch as Partial<FlexStudioNode>) })))}
               />
 
               {/* Direction du flux (Flex) */}
