@@ -1,5 +1,7 @@
 import { APP_LOGIC_RUNTIME_JS, DEFAULT_APP_STATE } from './appLogicEngine';
 import { publishFunnelBundle } from './funnelThemeExporter';
+import { FlexGridSwitchInspector } from './FlexGridSwitchInspector';
+import { generateNodeLayoutCss, getChildItemStyle, getContainerLayoutStyle, isGrid } from './flexGridEngine';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -74,6 +76,17 @@ export interface FlexStudioNode {
   flexWrap?: 'wrap' | 'nowrap';
   gapPx?: number;
   stackOnMobile?: boolean;
+  /** Moteur unifié Flex ↔ Grid (voir flexGridEngine.ts) */
+  layoutMode?: 'flex' | 'grid';
+  gridCols?: number;
+  gridAutoFit?: boolean;
+  gridMinColPx?: number;
+  colGap?: number;
+  rowGap?: number;
+  gridDense?: boolean;
+  /** Enfant d'un conteneur grid (cartes Bento) */
+  colSpan?: number;
+  rowSpan?: number;
   /** Surcharges par breakpoint (tablette ≤1023px, mobile ≤767px) */
   responsive?: Partial<Record<FlexStudioBreakpoint, FlexStudioResponsiveOverride>>;
   /** Liaison aux données : ce conteneur répète ses enfants pour chaque élément de la collection ({{item.champ}}) */
@@ -340,6 +353,7 @@ export function generateFlexStudioHtmlCss(
   fullCode: string;
 } {
   const cssRules: string[] = [];
+  const parentOf = new Map<string, FlexStudioNode>();
 
   const renderNode = (
     node: FlexStudioNode,
@@ -360,8 +374,12 @@ export function generateFlexStudioHtmlCss(
     const rules = buildResponsiveRules(node, `.rsp-${node.id}`);
     if (rules) cssRules.push(rules);
     const attrs = dataAttrs(node);
-    if (!rules && !attrs) return raw;
-    const cls = rules ? ` class="rsp-${node.id}"` : '';
+    const gridParent = parentOf.get(node.id);
+    const inGrid = isGrid(gridParent);
+    if (inGrid) cssRules.push(generateNodeLayoutCss(node as any, gridParent as any, `.gs-${node.id}`));
+    if (!rules && !attrs && !inGrid) return raw;
+    const clsNames = [rules ? `rsp-${node.id}` : '', inGrid ? `gs-${node.id}` : ''].filter(Boolean).join(' ');
+    const cls = clsNames ? ` class="${clsNames}"` : '';
     return `${'  '.repeat(depth)}<div${cls}${attrs}>\n${raw}\n${'  '.repeat(depth)}</div>`;
   };
 
@@ -442,16 +460,22 @@ export function generateFlexStudioHtmlCss(
     const wrap = node.flexWrap || 'wrap';
     const gap = typeof node.gapPx === 'number' ? node.gapPx : 16;
     const children = Array.isArray(node.children) ? node.children : [];
+    children.forEach((c) => parentOf.set(c.id, node));
+    const parentNode = parentOf.get(node.id);
 
     let flexBasisRule = '';
-    if (depth > 0 && parentCols > 1) {
+    if (isGrid(parentNode)) {
+      flexBasisRule = '';
+    } else if (depth > 0 && parentCols > 1) {
       const totalGap = parentGap * (parentCols - 1);
       flexBasisRule = `\n  flex: 1 1 calc((100% - ${totalGap}px) / ${parentCols});\n  min-width: 0;`;
     } else if (depth > 0) {
       flexBasisRule = `\n  flex: 1 1 100%;\n  min-width: 0;`;
     }
 
-    let rule = `.${cls} {
+    let rule = isGrid(node)
+      ? generateNodeLayoutCss(node as any, parentNode as any, `.${cls}`)
+      : `.${cls} {
   display: flex;
   flex-direction: ${dir};
   justify-content: ${justify};
@@ -459,7 +483,10 @@ export function generateFlexStudioHtmlCss(
   flex-wrap: ${wrap};
   gap: ${gap}px;${flexBasisRule}
 }`;
-    if (node.stackOnMobile && dir.startsWith('row')) {
+    if (!isGrid(node) && isGrid(parentNode)) {
+      rule += `\n${generateNodeLayoutCss(node as any, parentNode as any, `.${cls}`)}`;
+    }
+    if (!isGrid(node) && node.stackOnMobile && dir.startsWith('row')) {
       rule += `\n@media (max-width: 767px) {\n  .${cls} { flex-direction: column; }\n}`;
     }
     cssRules.push(rule);
@@ -1751,14 +1778,18 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
 
         {/* Enfants + Flèches de flux directionnelles */}
         <div
-          className="flex flex-wrap"
-          style={{
-            flexDirection: dir,
-            justifyContent: node.justifyContent || 'flex-start',
-            alignItems: node.alignItems || 'stretch',
-            flexWrap: node.flexWrap || 'wrap',
-            gap: `${Math.min(node.gapPx ?? 12, 24)}px`
-          }}
+          className={isGrid(node) ? undefined : 'flex flex-wrap'}
+          style={
+            isGrid(node)
+              ? getContainerLayoutStyle(node, 'desktop')
+              : {
+                  flexDirection: dir,
+                  justifyContent: node.justifyContent || 'flex-start',
+                  alignItems: node.alignItems || 'stretch',
+                  flexWrap: node.flexWrap || 'wrap',
+                  gap: `${Math.min(node.gapPx ?? 12, 24)}px`
+                }
+          }
         >
           {children.length === 0 ? (
             <div className="w-full py-4 text-center text-[11px] text-slate-500 border border-dashed border-slate-700 rounded-xl">
@@ -1769,13 +1800,16 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
               <React.Fragment key={ch.id}>
                 <div
                   className="min-w-0"
-                  style={{
-                    flex: isRow && children.length > 1 ? '1 1 160px' : '1 1 100%'
-                  }}
+                  style={getChildItemStyle(
+                    ch,
+                    node,
+                    'desktop',
+                    isRow && children.length > 1 ? '1 1 160px' : '1 1 100%'
+                  )}
                 >
                   {renderCanvasNode(ch, depth + 1)}
                 </div>
-                {idx < children.length - 1 && (
+                {!isGrid(node) && idx < children.length - 1 && (
                   <div
                     className="flex items-center justify-center text-cyan-400/80 font-bold select-none pointer-events-none shrink-0"
                     style={{ fontSize: 12 }}
@@ -2366,6 +2400,16 @@ export const FlexStudioProModal: React.FC<FlexStudioProModalProps> = ({
                 <span className="text-slate-400">Conteneur ciblé :</span>
                 <span className="font-black text-blue-300">{selectedContainer.name}</span>
               </div>
+
+              <FlexGridSwitchInspector
+                node={selectedContainer as any}
+                selectedChild={selectedNode.id !== selectedContainer.id ? (selectedNode as any) : null}
+                selectedChildParent={(() => {
+                  const pid = findParentId(tree, selectedNode.id);
+                  return pid ? (findNodeById(tree, pid) as any) : null;
+                })()}
+                onChangeNode={(id, patch) => setTree((prev) => updateNodeInTree(prev, id, (n) => ({ ...n, ...patch })))}
+              />
 
               {/* Direction du flux (Flex) */}
               <div className="p-3.5 rounded-2xl bg-[#071126] border border-blue-900/60 space-y-2.5">
