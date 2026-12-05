@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { loginWithEmail, registerWithEmail, signInWithGoogle } from '../../../services/supabaseAuthService';
 import { supabase } from '../../../lib/supabase';
+import { TurnstileWidget } from '../../../components/auth/TurnstileWidget';
 import { auth, db, SafeAuthUser } from '../../../lib/supabaseBridge';
 type SupabaseUser = SafeAuthUser;
 import { doc, getDoc, setDoc } from '../../../lib/supabaseBridge';
@@ -109,6 +110,8 @@ export const NaNaSwitchAuthPage: React.FC<NaNaSwitchAuthPageProps> = ({
 
   // États de chargement et retours d'information
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
@@ -274,6 +277,11 @@ export const NaNaSwitchAuthPage: React.FC<NaNaSwitchAuthPageProps> = ({
       return;
     }
 
+    if (!captchaToken) {
+      setErrorMessage('Veuillez valider la vérification de sécurité (Turnstile).');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -281,7 +289,7 @@ export const NaNaSwitchAuthPage: React.FC<NaNaSwitchAuthPageProps> = ({
 
       try {
         // Tentative de création du compte Firebase Auth
-        const supaUser = await registerWithEmail(cleanEmail, cleanPassword, orgName);
+        const supaUser = await registerWithEmail(cleanEmail, cleanPassword, orgName, undefined, captchaToken || undefined).finally(() => setCaptchaReset((n) => n + 1));
         registeredUser = supaUser as any;
       } catch (authErr: any) {
         // Gestion intelligente si l'e-mail existe déjà sur Firebase Auth (ex: utilisateur ayant un compte Nanasore)
@@ -361,10 +369,15 @@ export const NaNaSwitchAuthPage: React.FC<NaNaSwitchAuthPageProps> = ({
       return;
     }
 
+    if (!captchaToken) {
+      setErrorMessage('Veuillez valider la vérification de sécurité (Turnstile).');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
-      const user: any = await loginWithEmail(cleanEmail, cleanPassword);
+      const user: any = await loginWithEmail(cleanEmail, cleanPassword, captchaToken || undefined).finally(() => setCaptchaReset((n) => n + 1));
 
       // Vérifier si le compte possède un espace switch_accounts/{uid}
       const accountRef = doc(db, 'switch_accounts', user.uid);
@@ -948,6 +961,7 @@ export const NaNaSwitchAuthPage: React.FC<NaNaSwitchAuthPageProps> = ({
                     </div>
 
                     {/* Bouton de Soumission Inscription */}
+                    <TurnstileWidget action="signup" onToken={setCaptchaToken} resetSignal={captchaReset} />
                     <button
                       type="submit"
                       disabled={isLoading}
@@ -1012,6 +1026,7 @@ export const NaNaSwitchAuthPage: React.FC<NaNaSwitchAuthPageProps> = ({
                       </div>
                     </div>
 
+                    <TurnstileWidget action="login" onToken={setCaptchaToken} resetSignal={captchaReset} />
                     <button
                       type="submit"
                       disabled={isLoading}
