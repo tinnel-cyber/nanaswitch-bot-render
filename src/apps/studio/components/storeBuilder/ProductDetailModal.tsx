@@ -23,6 +23,8 @@ import {
 import { triggerOpenFunnel, hasExplicitProductFunnel, isDigitalProduct } from '../../../../themes/themeUtils';
 import { buildPublicShopUrl } from '../../../../config/domains';
 import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../../../components/common/WhatsAppQuickOrderModal';
+import { WhatsAppStatusPosterModal, StatusPosterPayload } from '../../../../components/common/WhatsAppStatusPosterModal';
+import { StoreTrustBar } from '../../../../components/common/StoreTrustBar';
 
 interface ProductDetailModalProps {
   product: StoreProductItem | null;
@@ -67,6 +69,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [showUltimateFunnelBuilder, setShowUltimateFunnelBuilder] = useState(false);
   const [copyFunnelToast, setCopyFunnelToast] = useState(false);
   const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
+  const [posterPayload, setPosterPayload] = useState<StatusPosterPayload | null>(null);
 
   const handleCopyFunnelLink = async () => {
     if (!product?.linkedFunnelId) return;
@@ -661,6 +664,37 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </button>
           </div>
 
+          {/* Barre de confiance anti-arnaque + Générateur Affiche Statut WhatsApp */}
+          <div className="space-y-2 pt-0.5">
+            <StoreTrustBar
+              storeId={merchantId}
+              hasWhatsapp={Boolean(wPhone)}
+              hasLiveDemo={Boolean(product.hasLiveDemo)}
+              salesCount={product.salesCount}
+              variant={theme === 'light' ? 'light' : 'dark'}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setPosterPayload({
+                  storeName: storeName || 'Boutique',
+                  productName: product.name,
+                  productPrice: Number(product.price) || 0,
+                  originalPrice: product.originalPrice,
+                  productImage: product.image,
+                  productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                  isDigital: isDigitalProduct(product),
+                  hasLiveDemo: Boolean(product.hasLiveDemo),
+                });
+              }}
+              className="w-full py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-600 dark:text-emerald-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Créer une affiche Statut WhatsApp / TikTok (1 clic)</span>
+            </button>
+          </div>
+
           {/* 2. Paiement Direct / Checkout rapide si souhaité */}
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -764,6 +798,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         isOpen={Boolean(waOrderPayload)}
         onClose={() => setWaOrderPayload(null)}
         payload={waOrderPayload}
+      />
+
+      <WhatsAppStatusPosterModal
+        isOpen={Boolean(posterPayload)}
+        onClose={() => setPosterPayload(null)}
+        payload={posterPayload}
       />
     </div>
   );

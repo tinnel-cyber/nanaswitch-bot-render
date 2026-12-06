@@ -17,6 +17,8 @@ import {
   WATCH_IMG_1, WATCH_IMG_2
 } from './megaStoreAssets';
 import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
+import { WhatsAppStatusPosterModal, StatusPosterPayload } from '../../components/common/WhatsAppStatusPosterModal';
+import { StoreTrustBar } from '../../components/common/StoreTrustBar';
 import { isDigitalProduct } from '../themeUtils';
 
 interface MegaStorePDPProps {
@@ -116,6 +118,7 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(true);
   const [isBestSaleOpen, setIsBestSaleOpen] = useState(true);
   const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
+  const [posterPayload, setPosterPayload] = useState<StatusPosterPayload | null>(null);
 
   // Produits pour le bloc Best Sale de la barre latérale
   const bestSaleProducts = useMemo(() => {
@@ -590,6 +593,36 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                 </button>
               </div>
 
+              <div className="space-y-2 pt-1">
+                <StoreTrustBar
+                  storeId={storeId}
+                  hasWhatsapp={Boolean(whatsappPhone)}
+                  hasLiveDemo={Boolean(product.hasLiveDemo)}
+                  salesCount={product.salesCount}
+                  variant="light"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setPosterPayload({
+                      storeName: storeName || 'Boutique',
+                      productName: product.name,
+                      productPrice: Number(product.price) || 0,
+                      originalPrice: product.originalPrice,
+                      productImage: product.image,
+                      productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                      isDigital: isDigitalProduct(product),
+                      hasLiveDemo: Boolean(product.hasLiveDemo),
+                    });
+                  }}
+                  className="w-full py-2 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <Share2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Créer une affiche Statut WhatsApp / TikTok</span>
+                </button>
+              </div>
+
               {/* Case Conditions Générales de Vente */}
               <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer pt-1">
                 <input
@@ -824,6 +857,12 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
         isOpen={Boolean(waOrderPayload)}
         onClose={() => setWaOrderPayload(null)}
         payload={waOrderPayload}
+      />
+
+      <WhatsAppStatusPosterModal
+        isOpen={Boolean(posterPayload)}
+        onClose={() => setPosterPayload(null)}
+        payload={posterPayload}
       />
     </div>
   );

@@ -18,6 +18,8 @@ import {
 import { ELECTRO_ADDITIONAL_PRODUCTS, ELECTRO_SHOWCASE_PRODUCTS } from './electroTechData';
 import { triggerOpenFunnel, hasExplicitProductFunnel, isDigitalProduct } from '../themeUtils';
 import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
+import { WhatsAppStatusPosterModal, StatusPosterPayload } from '../../components/common/WhatsAppStatusPosterModal';
+import { StoreTrustBar } from '../../components/common/StoreTrustBar';
 
 interface ElectroPDPProps {
   product: StoreProductItem;
@@ -101,6 +103,7 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
   const [isCompared, setIsCompared] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'bundle' | 'description' | 'specs' | 'reviews'>('bundle');
   const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
+  const [posterPayload, setPosterPayload] = useState<StatusPosterPayload | null>(null);
 
   // Produits pour le bundle (Cross-sell natif)
   const bundleAccessories = useMemo(() => {
@@ -628,6 +631,28 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
                 </button>
               )}
 
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setPosterPayload({
+                    storeName: storeName || 'Boutique',
+                    productName: product.name,
+                    productPrice: Number(product.price) || 0,
+                    originalPrice: product.originalPrice,
+                    productImage: product.image,
+                    productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                    isDigital: isDigitalProduct(product),
+                    hasLiveDemo: Boolean(product.hasLiveDemo),
+                  });
+                }}
+                className="px-3.5 h-12 rounded-[50px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
+                title="Créer une affiche Statut WhatsApp / TikTok"
+              >
+                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Statut</span>
+              </button>
+
               {/* Bouton secondaire Ajouter au Panier */}
               <button
                 type="button"
@@ -635,7 +660,7 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
                   playValidationBeep();
                   onAddToCart(product, quantity);
                 }}
-                className="h-12 px-5 rounded-[50px] bg-slate-100 hover:bg-slate-200 text-[#333E48] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
+                className="hidden"
                 title="Ajouter au panier standard"
               >
                 <ShoppingBag className="w-4 h-4 text-[#FF6A00]" />
@@ -643,6 +668,15 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
               </button>
 
             </div>
+
+            <StoreTrustBar
+              storeId={storeId}
+              hasWhatsapp={Boolean(whatsappPhone)}
+              hasLiveDemo={Boolean(product.hasLiveDemo)}
+              salesCount={product.salesCount}
+              variant="light"
+              className="pt-1"
+            />
 
             {/* Reassurance d'Achat Mobile Money & WhatsApp */}
             <div className="pt-2 flex items-center gap-4 text-xs text-slate-500 font-medium">
@@ -1155,6 +1189,12 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
         isOpen={Boolean(waOrderPayload)}
         onClose={() => setWaOrderPayload(null)}
         payload={waOrderPayload}
+      />
+
+      <WhatsAppStatusPosterModal
+        isOpen={Boolean(posterPayload)}
+        onClose={() => setPosterPayload(null)}
+        payload={posterPayload}
       />
     </div>
   );

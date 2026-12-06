@@ -49,6 +49,7 @@ import {
   Share2
 } from 'lucide-react';
 import { SocialShareModal, SocialSharePayload } from '../common/SocialShareModal';
+import { MarketplaceLiveReelsStrip } from './MarketplaceLiveReelsStrip';
 import { MarketDirectoryStore } from '../../types';
 import {
   DIRECTORY_CATEGORIES,
@@ -1745,6 +1746,21 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       {/* 5. LA GRILLE DE CARTES (VITRINES / UNIVERS DE LA MARKETPLACE)       */}
       {/* ==================================================================== */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex-1 w-full">
+        {/* Flux Vidéos & Lives Shopping style TikTok */}
+        <MarketplaceLiveReelsStrip
+          products={filteredProducts}
+          stores={stores}
+          onVisitStore={(slug) => {
+            saveScrollPosition();
+            if (onOpenStore) {
+              onOpenStore(slug);
+            } else if (typeof window !== 'undefined') {
+              window.location.href = `/shop/${slug}`;
+            }
+          }}
+          onOpenProduct={(prod) => handleVisitProduct(prod)}
+        />
+
         {/* Barre d'état des résultats & filtres rapides */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-gray-200">
           <div className="flex items-center gap-2 flex-wrap">

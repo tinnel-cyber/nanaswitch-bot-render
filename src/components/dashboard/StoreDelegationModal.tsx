@@ -14,6 +14,8 @@ import {
   Loader2,
   KeyRound,
   ExternalLink,
+  Award,
+  MessageCircle,
 } from 'lucide-react';
 import {
   StoreCollaboratorRecord,
@@ -51,7 +53,8 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
   currentStoreName,
   onSwitchManagedStore,
 }) => {
-  const [activeTab, setActiveTab] = useState<'managed' | 'create' | 'team'>('managed');
+  const [activeTab, setActiveTab] = useState<'managed' | 'create' | 'team' | 'ambassador'>('managed');
+  const [copiedAmbassadorLink, setCopiedAmbassadorLink] = useState(false);
   const [managedStores, setManagedStores] = useState<StoreCollaboratorRecord[]>([]);
   const [collaborators, setCollaborators] = useState<StoreCollaboratorRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -286,7 +289,19 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
                 : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-400'
             }`}
           >
-            🔑 Équipe & Transfert
+            🔑 Équipe &amp; Transfert
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('ambassador')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer whitespace-nowrap flex items-center gap-1 ${
+              activeTab === 'ambassador'
+                ? 'bg-amber-500 text-slate-950 shadow-xs'
+                : 'bg-white text-slate-600 border border-slate-200 hover:border-amber-400'
+            }`}
+          >
+            <Award className="w-3.5 h-3.5" />
+            <span>Ambassadeur (20%)</span>
           </button>
         </div>
 
@@ -604,6 +619,103 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
               </form>
             </div>
           )}
+
+          {/* ONGLET 4 : PROGRAMME AMBASSADEUR / AGENCE (COMMISSIONS SUR BOUTIQUES CLIENTS) */}
+          {activeTab === 'ambassador' && (() => {
+            const shortCode = (currentUserId || 'partner').replace(/[^a-zA-Z0-9]/g, '').slice(0, 10) || 'partner';
+            const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nanasore.com';
+            const ambassadorUrl = `${origin}/?ref=amb_${shortCode}`;
+            const activeManagedCount = managedStores.length;
+            const estimatedMonthlyCommission = activeManagedCount * 3000;
+            const waPitch = `Bonjour ! Je crée des boutiques professionnelles clé en main avec commande WhatsApp, paiement Mobile Money et Live Shopping en direct (prête en 5 min).\n\nJe peux configurer la vôtre dès aujourd'hui : ${ambassadorUrl}`;
+
+            return (
+              <div className="space-y-4">
+                <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-50 via-orange-50/60 to-emerald-50 border border-amber-200 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
+                      <Award className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-black text-slate-900">
+                        Programme Ambassadeurs &amp; Agences Locales
+                      </h3>
+                      <p className="text-[11px] text-slate-600">
+                        Créez des boutiques pour les commerçants et prestataires de votre ville et touchez <strong>20% de commission récurrente</strong> sur leurs abonnements Pro.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* KPIs */}
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                    <div className="text-lg font-black text-slate-900">{activeManagedCount}</div>
+                    <div className="text-[10px] font-bold text-slate-500 uppercase">Boutiques créées</div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-center">
+                    <div className="text-lg font-black text-emerald-700">20%</div>
+                    <div className="text-[10px] font-bold text-emerald-700/80 uppercase">Commission</div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-center">
+                    <div className="text-lg font-black text-amber-700">
+                      {estimatedMonthlyCommission.toLocaleString('fr-FR')} F
+                    </div>
+                    <div className="text-[10px] font-bold text-amber-700/80 uppercase">Potentiel / mois</div>
+                  </div>
+                </div>
+
+                {/* Lien de parrainage Ambassadeur */}
+                <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+                  <div className="text-xs font-black text-slate-900">Votre lien Ambassadeur personnel</div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      readOnly
+                      value={ambassadorUrl}
+                      className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-700 outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(ambassadorUrl);
+                          setCopiedAmbassadorLink(true);
+                          setTimeout(() => setCopiedAmbassadorLink(false), 2200);
+                        } catch {}
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      {copiedAmbassadorLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedAmbassadorLink ? 'Copié' : 'Copier'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Actions rapides terrain */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(waPitch)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
+                  >
+                    <MessageCircle className="w-4 h-4 shrink-0" />
+                    <span>Prospecter sur WhatsApp</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('create')}
+                    className="py-3 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4 shrink-0" />
+                    <span>Créer une boutique client</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>
