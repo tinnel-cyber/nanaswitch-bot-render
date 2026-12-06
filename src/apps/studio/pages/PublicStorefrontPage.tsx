@@ -4,7 +4,7 @@ import { triggerOpenFunnel } from '../../../themes/themeUtils';
 import { StoreConfig, StoreProductItem } from '../../../components/storeBuilder/types';
 import { ProductDetailModal } from '../../../components/storeBuilder/ProductDetailModal';
 import { UltimateCheckout, CheckoutProductSummary } from '../../../components/payment/UltimateCheckout';
-import { ShoppingBag, CreditCard } from 'lucide-react';
+import { ShoppingBag, CreditCard, Share2 } from 'lucide-react';
 import { formatCFA, playTapBeep } from '../../../utils/audio';
 import { supabase } from '@/lib/supabase';
 import { ensureMandatoryProductSlug } from '../../../utils/slugEngine';
@@ -15,6 +15,7 @@ import { resolveThemeFromPrefix, THEME_PREFIX_REGEX } from '../../../utils/theme
 import { fetchPublicStoreBySlugOrId } from '../../../utils/slugService';
 import { FALLBACK_STUDIO_PRODUCTS } from '../../../components/storeBuilder/themeStudioConstants';
 import { CrossStoreDiscoveryFeed } from '../../../components/directory/CrossStoreDiscoveryFeed';
+import { SocialShareModal, SocialSharePayload } from '../../../components/common/SocialShareModal';
 import {
   MarketplaceProductOffer,
   buildMarketplaceProductUrl,
@@ -252,6 +253,52 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
   const [checkoutDirectItem, setCheckoutDirectItem] = useState<{ product: StoreProductItem; quantity: number } | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('Tous les produits');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
+
+  const currentSharePayload = useMemo<SocialSharePayload>(() => {
+    const baseHref =
+      typeof window !== 'undefined'
+        ? window.location.href
+        : `https://nsore.shop/shop/${encodeURIComponent(resolvedStoreSlug)}`;
+
+    if (selectedProduct) {
+      let productUrl = baseHref;
+      try {
+        const u = new URL(baseHref);
+        const pSlug = selectedProduct.slug || selectedProduct.productSlug || selectedProduct.id;
+        u.searchParams.set('product', pSlug);
+        productUrl = u.toString();
+      } catch {}
+
+      return {
+        url: productUrl,
+        title: selectedProduct.name,
+        description: selectedProduct.shortDescription || selectedProduct.description || storeConfig.welcomeText,
+        imageUrl: selectedProduct.photoUrl || (selectedProduct as any).image || storeConfig.bannerImage || storeConfig.logoUrl,
+        price: Number(selectedProduct.sellingPrice ?? selectedProduct.price ?? 0),
+        storeName: storeConfig.storeName,
+        isProduct: true,
+      };
+    }
+
+    let storeUrl = baseHref;
+    try {
+      const u = new URL(baseHref);
+      u.searchParams.delete('product');
+      u.searchParams.delete('produit');
+      u.searchParams.delete('p');
+      storeUrl = u.toString();
+    } catch {}
+
+    return {
+      url: storeUrl,
+      title: storeConfig.storeName || 'Boutique Officielle',
+      description: storeConfig.welcomeText || `Découvrez la boutique ${storeConfig.storeName} sur NaNa Market.`,
+      imageUrl: storeConfig.bannerImage || storeConfig.logoUrl,
+      storeName: storeConfig.storeName,
+      isProduct: false,
+    };
+  }, [selectedProduct, storeConfig, resolvedStoreSlug]);
 
   // 3. Déclaration ordonnée des effets (useEffect)
   useEffect(() => {
@@ -795,6 +842,31 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
           onOpenMarketplace={onOpenMarketplace}
         />
       )}
+
+      {/* 1-ter. Bouton Flottant Partager (Boutique ou Produit en vue large -> Statut Facebook, WhatsApp, Telegram...) */}
+      {!isSandboxMode && (
+        <button
+          type="button"
+          onClick={() => {
+            playTapBeep();
+            setIsShareModalOpen(true);
+          }}
+          aria-label={selectedProduct ? `Partager ${selectedProduct.name}` : `Partager ${storeConfig.storeName}`}
+          title={selectedProduct ? 'Partager ce produit sur Facebook, WhatsApp, Telegram...' : 'Partager cette boutique'}
+          className={`fixed right-4 z-50 flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-slate-900/95 hover:bg-blue-600 text-white text-xs font-black shadow-xl border border-white/15 backdrop-blur-md transition active:scale-95 cursor-pointer ${
+            cartCount > 0 ? 'bottom-24' : 'bottom-5'
+          }`}
+        >
+          <Share2 className="w-4 h-4 text-blue-300" />
+          <span>{selectedProduct ? 'Partager le produit' : 'Partager'}</span>
+        </button>
+      )}
+
+      <SocialShareModal
+        isOpen={isShareModalOpen}
+        onClose={() => setIsShareModalOpen(false)}
+        payload={currentSharePayload}
+      />
 
       {/* 2. Barre Flottante Panier pour le Client */}
       {cartCount > 0 && (

@@ -45,8 +45,10 @@ import {
   Sliders,
   PlusCircle,
   Download,
-  ArrowUp
+  ArrowUp,
+  Share2
 } from 'lucide-react';
+import { SocialShareModal, SocialSharePayload } from '../common/SocialShareModal';
 import { MarketDirectoryStore } from '../../types';
 import {
   DIRECTORY_CATEGORIES,
@@ -282,6 +284,35 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       window.location.href = '/signup';
     }
   }, [onOpenMerchantSignup]);
+
+  const [sharePayload, setSharePayload] = useState<SocialSharePayload | null>(null);
+
+  const openMarketplaceShare = useCallback(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nanasore.com';
+    setSharePayload({
+      url: `${origin}/market`,
+      title: 'NaNa Market — Boutiques, Produits & Prestations',
+      description: 'Découvrez les meilleures boutiques, produits, services et offres digitales avec paiement Mobile Money.',
+      imageUrl: `${origin}/market-icon-512.png`,
+      storeName: 'NaNa Market',
+      isProduct: false,
+    });
+  }, []);
+
+  const openProductShare = useCallback((prod: MarketplaceProductOffer) => {
+    const rawTarget = buildMarketplaceProductUrl(prod);
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nanasore.com';
+    const fullUrl = /^https?:\/\//i.test(rawTarget) ? rawTarget : `${origin}${rawTarget}`;
+    setSharePayload({
+      url: fullUrl,
+      title: prod.name,
+      description: prod.description,
+      imageUrl: prod.imageUrl,
+      price: prod.price,
+      storeName: prod.storeName,
+      isProduct: true,
+    });
+  }, []);
 
   // PWA Nanamarket (/manifest-market.json?v=market_v1)
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
@@ -929,6 +960,16 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                 <span className="relative z-10">Installer</span>
               </motion.button>
             )}
+
+            <button
+              type="button"
+              onClick={openMarketplaceShare}
+              className="p-2 rounded-lg text-gray-600 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer"
+              title="Partager NaNa Market (WhatsApp, Facebook, Telegram, Copier le lien)"
+              aria-label="Partager NaNa Market"
+            >
+              <Share2 className="w-4 h-4" />
+            </button>
 
             <button
               type="button"
@@ -2542,6 +2583,15 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                     <span>Ouvrir sur la boutique</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => openProductShare(quickViewProduct)}
+                    className="p-3 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 transition cursor-pointer shrink-0"
+                    title="Partager ce produit (Facebook, WhatsApp, Telegram...)"
+                    aria-label="Partager ce produit"
+                  >
+                    <Share2 className="w-4 h-4" />
+                  </button>
                   {quickViewProduct.whatsappPhone && (
                     <button
                       type="button"
@@ -2565,6 +2615,13 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* MODALE UNIVERSELLE DE PARTAGE RÉSEAUX SOCIAUX & COPIE DE LIEN */}
+      <SocialShareModal
+        isOpen={Boolean(sharePayload)}
+        onClose={() => setSharePayload(null)}
+        payload={sharePayload}
+      />
 
       {/* ==================================================================== */}
       {/* COOKIE DYNAMIC ISLAND À HAUTEUR DES YEUX (APPARAÎT -> DISPARAÎT)     */}

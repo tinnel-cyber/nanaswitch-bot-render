@@ -15486,7 +15486,52 @@ Incident :
       })
     );
 
-    app.get('*', (req, res) => {
+    // Cache court (2 min) pour les aperçus Open Graph (Facebook Status, WhatsApp, Telegram)
+    const ogMetaCache = new Map<string, { ts: number; title: string; desc: string; image: string; type: string }>();
+
+    const escapeHtmlAttr = (val: string) =>
+      String(val || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    const applyOgTagsToHtml = (
+      htmlIn: string,
+      meta: { title: string; desc: string; image: string; url: string; type?: string }
+    ) => {
+      const t = escapeHtmlAttr(meta.title);
+      const d = escapeHtmlAttr(meta.desc);
+      const img = escapeHtmlAttr(meta.image);
+      const u = escapeHtmlAttr(meta.url);
+      const tp = escapeHtmlAttr(meta.type || 'website');
+
+      let out = htmlIn.replace(/<title>.*?<\/title>/i, `<title>${t}</title>`);
+
+      const upsertMeta = (attr: 'property' | 'name', key: string, content: string) => {
+        const regex = new RegExp(`<meta\\s+${attr}="${key}"[^>]*>`, 'i');
+        const tag = `<meta ${attr}="${key}" content="${content}" />`;
+        if (regex.test(out)) {
+          out = out.replace(regex, tag);
+        } else {
+          out = out.replace(/<\/head>/i, `    ${tag}\n  </head>`);
+        }
+      };
+
+      upsertMeta('property', 'og:title', t);
+      upsertMeta('property', 'og:description', d);
+      upsertMeta('property', 'og:image', img);
+      upsertMeta('property', 'og:image:secure_url', img);
+      upsertMeta('property', 'og:url', u);
+      upsertMeta('property', 'og:type', tp);
+      upsertMeta('name', 'twitter:card', 'summary_large_image');
+      upsertMeta('name', 'twitter:title', t);
+      upsertMeta('name', 'twitter:description', d);
+      upsertMeta('name', 'twitter:image', img);
+      return out;
+    };
+
+    app.get('*', async (req, res) => {
       const theme = extractThemeFromReq(req);
       const indexPath = path.join(distPath, 'index.html');
       if (fs.existsSync(indexPath)) {
@@ -15502,27 +15547,169 @@ Incident :
             .replace(/content="#1E3A8A"/gi, 'content="#2563EB"');
         }
 
-        // Balises OpenGraph dynamiques pour les liens partagés sur WhatsApp (/live/:storeSlug)
+        const host = req.get('host') || 'nanasore.com';
+        const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
+        const fullRequestUrl = `${proto}://${host}${req.originalUrl || req.path}`;
+
+        // 1. Balises OpenGraph dynamiques pour /live/:storeSlug
         const liveMatch = req.path.match(/^\/live\/([^/?#]+)/i);
         if (liveMatch && liveMatch[1]) {
           const rawSlug = decodeURIComponent(liveMatch[1]).replace(/[<>"'&]/g, '');
           const displayStore = rawSlug
             .replace(/[-_]+/g, ' ')
             .replace(/\b\w/g, (c) => c.toUpperCase());
-          const host = req.get('host') || 'nanasore.com';
-          const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
-          const livePageUrl = `${proto}://${host}/live/${encodeURIComponent(rawSlug)}`;
-          const ogTitle = `🔴 EN DIRECT — ${displayStore} | Live Shopping Nanasore`;
-          const ogDesc = `Rejoignez le Live Shopping en direct de ${displayStore} sur Nanasore : démonstrations en temps réel et commande 1-clic Mobile Money !`;
-          const ogImage = `${proto}://${host}/pwa-512x512.png`;
+          html = applyOgTagsToHtml(html, {
+            title: `🔴 EN DIRECT — ${displayStore} | Live Shopping Nanasore`,
+            desc: `Rejoignez le Live Shopping en direct de ${displayStore} sur Nanasore : démonstrations en temps réel et commande 1-clic Mobile Money !`,
+            image: `${proto}://${host}/pwa-512x512.png`,
+            url: `${proto}://${host}/live/${encodeURIComponent(rawSlug)}`,
+            type: 'video.other',
+          });
+        } else if (/^\/(?:market|directory|annuaire|market-directory)\/?$/i.test(req.path)) {
+          // 2. Balises OpenGraph pour la Marketplace NaNa Market
+          html = applyOgTagsToHtml(html, {
+            title: 'NaNa Market — Boutiques, Produits & Prestations de Service',
+            desc: 'Explorez les boutiques vérifiées, produits, prestations et offres digitales avec commande rapide Mobile Money.',
+            image: `${proto}://${host}/market-icon-512.png`,
+            url: fullRequestUrl,
+            type: 'website',
+          });
+        } else {
+          // 3. Balises OpenGraph dynamiques pour les Vitrines & Vues Larges Produits (Statut Facebook, WhatsApp, Telegram...)
+          try {
+            const themePrefixRegex = /^(?:se|dp|et|ms|mp|eo|ep|be|lp|sl|sp|mc|gs|b\d+|[ivxlcdm]+|l{1,3})$/i;
+            let storeSlugFromUrl: string | null = null;
+            let productParamFromUrl: string | null =
+              String(req.query?.product || req.query?.produit || req.query?.p || '').trim() || null;
 
-          html = html
-            .replace(/<title>.*?<\/title>/i, `<title>${ogTitle}</title>`)
-            .replace(/<meta\s+property="og:title"[^>]*>/i, `<meta property="og:title" content="${ogTitle}" />`)
-            .replace(/<meta\s+property="og:description"[^>]*>/i, `<meta property="og:description" content="${ogDesc}" />`)
-            .replace(/<meta\s+property="og:image"[^>]*>/i, `<meta property="og:image" content="${ogImage}" />`)
-            .replace(/<meta\s+property="og:url"[^>]*>/i, `<meta property="og:url" content="${livePageUrl}" />`)
-            .replace(/<meta\s+property="og:type"[^>]*>/i, `<meta property="og:type" content="video.other" />`);
+            const themeProdMatch = req.path.match(/^\/([a-z0-9]+)\/([^/?#]+)\/(?:p|produit|produits)\/([^/?#]+)/i);
+            const themeStoreMatch = req.path.match(/^\/([a-z0-9]+)\/([^/?#]+)/i);
+            const shopProdMatch = req.path.match(/^\/(?:s|shop|boutique|store|vitrine)\/([^/?#]+)\/(?:p|produit|produits)\/([^/?#]+)/i);
+            const shopStoreMatch = req.path.match(/^\/(?:s|shop|boutique|store|vitrine)\/([^/?#]+)/i);
+
+            if (themeProdMatch && themePrefixRegex.test(themeProdMatch[1])) {
+              storeSlugFromUrl = decodeURIComponent(themeProdMatch[2]);
+              productParamFromUrl = decodeURIComponent(themeProdMatch[3]);
+            } else if (shopProdMatch) {
+              storeSlugFromUrl = decodeURIComponent(shopProdMatch[1]);
+              productParamFromUrl = decodeURIComponent(shopProdMatch[2]);
+            } else if (shopStoreMatch) {
+              storeSlugFromUrl = decodeURIComponent(shopStoreMatch[1]);
+            } else if (
+              themeStoreMatch &&
+              themePrefixRegex.test(themeStoreMatch[1]) &&
+              !req.path.startsWith('/dashboard')
+            ) {
+              storeSlugFromUrl = decodeURIComponent(themeStoreMatch[2]);
+            }
+
+            if (storeSlugFromUrl && supabaseAdmin) {
+              const cleanSlug = storeSlugFromUrl.trim().replace(/^store-/, '');
+              const cacheKey = `${cleanSlug.toLowerCase()}::${(productParamFromUrl || '').toLowerCase()}`;
+              const cachedOg = ogMetaCache.get(cacheKey);
+              let resolvedMeta =
+                cachedOg && Date.now() - cachedOg.ts < 120_000 ? cachedOg : null;
+
+              if (!resolvedMeta) {
+                const candidateTenants = Array.from(new Set([storeSlugFromUrl, cleanSlug, `store-${cleanSlug}`]));
+                const lookupPromise = (async () => {
+                  const [themeRes, prodRegRes] = await Promise.all([
+                    supabaseAdmin
+                      .from('app_registry')
+                      .select('tenant_id, config_json')
+                      .eq('module_key', 'theme_config')
+                      .in('tenant_id', candidateTenants)
+                      .limit(2),
+                    supabaseAdmin
+                      .from('app_registry')
+                      .select('tenant_id, config_json')
+                      .eq('module_key', 'products')
+                      .in('tenant_id', candidateTenants)
+                      .limit(2),
+                  ]);
+
+                  const themeCfg = (themeRes.data?.[0]?.config_json as any) || {};
+                  const customCfg = themeCfg.customConfig || {};
+                  const storeName = String(
+                    customCfg.storeName || themeCfg.storeName || cleanSlug.replace(/[-_]+/g, ' ')
+                  ).trim();
+                  const fallbackStoreImg =
+                    [customCfg.heroBannerImageUrl, customCfg.logoUrl, themeCfg.bannerImage].find(
+                      (u) => typeof u === 'string' && /^https?:\/\//i.test(u)
+                    ) || `${proto}://${host}/market-icon-512.png`;
+
+                  let matchedProduct: any = null;
+                  if (productParamFromUrl) {
+                    const targetLower = productParamFromUrl.toLowerCase();
+                    for (const row of prodRegRes.data || []) {
+                      const list = Array.isArray(row?.config_json?.products) ? row.config_json.products : [];
+                      matchedProduct = list.find(
+                        (p: any) =>
+                          String(p?.id || '').toLowerCase() === targetLower ||
+                          String(p?.slug || '').toLowerCase() === targetLower ||
+                          String(p?.productSlug || '').toLowerCase() === targetLower
+                      );
+                      if (matchedProduct) break;
+                    }
+                  }
+
+                  if (matchedProduct) {
+                    const prodPrice = Number(matchedProduct.sellingPrice ?? matchedProduct.price ?? 0);
+                    const priceLabel = prodPrice > 0 ? ` — ${prodPrice.toLocaleString('fr-FR')} FCFA` : '';
+                    const prodImg =
+                      [matchedProduct.photoUrl, matchedProduct.image, matchedProduct.imageUrl, matchedProduct.image_url].find(
+                        (u) => typeof u === 'string' && /^https?:\/\//i.test(u)
+                      ) || fallbackStoreImg;
+                    const rawDesc = String(
+                      matchedProduct.shortDescription || matchedProduct.description || ''
+                    )
+                      .replace(/<[^>]*>/g, ' ')
+                      .replace(/\s+/g, ' ')
+                      .trim()
+                      .slice(0, 160);
+
+                    return {
+                      ts: Date.now(),
+                      title: `${matchedProduct.name}${priceLabel} | ${storeName}`,
+                      desc:
+                        rawDesc ||
+                        `Commandez ${matchedProduct.name} chez ${storeName} sur NaNa Market (paiement Mobile Money & livraison rapide).`,
+                      image: prodImg,
+                      type: 'product',
+                    };
+                  }
+
+                  return {
+                    ts: Date.now(),
+                    title: `${storeName} — Boutique Officielle | NaNa Market`,
+                    desc:
+                      String(customCfg.heroDescription || customCfg.welcomeText || '').slice(0, 160) ||
+                      `Découvrez les produits et offres de ${storeName} sur NaNa Market.`,
+                    image: fallbackStoreImg,
+                    type: 'website',
+                  };
+                })();
+
+                const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500));
+                resolvedMeta = await Promise.race([lookupPromise, timeoutPromise]);
+                if (resolvedMeta) {
+                  ogMetaCache.set(cacheKey, resolvedMeta);
+                }
+              }
+
+              if (resolvedMeta) {
+                html = applyOgTagsToHtml(html, {
+                  title: resolvedMeta.title,
+                  desc: resolvedMeta.desc,
+                  image: resolvedMeta.image,
+                  url: fullRequestUrl,
+                  type: resolvedMeta.type,
+                });
+              }
+            }
+          } catch (ogErr) {
+            console.warn('[OG-META] Notice:', (ogErr as any)?.message || ogErr);
+          }
         }
 
         res.setHeader('Content-Type', 'text/html');
