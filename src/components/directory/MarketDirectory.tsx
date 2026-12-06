@@ -847,7 +847,23 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-800 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
+    <div className="min-h-screen bg-white text-slate-800 flex flex-col font-sans selection:bg-blue-600 selection:text-white overflow-x-hidden">
+      <style>{`
+        @keyframes nanaMarqueeRtl {
+          0% { transform: translate3d(0, 0, 0); }
+          100% { transform: translate3d(-50%, 0, 0); }
+        }
+        .nana-marquee-rtl {
+          display: flex;
+          width: max-content;
+          animation: nanaMarqueeRtl 28s linear infinite;
+          will-change: transform;
+        }
+        .nana-marquee-rtl:hover,
+        .nana-marquee-rtl:active {
+          animation-play-state: paused;
+        }
+      `}</style>
       {/* ==================================================================== */}
       {/* EN-TÊTE ÉPURÉ DE LA MARKETPLACE (STYLE EBAY / AMAZON)                */}
       {/* ==================================================================== */}
@@ -1780,109 +1796,124 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               </div>
             </div>
 
-            {/* BANDEAU HORIZONTAL DYNAMIQUE : PROMOS & BONS PLANS */}
-            {promoOffers.length >= 2 && !debouncedSearchQuery && sortBy === 'TRENDING' && offerTypeFilter === 'ALL' && selectedCategory === 'Toutes les Catégories' && (
-              <div className="rounded-2xl bg-gradient-to-r from-rose-50 via-orange-50/60 to-amber-50/70 border border-rose-200/70 p-3.5 sm:p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-rose-600 text-white shadow-xs">
-                      <Flame className="w-4 h-4" />
-                    </span>
-                    <div>
-                      <h4 className="text-xs sm:text-sm font-black text-slate-900">Ventes Flash & Promos en cours</h4>
-                      <p className="text-[11px] text-slate-500">Meilleures réductions vérifiées sur les boutiques actives</p>
+            {/* CARROUSEL INFINI HAUT (DÉFILANT DE DROITE À GAUCHE • ×3 SUR MOBILE) */}
+            {(() => {
+              const marqueeSource = promoOffers.length >= 2 ? promoOffers : marketProducts.slice(0, 12);
+              if (marqueeSource.length === 0 || debouncedSearchQuery || sortBy !== 'TRENDING' || offerTypeFilter !== 'ALL' || selectedCategory !== 'Toutes les Catégories') {
+                return null;
+              }
+              const loopedItems = [...marqueeSource, ...marqueeSource];
+              return (
+                <div className="rounded-2xl bg-gradient-to-r from-rose-50 via-orange-50/60 to-amber-50/70 border border-rose-200/70 p-2.5 sm:p-4 space-y-2.5 overflow-hidden">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-rose-600 text-white shadow-xs shrink-0">
+                        <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      </span>
+                      <div>
+                        <h4 className="text-xs sm:text-sm font-black text-slate-900">
+                          {promoOffers.length >= 2 ? 'Ventes Flash & Promos en cours' : 'Sélection en Direct • NaNa Market'}
+                        </h4>
+                        <p className="text-[10px] sm:text-[11px] text-slate-500">
+                          Défilement continu • touchez une offre pour ouvrir sa boutique
+                        </p>
+                      </div>
+                    </div>
+                    {promoOffers.length >= 2 && (
+                      <button
+                        type="button"
+                        onClick={() => setSortBy('PROMO')}
+                        className="text-[11px] sm:text-xs font-bold text-rose-700 hover:text-rose-800 flex items-center gap-1 cursor-pointer shrink-0"
+                      >
+                        <span>Tout voir</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="overflow-hidden -mx-1 px-1">
+                    <div className="nana-marquee-rtl gap-2 sm:gap-3">
+                      {loopedItems.map((promo, loopIdx) => {
+                        const pct = promo.originalPrice && promo.originalPrice > promo.price
+                          ? Math.round(((promo.originalPrice - promo.price) / promo.originalPrice) * 100)
+                          : 0;
+                        return (
+                          <div
+                            key={`top_marquee_${loopIdx}_${promo.storeId}_${promo.id}`}
+                            onClick={() => handleVisitProduct(promo)}
+                            onMouseEnter={() => prefetchStorefrontForOffer(promo)}
+                            onTouchStart={() => prefetchStorefrontForOffer(promo)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleVisitProduct(promo);
+                              }
+                            }}
+                            className="w-[30vw] min-w-[104px] max-w-[140px] sm:w-44 sm:max-w-none shrink-0 bg-white rounded-xl border border-rose-200/80 hover:border-rose-400 overflow-hidden shadow-2xs hover:shadow-md transition cursor-pointer group"
+                          >
+                            <div className="aspect-[4/3] bg-gray-100 relative overflow-hidden">
+                              {promo.imageUrl ? (
+                                <img
+                                  src={promo.imageUrl}
+                                  alt={promo.name}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-gray-300">
+                                  <Package className="w-5 h-5" />
+                                </div>
+                              )}
+                              {pct > 0 && (
+                                <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] sm:text-[10px] font-black shadow-xs">
+                                  -{pct}%
+                                </span>
+                              )}
+                            </div>
+                            <div className="p-1.5 sm:p-2.5 space-y-0.5">
+                              <div className="text-[9px] sm:text-[10px] font-semibold text-gray-500 truncate">{promo.storeName}</div>
+                              <div className="text-[10.5px] sm:text-xs font-bold text-gray-900 line-clamp-1 group-hover:text-rose-700">
+                                {promo.name}
+                              </div>
+                              <div className="flex items-baseline gap-1 flex-wrap">
+                                <span className="text-[10.5px] sm:text-xs font-black text-rose-600">
+                                  {promo.price.toLocaleString('fr-FR')} F
+                                </span>
+                                {promo.originalPrice && promo.originalPrice > promo.price && (
+                                  <span className="text-[9px] sm:text-[10px] text-gray-400 line-through">
+                                    {promo.originalPrice.toLocaleString('fr-FR')} F
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSortBy('PROMO')}
-                    className="text-xs font-bold text-rose-700 hover:text-rose-800 flex items-center gap-1 cursor-pointer shrink-0"
-                  >
-                    <span>Tout voir</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
                 </div>
-
-                <div className="flex items-stretch gap-3 overflow-x-auto scrollbar-none pb-1">
-                  {promoOffers.map((promo) => {
-                    const pct = promo.originalPrice
-                      ? Math.round(((promo.originalPrice - promo.price) / promo.originalPrice) * 100)
-                      : 0;
-                    return (
-                      <div
-                        key={`promo_${promo.storeId}_${promo.id}`}
-                        onClick={() => handleVisitProduct(promo)}
-                        onMouseEnter={() => prefetchStorefrontForOffer(promo)}
-                        onTouchStart={() => prefetchStorefrontForOffer(promo)}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            handleVisitProduct(promo);
-                          }
-                        }}
-                        className="w-40 sm:w-44 shrink-0 bg-white rounded-xl border border-rose-200/80 hover:border-rose-400 overflow-hidden shadow-2xs hover:shadow-md transition cursor-pointer group"
-                      >
-                        <div className="aspect-[4/3] bg-gray-100 relative overflow-hidden">
-                          {promo.imageUrl ? (
-                            <img
-                              src={promo.imageUrl}
-                              alt={promo.name}
-                              loading="lazy"
-                              decoding="async"
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-gray-300">
-                              <Package className="w-6 h-6" />
-                            </div>
-                          )}
-                          {pct > 0 && (
-                            <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black shadow-xs">
-                              -{pct}%
-                            </span>
-                          )}
-                        </div>
-                        <div className="p-2.5 space-y-0.5">
-                          <div className="text-[10px] font-semibold text-gray-500 truncate">{promo.storeName}</div>
-                          <div className="text-xs font-bold text-gray-900 line-clamp-1 group-hover:text-rose-700">
-                            {promo.name}
-                          </div>
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-xs font-black text-rose-600">
-                              {promo.price.toLocaleString('fr-FR')} F
-                            </span>
-                            {promo.originalPrice && (
-                              <span className="text-[10px] text-gray-400 line-through">
-                                {promo.originalPrice.toLocaleString('fr-FR')} F
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         )}
 
         {/* CONTENU DE LA GRILLE */}
         {marketViewMode === 'PRODUCTS' ? (
           isProductsLoading && visibleProducts.length === 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4 pt-5">
-              {Array.from({ length: 8 }).map((_, idx) => (
+            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-4 pt-5">
+              {Array.from({ length: 9 }).map((_, idx) => (
                 <div
                   key={`skel_${idx}`}
-                  className="bg-white rounded-2xl border border-gray-200 overflow-hidden animate-pulse"
+                  className="bg-white rounded-xl sm:rounded-2xl border border-gray-200 overflow-hidden animate-pulse"
                 >
                   <div className="aspect-[4/3] bg-gray-200" />
-                  <div className="p-3 space-y-2">
-                    <div className="h-3.5 bg-gray-200 rounded w-4/5" />
-                    <div className="h-4 bg-gray-200 rounded w-1/2" />
-                    <div className="h-8 bg-gray-100 rounded-xl w-full mt-2" />
+                  <div className="p-2 sm:p-3 space-y-1.5 sm:space-y-2">
+                    <div className="h-3 bg-gray-200 rounded w-4/5" />
+                    <div className="h-3.5 bg-gray-200 rounded w-1/2" />
+                    <div className="h-7 bg-gray-100 rounded-lg w-full mt-1" />
                   </div>
                 </div>
               ))}
@@ -1913,7 +1944,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4 pt-5">
+              <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-4 pt-4 sm:pt-5">
                 {visibleProducts.map((prod) => {
                   const discountPct =
                     prod.originalPrice && prod.originalPrice > prod.price
@@ -1924,6 +1955,13 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   const isDigitalOffer = lowerTheme.includes('digital');
                   const isLiveOffer = lowerTheme.includes('livestream');
                   const ctaLabel = isServiceOffer
+                    ? 'Prestation'
+                    : isDigitalOffer
+                    ? 'Digital'
+                    : isLiveOffer
+                    ? 'Live'
+                    : 'Commander';
+                  const ctaLabelDesktop = isServiceOffer
                     ? 'Voir la prestation'
                     : isDigitalOffer
                     ? "Voir l'offre digitale"
@@ -1944,7 +1982,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                           handleVisitProduct(prod);
                         }
                       }}
-                      className="group bg-white rounded-2xl border border-gray-200 hover:border-blue-300 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between cursor-pointer hover:-translate-y-0.5"
+                      className="group bg-white rounded-xl sm:rounded-2xl border border-gray-200 hover:border-blue-300 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between cursor-pointer hover:-translate-y-0.5"
                     >
                       <div>
                         <div className="aspect-[4/3] bg-gray-100 overflow-hidden relative">
@@ -1958,24 +1996,24 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                             />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-gray-300">
-                              <Package className="w-8 h-8" />
+                              <Package className="w-6 h-6 sm:w-8 sm:h-8" />
                             </div>
                           )}
-                          <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 pointer-events-none">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/95 text-[10px] font-bold text-slate-800 shadow-xs truncate max-w-[78%]">
-                              <Store className="w-2.5 h-2.5 text-blue-600 shrink-0" />
+                          <div className="absolute top-1 sm:top-2 left-1 sm:left-2 right-1 sm:right-2 flex items-center justify-between gap-1 pointer-events-none">
+                            <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-white/95 text-[8.5px] sm:text-[10px] font-bold text-slate-800 shadow-xs truncate max-w-[76%]">
+                              <Store className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-blue-600 shrink-0" />
                               <span className="truncate">{prod.storeName}</span>
-                              {prod.isPro && <CheckCircle2 className="w-2.5 h-2.5 text-blue-600 shrink-0" />}
+                              {prod.isPro && <CheckCircle2 className="hidden sm:inline w-2.5 h-2.5 text-blue-600 shrink-0" />}
                             </span>
                             {discountPct > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black shadow-xs shrink-0">
+                              <span className="px-1 sm:px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[8.5px] sm:text-[10px] font-black shadow-xs shrink-0">
                                 -{discountPct}%
                               </span>
                             )}
                           </div>
                           {(isServiceOffer || isDigitalOffer || isLiveOffer) && (
                             <span
-                              className={`absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[9.5px] font-black shadow-xs pointer-events-none ${
+                              className={`absolute bottom-1 sm:bottom-2 left-1 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded-full text-[8px] sm:text-[9.5px] font-black shadow-xs pointer-events-none ${
                                 isServiceOffer
                                   ? 'bg-amber-500 text-slate-950'
                                   : isDigitalOffer
@@ -1983,7 +2021,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                                   : 'bg-rose-600 text-white'
                               }`}
                             >
-                              {isServiceOffer ? '🛠️ Prestation' : isDigitalOffer ? '💻 Digital' : '🔴 Live'}
+                              {isServiceOffer ? '🛠️ Service' : isDigitalOffer ? '💻 Digital' : '🔴 Live'}
                             </span>
                           )}
                           {/* Bouton Aperçu Rapide (Quick View) sans quitter la Marketplace */}
@@ -1996,44 +2034,45 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                             }}
                             title="Aperçu rapide"
                             aria-label={`Aperçu rapide de ${prod.name}`}
-                            className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-white/95 hover:bg-blue-600 text-slate-700 hover:text-white shadow-sm flex items-center justify-center transition cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
+                            className="absolute bottom-1 sm:bottom-2 right-1 sm:right-2 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/95 hover:bg-blue-600 text-slate-700 hover:text-white shadow-sm flex items-center justify-center transition cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
                           >
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                           </button>
                         </div>
-                        <div className="p-3 space-y-1">
-                          <h4 className="text-xs sm:text-sm font-black text-gray-900 group-hover:text-blue-700 transition-colors line-clamp-2">
+                        <div className="p-1.5 sm:p-3 space-y-0.5 sm:space-y-1">
+                          <h4 className="text-[10.5px] sm:text-sm font-black text-gray-900 group-hover:text-blue-700 transition-colors line-clamp-2 leading-tight">
                             {prod.name}
                           </h4>
-                          <div className="flex items-baseline gap-2 flex-wrap">
-                            <span className="text-sm font-black text-blue-700">
+                          <div className="flex items-baseline gap-1 sm:gap-2 flex-wrap">
+                            <span className="text-[11px] sm:text-sm font-black text-blue-700">
                               {prod.price.toLocaleString('fr-FR')} F
                             </span>
                             {prod.originalPrice && prod.originalPrice > prod.price && (
-                              <span className="text-[11px] text-gray-400 line-through">
+                              <span className="text-[9px] sm:text-[11px] text-gray-400 line-through">
                                 {prod.originalPrice.toLocaleString('fr-FR')} F
                               </span>
                             )}
                           </div>
                           {prod.city && (
-                            <div className="flex items-center gap-1 text-[10px] text-gray-500 truncate">
+                            <div className="hidden sm:flex items-center gap-1 text-[10px] text-gray-500 truncate">
                               <MapPin className="w-2.5 h-2.5 text-gray-400 shrink-0" />
                               <span className="truncate">{prod.city}</span>
                             </div>
                           )}
                         </div>
                       </div>
-                      <div className="px-3 pb-3">
+                      <div className="px-1.5 pb-1.5 sm:px-3 sm:pb-3">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleVisitProduct(prod);
                           }}
-                          className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5"
+                          className="w-full py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] sm:text-xs font-black transition cursor-pointer flex items-center justify-center gap-1"
                         >
-                          <span>{ctaLabel}</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
+                          <span className="sm:hidden truncate">{ctaLabel}</span>
+                          <span className="hidden sm:inline">{ctaLabelDesktop}</span>
+                          <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                         </button>
                       </div>
                     </div>
@@ -2091,7 +2130,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5 pt-4 sm:pt-6">
+          <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4 md:gap-5 pt-4 sm:pt-6">
             {filteredStores.map((store) => {
               const isPro = isProStore(store);
               const type = store.merchantType || 'physical_store';
@@ -2326,6 +2365,74 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
           </div>
         )}
       </main>
+
+      {/* ==================================================================== */}
+      {/* CARROUSEL INFINI BAS (DÉFILANT DE DROITE À GAUCHE • ×3 SUR MOBILE)   */}
+      {/* ==================================================================== */}
+      {marketProducts.length > 0 && (
+        <section className="w-full bg-slate-50 border-t border-gray-200 py-5 overflow-hidden">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
+              <h4 className="text-xs sm:text-sm font-black text-slate-900">
+                Continuez la découverte • Offres en boucle
+              </h4>
+            </div>
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-500">
+              Défilement continu →
+            </span>
+          </div>
+
+          <div className="overflow-hidden">
+            <div className="nana-marquee-rtl gap-2 sm:gap-3 px-2" style={{ animationDuration: '32s' }}>
+              {[...marketProducts.slice(0, 14), ...marketProducts.slice(0, 14)].map((item, idx) => (
+                <div
+                  key={`bottom_marquee_${idx}_${item.storeId}_${item.id}`}
+                  onClick={() => handleVisitProduct(item)}
+                  onMouseEnter={() => prefetchStorefrontForOffer(item)}
+                  onTouchStart={() => prefetchStorefrontForOffer(item)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleVisitProduct(item);
+                    }
+                  }}
+                  className="w-[30vw] min-w-[104px] max-w-[140px] sm:w-44 sm:max-w-none shrink-0 bg-white rounded-xl border border-gray-200 hover:border-blue-300 overflow-hidden shadow-2xs hover:shadow-md transition cursor-pointer group"
+                >
+                  <div className="aspect-[4/3] bg-gray-100 relative overflow-hidden">
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-gray-300">
+                        <Package className="w-5 h-5" />
+                      </div>
+                    )}
+                    <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-white/95 text-[8.5px] font-bold text-slate-800 shadow-xs truncate max-w-[85%]">
+                      {item.storeName}
+                    </span>
+                  </div>
+                  <div className="p-1.5 sm:p-2.5 space-y-0.5">
+                    <div className="text-[10px] sm:text-xs font-bold text-gray-900 line-clamp-1 group-hover:text-blue-700">
+                      {item.name}
+                    </div>
+                    <div className="text-[10.5px] sm:text-xs font-black text-blue-700">
+                      {item.price.toLocaleString('fr-FR')} F
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ==================================================================== */}
       {/* PIED DE PAGE DISCRET DU CENTRE COMMERCIAL                           */}

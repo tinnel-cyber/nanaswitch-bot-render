@@ -138,8 +138,24 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
   return (
     <section
       aria-label="Découvrir d'autres produits sur NaNa Market"
-      className="w-full bg-slate-50 border-t border-slate-200/90 mt-10 py-10 sm:py-14 px-4 sm:px-6 font-sans text-slate-900"
+      className="w-full bg-slate-50 border-t border-slate-200/90 mt-10 py-10 sm:py-14 px-3 sm:px-6 font-sans text-slate-900 overflow-x-hidden"
     >
+      <style>{`
+        @keyframes nanaCrossMarqueeRtl {
+          0% { transform: translate3d(0, 0, 0); }
+          100% { transform: translate3d(-50%, 0, 0); }
+        }
+        .nana-cross-marquee-rtl {
+          display: flex;
+          width: max-content;
+          animation: nanaCrossMarqueeRtl 30s linear infinite;
+          will-change: transform;
+        }
+        .nana-cross-marquee-rtl:hover,
+        .nana-cross-marquee-rtl:active {
+          animation-play-state: paused;
+        }
+      `}</style>
       <div className="max-w-7xl mx-auto space-y-6">
         {/* En-tête de la boucle de découverte inter-boutiques */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-slate-200">
@@ -172,26 +188,26 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
           </button>
         </div>
 
-        {/* Grille de produits inter-boutiques */}
+        {/* Grille de produits inter-boutiques (×3 sur mobile) */}
         {isInitialLoading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-            {Array.from({ length: 4 }).map((_, idx) => (
+          <div className="grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4">
+            {Array.from({ length: 6 }).map((_, idx) => (
               <div
                 key={idx}
-                className="rounded-2xl bg-white border border-slate-200 overflow-hidden animate-pulse"
+                className="rounded-xl sm:rounded-2xl bg-white border border-slate-200 overflow-hidden animate-pulse"
               >
                 <div className="aspect-[4/3] bg-slate-200" />
-                <div className="p-3 space-y-2">
-                  <div className="h-3.5 bg-slate-200 rounded w-3/4" />
-                  <div className="h-4 bg-slate-200 rounded w-1/2" />
-                  <div className="h-8 bg-slate-100 rounded-xl w-full mt-2" />
+                <div className="p-2 sm:p-3 space-y-1.5 sm:space-y-2">
+                  <div className="h-3 bg-slate-200 rounded w-3/4" />
+                  <div className="h-3.5 bg-slate-200 rounded w-1/2" />
+                  <div className="h-7 bg-slate-100 rounded-lg w-full mt-1" />
                 </div>
               </div>
             ))}
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4">
               {offers.map((offer) => {
                 const discountPct =
                   offer.originalPrice && offer.originalPrice > offer.price
@@ -202,6 +218,13 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
                 const isDigitalOffer = lowerTheme.includes('digital');
                 const isLiveOffer = lowerTheme.includes('livestream');
                 const ctaLabel = isServiceOffer
+                  ? 'Prestation'
+                  : isDigitalOffer
+                  ? 'Digital'
+                  : isLiveOffer
+                  ? 'Live'
+                  : 'Voir';
+                const ctaLabelDesktop = isServiceOffer
                   ? 'Voir la prestation'
                   : isDigitalOffer
                   ? "Voir l'offre digitale"
@@ -223,7 +246,7 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
                         handleCardClick(offer);
                       }
                     }}
-                    className="group bg-white rounded-2xl border border-slate-200/90 hover:border-blue-300 overflow-hidden shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer hover:-translate-y-0.5"
+                    className="group bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 hover:border-blue-300 overflow-hidden shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer hover:-translate-y-0.5"
                   >
                     <div>
                       <div className="aspect-[4/3] bg-slate-100 overflow-hidden relative">
@@ -237,22 +260,22 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-slate-300">
-                            <Package className="w-8 h-8" />
+                            <Package className="w-6 h-6 sm:w-8 sm:h-8" />
                           </div>
                         )}
 
                         {/* Badge boutique source */}
-                        <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 pointer-events-none">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/95 backdrop-blur-xs text-[10px] font-bold text-slate-800 shadow-xs truncate max-w-[78%]">
-                            <Store className="w-2.5 h-2.5 text-blue-600 shrink-0" />
+                        <div className="absolute top-1 sm:top-2 left-1 sm:left-2 right-1 sm:right-2 flex items-center justify-between gap-1 pointer-events-none">
+                          <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-white/95 backdrop-blur-xs text-[8.5px] sm:text-[10px] font-bold text-slate-800 shadow-xs truncate max-w-[76%]">
+                            <Store className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-blue-600 shrink-0" />
                             <span className="truncate">{offer.storeName}</span>
                             {offer.verified && (
-                              <CheckCircle2 className="w-2.5 h-2.5 text-blue-600 shrink-0" />
+                              <CheckCircle2 className="hidden sm:inline w-2.5 h-2.5 text-blue-600 shrink-0" />
                             )}
                           </span>
 
                           {discountPct > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black shadow-xs shrink-0">
+                            <span className="px-1 sm:px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[8.5px] sm:text-[10px] font-black shadow-xs shrink-0">
                               -{discountPct}%
                             </span>
                           )}
@@ -260,7 +283,7 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
 
                         {(isServiceOffer || isDigitalOffer || isLiveOffer) && (
                           <span
-                            className={`absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[9.5px] font-black shadow-xs pointer-events-none ${
+                            className={`absolute bottom-1 sm:bottom-2 left-1 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded-full text-[8px] sm:text-[9.5px] font-black shadow-xs pointer-events-none ${
                               isServiceOffer
                                 ? 'bg-amber-500 text-slate-950'
                                 : isDigitalOffer
@@ -268,29 +291,29 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
                                 : 'bg-rose-600 text-white'
                             }`}
                           >
-                            {isServiceOffer ? '🛠️ Prestation' : isDigitalOffer ? '💻 Digital' : '🔴 Live'}
+                            {isServiceOffer ? '🛠️ Service' : isDigitalOffer ? '💻 Digital' : '🔴 Live'}
                           </span>
                         )}
                       </div>
 
-                      <div className="p-3 space-y-1.5">
-                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700 transition-colors line-clamp-2 leading-snug">
+                      <div className="p-1.5 sm:p-3 space-y-0.5 sm:space-y-1.5">
+                        <h3 className="text-[10.5px] sm:text-sm font-bold text-slate-900 group-hover:text-blue-700 transition-colors line-clamp-2 leading-tight">
                           {offer.name}
                         </h3>
 
-                        <div className="flex items-baseline gap-1.5 flex-wrap">
-                          <span className="text-sm sm:text-base font-black text-blue-700">
+                        <div className="flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
+                          <span className="text-[11px] sm:text-base font-black text-blue-700">
                             {offer.price.toLocaleString('fr-FR')} F
                           </span>
                           {offer.originalPrice && offer.originalPrice > offer.price && (
-                            <span className="text-[11px] text-slate-400 line-through">
+                            <span className="text-[9px] sm:text-[11px] text-slate-400 line-through">
                               {offer.originalPrice.toLocaleString('fr-FR')} F
                             </span>
                           )}
                         </div>
 
                         {(offer.city || offer.category) && (
-                          <div className="flex items-center gap-1.5 text-[10px] text-slate-500 truncate">
+                          <div className="hidden sm:flex items-center gap-1.5 text-[10px] text-slate-500 truncate">
                             {offer.city && (
                               <span className="inline-flex items-center gap-0.5 truncate">
                                 <MapPin className="w-2.5 h-2.5 text-slate-400 shrink-0" />
@@ -304,16 +327,69 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
                       </div>
                     </div>
 
-                    <div className="px-3 pb-3 pt-1">
-                      <div className="w-full py-2 px-3 rounded-xl bg-slate-900 group-hover:bg-blue-600 text-white text-[11px] sm:text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
-                        <span>{ctaLabel}</span>
-                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    <div className="px-1.5 pb-1.5 sm:px-3 sm:pb-3 pt-0.5 sm:pt-1">
+                      <div className="w-full py-1.5 sm:py-2 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-slate-900 group-hover:bg-blue-600 text-white text-[10px] sm:text-xs font-bold transition-colors flex items-center justify-center gap-1">
+                        <span className="sm:hidden truncate">{ctaLabel}</span>
+                        <span className="hidden sm:inline">{ctaLabelDesktop}</span>
+                        <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 group-hover:translate-x-0.5 transition-transform shrink-0" />
                       </div>
                     </div>
                   </article>
                 );
               })}
             </div>
+
+            {/* Carrousel infini bas (défilant de droite à gauche • ×3 sur mobile) */}
+            {offers.length >= 2 && (
+              <div className="pt-4 overflow-hidden -mx-3 px-3 sm:mx-0 sm:px-0">
+                <div className="nana-cross-marquee-rtl gap-2 sm:gap-3">
+                  {[...offers.slice(0, 12), ...offers.slice(0, 12)].map((item, idx) => (
+                    <div
+                      key={`cross_rtl_${idx}_${item.storeId}_${item.id}`}
+                      onClick={() => handleCardClick(item)}
+                      onMouseEnter={() => prefetchStorefrontForOffer(item)}
+                      onTouchStart={() => prefetchStorefrontForOffer(item)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleCardClick(item);
+                        }
+                      }}
+                      className="w-[30vw] min-w-[104px] max-w-[140px] sm:w-44 sm:max-w-none shrink-0 bg-white rounded-xl border border-slate-200 hover:border-blue-300 overflow-hidden shadow-2xs hover:shadow-md transition cursor-pointer group"
+                    >
+                      <div className="aspect-[4/3] bg-slate-100 relative overflow-hidden">
+                        {item.imageUrl ? (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.name}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-slate-300">
+                            <Package className="w-5 h-5" />
+                          </div>
+                        )}
+                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-white/95 text-[8.5px] font-bold text-slate-800 shadow-xs truncate max-w-[85%]">
+                          {item.storeName}
+                        </span>
+                      </div>
+                      <div className="p-1.5 sm:p-2.5 space-y-0.5">
+                        <div className="text-[10px] sm:text-xs font-bold text-slate-900 line-clamp-1 group-hover:text-blue-700">
+                          {item.name}
+                        </div>
+                        <div className="text-[10.5px] sm:text-xs font-black text-blue-700">
+                          {item.price.toLocaleString('fr-FR')} F
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Sentinelle Infinite Scroll + Bouton manuel */}
             <div ref={sentinelRef} className="pt-4 flex flex-col items-center justify-center gap-3">
