@@ -1942,15 +1942,32 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
         )}
 
         {/* CONTENU DE LA GRILLE */}
-        {marketViewMode === 'PRODUCTS' ? (
-          isProductsLoading && visibleProducts.length === 0 ? (
-            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-4 pt-5">
-              {Array.from({ length: 9 }).map((_, idx) => (
+        {(() => {
+          const lowerCat = String(selectedCategory || '').toLowerCase();
+          const isWidePosterMode =
+            offerTypeFilter === 'DIGITAL' ||
+            offerTypeFilter === 'SERVICE' ||
+            activeTab === 'DIGITAL' ||
+            lowerCat.includes('formation') ||
+            lowerCat.includes('digital') ||
+            lowerCat.includes('coaching') ||
+            lowerCat.includes('service') ||
+            lowerCat.includes('logiciel') ||
+            lowerCat.includes('e-book') ||
+            lowerCat.includes('prestation');
+          const mobileColsClass = isWidePosterMode
+            ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-4'
+            : 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-4';
+
+          if (marketViewMode === 'PRODUCTS') {
+            return isProductsLoading && visibleProducts.length === 0 ? (
+            <div className={`grid ${mobileColsClass} pt-5`}>
+              {Array.from({ length: isWidePosterMode ? 6 : 9 }).map((_, idx) => (
                 <div
                   key={`skel_${idx}`}
                   className="bg-white rounded-xl sm:rounded-2xl border border-gray-200 overflow-hidden animate-pulse"
                 >
-                  <div className="aspect-[4/3] bg-gray-200" />
+                  <div className={isWidePosterMode ? 'aspect-[16/10] bg-gray-200' : 'aspect-[4/3] bg-gray-200'} />
                   <div className="p-2 sm:p-3 space-y-1.5 sm:space-y-2">
                     <div className="h-3 bg-gray-200 rounded w-4/5" />
                     <div className="h-3.5 bg-gray-200 rounded w-1/2" />
@@ -1985,7 +2002,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-4 pt-4 sm:pt-5">
+              <div className={`grid ${mobileColsClass} pt-4 sm:pt-5`}>
                 {visibleProducts.map((prod) => {
                   const discountPct =
                     prod.originalPrice && prod.originalPrice > prod.price
@@ -2035,7 +2052,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                       }`}
                     >
                       <div>
-                        <div className="aspect-[4/3] bg-gray-100 overflow-hidden relative">
+                        <div className={`${isWidePosterMode ? 'aspect-[16/10]' : 'aspect-[4/3]'} bg-gray-100 overflow-hidden relative`}>
                           {prod.imageUrl ? (
                             <img
                               src={prod.imageUrl}
@@ -2157,8 +2174,10 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                 </div>
               )}
             </>
-          )
-        ) : isLoading ? (
+          );
+          }
+          if (isLoading) {
+            return (
           <div className="py-20 text-center space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center mx-auto animate-pulse shadow-sm">
               <Store className="w-6 h-6" />
@@ -2167,7 +2186,10 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               Chargement des boutiques et univers NaNa Market...
             </p>
           </div>
-        ) : filteredStores.length === 0 ? (
+            );
+          }
+          if (filteredStores.length === 0) {
+            return (
           <div className="py-16 text-center max-w-md mx-auto space-y-4">
             <div className="w-16 h-16 rounded-3xl bg-gray-50 text-gray-400 border border-gray-200 flex items-center justify-center mx-auto shadow-sm">
               <Search className="w-8 h-8" />
@@ -2194,8 +2216,16 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               </button>
             </div>
           </div>
-        ) : (
-          <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4 md:gap-5 pt-4 sm:pt-6">
+            );
+          }
+          return (
+          <div
+            className={`grid ${
+              isWidePosterMode
+                ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5'
+                : 'grid-cols-3 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4 md:gap-5'
+            } pt-4 sm:pt-6`}
+          >
             {filteredStores.map((store) => {
               const isPro = isProStore(store);
               const type = store.merchantType || 'physical_store';
@@ -2441,7 +2471,8 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               );
             })}
           </div>
-        )}
+          );
+        })()}
       </main>
 
       {/* ==================================================================== */}
