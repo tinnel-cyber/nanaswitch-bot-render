@@ -337,13 +337,16 @@ export const StandaloneAppHost: React.FC<StandaloneAppHostProps> = ({
               return (
                 <div className="p-3 sm:p-6 max-w-7xl mx-auto">
                   <MarketDirectory
-                    onSelectBoutique={(storeId) => {
+                    onOpenStore={(storeId, productId) => {
                       if (typeof window !== 'undefined') {
-                        window.history.pushState({}, '', `/boutique/${storeId}`);
+                        const targetUrl = productId
+                          ? `/shop/${encodeURIComponent(storeId)}?product=${encodeURIComponent(productId)}`
+                          : `/shop/${encodeURIComponent(storeId)}`;
+                        window.history.pushState({}, '', targetUrl);
                         window.dispatchEvent(new PopStateEvent('popstate'));
                       }
                     }}
-                    onClose={() => onNavigate('NANA_SWITCH_APP')}
+                    onNavigateHome={() => onNavigate('NANA_SWITCH_APP')}
                   />
                 </div>
               );

@@ -6375,7 +6375,7 @@ export default function App() {
               window.history.pushState({}, '', '/dashboard');
             }
           }}
-          onOpenStore={(storeId) => {
+          onOpenStore={(storeId, productId) => {
             if (storeId.includes('masterclass') || storeId.includes('course') || storeId.includes('academy')) {
               setPublicClassroomId(storeId);
               if (typeof window !== 'undefined') {
@@ -6393,11 +6393,14 @@ export default function App() {
             setPublicBoutiqueParams({
               isBoutique: true,
               targetStoreId: storeId,
-              targetProductId: null,
+              targetProductId: productId || null,
             });
             setCurrentView('DASHBOARD');
             if (typeof window !== 'undefined') {
-              window.history.pushState({}, '', `/shop/${storeId}`);
+              const targetUrl = productId
+                ? `/shop/${encodeURIComponent(storeId)}?product=${encodeURIComponent(productId)}`
+                : `/shop/${encodeURIComponent(storeId)}`;
+              window.history.pushState({}, '', targetUrl);
             }
           }}
         />
@@ -6425,6 +6428,26 @@ export default function App() {
         <PublicStorefrontPage
           storeId={publicBoutiqueParams.targetStoreId}
           initialProductId={publicBoutiqueParams.targetProductId}
+          onNavigateToStoreProduct={(nextStoreId, nextProductId) => {
+            setPublicBoutiqueParams({
+              isBoutique: true,
+              targetStoreId: nextStoreId,
+              targetProductId: nextProductId || null,
+            });
+            if (typeof window !== 'undefined') {
+              const nextUrl = nextProductId
+                ? `/shop/${encodeURIComponent(nextStoreId)}?product=${encodeURIComponent(nextProductId)}`
+                : `/shop/${encodeURIComponent(nextStoreId)}`;
+              window.history.pushState({}, '', nextUrl);
+            }
+          }}
+          onOpenMarketplace={() => {
+            setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
+            setCurrentView('MARKET_DIRECTORY');
+            if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/market');
+            }
+          }}
           onBack={() => {
             if (typeof window !== 'undefined') {
               window.history.pushState({}, '', '/dashboard');
