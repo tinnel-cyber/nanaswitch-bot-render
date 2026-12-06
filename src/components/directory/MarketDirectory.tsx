@@ -219,6 +219,34 @@ const HERO_PROMO_SLIDES: PromoSlide[] = [
   }
 ];
 
+const SELL_NUDGE_MESSAGES = [
+  {
+    emoji: '✨',
+    text: 'Ouvre ta boutique en 1 clic et ajoute tes produits, services ou offres digitales !',
+    cta: 'Ouvrir ma boutique',
+  },
+  {
+    emoji: '🚀',
+    text: 'Tu vends sur WhatsApp ? Crée ta vitrine pro en 30 secondes et apparais ici !',
+    cta: 'Créer mon univers',
+  },
+  {
+    emoji: '🛠️',
+    text: 'Prestataire de service ou créateur ? Publie ton portfolio & encaisse par Mobile Money !',
+    cta: 'Lancer mon espace',
+  },
+  {
+    emoji: '🛍️',
+    text: 'Rejoins les marchands sur NaNa Market : ton 1er article en ligne en moins d\'1 minute !',
+    cta: 'Vendre maintenant',
+  },
+  {
+    emoji: '💎',
+    text: 'Produits physiques, prestations ou ebooks : attire des clients chaque jour sans effort.',
+    cta: 'Démarrer gratuitement',
+  },
+];
+
 export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   onNavigateHome,
   onOpenStore,
@@ -238,8 +266,22 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   const [offerTypeFilter, setOfferTypeFilter] = useState<'ALL' | 'PHYSICAL' | 'SERVICE' | 'DIGITAL' | 'LIVE'>('ALL');
   const [quickViewProduct, setQuickViewProduct] = useState<MarketplaceProductOffer | null>(null);
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
+  const [showSellNudge, setShowSellNudge] = useState<boolean>(false);
+  const [sellNudgeIndex, setSellNudgeIndex] = useState<number>(0);
+  const lastNudgeDismissedAtRef = useRef<number>(0);
+  const lastNudgeScrollStepRef = useRef<number>(0);
   const userSwitchedViewRef = useRef<boolean>(false);
   const productsSentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const handleTriggerMerchantSignup = useCallback(() => {
+    if (onOpenMerchantSignup) {
+      onOpenMerchantSignup();
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      window.location.href = '/signup';
+    }
+  }, [onOpenMerchantSignup]);
 
   // PWA Nanamarket (/manifest-market.json?v=market_v1)
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
@@ -359,11 +401,53 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
     } catch {}
 
     const onScroll = () => {
-      setShowScrollTop(window.scrollY > 600);
+      const y = window.scrollY;
+      setShowScrollTop(y > 600);
+
+      // Apparition & rotation élégante du bandeau "Ouvre ta boutique" au scroll
+      if (y > 240) {
+        const now = Date.now();
+        const cooldownPassed = now - lastNudgeDismissedAtRef.current > 28_000;
+        const step = Math.floor(y / 650);
+        if (step !== lastNudgeScrollStepRef.current) {
+          lastNudgeScrollStepRef.current = step;
+          if (cooldownPassed) {
+            setSellNudgeIndex((prev) => (prev + 1) % SELL_NUDGE_MESSAGES.length);
+            setShowSellNudge(true);
+          }
+        } else if (cooldownPassed) {
+          setShowSellNudge(true);
+        }
+      }
     };
+
+    // Apparition initiale douce après 5 secondes de navigation
+    const introTimer = setTimeout(() => {
+      if (Date.now() - lastNudgeDismissedAtRef.current > 28_000) {
+        setShowSellNudge(true);
+      }
+    }, 5000);
+
+    // Rotation douce de la phrase toutes les 11 secondes tant que le cookie est affiché
+    const rotateTimer = setInterval(() => {
+      setSellNudgeIndex((prev) => (prev + 1) % SELL_NUDGE_MESSAGES.length);
+    }, 11000);
+
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      clearTimeout(introTimer);
+      clearInterval(rotateTimer);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, []);
+
+  // Faire revenir le cookie élégant avec une nouvelle phrase lors d'une navigation de catégorie/onglet
+  useEffect(() => {
+    if (Date.now() - lastNudgeDismissedAtRef.current > 18_000) {
+      setSellNudgeIndex((prev) => (prev + 1) % SELL_NUDGE_MESSAGES.length);
+      setShowSellNudge(true);
+    }
+  }, [selectedCategory, offerTypeFilter, marketViewMode]);
 
   useEffect(() => {
     if (!stores || stores.length === 0) {
@@ -789,15 +873,29 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             </span>
 
             {!isPwaInstalled && (
-              <button
+              <motion.button
                 type="button"
                 onClick={handleInstallMarketPwa}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-xs transition cursor-pointer shrink-0"
+                animate={{ scale: [1, 1.03, 1] }}
+                transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+                className="relative overflow-hidden flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-sky-50 via-blue-50 to-indigo-50 hover:from-blue-100 hover:to-indigo-100 text-blue-700 border border-blue-200/90 font-extrabold text-[11px] sm:text-xs shadow-2xs transition cursor-pointer shrink-0"
                 title="Installer Nanamarket sur votre écran d'accueil"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span className="hidden xs:inline">Installer</span>
-              </button>
+                <motion.span
+                  aria-hidden="true"
+                  animate={{ x: ['-120%', '220%'] }}
+                  transition={{ duration: 3.2, repeat: Infinity, repeatDelay: 1.8, ease: 'easeInOut' }}
+                  className="pointer-events-none absolute inset-y-0 w-10 -skew-x-12 bg-gradient-to-r from-transparent via-white/75 to-transparent"
+                />
+                <motion.span
+                  animate={{ y: [0, 2, 0] }}
+                  transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+                  className="relative z-10 flex items-center"
+                >
+                  <Download className="w-3.5 h-3.5 text-blue-600" />
+                </motion.span>
+                <span className="relative z-10">Installer</span>
+              </motion.button>
             )}
 
             <button
@@ -810,24 +908,40 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
             </button>
 
-            {onOpenMerchantSignup ? (
-              <button
-                type="button"
-                onClick={onOpenMerchantSignup}
-                className="hidden sm:flex bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-3.5 py-2 rounded-lg shadow-xs transition items-center gap-1.5 cursor-pointer"
-              >
-                <Store className="w-3.5 h-3.5" />
-                <span>Vendre sur NaNa</span>
-              </button>
-            ) : (
-              <a
-                href="/signup"
-                className="hidden sm:flex bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-3.5 py-2 rounded-lg shadow-xs transition items-center gap-1.5 cursor-pointer"
-              >
-                <Store className="w-3.5 h-3.5" />
-                <span>Vendre sur NaNa</span>
-              </a>
-            )}
+            {/* Bouton "Vendre" ultra-élégant animé à l'infini (visible mobile + desktop) */}
+            <motion.button
+              type="button"
+              onClick={handleTriggerMerchantSignup}
+              animate={{
+                boxShadow: [
+                  '0 0 0 0 rgba(37, 99, 235, 0.35)',
+                  '0 0 0 8px rgba(37, 99, 235, 0)',
+                  '0 0 0 0 rgba(37, 99, 235, 0)',
+                ],
+              }}
+              transition={{ duration: 2.4, repeat: Infinity, ease: 'easeOut' }}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              className="relative overflow-hidden flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white font-black text-[11px] sm:text-xs shadow-md shadow-blue-600/25 cursor-pointer shrink-0"
+              title="Ouvrir votre boutique en 1 clic sur NaNa Market"
+            >
+              {/* Reflet lumineux shimmer infini */}
+              <motion.span
+                aria-hidden="true"
+                animate={{ x: ['-130%', '260%'] }}
+                transition={{ duration: 2.6, repeat: Infinity, repeatDelay: 1.2, ease: 'easeInOut' }}
+                className="pointer-events-none absolute inset-y-0 w-12 -skew-x-12 bg-gradient-to-r from-transparent via-white/35 to-transparent"
+              />
+              <span className="relative z-10 flex items-center gap-1.5">
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-85" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-300" />
+                </span>
+                <Store className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">Vendre</span>
+                <span className="hidden sm:inline">Vendre sur NaNa</span>
+              </span>
+            </motion.button>
           </div>
         </div>
       </header>
@@ -2326,6 +2440,75 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               </div>
             </motion.div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ==================================================================== */}
+      {/* COOKIE / PILLULE ÉLÉGANTE RÉCURRENTE AU SCROLL ("OUVRE TA BOUTIQUE") */}
+      {/* ==================================================================== */}
+      <AnimatePresence>
+        {showSellNudge && !quickViewProduct && (
+          <motion.aside
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.96 }}
+            transition={{ duration: 0.25 }}
+            aria-label="Ouvrir votre boutique sur NaNa Market"
+            className="fixed bottom-4 left-3 right-16 sm:right-auto sm:left-5 sm:max-w-md z-50"
+          >
+            <div className="relative overflow-hidden rounded-2xl bg-slate-950/95 backdrop-blur-md text-white border border-blue-400/30 shadow-2xl shadow-blue-950/40 p-3 sm:p-3.5 flex items-center gap-3">
+              {/* Reflet subtil continu */}
+              <motion.span
+                aria-hidden="true"
+                animate={{ x: ['-120%', '260%'] }}
+                transition={{ duration: 4.2, repeat: Infinity, repeatDelay: 2.5, ease: 'easeInOut' }}
+                className="pointer-events-none absolute inset-y-0 w-16 -skew-x-12 bg-gradient-to-r from-transparent via-blue-400/15 to-transparent"
+              />
+
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-base shrink-0 shadow-md">
+                {SELL_NUDGE_MESSAGES[sellNudgeIndex]?.emoji || '✨'}
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <AnimatePresence mode="wait">
+                  <motion.p
+                    key={sellNudgeIndex}
+                    initial={{ opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -5 }}
+                    transition={{ duration: 0.2 }}
+                    className="text-[11px] sm:text-xs font-semibold text-slate-100 leading-snug"
+                  >
+                    {SELL_NUDGE_MESSAGES[sellNudgeIndex]?.text}
+                  </motion.p>
+                </AnimatePresence>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleTriggerMerchantSignup}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-400 hover:to-indigo-400 text-white text-[11px] font-black shadow-xs transition cursor-pointer"
+                  >
+                    <span>{SELL_NUDGE_MESSAGES[sellNudgeIndex]?.cta || 'Ouvrir ma boutique'}</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                  <span className="text-[10px] text-emerald-300 font-bold">⚡ Gratuit • 30s</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  lastNudgeDismissedAtRef.current = Date.now();
+                  setShowSellNudge(false);
+                }}
+                aria-label="Fermer le message"
+                className="self-start p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </motion.aside>
         )}
       </AnimatePresence>
 

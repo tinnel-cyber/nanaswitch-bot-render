@@ -6394,6 +6394,18 @@ export default function App() {
               window.history.pushState({}, '', '/dashboard');
             }
           }}
+          onOpenMerchantSignup={() => {
+            if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/signup');
+            }
+            if (currentUser) {
+              setCurrentView('STUDIO');
+            } else {
+              setShowWelcomeShowcase(false);
+              setIsEmailAuthScreenOpen(true);
+              setCurrentView('DASHBOARD');
+            }
+          }}
           onOpenStore={(storeId, productId) => {
             if (storeId.includes('masterclass') || storeId.includes('course') || storeId.includes('academy')) {
               setPublicClassroomId(storeId);
