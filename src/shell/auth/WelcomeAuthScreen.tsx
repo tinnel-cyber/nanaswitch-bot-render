@@ -132,7 +132,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
   const [currentSlide, setCurrentSlide] = useState<number>(0);
 
   // Form Fields
-  const [onboardingTrack, setOnboardingTrack] = useState<'ecommerce' | 'service' | 'digital' | 'agency_pro'>('ecommerce');
+  const [onboardingTrack, setOnboardingTrack] = useState<'ecommerce' | 'service' | 'digital' | 'livestream' | 'agency_pro'>('ecommerce');
   const [expressStoreName, setExpressStoreName] = useState<string>('');
   const [fullName, setFullName] = useState<string>('');
   const [selectedCountry, setSelectedCountry] = useState<string>('BF');
@@ -815,7 +815,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       const resolvedStoreId = `store-${uid.slice(0, 8)}`;
 
       // Résolution du parcours choisi à l'inscription (Express vs Agence/Pro)
-      let resolvedTrack: 'ecommerce' | 'service' | 'digital' | 'agency_pro' = onboardingTrack;
+      let resolvedTrack: 'ecommerce' | 'service' | 'digital' | 'livestream' | 'agency_pro' = onboardingTrack;
       let resolvedExpressShopName = expressStoreName.trim();
       try {
         const rawChoice = localStorage.getItem('nana_pending_onboarding_choice');
@@ -828,11 +828,16 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         }
       } catch {}
 
-      const isExpressTrack = resolvedTrack === 'ecommerce' || resolvedTrack === 'service' || resolvedTrack === 'digital';
-      const expressThemeMap: Record<'ecommerce' | 'service' | 'digital', { themeId: string; prefix: string; sellerMode: 'merchant_ecommerce' | 'creator_trainer' }> = {
+      const isExpressTrack =
+        resolvedTrack === 'ecommerce' ||
+        resolvedTrack === 'service' ||
+        resolvedTrack === 'digital' ||
+        resolvedTrack === 'livestream';
+      const expressThemeMap: Record<'ecommerce' | 'service' | 'digital' | 'livestream', { themeId: string; prefix: string; sellerMode: 'merchant_ecommerce' | 'creator_trainer' }> = {
         ecommerce: { themeId: 'theme-electro-orange', prefix: 'eo', sellerMode: 'merchant_ecommerce' },
         service: { themeId: 'theme-service-portfolio', prefix: 'sp', sellerMode: 'merchant_ecommerce' },
         digital: { themeId: 'theme-digital-pro', prefix: 'dp', sellerMode: 'creator_trainer' },
+        livestream: { themeId: 'theme-livestream-pro', prefix: 'lp', sellerMode: 'creator_trainer' },
       };
       const expressSpec = isExpressTrack ? expressThemeMap[resolvedTrack] : null;
       const finalStoreDisplayName =
@@ -1381,6 +1386,13 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                           badge: 'Express',
                         },
                         {
+                          id: 'livestream',
+                          emoji: '📺',
+                          title: 'Live Shopping / Stream',
+                          sub: 'Vente en direct & Drops Live',
+                          badge: 'Express',
+                        },
+                        {
                           id: 'agency_pro',
                           emoji: '🏢',
                           title: 'Agence / Pro / Campus',
@@ -1398,6 +1410,8 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                               setOnboardingTrack(opt.id as any);
                             }}
                             className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                              opt.id === 'agency_pro' ? 'col-span-2' : ''
+                            } ${
                               active
                                 ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-100 shadow-2xs'
                                 : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
@@ -1409,6 +1423,8 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                                 className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full ${
                                   opt.id === 'agency_pro'
                                     ? 'bg-slate-200 text-slate-700'
+                                    : opt.id === 'livestream'
+                                    ? 'bg-rose-100 text-rose-700'
                                     : 'bg-emerald-100 text-emerald-700'
                                 }`}
                               >
@@ -1427,7 +1443,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                     </div>
                   </div>
 
-                  {/* Nom de la boutique / activité (affiché uniquement pour les 3 parcours Express) */}
+                  {/* Nom de la boutique / activité (affiché uniquement pour les 4 parcours Express) */}
                   {onboardingTrack !== 'agency_pro' && (
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
@@ -1436,6 +1452,8 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                           ? 'Nom de votre studio / activité :'
                           : onboardingTrack === 'digital'
                           ? 'Nom de votre boutique digitale :'
+                          : onboardingTrack === 'livestream'
+                          ? 'Nom de votre chaîne / boutique Live :'
                           : 'Nom de votre boutique :'}
                       </label>
                       <input
@@ -1447,6 +1465,8 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                             ? 'Ex: Studio Créa Ouaga, Plomberie Express...'
                             : onboardingTrack === 'digital'
                             ? 'Ex: Académie Business Digital...'
+                            : onboardingTrack === 'livestream'
+                            ? 'Ex: Amina Live Shopping, Drops Dakar TV...'
                             : 'Ex: Boutique Amina Mode, Tech Dakar...'
                         }
                         className="w-full bg-slate-50 border border-slate-300 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
