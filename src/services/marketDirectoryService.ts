@@ -73,62 +73,238 @@ export function sortStoresWithProFirst(stores: MarketDirectoryStore[]): MarketDi
 // 4. RÉCUPÉRATION DES BOUTIQUES DEPUIS FIRESTORE ET DU CACHE
 // ============================================================================
 
-const CACHE_KEY = 'nana_market_directory_cache_v1';
+const CACHE_KEY = 'nana_market_directory_cache_v2';
+
+const EXCLUDED_SYSTEM_STORE_KEYS = new Set([
+  'sandbox',
+  'sandbox-admin',
+  'demo-admin',
+  'ma-boutique',
+]);
+
+function isExcludedSystemStore(idOrSlug?: string | null): boolean {
+  const clean = String(idOrSlug || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^store-/, '');
+  return !clean || EXCLUDED_SYSTEM_STORE_KEYS.has(clean);
+}
 
 /**
- * Récupère toutes les boutiques répertoriées dans l'annuaire depuis Firestore.
- * Fusionne avec les boutiques pilotes si la base est encore en phase de lancement.
+ * Récupère automatiquement toutes les boutiques actives de la plateforme (style Amazon)
+ * directement depuis les vrais sites vitrines (`theme_config`) et catalogues (`products`),
+ * sans exiger de carte manuelle préalable.
+ * Respecte les refus/masquages Super Admin (`status === 'rejected'`) et désinscriptions marchands.
  */
 export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
   const mergedStoresMap = new Map<string, MarketDirectoryStore>();
+  const blockedStoreKeys = new Set<string>();
+  const legacyCardOverlay = new Map<string, any>();
 
-  // 1. Initialise avec les boutiques pilotes de référence
-  SEED_DIRECTORY_STORES.forEach(s => mergedStoresMap.set(s.id, s));
+  // 1. Initialise avec les boutiques pilotes de référence si présentes
+  SEED_DIRECTORY_STORES.forEach((s) => {
+    const key = normalizeStoreKey(s.storeId || s.id);
+    if (key) mergedStoresMap.set(key, s);
+  });
 
-  // 2. Tente la lecture depuis le cache local pour affichage instantané
+  // 2. Lecture temps réel depuis Supabase SQL : vrais sites vitrines + catalogues produits + modération
   try {
-    if (typeof window !== 'undefined') {
-      const cached = localStorage.getItem(CACHE_KEY);
-      if (cached) {
-        const parsed: MarketDirectoryStore[] = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          parsed.forEach(s => mergedStoresMap.set(s.id, s));
-        }
+    const [themeRes, productsRes, cardsRes, dirSettingsRes] = await Promise.all([
+      supabase
+        .from('app_registry')
+        .select('tenant_id, key, name, config_json, updated_at')
+        .eq('module_key', 'theme_config')
+        .limit(200),
+      supabase
+        .from('app_registry')
+        .select('tenant_id, key, config_json, updated_at')
+        .eq('module_key', 'products')
+        .limit(200),
+      supabase
+        .from('app_registry')
+        .select('tenant_id, key, config_json')
+        .eq('module_key', 'market_cards')
+        .limit(200),
+      supabase
+        .from('app_registry')
+        .select('tenant_id, key, config_json')
+        .eq('module_key', 'store_directory_settings')
+        .limit(200),
+    ]);
+
+    // A. Enregistrer les refus/masquages Super Admin et métadonnées legacy éventuelles
+    (cardsRes.data || []).forEach((row: any) => {
+      const cData = (row.config_json as any) || {};
+      const rawId = cData.storeId || cData.id || row.tenant_id || row.key?.replace(/^market_card_/, '');
+      const key = normalizeStoreKey(rawId);
+      if (!key) return;
+      if (cData.status === 'rejected') {
+        blockedStoreKeys.add(key);
+        return;
       }
-    }
-  } catch (err) {
-    console.warn('[NANA-MARKET] Erreur lecture cache local :', err);
-  }
+      legacyCardOverlay.set(key, cData);
+    });
 
-  // 2. Récupération temps réel depuis Supabase SQL (uniquement les cartes approuvées par le Super Admin)
-  try {
-    const { data: regCards } = await supabase
-      .from('app_registry')
-      .select('config_json, key')
-      .eq('module_key', 'market_cards')
-      .limit(100);
+    // B. Enregistrer les préférences d'annuaire marchands (opt-out explicite)
+    (dirSettingsRes.data || []).forEach((row: any) => {
+      const cfg = (row.config_json as any) || {};
+      const rawId = row.tenant_id || row.key?.replace(/^store_dir_/, '');
+      const key = normalizeStoreKey(rawId);
+      if (!key) return;
+      if (cfg.isListedInDirectory === false) {
+        blockedStoreKeys.add(key);
+      } else {
+        const existingOverlay = legacyCardOverlay.get(key) || {};
+        legacyCardOverlay.set(key, { ...existingOverlay, ...cfg });
+      }
+    });
 
-    if (regCards && regCards.length > 0) {
-      regCards.forEach((row: any) => {
-        if (row.config_json) {
-          const cData = row.config_json as any;
-          if (cData.isPublic === true && cData.status === 'published') {
-            const cardId = cData.id || row.key.replace(/^market_card_/, '');
-            mergedStoresMap.set(cardId, {
-              ...cData,
-              id: cardId,
-              storeId: cData.storeId || cardId
-            });
-          }
-        }
+    // C. Construire les boutiques depuis les vrais sites vitrines (`theme_config`)
+    (themeRes.data || []).forEach((row: any) => {
+      const cfg = (row.config_json as any) || {};
+      const custom = cfg.customConfig || {};
+      const rawStoreId = String(row.tenant_id || row.key?.replace(/^theme_config_/, '') || '').trim();
+      const rawSlug = String(cfg.storeSlug || rawStoreId).trim().replace(/^store-/, '');
+      const canonicalKey = normalizeStoreKey(rawStoreId || rawSlug);
+      if (isExcludedSystemStore(canonicalKey) || blockedStoreKeys.has(canonicalKey)) return;
+
+      const overlay = legacyCardOverlay.get(canonicalKey) || {};
+      const storeName = String(
+        custom.storeName || cfg.storeName || overlay.storeName || rawSlug.replace(/[-_]+/g, ' ')
+      ).trim();
+      if (!storeName) return;
+
+      const category = String(
+        overlay.category || custom.category || cfg.category || 'Commerce Général'
+      );
+      const city = String(overlay.city || custom.city || cfg.city || 'En ligne');
+      const phone = String(custom.whatsappNumber || custom.phone || overlay.phone || '');
+      const shopUrl = String(cfg.publicShopUrl || overlay.shopUrl || '');
+      const updatedMs = row.updated_at ? new Date(row.updated_at).getTime() : Date.now();
+
+      mergedStoresMap.set(canonicalKey, {
+        id: rawStoreId || canonicalKey,
+        storeId: rawStoreId || canonicalKey,
+        storeName,
+        merchantType: overlay.merchantType || 'physical_store',
+        logoUrl: String(custom.logoUrl || overlay.logoUrl || ''),
+        bannerImage: String(custom.heroBannerImageUrl || overlay.bannerImage || ''),
+        avatarUrl: String(custom.logoUrl || overlay.avatarUrl || ''),
+        category,
+        searchTags: Array.isArray(overlay.searchTags)
+          ? overlay.searchTags
+          : [storeName.toLowerCase(), category.toLowerCase(), city.toLowerCase()].filter(Boolean),
+        city,
+        quarter: String(overlay.quarter || ''),
+        country: String(overlay.country || custom.country || ''),
+        isListedInDirectory: true,
+        isPublic: true,
+        status: 'published',
+        plan: overlay.plan || 'standard',
+        subscriptionPlan: overlay.subscriptionPlan || overlay.plan || 'standard',
+        verified: overlay.verified !== false,
+        whatsappPhone: phone,
+        phone,
+        wameetHandle: overlay.wameetHandle || '',
+        wameetUrl: overlay.wameetUrl || '',
+        shopUrl,
+        slug: rawSlug || canonicalKey,
+        rating: Number(overlay.rating) || 4.9,
+        reviewsCount: Number(overlay.reviewsCount) || 0,
+        salesCount: Number(overlay.salesCount) || 0,
+        description: String(
+          custom.heroDescription || custom.welcomeText || overlay.description || `Boutique officielle ${storeName}.`
+        ),
+        createdAt: overlay.createdAt || updatedMs,
+        updatedAt: updatedMs,
       });
-    }
+    });
+
+    // D. Auto-ajouter toute boutique ayant au moins 1 produit actif dans `products` (même sans theme_config)
+    (productsRes.data || []).forEach((row: any) => {
+      const list = Array.isArray(row.config_json?.products) ? row.config_json.products : [];
+      const validProducts = list.filter((p: any) => p?.name && Number(p.sellingPrice ?? p.price ?? 0) > 0);
+      if (validProducts.length === 0) return;
+
+      const rawStoreId = String(row.tenant_id || row.key?.replace(/^products_/, '') || '').trim();
+      const canonicalKey = normalizeStoreKey(rawStoreId);
+      if (isExcludedSystemStore(canonicalKey) || blockedStoreKeys.has(canonicalKey)) return;
+      if (mergedStoresMap.has(canonicalKey)) return;
+
+      const overlay = legacyCardOverlay.get(canonicalKey) || {};
+      const firstProd = validProducts[0];
+      const fallbackName = String(
+        overlay.storeName ||
+          canonicalKey
+            .replace(/[-_]+/g, ' ')
+            .replace(/\b\w/g, (c) => c.toUpperCase())
+      ).trim();
+
+      mergedStoresMap.set(canonicalKey, {
+        id: rawStoreId || canonicalKey,
+        storeId: rawStoreId || canonicalKey,
+        storeName: fallbackName || 'Boutique Partenaire',
+        merchantType: overlay.merchantType || 'physical_store',
+        logoUrl: String(overlay.logoUrl || firstProd?.photoUrl || firstProd?.image || ''),
+        bannerImage: String(overlay.bannerImage || firstProd?.photoUrl || firstProd?.image || ''),
+        category: String(overlay.category || firstProd?.category || 'Commerce Général'),
+        searchTags: Array.isArray(overlay.searchTags)
+          ? overlay.searchTags
+          : [fallbackName.toLowerCase(), String(firstProd?.category || '').toLowerCase()].filter(Boolean),
+        city: String(overlay.city || 'En ligne'),
+        quarter: String(overlay.quarter || ''),
+        country: String(overlay.country || ''),
+        isListedInDirectory: true,
+        isPublic: true,
+        status: 'published',
+        plan: overlay.plan || 'standard',
+        subscriptionPlan: overlay.subscriptionPlan || 'standard',
+        verified: overlay.verified !== false,
+        whatsappPhone: overlay.whatsappPhone || overlay.phone || '',
+        phone: overlay.phone || '',
+        shopUrl: overlay.shopUrl || '',
+        slug: canonicalKey,
+        rating: Number(overlay.rating) || 4.9,
+        reviewsCount: Number(overlay.reviewsCount) || 0,
+        salesCount: Number(overlay.salesCount) || 0,
+        description: String(
+          overlay.description || `${validProducts.length} produit${validProducts.length > 1 ? 's' : ''} disponible${validProducts.length > 1 ? 's' : ''} sur la boutique.`
+        ),
+        createdAt: overlay.createdAt || Date.now(),
+        updatedAt: row.updated_at ? new Date(row.updated_at).getTime() : Date.now(),
+      });
+    });
+
+    // E. Conserver les anciennes cartes déjà publiées qui n'ont pas encore de theme_config/products
+    legacyCardOverlay.forEach((cData, key) => {
+      if (blockedStoreKeys.has(key) || isExcludedSystemStore(key) || mergedStoresMap.has(key)) return;
+      if (cData.isPublic === true && cData.status === 'published' && cData.storeName) {
+        const cardId = cData.storeId || cData.id || key;
+        mergedStoresMap.set(key, {
+          ...cData,
+          id: cardId,
+          storeId: cardId,
+        });
+      }
+    });
   } catch (err) {
     console.error('[NANA-MARKET] Erreur globale récupération boutiques :', err);
+    // Fallback cache local uniquement en cas d'erreur réseau
+    try {
+      if (typeof window !== 'undefined') {
+        const cached = localStorage.getItem(CACHE_KEY);
+        if (cached) {
+          const parsed: MarketDirectoryStore[] = JSON.parse(cached);
+          if (Array.isArray(parsed)) {
+            parsed.forEach((s) => mergedStoresMap.set(normalizeStoreKey(s.storeId || s.id), s));
+          }
+        }
+      }
+    } catch {}
   }
 
   const allStores = Array.from(mergedStoresMap.values()).filter(
-    (s) => s.isPublic === true && (s as any).status === 'published'
+    (s) => s.isPublic !== false && (s as any).status !== 'rejected'
   );
   const sorted = sortStoresWithProFirst(allStores);
 
@@ -238,71 +414,34 @@ export async function publishNanaMarketCard(
 }
 
 /**
- * Abonnement temps réel aux cartes NanaMarket publiées via Supabase Realtime
+ * Abonnement temps réel aux boutiques actives NaNa Market (vrais sites vitrines + catalogues produits)
+ * via Supabase Realtime sur `app_registry`.
  */
 export function subscribeToNanaMarketCards(
   onUpdate: (cards: MarketDirectoryStore[]) => void
 ): () => void {
   try {
-    const fetchCards = async () => {
+    let cancelled = false;
+    const watchedModules = new Set([
+      'theme_config',
+      'products',
+      'market_cards',
+      'store_directory_settings',
+    ]);
+
+    const fetchStoresLive = async () => {
       try {
-        const { data: rows, error } = await supabase
-          .from('app_registry')
-          .select('*')
-          .eq('module_key', 'market_cards');
-
-        if (error) {
-          console.warn('[NANA-MARKET LISTENER WARNING]', error.message);
-          return;
-        }
-
-        const realTimeCards: MarketDirectoryStore[] = [];
-        (rows || []).forEach(row => {
-          const cData = (row.config_json as any) || {};
-          if (cData.isPublic === true && cData.status === 'published') {
-            const cardId = cData.id || row.key.replace(/^market_card_/, '');
-            realTimeCards.push({
-              id: cardId,
-              storeId: cData.storeId || cardId,
-              storeName: cData.storeName || row.name || 'Entreprise Partenaire',
-              merchantType: cData.merchantType || 'physical_store',
-              logoUrl: cData.logoUrl || '',
-              bannerImage: cData.bannerImage || '',
-              category: cData.category || 'Commerce Général',
-              searchTags: Array.isArray(cData.searchTags) ? cData.searchTags : [],
-              city: cData.city || 'Abidjan',
-              quarter: cData.quarter || '',
-              country: cData.country || "Côte d'Ivoire",
-              isListedInDirectory: true,
-              isPublic: true,
-              status: 'published',
-              plan: cData.plan || 'pro',
-              subscriptionPlan: cData.subscriptionPlan || 'pro',
-              verified: cData.verified !== false,
-              whatsappPhone: cData.whatsappPhone || cData.phone || '',
-              phone: cData.phone || '',
-              wameetHandle: cData.wameetHandle || '',
-              wameetUrl: cData.wameetUrl || '',
-              shopUrl: cData.shopUrl || '',
-              slug: cData.slug || cardId,
-              rating: Number(cData.rating) || 0,
-              reviewsCount: Number(cData.reviewsCount) || 0,
-              salesCount: Number(cData.salesCount) || 0,
-              description: cData.description || '',
-              createdAt: cData.createdAt || Date.now()
-            });
-          }
-        });
-
-        onUpdate(realTimeCards);
+        crossStoreCatalogCache = null;
+        const stores = await getDirectoryStores();
+        if (!cancelled) onUpdate(stores);
       } catch (err: any) {
         console.warn('[NANA-MARKET LISTENER WARNING]', err?.message);
       }
     };
 
-    fetchCards();
+    fetchStoresLive();
 
-    const channelName = `market_cards_${Math.random().toString(36).substring(7)}`;
+    const channelName = `market_stores_live_${Math.random().toString(36).substring(7)}`;
     const channel = supabase
       .channel(channelName)
       .on(
@@ -312,13 +451,17 @@ export function subscribeToNanaMarketCards(
           schema: 'public',
           table: 'app_registry',
         },
-        () => {
-          fetchCards();
+        (payload: any) => {
+          const mod = payload?.new?.module_key || payload?.old?.module_key;
+          if (!mod || watchedModules.has(mod)) {
+            fetchStoresLive();
+          }
         }
       )
       .subscribe();
 
     return () => {
+      cancelled = true;
       supabase.removeChannel(channel);
     };
   } catch (err) {
