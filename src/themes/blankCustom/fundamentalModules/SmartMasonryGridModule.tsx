@@ -178,7 +178,7 @@ export const SmartMasonryGridModule: React.FC<SmartMasonryGridModuleProps> = ({
     return (
       <div
         key={key}
-        className={`relative rounded-3xl p-4 transition-all duration-300 group flex flex-col justify-between ${cardStyleClass} ${
+        className={`relative rounded-2xl p-0 overflow-hidden transition-all duration-300 group flex flex-col justify-between ${cardStyleClass} ${
           isCarousel ? 'w-[270px] sm:w-[310px] shrink-0 select-none' : ''
         }`}
       >
@@ -192,10 +192,10 @@ export const SmartMasonryGridModule: React.FC<SmartMasonryGridModuleProps> = ({
         />
 
         <div>
-          {/* Image Produit */}
+          {/* Image Produit Plein Bord */}
           <div 
             onClick={() => handleProductClick(product)}
-            className="relative w-full aspect-square rounded-2xl overflow-hidden bg-slate-100 cursor-pointer mb-3 group/img"
+            className="relative w-full aspect-square overflow-hidden bg-slate-100 cursor-pointer group/img"
           >
             <img
               src={product.image}
@@ -221,7 +221,7 @@ export const SmartMasonryGridModule: React.FC<SmartMasonryGridModuleProps> = ({
           </div>
 
           {/* Titre & Description */}
-          <div className="space-y-1">
+          <div className="px-3.5 pt-3 space-y-1">
             <span className={`text-[10px] font-bold uppercase tracking-wider ${moodStyle.textMuted}`}>
               {product.category || 'Collection'}
             </span>
@@ -260,7 +260,7 @@ export const SmartMasonryGridModule: React.FC<SmartMasonryGridModuleProps> = ({
         </div>
 
         {/* Prix & Bouton Achat Direct */}
-        <div className="pt-4 mt-3 border-t border-black/5 flex items-center justify-between gap-2">
+        <div className="px-3.5 pb-3.5 pt-3 mt-2.5 border-t border-black/5 flex items-center justify-between gap-2">
           <div>
             <span className={`text-base sm:text-lg font-black ${moodStyle.textPrimary}`}>
               {product.price.toLocaleString('fr-FR')} F

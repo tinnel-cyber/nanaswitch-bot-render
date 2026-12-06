@@ -236,7 +236,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
             return (
               <div
                 key={product.id || pIdx}
-                className={`relative shrink-0 w-[230px] sm:w-[250px] snap-start rounded-2xl p-3.5 transition-all duration-300 group ${moodStyle.cardBg} flex flex-col justify-between`}
+                className={`relative shrink-0 w-[230px] sm:w-[250px] snap-start rounded-2xl p-0 overflow-hidden transition-all duration-300 group ${moodStyle.cardBg} flex flex-col justify-between`}
               >
                 <AdminProductQuickBar
                   product={product}
@@ -248,10 +248,10 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
                 />
 
                 <div>
-                  {/* Jaquette Album Carrée avec Zoom Doux & Bouton Play Flottant */}
+                  {/* Jaquette Album Plein Bord avec Zoom Doux & Bouton Play Flottant */}
                   <div 
                     onClick={() => handleProductClick(product)}
-                    className="relative w-full aspect-square rounded-xl overflow-hidden bg-slate-100 cursor-pointer mb-3 group/cover"
+                    className="relative w-full aspect-square overflow-hidden bg-slate-100 cursor-pointer group/cover"
                   >
                     <img
                       src={product.image}
@@ -287,7 +287,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
                   </div>
 
                   {/* Infos Titre, Catégorie & Pastilles */}
-                  <div className="space-y-1">
+                  <div className="px-3.5 pt-3 space-y-1">
                     <span className={`text-[10px] font-bold uppercase tracking-wider ${moodStyle.textMuted}`}>
                       {product.category || 'Rayon Vedette'}
                     </span>
@@ -302,7 +302,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
                 </div>
 
                 {/* Prix & Bouton Achat Direct */}
-                <div className="pt-3 mt-2 border-t border-black/5 flex items-center justify-between gap-2">
+                <div className="px-3.5 pb-3.5 pt-2.5 mt-2 border-t border-black/5 flex items-center justify-between gap-2">
                   <div>
                     <span className={`text-sm font-black ${moodStyle.textPrimary}`}>
                       {product.price.toLocaleString('fr-FR')} F
