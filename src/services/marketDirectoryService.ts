@@ -9,6 +9,7 @@
 
 import { supabase } from '../lib/supabase';
 import { MarketDirectoryStore, DirectoryMerchantType } from '../types';
+import { getThemeRoutePrefix } from '../utils/themeRoutePrefix';
 
 // ============================================================================
 // 1. CATÉGORIES OFFICIELLES DU CENTRE COMMERCIAL DIGITAL
@@ -174,26 +175,53 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
       ).trim();
       if (!storeName) return;
 
+      const activeThemeId = String(cfg.activeThemeId || cfg.active_theme_id || '').trim();
+      const lowerTheme = activeThemeId.toLowerCase();
+      const themePrefix = String(cfg.themePrefix || (activeThemeId ? getThemeRoutePrefix(activeThemeId) : '')).trim();
+      const isDigitalTheme = lowerTheme.includes('digital');
+      const isLiveTheme = lowerTheme.includes('livestream');
+      const isServiceTheme = lowerTheme.includes('service-portfolio') || lowerTheme.includes('service');
+
+      const inferredMerchantType: DirectoryMerchantType =
+        overlay.merchantType ||
+        (isDigitalTheme ? 'digital_creator' : isLiveTheme ? 'event_host' : 'physical_store');
+
+      const defaultCategory = isDigitalTheme
+        ? 'Formations & E-learning'
+        : isLiveTheme
+        ? 'Webinaires & Lives'
+        : isServiceTheme
+        ? 'Coaching & Consulting'
+        : 'Commerce Général';
+
       const category = String(
-        overlay.category || custom.category || cfg.category || 'Commerce Général'
+        overlay.category || custom.category || cfg.category || defaultCategory
       );
       const city = String(overlay.city || custom.city || cfg.city || 'En ligne');
       const phone = String(custom.whatsappNumber || custom.phone || overlay.phone || '');
       const shopUrl = String(cfg.publicShopUrl || overlay.shopUrl || '');
       const updatedMs = row.updated_at ? new Date(row.updated_at).getTime() : Date.now();
+      const baseTags = Array.isArray(overlay.searchTags)
+        ? overlay.searchTags
+        : [storeName.toLowerCase(), category.toLowerCase(), city.toLowerCase()].filter(Boolean);
+      const themeTags = isServiceTheme
+        ? ['prestation', 'service']
+        : isDigitalTheme
+        ? ['digital', 'formation']
+        : isLiveTheme
+        ? ['live', 'direct']
+        : [];
 
       mergedStoresMap.set(canonicalKey, {
         id: rawStoreId || canonicalKey,
         storeId: rawStoreId || canonicalKey,
         storeName,
-        merchantType: overlay.merchantType || 'physical_store',
+        merchantType: inferredMerchantType,
         logoUrl: String(custom.logoUrl || overlay.logoUrl || ''),
         bannerImage: String(custom.heroBannerImageUrl || overlay.bannerImage || ''),
         avatarUrl: String(custom.logoUrl || overlay.avatarUrl || ''),
         category,
-        searchTags: Array.isArray(overlay.searchTags)
-          ? overlay.searchTags
-          : [storeName.toLowerCase(), category.toLowerCase(), city.toLowerCase()].filter(Boolean),
+        searchTags: Array.from(new Set([...baseTags, ...themeTags])),
         city,
         quarter: String(overlay.quarter || ''),
         country: String(overlay.country || custom.country || ''),
@@ -217,7 +245,9 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
         ),
         createdAt: overlay.createdAt || updatedMs,
         updatedAt: updatedMs,
-      });
+        ...(activeThemeId ? { activeThemeId } : {}),
+        ...(themePrefix ? { themePrefix } : {}),
+      } as MarketDirectoryStore);
     });
 
     // D. Auto-ajouter toute boutique ayant au moins 1 produit actif dans `products` (même sans theme_config)
@@ -784,6 +814,8 @@ export interface MarketplaceProductOffer {
   storeName: string;
   shopUrl: string;
   slug: string;
+  activeThemeId?: string;
+  themePrefix?: string;
   city?: string;
   isPro?: boolean;
   verified?: boolean;
@@ -799,6 +831,7 @@ function normalizeStoreKey(value?: string | null): string {
 
 /**
  * Construit l'URL de destination directe vers la fiche produit sur le site vitrine du marchand.
+ * Préserve le préfixe de thème (/sp/, /dp/, /eo/, /ep/, /et/, /ms/, /lp/, /se/...) pour un rendu 0ms.
  */
 export function buildMarketplaceProductUrl(offer: MarketplaceProductOffer): string {
   const productParam = encodeURIComponent(offer.productSlug || offer.id);
@@ -818,6 +851,10 @@ export function buildMarketplaceProductUrl(offer: MarketplaceProductOffer): stri
   const targetSlug = encodeURIComponent(
     (offer.slug || offer.storeId || '').replace(/^store-/, '')
   );
+  const prefix = (offer.themePrefix || '').trim().toLowerCase();
+  if (prefix) {
+    return `/${encodeURIComponent(prefix)}/${targetSlug}?product=${productParam}`;
+  }
   return `/shop/${targetSlug}?product=${productParam}`;
 }
 
@@ -955,6 +992,8 @@ export async function fetchApprovedMarketplaceProducts(
       storeName: store.storeName,
       shopUrl: store.shopUrl || '',
       slug: cleanSlug,
+      activeThemeId: (store as any).activeThemeId || undefined,
+      themePrefix: (store as any).themePrefix || undefined,
       city: store.city || '',
       isPro: isProStore(store),
       verified: store.verified !== false,

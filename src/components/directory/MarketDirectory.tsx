@@ -1534,6 +1534,17 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                     prod.originalPrice && prod.originalPrice > prod.price
                       ? Math.round(((prod.originalPrice - prod.price) / prod.originalPrice) * 100)
                       : 0;
+                  const lowerTheme = String(prod.activeThemeId || '').toLowerCase();
+                  const isServiceOffer = lowerTheme.includes('service-portfolio') || lowerTheme.includes('service');
+                  const isDigitalOffer = lowerTheme.includes('digital');
+                  const isLiveOffer = lowerTheme.includes('livestream');
+                  const ctaLabel = isServiceOffer
+                    ? 'Voir la prestation'
+                    : isDigitalOffer
+                    ? "Voir l'offre digitale"
+                    : isLiveOffer
+                    ? 'Voir le Live'
+                    : 'Voir & Commander';
                   return (
                     <div
                       key={`${prod.storeId}_${prod.id}`}
@@ -1574,6 +1585,19 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                               </span>
                             )}
                           </div>
+                          {(isServiceOffer || isDigitalOffer || isLiveOffer) && (
+                            <span
+                              className={`absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[9.5px] font-black shadow-xs pointer-events-none ${
+                                isServiceOffer
+                                  ? 'bg-amber-500 text-slate-950'
+                                  : isDigitalOffer
+                                  ? 'bg-purple-600 text-white'
+                                  : 'bg-rose-600 text-white'
+                              }`}
+                            >
+                              {isServiceOffer ? '🛠️ Prestation' : isDigitalOffer ? '💻 Digital' : '🔴 Live'}
+                            </span>
+                          )}
                         </div>
                         <div className="p-3 space-y-1">
                           <h4 className="text-xs sm:text-sm font-black text-gray-900 group-hover:text-blue-700 transition-colors line-clamp-2">
@@ -1606,7 +1630,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                           }}
                           className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5"
                         >
-                          <span>Voir & Commander</span>
+                          <span>{ctaLabel}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       </div>

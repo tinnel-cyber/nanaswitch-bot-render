@@ -856,7 +856,9 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
           rawTheme.includes('digital') ||
           rawTheme.includes('electro-tech') ||
           rawTheme.includes('livestream-pro') ||
-          rawTheme.includes('livestream');
+          rawTheme.includes('livestream') ||
+          rawTheme.includes('service-portfolio') ||
+          rawTheme.includes('service');
         if (hasNativeLargePDP) return null;
         return (
           <ProductDetailModal

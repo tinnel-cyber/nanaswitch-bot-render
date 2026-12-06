@@ -111,6 +111,7 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
     allProducts,
     filteredProducts,
     onBuyNow,
+    selectedProduct,
     onSelectProduct,
     isStoreAdmin,
     isPublicView = false,
@@ -128,9 +129,19 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
   );
 
   const [activeTab, setActiveTab] = useState<'SERVICES' | 'PORTFOLIO'>('SERVICES');
-  const [detailService, setDetailService] = useState<StoreProductItem | null>(null);
+  const [detailService, setDetailService] = useState<StoreProductItem | null>(selectedProduct || null);
   const [heroIndex, setHeroIndex] = useState(0);
   const [isHeroPaused, setIsHeroPaused] = useState(false);
+
+  // Synchronisation avec selectedProduct transmis par deep-link (Marketplace / URL ?product=...)
+  useEffect(() => {
+    if (selectedProduct) {
+      setActiveTab('SERVICES');
+      setDetailService(selectedProduct);
+    } else if (selectedProduct === null) {
+      setDetailService(null);
+    }
+  }, [selectedProduct]);
 
   // Comptage réel des ventes (Supabase SQL orders + Realtime + cache local)
   const [ordersSalesTotal, setOrdersSalesTotal] = useState<number>(0);
@@ -674,7 +685,10 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
               brandTitle={brandTitle}
               storeSlug={storeSlug}
               whatsappSupport={whatsappSupport}
-              onBack={() => setDetailService(null)}
+              onBack={() => {
+                setDetailService(null);
+                onSelectProduct?.(null as any);
+              }}
               onBookCoaching={(svc) => setBookingService(svc)}
               onBuyNow={onBuyNow}
             />

@@ -196,6 +196,17 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
                   offer.originalPrice && offer.originalPrice > offer.price
                     ? Math.round(((offer.originalPrice - offer.price) / offer.originalPrice) * 100)
                     : 0;
+                const lowerTheme = String(offer.activeThemeId || '').toLowerCase();
+                const isServiceOffer = lowerTheme.includes('service-portfolio') || lowerTheme.includes('service');
+                const isDigitalOffer = lowerTheme.includes('digital');
+                const isLiveOffer = lowerTheme.includes('livestream');
+                const ctaLabel = isServiceOffer
+                  ? 'Voir la prestation'
+                  : isDigitalOffer
+                  ? "Voir l'offre digitale"
+                  : isLiveOffer
+                  ? 'Voir le Live'
+                  : 'Voir sur la boutique';
 
                 return (
                   <article
@@ -242,6 +253,20 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
                             </span>
                           )}
                         </div>
+
+                        {(isServiceOffer || isDigitalOffer || isLiveOffer) && (
+                          <span
+                            className={`absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[9.5px] font-black shadow-xs pointer-events-none ${
+                              isServiceOffer
+                                ? 'bg-amber-500 text-slate-950'
+                                : isDigitalOffer
+                                ? 'bg-purple-600 text-white'
+                                : 'bg-rose-600 text-white'
+                            }`}
+                          >
+                            {isServiceOffer ? '🛠️ Prestation' : isDigitalOffer ? '💻 Digital' : '🔴 Live'}
+                          </span>
+                        )}
                       </div>
 
                       <div className="p-3 space-y-1.5">
@@ -277,7 +302,7 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
 
                     <div className="px-3 pb-3 pt-1">
                       <div className="w-full py-2 px-3 rounded-xl bg-slate-900 group-hover:bg-blue-600 text-white text-[11px] sm:text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
-                        <span>Voir sur la boutique</span>
+                        <span>{ctaLabel}</span>
                         <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                       </div>
                     </div>
