@@ -404,45 +404,61 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       const y = window.scrollY;
       setShowScrollTop(y > 600);
 
-      // Apparition & rotation élégante du bandeau "Ouvre ta boutique" au scroll
-      if (y > 240) {
+      // Apparition brève & élégante du cookie au palier de scroll
+      if (y > 220) {
         const now = Date.now();
-        const cooldownPassed = now - lastNudgeDismissedAtRef.current > 28_000;
-        const step = Math.floor(y / 650);
+        const cooldownPassed = now - lastNudgeDismissedAtRef.current > 24_000;
+        const step = Math.floor(y / 700);
         if (step !== lastNudgeScrollStepRef.current) {
           lastNudgeScrollStepRef.current = step;
           if (cooldownPassed) {
             setSellNudgeIndex((prev) => (prev + 1) % SELL_NUDGE_MESSAGES.length);
             setShowSellNudge(true);
           }
-        } else if (cooldownPassed) {
-          setShowSellNudge(true);
         }
       }
     };
 
-    // Apparition initiale douce après 5 secondes de navigation
+    // 1. Apparition initiale douce après 3.5 secondes
     const introTimer = setTimeout(() => {
-      if (Date.now() - lastNudgeDismissedAtRef.current > 28_000) {
+      if (Date.now() - lastNudgeDismissedAtRef.current > 24_000) {
         setShowSellNudge(true);
       }
-    }, 5000);
+    }, 3500);
 
-    // Rotation douce de la phrase toutes les 11 secondes tant que le cookie est affiché
-    const rotateTimer = setInterval(() => {
-      setSellNudgeIndex((prev) => (prev + 1) % SELL_NUDGE_MESSAGES.length);
-    }, 11000);
+    // 2. Réapparition cyclique toutes les 18 secondes avec une nouvelle phrase
+    const cycleTimer = setInterval(() => {
+      if (Date.now() - lastNudgeDismissedAtRef.current > 24_000) {
+        setSellNudgeIndex((prev) => (prev + 1) % SELL_NUDGE_MESSAGES.length);
+        setShowSellNudge(true);
+      }
+    }, 18_000);
 
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       clearTimeout(introTimer);
-      clearInterval(rotateTimer);
+      clearInterval(cycleTimer);
       window.removeEventListener('scroll', onScroll);
     };
   }, []);
 
-  // Faire revenir le cookie élégant avec une nouvelle phrase lors d'une navigation de catégorie/onglet
+  // Disparition automatique après 5.5 secondes pour ne jamais gêner la lecture
+  const [isNudgeHovered, setIsNudgeHovered] = useState<boolean>(false);
   useEffect(() => {
+    if (!showSellNudge || isNudgeHovered) return;
+    const hideTimer = setTimeout(() => {
+      setShowSellNudge(false);
+    }, 5500);
+    return () => clearTimeout(hideTimer);
+  }, [showSellNudge, sellNudgeIndex, isNudgeHovered]);
+
+  // Réapparition brève lors d'un changement de catégorie ou d'univers
+  const didMountNavRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (!didMountNavRef.current) {
+      didMountNavRef.current = true;
+      return;
+    }
     if (Date.now() - lastNudgeDismissedAtRef.current > 18_000) {
       setSellNudgeIndex((prev) => (prev + 1) % SELL_NUDGE_MESSAGES.length);
       setShowSellNudge(true);
@@ -2444,69 +2460,88 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       </AnimatePresence>
 
       {/* ==================================================================== */}
-      {/* COOKIE / PILLULE ÉLÉGANTE RÉCURRENTE AU SCROLL ("OUVRE TA BOUTIQUE") */}
+      {/* COOKIE DYNAMIC ISLAND À HAUTEUR DES YEUX (APPARAÎT -> DISPARAÎT)     */}
       {/* ==================================================================== */}
       <AnimatePresence>
         {showSellNudge && !quickViewProduct && (
           <motion.aside
-            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            initial={{ opacity: 0, y: -22, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.96 }}
-            transition={{ duration: 0.25 }}
+            exit={{ opacity: 0, y: -18, scale: 0.94 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            onMouseEnter={() => setIsNudgeHovered(true)}
+            onMouseLeave={() => setIsNudgeHovered(false)}
             aria-label="Ouvrir votre boutique sur NaNa Market"
-            className="fixed bottom-4 left-3 right-16 sm:right-auto sm:left-5 sm:max-w-md z-50"
+            className="fixed top-[66px] sm:top-[74px] left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-24px)] max-w-lg pointer-events-auto"
           >
-            <div className="relative overflow-hidden rounded-2xl bg-slate-950/95 backdrop-blur-md text-white border border-blue-400/30 shadow-2xl shadow-blue-950/40 p-3 sm:p-3.5 flex items-center gap-3">
-              {/* Reflet subtil continu */}
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-950/95 via-indigo-950/95 to-slate-950/95 backdrop-blur-xl text-white border border-blue-400/40 ring-1 ring-white/10 shadow-[0_18px_45px_-10px_rgba(37,99,235,0.55)] px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3">
+              {/* Reflet lumineux élégant */}
               <motion.span
                 aria-hidden="true"
                 animate={{ x: ['-120%', '260%'] }}
-                transition={{ duration: 4.2, repeat: Infinity, repeatDelay: 2.5, ease: 'easeInOut' }}
-                className="pointer-events-none absolute inset-y-0 w-16 -skew-x-12 bg-gradient-to-r from-transparent via-blue-400/15 to-transparent"
+                transition={{ duration: 3.0, repeat: Infinity, repeatDelay: 1.6, ease: 'easeInOut' }}
+                className="pointer-events-none absolute inset-y-0 w-20 -skew-x-12 bg-gradient-to-r from-transparent via-white/15 to-transparent"
               />
 
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-base shrink-0 shadow-md">
-                {SELL_NUDGE_MESSAGES[sellNudgeIndex]?.emoji || '✨'}
+              {/* Icône pillule lumineuse */}
+              <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-600 flex items-center justify-center text-base sm:text-lg shrink-0 shadow-lg shadow-blue-500/35 ring-1 ring-white/25">
+                <span>{SELL_NUDGE_MESSAGES[sellNudgeIndex]?.emoji || '✨'}</span>
               </div>
 
-              <div className="min-w-0 flex-1 space-y-1.5">
+              {/* Message élégant + CTA */}
+              <div className="min-w-0 flex-1">
                 <AnimatePresence mode="wait">
                   <motion.p
                     key={sellNudgeIndex}
-                    initial={{ opacity: 0, y: 5 }}
+                    initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -5 }}
+                    exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.2 }}
-                    className="text-[11px] sm:text-xs font-semibold text-slate-100 leading-snug"
+                    className="text-[11.5px] sm:text-xs font-bold text-white leading-snug"
                   >
                     {SELL_NUDGE_MESSAGES[sellNudgeIndex]?.text}
                   </motion.p>
                 </AnimatePresence>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 mt-1.5">
                   <button
                     type="button"
                     onClick={handleTriggerMerchantSignup}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-400 hover:to-indigo-400 text-white text-[11px] font-black shadow-xs transition cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 text-[10.5px] sm:text-[11px] font-black shadow-sm transition active:scale-95 cursor-pointer"
                   >
                     <span>{SELL_NUDGE_MESSAGES[sellNudgeIndex]?.cta || 'Ouvrir ma boutique'}</span>
                     <ArrowRight className="w-3 h-3" />
                   </button>
-                  <span className="text-[10px] text-emerald-300 font-bold">⚡ Gratuit • 30s</span>
+                  <span className="text-[10px] text-emerald-300 font-bold hidden xs:inline">
+                    ⚡ Gratuit • 30s
+                  </span>
                 </div>
               </div>
 
+              {/* Fermeture discrète */}
               <button
                 type="button"
                 onClick={() => {
                   lastNudgeDismissedAtRef.current = Date.now();
                   setShowSellNudge(false);
                 }}
-                aria-label="Fermer le message"
+                aria-label="Fermer"
                 className="self-start p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
+
+              {/* Barre de progression douce (5.5s avant disparition automatique) */}
+              {!isNudgeHovered && (
+                <motion.div
+                  key={`bar_${sellNudgeIndex}`}
+                  initial={{ scaleX: 1 }}
+                  animate={{ scaleX: 0 }}
+                  transition={{ duration: 5.5, ease: 'linear' }}
+                  style={{ transformOrigin: 'left' }}
+                  className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-blue-400 via-cyan-300 to-amber-300"
+                />
+              )}
             </div>
           </motion.aside>
         )}
