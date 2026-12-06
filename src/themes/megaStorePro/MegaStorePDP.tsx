@@ -16,6 +16,7 @@ import {
   MINT_PHONE_IMG_1, MINT_PHONE_IMG_2,
   WATCH_IMG_1, WATCH_IMG_2
 } from './megaStoreAssets';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
 
 interface MegaStorePDPProps {
   product: StoreProductItem;
@@ -25,6 +26,8 @@ interface MegaStorePDPProps {
   onBuyNow: (product: StoreProductItem, qty: number) => void;
   onSelectProduct: (product: StoreProductItem) => void;
   whatsappPhone?: string;
+  storeName?: string;
+  storeId?: string;
 }
 
 const COLOR_SWATCHES = [
@@ -44,7 +47,9 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
   onAddToCart,
   onBuyNow,
   onSelectProduct,
-  whatsappPhone
+  whatsappPhone,
+  storeName,
+  storeId
 }) => {
   // Galerie d'images multi-angles
   const galleryImages = useMemo(() => {
@@ -109,6 +114,7 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
   const [activeTab, setActiveTab] = useState<'description' | 'reviews' | 'shipping'>('description');
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(true);
   const [isBestSaleOpen, setIsBestSaleOpen] = useState(true);
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
 
   // Produits pour le bloc Best Sale de la barre latérale
   const bestSaleProducts = useMemo(() => {
@@ -517,9 +523,19 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                     playValidationBeep();
                     const cleanWa = String(whatsappPhone || '').replace(/[^0-9]/g, '');
                     if (cleanWa) {
-                      const url = typeof window !== 'undefined' ? window.location.href : '';
-                      const msg = `Bonjour ${storeName || ''}, je souhaite commander :\n• ${product.name} (x${quantity})\n• Total : ${formatCFA(product.price * quantity)}\n${url}`;
-                      window.open(`https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                      const variantParts = [selectedColor?.name, selectedSize].filter(Boolean);
+                      setWaOrderPayload({
+                        storeId,
+                        storeName: storeName || 'Boutique',
+                        vendorWhatsapp: cleanWa,
+                        productId: product.id,
+                        productName: product.name,
+                        productPrice: Number(product.price) || 0,
+                        productImage: product.image,
+                        quantity,
+                        variantLabel: variantParts.length > 0 ? variantParts.join(' • ') : undefined,
+                        productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                      });
                     } else {
                       handleBuyNow();
                     }
@@ -614,8 +630,22 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                   <button 
                     type="button" 
                     onClick={() => {
-                      if (whatsappPhone) {
-                        window.open(`https://wa.me/${whatsappPhone.replace(/[^0-9]/g, '')}?text=Bonjour, je souhaite commander le produit ${encodeURIComponent(product.name)}`, '_blank');
+                      const cleanWa = String(whatsappPhone || '').replace(/[^0-9]/g, '');
+                      if (cleanWa) {
+                        playValidationBeep();
+                        const variantParts = [selectedColor?.name, selectedSize].filter(Boolean);
+                        setWaOrderPayload({
+                          storeId,
+                          storeName: storeName || 'Boutique',
+                          vendorWhatsapp: cleanWa,
+                          productId: product.id,
+                          productName: product.name,
+                          productPrice: Number(product.price) || 0,
+                          productImage: product.image,
+                          quantity,
+                          variantLabel: variantParts.length > 0 ? variantParts.join(' • ') : undefined,
+                          productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                        });
                       }
                     }}
                     className="p-1.5 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer" 
@@ -774,6 +804,12 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
           </div>
         </div>
       </div>
+
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
+      />
     </div>
   );
 };

@@ -475,6 +475,9 @@ export const ThemeElectroOrange: React.FC<StoreThemeProps> = (props) => {
           onAddToWishlist={handleAddToWishlist}
           onAddToCompare={handleAddToCompare}
           onSelectProduct={handleOpenPDP}
+          whatsappPhone={customConfig?.whatsappNumber || (storeConfig as any)?.whatsappPhone || (storeConfig as any)?.whatsappNumber || (storeConfig as any)?.wPhone || ''}
+          storeName={customConfig?.storeName || storeConfig?.storeName || ''}
+          storeId={(storeConfig as any)?.id || (storeConfig as any)?.storeId || storeConfig?.slug || ''}
         />
       )}
 

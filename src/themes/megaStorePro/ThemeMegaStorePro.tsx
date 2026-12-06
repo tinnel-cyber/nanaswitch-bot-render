@@ -720,6 +720,8 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           whatsappPhone={safeWhatsApp}
+          storeName={customConfig?.storeName || storeConfig?.storeName || ''}
+          storeId={(storeConfig as any)?.id || (storeConfig as any)?.storeId || storeConfig?.slug || ''}
         />
       ) : (
         <>

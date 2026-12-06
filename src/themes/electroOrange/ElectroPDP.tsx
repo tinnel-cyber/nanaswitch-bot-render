@@ -17,6 +17,7 @@ import {
 } from './electroOrangeAssets';
 import { ELECTRO_ADDITIONAL_PRODUCTS, ELECTRO_SHOWCASE_PRODUCTS } from './electroTechData';
 import { triggerOpenFunnel, hasExplicitProductFunnel } from '../themeUtils';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
 
 interface ElectroPDPProps {
   product: StoreProductItem;
@@ -29,6 +30,9 @@ interface ElectroPDPProps {
   onAddToWishlist?: (p: StoreProductItem) => void;
   onAddToCompare?: (p: StoreProductItem) => void;
   onSelectProduct: (p: StoreProductItem) => void;
+  whatsappPhone?: string;
+  storeName?: string;
+  storeId?: string;
 }
 
 const COLOR_VARIANTS = [
@@ -48,7 +52,10 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
   onOpenFunnel,
   onAddToWishlist,
   onAddToCompare,
-  onSelectProduct
+  onSelectProduct,
+  whatsappPhone,
+  storeName,
+  storeId
 }) => {
   // Galerie d'images multi-angles
   const galleryImages = useMemo(() => {
@@ -93,6 +100,7 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
   const [isWishlisted, setIsWishlisted] = useState<boolean>(false);
   const [isCompared, setIsCompared] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'bundle' | 'description' | 'specs' | 'reviews'>('bundle');
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
 
   // Produits pour le bundle (Cross-sell natif)
   const bundleAccessories = useMemo(() => {
@@ -555,9 +563,18 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
                   playValidationBeep();
                   const cleanWa = String(whatsappPhone || '').replace(/[^0-9]/g, '');
                   if (cleanWa) {
-                    const url = typeof window !== 'undefined' ? window.location.href : '';
-                    const msg = `Bonjour ${storeName || ''}, je souhaite commander :\n• ${product.name} (x${quantity})\n• Total : ${formatCFA(product.price * quantity)}\n${url}`;
-                    window.open(`https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                    setWaOrderPayload({
+                      storeId,
+                      storeName: storeName || 'Boutique',
+                      vendorWhatsapp: cleanWa,
+                      productId: product.id,
+                      productName: product.name,
+                      productPrice: Number(product.price) || 0,
+                      productImage: product.image,
+                      quantity,
+                      variantLabel: selectedColor?.name,
+                      productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                    });
                   } else {
                     handleProceedToPurchase();
                   }
@@ -1119,6 +1136,11 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
         </div>
       </section>
 
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
+      />
     </div>
   );
 };

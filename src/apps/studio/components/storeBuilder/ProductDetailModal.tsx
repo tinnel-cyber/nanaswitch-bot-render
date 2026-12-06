@@ -22,6 +22,7 @@ import {
 } from '../../../../services/omniFunnelService';
 import { triggerOpenFunnel, hasExplicitProductFunnel } from '../../../../themes/themeUtils';
 import { buildPublicShopUrl } from '../../../../config/domains';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../../../components/common/WhatsAppQuickOrderModal';
 
 interface ProductDetailModalProps {
   product: StoreProductItem | null;
@@ -65,6 +66,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [showFunnelBuilder, setShowFunnelBuilder] = useState(false);
   const [showUltimateFunnelBuilder, setShowUltimateFunnelBuilder] = useState(false);
   const [copyFunnelToast, setCopyFunnelToast] = useState(false);
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
 
   const handleCopyFunnelLink = async () => {
     if (!product?.linkedFunnelId) return;
@@ -609,9 +611,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 playValidationBeep();
                 const cleanWa = String(wPhone || '').replace(/[^0-9]/g, '');
                 if (cleanWa) {
-                  const prodLink = typeof window !== 'undefined' ? window.location.href : '';
-                  const msg = `Bonjour ${storeName || ''}, je souhaite commander :\n• ${product.name} (x${quantity})\n• Total : ${formatCFA(totalAmount)}\n${prodLink}`;
-                  window.open(`https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                  setWaOrderPayload({
+                    storeId: merchantId,
+                    storeName: storeName || 'Boutique',
+                    vendorWhatsapp: cleanWa,
+                    productId: product.id,
+                    productName: product.name,
+                    productPrice: Number(product.price) || 0,
+                    productImage: product.image,
+                    quantity,
+                    productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                  });
                 } else if (onDirectCheckout) {
                   onDirectCheckout(product, quantity);
                 }
@@ -731,6 +741,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           }}
         />
       )}
+
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
+      />
     </div>
   );
 };
