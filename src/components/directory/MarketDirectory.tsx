@@ -1995,14 +1995,19 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   const isServiceOffer = lowerTheme.includes('service-portfolio') || lowerTheme.includes('service');
                   const isDigitalOffer = lowerTheme.includes('digital');
                   const isLiveOffer = lowerTheme.includes('livestream');
-                  const ctaLabel = isServiceOffer
+                  const isLiveNow = Boolean(prod.isLiveNow);
+                  const ctaLabel = isLiveNow
+                    ? 'En direct'
+                    : isServiceOffer
                     ? 'Prestation'
                     : isDigitalOffer
                     ? 'Digital'
                     : isLiveOffer
                     ? 'Live'
                     : 'Commander';
-                  const ctaLabelDesktop = isServiceOffer
+                  const ctaLabelDesktop = isLiveNow
+                    ? 'Rejoindre le Live'
+                    : isServiceOffer
                     ? 'Voir la prestation'
                     : isDigitalOffer
                     ? "Voir l'offre digitale"
@@ -2023,7 +2028,11 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                           handleVisitProduct(prod);
                         }
                       }}
-                      className="group bg-white rounded-xl sm:rounded-2xl border border-gray-200 hover:border-blue-300 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between cursor-pointer hover:-translate-y-0.5"
+                      className={`group bg-white rounded-xl sm:rounded-2xl border overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between cursor-pointer hover:-translate-y-0.5 ${
+                        isLiveNow
+                          ? 'border-rose-400 ring-1 ring-rose-300/70 hover:border-rose-500'
+                          : 'border-gray-200 hover:border-blue-300'
+                      }`}
                     >
                       <div>
                         <div className="aspect-[4/3] bg-gray-100 overflow-hidden relative">
@@ -2052,7 +2061,18 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                               </span>
                             )}
                           </div>
-                          {(isServiceOffer || isDigitalOffer || isLiveOffer) && (
+                          {isLiveNow ? (
+                            <span className="absolute bottom-1 sm:bottom-2 left-1 sm:left-2 inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-600 text-white text-[8px] sm:text-[9.5px] font-black uppercase tracking-wide shadow-md shadow-rose-600/40 pointer-events-none">
+                              <span className="relative flex h-2 w-2">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80" />
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
+                              </span>
+                              <span>EN DIRECT</span>
+                              {prod.liveViewerCount && prod.liveViewerCount > 0 ? (
+                                <span className="hidden sm:inline opacity-90">• {prod.liveViewerCount}</span>
+                              ) : null}
+                            </span>
+                          ) : (isServiceOffer || isDigitalOffer || isLiveOffer) && (
                             <span
                               className={`absolute bottom-1 sm:bottom-2 left-1 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded-full text-[8px] sm:text-[9.5px] font-black shadow-xs pointer-events-none ${
                                 isServiceOffer
@@ -2062,7 +2082,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                                   : 'bg-rose-600 text-white'
                               }`}
                             >
-                              {isServiceOffer ? '🛠️ Service' : isDigitalOffer ? '💻 Digital' : '🔴 Live'}
+                              {isServiceOffer ? '🛠️ Service' : isDigitalOffer ? '💻 Digital' : '📺 Live'}
                             </span>
                           )}
                           {/* Bouton Aperçu Rapide (Quick View) sans quitter la Marketplace */}
@@ -2109,7 +2129,11 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                             e.stopPropagation();
                             handleVisitProduct(prod);
                           }}
-                          className="w-full py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] sm:text-xs font-black transition cursor-pointer flex items-center justify-center gap-1"
+                          className={`w-full py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-white text-[10px] sm:text-xs font-black transition cursor-pointer flex items-center justify-center gap-1 ${
+                            isLiveNow
+                              ? 'bg-rose-600 hover:bg-rose-700 shadow-sm shadow-rose-500/30'
+                              : 'bg-emerald-600 hover:bg-emerald-700'
+                          }`}
                         >
                           <span className="sm:hidden truncate">{ctaLabel}</span>
                           <span className="hidden sm:inline">{ctaLabelDesktop}</span>
@@ -2261,12 +2285,25 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                       )}
                     </div>
 
-                    {/* Localisation Pill en haut à gauche */}
-                    <div className="absolute top-1.5 sm:top-2.5 left-1.5 sm:left-2.5 z-10">
-                      <span className="px-1.5 sm:px-2.5 py-0.5 rounded-full text-[8px] sm:text-[10px] font-bold bg-white/95 text-gray-800 shadow-2xs backdrop-blur-md flex items-center gap-1">
-                        <LocationIcon className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-blue-600 shrink-0" />
-                        <span className="truncate max-w-[70px] sm:max-w-[120px]">{locationText}</span>
-                      </span>
+                    {/* Localisation Pill ou Badge EN DIRECT en haut à gauche */}
+                    <div className="absolute top-1.5 sm:top-2.5 left-1.5 sm:left-2.5 z-10 flex items-center gap-1">
+                      {(store as any).isLiveNow ? (
+                        <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full text-[8px] sm:text-[10px] font-black uppercase tracking-wide bg-rose-600 text-white shadow-md shadow-rose-600/40">
+                          <span className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80" />
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
+                          </span>
+                          <span>EN DIRECT</span>
+                          {(store as any).liveViewerCount > 0 && (
+                            <span className="hidden sm:inline opacity-90">• {(store as any).liveViewerCount}</span>
+                          )}
+                        </span>
+                      ) : (
+                        <span className="px-1.5 sm:px-2.5 py-0.5 rounded-full text-[8px] sm:text-[10px] font-bold bg-white/95 text-gray-800 shadow-2xs backdrop-blur-md flex items-center gap-1">
+                          <LocationIcon className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-blue-600 shrink-0" />
+                          <span className="truncate max-w-[70px] sm:max-w-[120px]">{locationText}</span>
+                        </span>
+                      )}
                     </div>
 
                     {/* Badges spéciaux (Live, Vidéo, E-book) en bas de bannière */}

@@ -139,7 +139,7 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
 
   // 2. Lecture temps réel depuis Supabase SQL : vrais sites vitrines + catalogues produits + modération
   try {
-    const [themeRes, productsRes, cardsRes, dirSettingsRes] = await Promise.all([
+    const [themeRes, productsRes, cardsRes, dirSettingsRes, liveRes] = await Promise.all([
       supabase
         .from('app_registry')
         .select('tenant_id, key, name, config_json, updated_at')
@@ -160,7 +160,31 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
         .select('tenant_id, key, config_json')
         .eq('module_key', 'store_directory_settings')
         .limit(200),
+      supabase
+        .from('live_sessions')
+        .select('tenant_id, title, is_live, status, viewer_count, updated_at')
+        .or('status.eq.live,is_live.eq.true')
+        .limit(100)
+        .then((res) => res, () => ({ data: [] as any[], error: null })),
     ]);
+
+    // 0. Index des sessions live actives en temps réel (table `live_sessions`)
+    const liveSessionsByStore = new Map<string, { title?: string; viewerCount: number }>();
+    (liveRes?.data || []).forEach((row: any) => {
+      if (row?.status === 'ended') return;
+      const isActivelyLive = row?.status === 'live' || row?.is_live === true;
+      if (!isActivelyLive) return;
+      const key = normalizeStoreKey(row?.tenant_id);
+      if (!key) return;
+      const prev = liveSessionsByStore.get(key);
+      const viewers = Number(row?.viewer_count || 0);
+      if (!prev || viewers >= prev.viewerCount) {
+        liveSessionsByStore.set(key, {
+          title: row?.title ? String(row.title) : undefined,
+          viewerCount: viewers,
+        });
+      }
+    });
 
     // A. Enregistrer les refus/masquages Super Admin et métadonnées legacy éventuelles
     (cardsRes.data || []).forEach((row: any) => {
@@ -276,6 +300,13 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
         updatedAt: updatedMs,
         ...(activeThemeId ? { activeThemeId } : {}),
         ...(themePrefix ? { themePrefix } : {}),
+        ...(liveSessionsByStore.has(canonicalKey)
+          ? {
+              isLiveNow: true,
+              liveViewerCount: liveSessionsByStore.get(canonicalKey)?.viewerCount || 0,
+              liveSessionTitle: liveSessionsByStore.get(canonicalKey)?.title,
+            }
+          : {}),
       } as MarketDirectoryStore);
     });
 
@@ -515,6 +546,17 @@ export function subscribeToNanaMarketCards(
           if (!mod || watchedModules.has(mod)) {
             fetchStoresLive();
           }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'live_sessions',
+        },
+        () => {
+          fetchStoresLive();
         }
       )
       .subscribe();
@@ -849,6 +891,9 @@ export interface MarketplaceProductOffer {
   isPro?: boolean;
   verified?: boolean;
   whatsappPhone?: string;
+  isLiveNow?: boolean;
+  liveViewerCount?: number;
+  liveSessionTitle?: string;
 }
 
 function normalizeStoreKey(value?: string | null): string {
@@ -1027,6 +1072,9 @@ export async function fetchApprovedMarketplaceProducts(
       isPro: isProStore(store),
       verified: store.verified !== false,
       whatsappPhone: store.whatsappPhone || store.phone,
+      isLiveNow: Boolean((store as any).isLiveNow),
+      liveViewerCount: Number((store as any).liveViewerCount || 0) || undefined,
+      liveSessionTitle: (store as any).liveSessionTitle || undefined,
     });
   };
 
