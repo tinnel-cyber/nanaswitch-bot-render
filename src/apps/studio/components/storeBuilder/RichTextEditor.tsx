@@ -4,7 +4,7 @@ import {
   List, ListOrdered, Palette, Highlighter, Tag, 
   Sparkles, Eye, Edit3, Wand2, Check, RotateCcw,
   AlignLeft, AlignCenter, AlignRight, Image as ImageIcon,
-  Link2, Video, Share2, ExternalLink, Table2, Shapes, Upload
+  Link2, Video, Share2, ExternalLink, Table2, Shapes, Upload, Layers
 } from 'lucide-react';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 import { sanitizeRichHtml } from '../../../../utils/security';
@@ -128,6 +128,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const [showLinkMenu, setShowLinkMenu] = useState(false);
   const [showImageMenu, setShowImageMenu] = useState(false);
   const [showVideoMenu, setShowVideoMenu] = useState(false);
+  const [showSlideMenu, setShowSlideMenu] = useState(false);
   const [showSocialMenu, setShowSocialMenu] = useState(false);
   const [showTableMenu, setShowTableMenu] = useState(false);
   const [showIconsMenu, setShowIconsMenu] = useState(false);
@@ -136,6 +137,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const [linkTextInput, setLinkTextInput] = useState('');
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [videoUrlInput, setVideoUrlInput] = useState('');
+  const [slideTitleInput, setSlideTitleInput] = useState('');
+  const [slideUrlsInput, setSlideUrlsInput] = useState('');
+  const [slideUploadedUrls, setSlideUploadedUrls] = useState<string[]>([]);
+  const slideFileInputRef = useRef<HTMLInputElement>(null);
   const [selectedSocialId, setSelectedSocialId] = useState('whatsapp');
   const [socialUrlInput, setSocialUrlInput] = useState('');
 
@@ -162,6 +167,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     setShowLinkMenu(false);
     setShowImageMenu(false);
     setShowVideoMenu(false);
+    setShowSlideMenu(false);
     setShowSocialMenu(false);
     setShowTableMenu(false);
     setShowIconsMenu(false);
@@ -224,6 +230,73 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     const badgeHtml = `&nbsp;<span style="display:inline-block; padding:2px 9px; border-radius:9999px; font-size:10.5px; font-weight:800; color:${badge.color}; background-color:${badge.bg}; border:1px solid ${badge.border}; margin-right:4px;">${badge.label}</span>&nbsp;`;
     document.execCommand('insertHTML', false, badgeHtml);
     setShowBadgesMenu(false);
+    handleInput();
+  };
+
+  // Upload multiple photos locales pour un Slide / Carrousel dans le Rich Text
+  const handleSlidePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).slice(0, 8);
+    if (files.length === 0) return;
+    files.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const raw = String(ev.target?.result || '');
+        if (!raw) return;
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 900;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || maxDim) * scale));
+          const h = Math.max(1, Math.round((img.height || maxDim) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            setSlideUploadedUrls((prev) => [...prev, raw]);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          const compressed = canvas.toDataURL('image/jpeg', 0.8);
+          setSlideUploadedUrls((prev) => [...prev, compressed || raw]);
+        };
+        img.onerror = () => setSlideUploadedUrls((prev) => [...prev, raw]);
+        img.src = raw;
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  };
+
+  // Insertion d'un bloc Slide / Carrousel horizontal (Prestations, Avant/Après, Galerie)
+  const handleInsertSlideConfirm = () => {
+    const pastedUrls = slideUrlsInput
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter((s) => /^https?:\/\//i.test(s) || /^data:image\//i.test(s));
+    const allSlides = [...slideUploadedUrls, ...pastedUrls];
+    if (allSlides.length === 0) return;
+
+    playValidationBeep();
+    restoreSelection();
+
+    const safeTitle = slideTitleInput.trim().replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const titleHtml = safeTitle
+      ? `<p style="font-weight:800; font-size:13px; margin:8px 0 6px 0;">🎞️ ${safeTitle}</p>`
+      : '';
+    const imgsHtml = allSlides
+      .map(
+        (src, i) =>
+          `<img src="${src.replace(/"/g, '&quot;')}" alt="${safeTitle || 'Slide'} ${i + 1}" style="width:240px; height:170px; object-fit:cover; border-radius:12px; flex:0 0 auto; scroll-snap-align:start; margin:0;" />`
+      )
+      .join('');
+    const slideBlockHtml = `${titleHtml}<div data-nana-slide="true" style="display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; padding:10px; border-radius:14px; background-color:rgba(15,23,42,0.06); border:1px solid rgba(148,163,184,0.28); margin:10px 0;">${imgsHtml}</div><p><br/></p>`;
+
+    document.execCommand('insertHTML', false, slideBlockHtml);
+    setSlideTitleInput('');
+    setSlideUrlsInput('');
+    setSlideUploadedUrls([]);
+    setShowSlideMenu(false);
     handleInput();
   };
 
@@ -724,6 +797,97 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                   className="w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-black cursor-pointer"
                 >
                   Intégrer la vidéo
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 3-bis. Insérer un Slide / Carrousel Photos (Prestations, Avant-Après, Galerie) */}
+          <div className="relative">
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                saveSelection();
+              }}
+              onClick={() => {
+                playTapBeep();
+                const next = !showSlideMenu;
+                closeAllMenus();
+                setShowSlideMenu(next);
+              }}
+              className="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-950/80 hover:bg-slate-950 text-cyan-400 border border-slate-800 text-xs font-bold transition cursor-pointer shadow-xs active:scale-95"
+              title="Insérer un Slide / Carrousel de photos (Prestations, Réalisations, Avant/Après)"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline text-[10px]">Slide</span>
+            </button>
+
+            {showSlideMenu && (
+              <div className="absolute top-full mt-1.5 left-0 z-40 bg-slate-950 border border-slate-700 rounded-2xl p-3 shadow-2xl w-80 space-y-2.5 animate-in fade-in-50 zoom-in-95">
+                <div className="text-[11px] font-black text-cyan-300 uppercase tracking-wider">
+                  🎞️ Insérer un Slide / Carrousel Photos
+                </div>
+                <p className="text-[10px] text-slate-400">
+                  Idéal pour les prestations de service, réalisations avant/après ou galeries produits.
+                </p>
+                <input
+                  type="text"
+                  value={slideTitleInput}
+                  onChange={(e) => setSlideTitleInput(e.target.value)}
+                  placeholder="Titre du slide (ex: Nos réalisations)"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:border-cyan-500 focus:outline-none"
+                />
+
+                <input
+                  ref={slideFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleSlidePhotoUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => slideFileInputRef.current?.click()}
+                  className="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-dashed border-cyan-500/50 text-cyan-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Ajouter des photos depuis le téléphone</span>
+                </button>
+
+                {slideUploadedUrls.length > 0 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {slideUploadedUrls.map((src, idx) => (
+                      <div key={idx} className="relative w-12 h-12 rounded-lg overflow-hidden shrink-0 border border-slate-700">
+                        <img src={src} alt={`Slide ${idx + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setSlideUploadedUrls((prev) => prev.filter((_, i) => i !== idx))}
+                          className="absolute top-0 right-0 bg-black/70 text-white text-[9px] px-1 cursor-pointer"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <textarea
+                  rows={2}
+                  value={slideUrlsInput}
+                  onChange={(e) => setSlideUrlsInput(e.target.value)}
+                  placeholder="Ou collez des liens d'images (1 par ligne)..."
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-white font-mono focus:border-cyan-500 focus:outline-none"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleInsertSlideConfirm}
+                  disabled={slideUploadedUrls.length === 0 && !slideUrlsInput.trim()}
+                  className="w-full py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white text-xs font-black cursor-pointer"
+                >
+                  Intégrer le Slide ({slideUploadedUrls.length + slideUrlsInput.split(/[\n,]+/).filter((s) => /^https?:\/\//i.test(s.trim())).length} photo(s))
                 </button>
               </div>
             )}

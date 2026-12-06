@@ -3487,7 +3487,26 @@ export default function App() {
       return;
     }
 
-    // 2. Redirection obligatoire vers le Nouveau Tableau de Bord Général (/dashboard) — JAMAIS vers la Caisse Physique (POS) !
+    // 2. Parcours Express (Commerçant / Prestation / Digital) : ouverture directe du Studio Vitrine déjà configuré
+    try {
+      const rawExpressLaunch = typeof window !== 'undefined' ? localStorage.getItem('nana_express_onboarding_launch') : null;
+      if (rawExpressLaunch) {
+        const expressData = JSON.parse(rawExpressLaunch);
+        localStorage.removeItem('nana_express_onboarding_launch');
+        setIsInstructorView(false);
+        setCurrentView('STUDIO');
+        if (typeof window !== 'undefined') {
+          window.history.pushState({}, '', '/dashboard/vitrine/nsore');
+        }
+        setLastSaleToast(
+          `🚀 Bienvenue ${resolvedUser.name} ! Votre espace "${expressData?.storeName || resolvedUser.storeName}" est prêt — ajoutez votre 1ère offre maintenant !`
+        );
+        setTimeout(() => setLastSaleToast(null), 5000);
+        return;
+      }
+    } catch {}
+
+    // 3. Redirection obligatoire vers le Nouveau Tableau de Bord Général (/dashboard) pour les comptes Pro / Agence / existants
     setIsInstructorView(false);
     setCurrentView('NANA_SWITCH_APP');
     if (typeof window !== 'undefined') {
@@ -7471,7 +7490,7 @@ export default function App() {
                   currentUser={currentUser}
                   subscription={subscription}
                   inventory={inventory}
-                  initialOpenThemes={true}
+                  initialOpenThemes={!(typeof window !== 'undefined' && Boolean(localStorage.getItem('nana_express_onboarding_track')))}
                   onAddInventoryProduct={(newProd) => {
                     const currentStoreId = getCurrentStoreId();
                     const safeProduct: InventoryProduct = {

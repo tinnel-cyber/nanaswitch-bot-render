@@ -132,6 +132,8 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
   const [currentSlide, setCurrentSlide] = useState<number>(0);
 
   // Form Fields
+  const [onboardingTrack, setOnboardingTrack] = useState<'ecommerce' | 'service' | 'digital' | 'agency_pro'>('ecommerce');
+  const [expressStoreName, setExpressStoreName] = useState<string>('');
   const [fullName, setFullName] = useState<string>('');
   const [selectedCountry, setSelectedCountry] = useState<string>('BF');
   const [whatsappNumber, setWhatsappNumber] = useState<string>('');
@@ -586,7 +588,16 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
             fullName: fullName.trim(),
             whatsapp: whatsappNumber.trim(),
             selectedCountry,
+            onboardingTrack,
+            expressStoreName: expressStoreName.trim(),
             ts: Date.now(),
+          })
+        );
+        localStorage.setItem(
+          'nana_pending_onboarding_choice',
+          JSON.stringify({
+            track: onboardingTrack,
+            storeName: expressStoreName.trim(),
           })
         );
       } catch {}
@@ -803,16 +814,50 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       const storeUniqueId = generateStoreUniqueId();
       const resolvedStoreId = `store-${uid.slice(0, 8)}`;
 
+      // Résolution du parcours choisi à l'inscription (Express vs Agence/Pro)
+      let resolvedTrack: 'ecommerce' | 'service' | 'digital' | 'agency_pro' = onboardingTrack;
+      let resolvedExpressShopName = expressStoreName.trim();
+      try {
+        const rawChoice = localStorage.getItem('nana_pending_onboarding_choice');
+        if (rawChoice) {
+          const parsedChoice = JSON.parse(rawChoice);
+          if (parsedChoice?.track) resolvedTrack = parsedChoice.track;
+          if (parsedChoice?.storeName && !resolvedExpressShopName) {
+            resolvedExpressShopName = String(parsedChoice.storeName).trim();
+          }
+        }
+      } catch {}
+
+      const isExpressTrack = resolvedTrack === 'ecommerce' || resolvedTrack === 'service' || resolvedTrack === 'digital';
+      const expressThemeMap: Record<'ecommerce' | 'service' | 'digital', { themeId: string; prefix: string; sellerMode: 'merchant_ecommerce' | 'creator_trainer' }> = {
+        ecommerce: { themeId: 'theme-electro-orange', prefix: 'eo', sellerMode: 'merchant_ecommerce' },
+        service: { themeId: 'theme-service-portfolio', prefix: 'sp', sellerMode: 'merchant_ecommerce' },
+        digital: { themeId: 'theme-digital-pro', prefix: 'dp', sellerMode: 'creator_trainer' },
+      };
+      const expressSpec = isExpressTrack ? expressThemeMap[resolvedTrack] : null;
+      const finalStoreDisplayName =
+        (isExpressTrack && resolvedExpressShopName) ||
+        (isExpressTrack && cleanFullName ? `Boutique ${cleanFullName}` : 'Mon Espace Nanasore');
+      const finalSellerMode = expressSpec ? expressSpec.sellerMode : ('merchant_ecommerce' as const);
+      const slugBase = finalStoreDisplayName
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 28);
+      const finalStoreSlug = `${slugBase || 'boutique'}-${uid.slice(0, 4)}`;
+
       const userProfileData: any = {
         id: uid,
         storeId: resolvedStoreId,
         storeUniqueId,
         name: cleanFullName,
         email: userEmail,
-        storeName: 'Mon Espace Nanasore',
+        storeName: finalStoreDisplayName,
         role: 'GERANT' as UserRole,
-        vendorType: 'ecommerce' as const,
-        sellerMode: 'merchant_ecommerce' as const,
+        vendorType: resolvedTrack === 'digital' ? ('digital' as const) : ('ecommerce' as const),
+        sellerMode: finalSellerMode,
         plan: 'free',
         subscriptionPlan: 'free',
         subscriptionStatus: 'ACTIVE' as const,
@@ -841,19 +886,73 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         sessionStorage.removeItem('nana_SuppressAutoDashboardAuth');
         localStorage.removeItem('nana_pin_setup_pending_uid');
         localStorage.removeItem('nana_pending_verification');
+        localStorage.removeItem('nana_pending_onboarding_choice');
         localStorage.removeItem('nana_merchant_universes');
         localStorage.removeItem('nana_current_app_id');
         localStorage.setItem(`nana_master_pin_configured_${uid}`, '1');
         localStorage.setItem('nana_store_auth_user', JSON.stringify(finalStoreUser));
         localStorage.setItem(`nana_user_profile_${uid}`, JSON.stringify(finalStoreUser));
         localStorage.setItem('nana_user_master_pin', masterPinHashed);
-        localStorage.setItem('nanasore_seller_mode', 'merchant_ecommerce');
+        localStorage.setItem('nanasore_seller_mode', finalSellerMode);
+
+        if (isExpressTrack && expressSpec) {
+          localStorage.setItem('nana_express_onboarding_track', resolvedTrack);
+          localStorage.setItem(
+            'nana_express_onboarding_launch',
+            JSON.stringify({
+              storeId: resolvedStoreId,
+              storeSlug: finalStoreSlug,
+              activeThemeId: expressSpec.themeId,
+              themePrefix: expressSpec.prefix,
+              track: resolvedTrack,
+              storeName: finalStoreDisplayName,
+            })
+          );
+          localStorage.setItem(`nana_tenant_${resolvedStoreId}_active_theme`, expressSpec.themeId);
+        } else {
+          localStorage.removeItem('nana_express_onboarding_track');
+          localStorage.removeItem('nana_express_onboarding_launch');
+        }
+
         if (typeof window !== 'undefined') {
-          window.history.replaceState({}, '', '/dashboard');
+          window.history.replaceState({}, '', isExpressTrack ? '/dashboard/vitrine/nsore' : '/dashboard');
         }
       } catch {}
 
-      // 2. Sauvegarde Cloud en arrière-plan sans bloquer l'UI
+      // 2. Auto-activation du thème dans Supabase pour les parcours Express (visible immédiatement sur la vitrine & NaNa Market)
+      if (isExpressTrack && expressSpec) {
+        const publicShopUrl = `https://nsore.shop/${expressSpec.prefix}/${finalStoreSlug}`;
+        supabase
+          .from('app_registry')
+          .upsert(
+            {
+              key: `theme_config_${resolvedStoreId}`,
+              name: 'theme_config',
+              tenant_id: resolvedStoreId,
+              module_key: 'theme_config',
+              theme_key: expressSpec.themeId,
+              config_json: {
+                activeThemeId: expressSpec.themeId,
+                active_theme_id: expressSpec.themeId,
+                themePrefix: expressSpec.prefix,
+                publicShopUrl,
+                storeSlug: finalStoreSlug,
+                customConfig: {
+                  storeName: finalStoreDisplayName,
+                  whatsappNumber: fullWhatsapp,
+                  city: userProfileData.city,
+                  country: userProfileData.country,
+                },
+                updated_at: new Date().toISOString(),
+              },
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'key' }
+          )
+          .then(null, (e) => console.warn('[EXPRESS_ONBOARDING] Sync theme_config notice:', e));
+      }
+
+      // 3. Sauvegarde Cloud en arrière-plan sans bloquer l'UI
       saveUserProfile(uid, userProfileData).catch(e => console.warn('[STORAGE] Profil async notice:', e));
       syncAuthProfileWithSupabase({
         userId: uid,
@@ -1250,6 +1349,111 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                 </div>
 
                 <form onSubmit={handleRegister} className="space-y-3.5">
+                  {/* Choix du parcours : Express (30s) vs Agence / Pro / Campus */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                      <span>Votre objectif (thème activé automatiquement) :</span>
+                      <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                        {onboardingTrack === 'agency_pro' ? 'Mode Pro' : '⚡ Express 30s'}
+                      </span>
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        {
+                          id: 'ecommerce',
+                          emoji: '🛍️',
+                          title: 'Commerçant / E-shop',
+                          sub: 'Vendre des produits vite',
+                          badge: 'Express',
+                        },
+                        {
+                          id: 'service',
+                          emoji: '🛠️',
+                          title: 'Prestation de service',
+                          sub: 'Portfolio, slides & devis',
+                          badge: 'Express',
+                        },
+                        {
+                          id: 'digital',
+                          emoji: '💻',
+                          title: 'Produits digitaux',
+                          sub: 'Ebooks, packs & formations',
+                          badge: 'Express',
+                        },
+                        {
+                          id: 'agency_pro',
+                          emoji: '🏢',
+                          title: 'Agence / Pro / Campus',
+                          sub: 'Multi-clients & Académie',
+                          badge: 'Complet',
+                        },
+                      ].map((opt) => {
+                        const active = onboardingTrack === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              playTapBeep();
+                              setOnboardingTrack(opt.id as any);
+                            }}
+                            className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                              active
+                                ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-100 shadow-2xs'
+                                : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-sm">{opt.emoji}</span>
+                              <span
+                                className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full ${
+                                  opt.id === 'agency_pro'
+                                    ? 'bg-slate-200 text-slate-700'
+                                    : 'bg-emerald-100 text-emerald-700'
+                                }`}
+                              >
+                                {opt.badge}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-black text-slate-900 mt-1 leading-tight">
+                              {opt.title}
+                            </div>
+                            <div className="text-[10px] text-slate-500 leading-tight mt-0.5">
+                              {opt.sub}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Nom de la boutique / activité (affiché uniquement pour les 3 parcours Express) */}
+                  {onboardingTrack !== 'agency_pro' && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                        {onboardingTrack === 'service'
+                          ? 'Nom de votre studio / activité :'
+                          : onboardingTrack === 'digital'
+                          ? 'Nom de votre boutique digitale :'
+                          : 'Nom de votre boutique :'}
+                      </label>
+                      <input
+                        type="text"
+                        value={expressStoreName}
+                        onChange={(e) => setExpressStoreName(e.target.value)}
+                        placeholder={
+                          onboardingTrack === 'service'
+                            ? 'Ex: Studio Créa Ouaga, Plomberie Express...'
+                            : onboardingTrack === 'digital'
+                            ? 'Ex: Académie Business Digital...'
+                            : 'Ex: Boutique Amina Mode, Tech Dakar...'
+                        }
+                        className="w-full bg-slate-50 border border-slate-300 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
+                      />
+                    </div>
+                  )}
+
                   {/* Nom complet */}
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">

@@ -3,7 +3,7 @@ import {
   X, Plus, Camera, Sparkles, Check, AlertCircle, 
   Upload, Tag, ShoppingBag, Package, RefreshCw, Trash2, Edit3,
   Crown, Radio, Copy, ChevronDown, ChevronUp, Layers, CheckCircle2,
-  Tv, Video, Palette, Percent, ExternalLink, Zap
+  Tv, Video, Palette, Percent, ExternalLink, Zap, Sliders
 } from 'lucide-react';
 import { InventoryProduct, StoreUser, StoreSubscription } from '../../../../types';
 import { StoreProductItem, ProductVariant } from './types';
@@ -122,6 +122,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
   // CARTE 3 : Boosters Thèmes Premium (Metafields Nanasore)
   const [isBoostersOpen, setIsBoostersOpen] = useState(false);
+  const [isExpressMode, setIsExpressMode] = useState<boolean>(() => {
+    if (productToEdit) return false;
+    if (typeof window !== 'undefined') {
+      return Boolean(localStorage.getItem('nana_express_onboarding_track'));
+    }
+    return false;
+  });
   const [colorSwatches, setColorSwatches] = useState<Array<{ name: string; hex: string }>>([]);
   const [newColorName, setNewColorName] = useState('');
   const [newColorHex, setNewColorHex] = useState('#0F4C3A');
@@ -737,6 +744,40 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
         {/* Corps du Formulaire Scrollable */}
         <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1 text-xs">
+          {/* Sélecteur Mode Express (jusqu'au Rich Text : Photo, Vidéo, Slide) vs Mode Complet (Pro) */}
+          <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-secondary border border-theme">
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setIsExpressMode(true);
+              }}
+              className={`flex-1 py-2 px-3 rounded-xl text-[11px] sm:text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                isExpressMode
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-muted hover:text-body'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Mode Express (Essentiel + Rich Text)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setIsExpressMode(false);
+              }}
+              className={`flex-1 py-2 px-3 rounded-xl text-[11px] sm:text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                !isExpressMode
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-muted hover:text-body'
+              }`}
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              <span>Mode Complet (Pro)</span>
+            </button>
+          </div>
+
           {errorMsg && (
             <div className="bg-red-950/70 border border-red-800/80 rounded-2xl p-3 flex items-center gap-2 text-red-200 text-xs animate-in slide-in-from-top-2">
               <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
@@ -1428,6 +1469,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               </div>
             </div>
 
+            {!isExpressMode && (
+            <>
             {/* 3. Module Slide / Carrousel Médias (Liens Images & Vidéos uniquement, sans upload) */}
             <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1597,8 +1640,12 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 </div>
               )}
             </div>
+            </>
+            )}
           </div>
 
+          {!isExpressMode ? (
+          <>
           {/* =========================================================================
               CARTE 2 : Connexion au Tunnel Dépliable à 12 Blocs (Mise en valeur Premium)
              ========================================================================= */}
@@ -2259,6 +2306,20 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               </div>
             )}
           </div>
+          </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setIsExpressMode(false);
+              }}
+              className="w-full py-2.5 px-4 rounded-2xl border border-dashed border-theme bg-secondary/60 hover:bg-secondary text-muted hover:text-body text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5 text-blue-500" />
+              <span>Afficher les options avancées (Variantes, Couleurs, FAQ, Tunnel, Affiliation…)</span>
+            </button>
+          )}
 
           {/* Boutons de Soumission */}
           <div className="pt-2 border-t border-theme flex gap-2">
