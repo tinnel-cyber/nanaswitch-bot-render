@@ -382,7 +382,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     }
   };
 
-  // Compression WebP + Téléversement Cloud CDN (zéro base64 lourd en base quand en ligne)
+  // Compression WebP Haute Fidélité (1600px) + Upload Direct Amazon S3
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -390,9 +390,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     playTapBeep();
     setIsUploadingPhoto(true);
     try {
-      const { url } = await uploadProductImageToCloud(file, 1000);
-      if (url) {
-        setPhotoUrl(url);
+      const res = await uploadProductImageToCloud(file, 1600, { folder: 'product-images' });
+      if (res?.url) {
+        setPhotoUrl(res.url);
         playValidationBeep();
       }
     } catch (err) {
@@ -1008,7 +1008,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       setIsUploadingPhoto(true);
                       try {
                         for (const file of files) {
-                          const { url } = await uploadProductImageToCloud(file, 900);
+                          const { url } = await uploadProductImageToCloud(file, 1400, { folder: 'product-gallery' });
                           if (url) {
                             setMediaSlides((prev) => [
                               ...prev,

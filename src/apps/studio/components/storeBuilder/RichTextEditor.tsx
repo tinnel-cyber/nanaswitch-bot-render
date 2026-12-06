@@ -9,6 +9,7 @@ import {
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 import { sanitizeRichHtml } from '../../../../utils/security';
 import { generateAIMedia } from '../../../../services/aiStudioService';
+import { uploadProductImageToCloud } from '../../../../utils/cloudImageUpload';
 
 interface RichTextEditorProps {
   value: string;
@@ -336,39 +337,19 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     handleInput();
   };
 
-  // Upload multiple photos locales pour un Slide / Carrousel dans le Rich Text
-  const handleSlidePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Upload multiple photos compressées WebP Haute Fidélité + Direct S3 pour le Slide / Carrousel
+  const handleSlidePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []).slice(0, 8);
-    if (files.length === 0) return;
-    files.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const raw = String(ev.target?.result || '');
-        if (!raw) return;
-        const img = new Image();
-        img.onload = () => {
-          const maxDim = 900;
-          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-          const w = Math.max(1, Math.round((img.width || maxDim) * scale));
-          const h = Math.max(1, Math.round((img.height || maxDim) * scale));
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            setSlideUploadedUrls((prev) => [...prev, raw]);
-            return;
-          }
-          ctx.drawImage(img, 0, 0, w, h);
-          const compressed = canvas.toDataURL('image/jpeg', 0.8);
-          setSlideUploadedUrls((prev) => [...prev, compressed || raw]);
-        };
-        img.onerror = () => setSlideUploadedUrls((prev) => [...prev, raw]);
-        img.src = raw;
-      };
-      reader.readAsDataURL(file);
-    });
     e.target.value = '';
+    if (files.length === 0) return;
+    for (const file of files) {
+      try {
+        const { url } = await uploadProductImageToCloud(file, 1400, { folder: 'richtext-slides' });
+        if (url) setSlideUploadedUrls((prev) => [...prev, url]);
+      } catch (err) {
+        console.warn('[RichTextEditor] Erreur upload slide S3:', err);
+      }
+    }
   };
 
   // Insertion d'un bloc Slide / Carrousel horizontal (Prestations, Avant/Après, Galerie)

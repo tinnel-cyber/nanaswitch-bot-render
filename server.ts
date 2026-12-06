@@ -10330,6 +10330,73 @@ async function startServer() {
     }
   });
 
+  // ─── Route S3 Présignée Dédiée aux Images Produits WebP (/api/media/presign-image) ───
+  app.post('/api/media/presign-image', async (req, res) => {
+    try {
+      const rawName = String(req.body?.fileName || `product_${Date.now()}.webp`);
+      const contentType = String(req.body?.contentType || 'image/webp');
+      const allowedTypes = new Set(['image/webp', 'image/jpeg', 'image/png', 'image/avif']);
+      const safeContentType = allowedTypes.has(contentType) ? contentType : 'image/webp';
+      const ext = safeContentType === 'image/jpeg' ? 'jpg' : safeContentType === 'image/png' ? 'png' : safeContentType === 'image/avif' ? 'avif' : 'webp';
+      const rawFolder = String(req.body?.folder || 'product-images').replace(/[^a-zA-Z0-9_-]/g, '');
+      const folder = rawFolder || 'product-images';
+
+      const region = process.env.AWS_REGION || process.env.VITE_AWS_REGION || 'eu-west-3';
+      const bucket = process.env.AWS_BUCKET_NAME || process.env.VITE_AWS_BUCKET_NAME || 'nsore-video-storage';
+      const accessKeyId = process.env.AWS_ACCESS_KEY_ID || process.env.VITE_AWS_ACCESS_KEY_ID;
+      const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || process.env.VITE_AWS_SECRET_ACCESS_KEY;
+
+      if (!accessKeyId || !secretAccessKey) {
+        return res.status(503).json({
+          success: false,
+          code: 'S3_NOT_CONFIGURED',
+          error: 'AWS S3 non configuré sur le serveur.',
+        });
+      }
+
+      const cleanBase = rawName
+        .replace(/\.[^.]+$/, '')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 60) || 'img';
+      const fileKey = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${cleanBase}.${ext}`;
+
+      const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
+      const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
+
+      const s3Client = new S3Client({
+        region,
+        credentials: { accessKeyId, secretAccessKey },
+      });
+
+      const command = new PutObjectCommand({
+        Bucket: bucket,
+        Key: fileKey,
+        ContentType: safeContentType,
+        CacheControl: 'public, max-age=31536000, immutable',
+      });
+
+      const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 900 });
+      const cloudfrontDomain = String(process.env.CLOUDFRONT_DOMAIN || process.env.VITE_CLOUDFRONT_DOMAIN || '')
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/+$/, '');
+      const publicUrl = cloudfrontDomain
+        ? `https://${cloudfrontDomain}/${fileKey}`
+        : `https://${bucket}.s3.${region}.amazonaws.com/${fileKey}`;
+
+      return res.json({
+        success: true,
+        uploadUrl,
+        publicUrl,
+        fileKey,
+        contentType: safeContentType,
+      });
+    } catch (err: any) {
+      console.error('[API S3 IMAGE PRESIGN] Erreur:', err);
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur presign S3 image' });
+    }
+  });
+
   // ─── Route S3 Présignée /api/media/presign (VideoUploadModal & s3UploadService) ───
   app.post('/api/media/presign', requireAuthenticatedUser, async (req, res) => {
     try {
