@@ -24,7 +24,9 @@ interface MegaStoreProductCardProps {
   onPreviewFunnel?: (product: StoreProductItem) => void;
 }
 
-const DEFAULT_PRODUCT_PLACEHOLDER = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300"><rect width="300" height="300" fill="%23F8FAFC"/><circle cx="150" cy="130" r="50" fill="%23E2E8F0"/><path d="M120 150 L140 125 L155 140 L170 120 L190 150 Z" fill="%2394A3B8"/><circle cx="138" cy="115" r="8" fill="%23CBD5E1"/></svg>`;
+import { SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../utils/shopifyPlaceholder';
+
+const DEFAULT_PRODUCT_PLACEHOLDER = SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT;
 
 export const MegaStoreProductCard: React.FC<MegaStoreProductCardProps> = ({
   product,

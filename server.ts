@@ -11758,6 +11758,141 @@ Produit 100% authentique. Commandez dès maintenant en toute confiance avec livr
     }
   });
 
+  // AI Rich Text Product / Service / Digital Description Generator (Gemini)
+  app.post('/api/ai/product-description', async (req, res) => {
+    try {
+      const {
+        productName = '',
+        category = '',
+        price = 0,
+        offerType = 'ecommerce',
+        tone = 'persuasif',
+        userPrompt = '',
+        existingDescription = '',
+        mode = 'generate',
+      } = req.body || {};
+
+      const cleanName = String(productName || '').trim();
+      const cleanBrief = String(userPrompt || '').trim();
+      const cleanCategory = String(category || '').trim();
+      const cleanExisting = String(existingDescription || '').trim();
+
+      if (!cleanName && !cleanBrief && !cleanExisting) {
+        return res.status(400).json({ error: 'Veuillez renseigner un nom de produit ou un brief pour lancer la génération IA.' });
+      }
+
+      const subject = cleanName || cleanBrief.slice(0, 80) || 'Votre offre';
+      const formattedPrice = Number(price) > 0 ? `${Number(price).toLocaleString('fr-FR')} F CFA` : '';
+      const ai = getGenAI();
+
+      const toneGuide: Record<string, string> = {
+        persuasif: 'Persuasif, orienté conversion e-commerce, bénéfices clients concrets et urgence élégante.',
+        luxe: 'Raffiné, prestige, éditorial haut de gamme, vocabulaire soigné et sobre.',
+        court: 'Direct, percutant, ultra-concis, idéal pour la lecture rapide sur mobile.',
+        service: 'Professionnel, orienté expertise, livrables clairs, méthodologie et prise de devis/rendez-vous.',
+        digital: 'Dynamique orienté résultats, accès immédiat, programme/contenu inclus et transformation client.',
+      };
+      const selectedTone = toneGuide[String(tone || 'persuasif').toLowerCase()] || toneGuide.persuasif;
+
+      if (ai) {
+        try {
+          const promptText = `Tu es un rédacteur e-commerce senior spécialisé dans les fiches produits, prestations de services et produits digitaux en Afrique francophone.
+${mode === 'improve' && cleanExisting
+  ? `MISSION : Améliore, enrichis et structure en HTML moderne la description existante ci-dessous tout en gardant les informations réelles du vendeur.\nDESCRIPTION EXISTANTE :\n${cleanExisting.slice(0, 2500)}`
+  : `MISSION : Rédige une fiche descriptive HTML riche, 100% ORIGINALE et SPÉCIFIQUE à cette offre (ne réutilise jamais de phrases génériques passe-partout).`}
+
+CONTEXTE DE L'OFFRE :
+- Nom : ${subject}
+- Catégorie : ${cleanCategory || 'Général'}
+- Type d'offre : ${offerType}
+- Prix : ${formattedPrice || 'Non précisé'}
+- Ton souhaité : ${selectedTone}
+${cleanBrief ? `- Consignes / arguments spécifiques du vendeur : ${cleanBrief}` : ''}
+
+FORMAT DE SORTIE STRICT (JSON uniquement, sans markdown autour) :
+{
+  "html": "Code HTML propre utilisant uniquement <h2>, <h3>, <p>, <strong>, <ul>, <li>, <mark> (avec styles inline légers et lisibles sur fond clair comme sombre). Doit contenir : un titre accrocheur <h2> spécifique à ${subject}, 1 paragraphe d'accroche sur-mesure, une section <h3> + liste <ul> de 4 avantages précis et concrets adaptés à ${subject}, et une phrase finale rassurante adaptée au type (${offerType}).",
+  "keyFeatures": ["Point fort court 1 (max 55 caractères)", "Point fort court 2", "Point fort court 3"],
+  "badge": "Badge court 1 à 2 mots max (ex: Nouveau, Best-Seller, Accès Instant, Sur-Mesure)"
+}`;
+
+          const response = await callGeminiWithRetry(ai, {
+            contents: promptText,
+            config: {
+              temperature: 0.85,
+              responseMimeType: 'application/json',
+            },
+          });
+
+          const rawText = (response.text || '').trim();
+          const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
+          const parsed = JSON.parse(cleanedJson);
+
+          if (parsed && typeof parsed.html === 'string' && parsed.html.trim().length > 20) {
+            return res.json({
+              success: true,
+              source: 'gemini',
+              html: parsed.html.trim(),
+              keyFeatures: Array.isArray(parsed.keyFeatures)
+                ? parsed.keyFeatures.map((f: any) => String(f || '').trim()).filter(Boolean).slice(0, 4)
+                : [],
+              badge: typeof parsed.badge === 'string' ? parsed.badge.trim().slice(0, 24) : '',
+            });
+          }
+        } catch (gemErr: any) {
+          console.warn('[/api/ai/product-description] Gemini fallback:', gemErr?.message || gemErr);
+        }
+      }
+
+      // Fallback contextuel uniquement si Gemini est indisponible (adapté au brief et au type d'offre)
+      const briefBullets = cleanBrief
+        ? cleanBrief
+            .split(/[,;\n•]+/)
+            .map((s) => s.trim())
+            .filter((s) => s.length > 2)
+            .slice(0, 4)
+        : [];
+
+      const defaultBullets =
+        offerType === 'service'
+          ? [
+              `Accompagnement sur-mesure pour ${subject}`,
+              'Méthodologie claire avec suivi étape par étape',
+              'Devis transparent et délais respectés',
+            ]
+          : offerType === 'digital'
+          ? [
+              `Accès immédiat après commande à ${subject}`,
+              'Contenu structuré, actionnable et consultable sur mobile & PC',
+              'Mises à jour et support inclus',
+            ]
+          : [
+              `${subject} sélectionné avec soin (${cleanCategory || 'Collection Officielle'})`,
+              formattedPrice ? `Tarif direct boutique : ${formattedPrice}` : 'Excellent rapport qualité-prix',
+              'Commande rapide et livraison suivie',
+            ];
+
+      const finalBullets = briefBullets.length > 0 ? briefBullets : defaultBullets;
+      const fallbackHtml = `<h2>${subject}</h2>
+<p>${cleanBrief ? `${cleanBrief}. ` : ''}Découvrez <strong>${subject}</strong>${cleanCategory ? ` dans notre sélection <strong>${cleanCategory}</strong>` : ''}${formattedPrice ? `, disponible à <strong>${formattedPrice}</strong>` : ''}.</p>
+<h3>Points clés</h3>
+<ul>
+${finalBullets.map((b) => `  <li>${b}</li>`).join('\n')}
+</ul>`;
+
+      return res.json({
+        success: true,
+        source: 'contextual-fallback',
+        html: fallbackHtml,
+        keyFeatures: finalBullets.slice(0, 3),
+        badge: offerType === 'digital' ? 'Accès Instant' : offerType === 'service' ? 'Sur-Mesure' : 'Nouveau',
+      });
+    } catch (err: any) {
+      console.error('Product description AI route error:', err);
+      return res.status(500).json({ error: err?.message || 'Erreur lors de la génération IA' });
+    }
+  });
+
   // Module CV Pro : Reformulation IA des réalisations d'expériences
   app.post('/api/ai/resume-enhance', async (req, res) => {
     try {

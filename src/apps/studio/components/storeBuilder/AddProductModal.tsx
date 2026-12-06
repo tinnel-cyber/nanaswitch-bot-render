@@ -307,38 +307,59 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     return prods.filter((p: any) => p && p.id !== currentId).slice(0, 10);
   }, [availableProducts, storeId, currentUser, productToEdit]);
 
-  // Génération complète en 1 clic grâce à l'IA
+  // Génération complète en 1 clic grâce à la vraie IA Gemini (/api/ai/product-description)
   const handleGenerateAllWithAi = async () => {
     playTapBeep();
     setIsGeneratingFullAi(true);
+    setError(null);
     try {
-      const prodName = name.trim() || `Produit d'Exception ${category}`;
-      if (!name) setName(prodName);
-      if (!badge) setBadge('Top Vente');
+      const prodName = name.trim() || `Offre ${category || 'Premium'}`;
+      if (!name.trim()) setName(prodName);
 
-      const aiRichText = `<h2>✨ Points Forts de ${prodName}</h2>
-<p><span style="display:inline-block; padding:2px 9px; border-radius:9999px; font-size:10.5px; font-weight:800; color:#10b981; background-color:rgba(16, 185, 129, 0.18); border:1px solid rgba(16, 185, 129, 0.4); margin-right:4px;">🌿 Qualité Supérieure 100%</span> <span style="display:inline-block; padding:2px 9px; border-radius:9999px; font-size:10.5px; font-weight:800; color:#f97316; background-color:rgba(249, 115, 22, 0.18); border:1px solid rgba(249, 115, 22, 0.4); margin-right:4px;">⚡ Stock Limité</span></p>
-<p>Découvrez l'excellence avec <strong>${prodName}</strong>. Sélectionné avec rigueur pour apporter entière satisfaction, fraîcheur et confort d'utilisation au quotidien.</p>
-<h3>📦 Caractéristiques & Avantages</h3>
-<ul>
-  <li><strong>Authenticité garantie :</strong> Produit 100% conforme et rigoureusement inspecté</li>
-  <li><strong>Disponibilité immédiate :</strong> <span style="color:#10b981; font-weight:bold;">En stock en magasin</span></li>
-  <li><strong>Conditionnement optimal :</strong> Emballage protecteur soigné</li>
-</ul>
-<p><mark style="background-color:rgba(234, 179, 8, 0.35); color:#fef08a; padding:3px 8px; border-radius:6px; font-weight:bold;">🚚 Livraison express en 30 minutes • Paiement sécurisé à la réception !</mark></p>`;
+      const detectedOfferType =
+        activeStoreThemeId?.includes('service') || localStorage.getItem('nana_express_onboarding_track') === 'service'
+          ? 'service'
+          : activeStoreThemeId?.includes('digital') || localStorage.getItem('nana_express_onboarding_track') === 'digital'
+          ? 'digital'
+          : activeStoreThemeId?.includes('livestream') || localStorage.getItem('nana_express_onboarding_track') === 'livestream'
+          ? 'livestream'
+          : 'ecommerce';
 
-      setDescription(aiRichText);
+      const aiRes = await fetch('/api/ai/product-description', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productName: prodName,
+          category,
+          price: Number(sellingPrice) || 0,
+          offerType: detectedOfferType,
+          tone: detectedOfferType === 'service' ? 'service' : detectedOfferType === 'digital' ? 'digital' : 'persuasif',
+          userPrompt: keyFeatures.filter(Boolean).join(', '),
+          existingDescription: richDescription || description || '',
+          mode: 'generate',
+        }),
+      });
 
-      // Suggestions de keyFeatures automatiques
-      setKeyFeatures([
-        'Qualité supérieure 100% authentique',
-        'Livraison express sécurisée en 30 min',
-        'Garantie satisfaction ou remboursement'
-      ]);
+      if (aiRes.ok) {
+        const aiData = await aiRes.json();
+        if (aiData?.html) {
+          setDescription(aiData.html);
+          setRichDescription(aiData.html);
+        }
+        if (Array.isArray(aiData?.keyFeatures) && aiData.keyFeatures.length > 0) {
+          setKeyFeatures(aiData.keyFeatures);
+        }
+        if (!badge && aiData?.badge) {
+          setBadge(aiData.badge);
+        }
+      } else {
+        const errData = await aiRes.json().catch(() => ({}));
+        setError(errData?.error || 'Impossible de générer la description IA pour le moment.');
+      }
 
       if (!photoUrl) {
         try {
-          const prompt = `Photo studio professionnelle 4K de ${prodName}, packshot commercial e-commerce sur fond blanc épuré, éclairage publicitaire doux`;
+          const prompt = `Photo studio professionnelle 4K de ${prodName} (${category || 'e-commerce'}), packshot commercial haut de gamme sur fond neutre épuré, éclairage publicitaire doux`;
           const result = await generateAIMedia({
             type: 'image',
             prompt,
@@ -347,13 +368,15 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           if (result && result.mediaUrl) {
             setPhotoUrl(result.mediaUrl);
           }
-        } catch (imgErr) {
+        } catch (imgErr: any) {
           console.warn("Génération photo IA directe indisponible :", imgErr);
+          setError(`Description IA générée ! Note : la génération d'image IA est momentanément indisponible (${imgErr?.message || 'service image hors ligne'}). Vous pouvez téléverser votre photo.`);
         }
       }
       playValidationBeep();
     } catch (err: any) {
       console.error("Erreur génération IA :", err);
+      setError(err?.message || 'Erreur lors de la génération IA.');
     } finally {
       setIsGeneratingFullAi(false);
     }
@@ -1433,6 +1456,20 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 onChange={(val) => {
                   setRichDescription(val);
                   setDescription(val);
+                }}
+                productContext={{
+                  name,
+                  category,
+                  price: Number(sellingPrice) || 0,
+                  offerType:
+                    activeStoreThemeId?.includes('service')
+                      ? 'service'
+                      : activeStoreThemeId?.includes('digital')
+                      ? 'digital'
+                      : activeStoreThemeId?.includes('livestream')
+                      ? 'livestream'
+                      : 'ecommerce',
+                  storeId: currentUser?.storeId || storeId,
                 }}
                 placeholder="Rédigez la description produit avec titres, puces, badges et mise en gras..."
                 minHeight="140px"

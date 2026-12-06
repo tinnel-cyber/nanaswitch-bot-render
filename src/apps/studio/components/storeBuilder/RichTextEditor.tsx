@@ -4,16 +4,24 @@ import {
   List, ListOrdered, Palette, Highlighter, Tag, 
   Sparkles, Eye, Edit3, Wand2, Check, RotateCcw,
   AlignLeft, AlignCenter, AlignRight, Image as ImageIcon,
-  Link2, Video, Share2, ExternalLink, Table2, Shapes, Upload, Layers
+  Link2, Video, Share2, ExternalLink, Table2, Shapes, Upload, Layers, Loader2
 } from 'lucide-react';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 import { sanitizeRichHtml } from '../../../../utils/security';
+import { generateAIMedia } from '../../../../services/aiStudioService';
 
 interface RichTextEditorProps {
   value: string;
   onChange: (htmlValue: string) => void;
   placeholder?: string;
   minHeight?: string;
+  productContext?: {
+    name?: string;
+    category?: string;
+    price?: number | string;
+    offerType?: string;
+    storeId?: string;
+  };
 }
 
 // Couleurs e-commerce préréglées selon les instructions
@@ -118,7 +126,8 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   value,
   onChange,
   placeholder = "Rédigez ici la description détaillée du produit...",
-  minHeight = "160px"
+  minHeight = "160px",
+  productContext
 }) => {
   const editorRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<'edit' | 'preview'>('edit');
@@ -132,6 +141,14 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const [showSocialMenu, setShowSocialMenu] = useState(false);
   const [showTableMenu, setShowTableMenu] = useState(false);
   const [showIconsMenu, setShowIconsMenu] = useState(false);
+
+  // Assistant IA intégré au Rich Text (Description sur-mesure Gemini + Image IA)
+  const [showAiPanel, setShowAiPanel] = useState(false);
+  const [aiBrief, setAiBrief] = useState('');
+  const [aiTone, setAiTone] = useState<'persuasif' | 'luxe' | 'court' | 'service' | 'digital'>('persuasif');
+  const [isAiGenerating, setIsAiGenerating] = useState(false);
+  const [isAiImageGenerating, setIsAiImageGenerating] = useState(false);
+  const [aiFeedback, setAiFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [linkUrlInput, setLinkUrlInput] = useState('');
   const [linkTextInput, setLinkTextInput] = useState('');
@@ -159,6 +176,92 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const savedRangeRef = useRef<Range | null>(null);
   const [selectedColor, setSelectedColor] = useState('#10b981');
   const [isUpdatingFromProps, setIsUpdatingFromProps] = useState(false);
+
+  const handleAiGenerateDescription = async (mode: 'generate' | 'improve') => {
+    playTapBeep();
+    setAiFeedback(null);
+    const currentHtml = editorRef.current?.innerHTML || value || '';
+    const subjectName = productContext?.name?.trim() || aiBrief.trim();
+    if (!subjectName && !currentHtml.trim()) {
+      setAiFeedback({ type: 'error', text: 'Saisissez un nom de produit ou un petit brief pour lancer la rédaction IA.' });
+      return;
+    }
+
+    setIsAiGenerating(true);
+    try {
+      const res = await fetch('/api/ai/product-description', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productName: productContext?.name || '',
+          category: productContext?.category || '',
+          price: productContext?.price || 0,
+          offerType: productContext?.offerType || (aiTone === 'service' ? 'service' : aiTone === 'digital' ? 'digital' : 'ecommerce'),
+          tone: aiTone,
+          userPrompt: aiBrief.trim(),
+          existingDescription: mode === 'improve' ? currentHtml : '',
+          mode,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.html) {
+        throw new Error(data?.error || 'Impossible de générer la description pour le moment.');
+      }
+      if (editorRef.current) {
+        editorRef.current.innerHTML = data.html;
+      }
+      onChange(data.html);
+      setActiveTab('edit');
+      playValidationBeep();
+      setAiFeedback({
+        type: 'success',
+        text: data.source === 'gemini'
+          ? '✨ Description unique générée par Gemini IA !'
+          : '✨ Description structurée générée à partir de vos arguments.',
+      });
+    } catch (err: any) {
+      setAiFeedback({ type: 'error', text: err?.message || 'Erreur lors de la génération IA.' });
+    } finally {
+      setIsAiGenerating(false);
+    }
+  };
+
+  const handleAiInsertImage = async () => {
+    playTapBeep();
+    setAiFeedback(null);
+    const promptSubject = aiBrief.trim() || productContext?.name?.trim();
+    if (!promptSubject) {
+      setAiFeedback({ type: 'error', text: 'Décrivez l’image souhaitée dans le champ brief ci-dessus.' });
+      return;
+    }
+    setIsAiImageGenerating(true);
+    try {
+      const result = await generateAIMedia({
+        type: 'image',
+        prompt: `Photographie commerciale haute définition 4K de ${promptSubject}, éclairage studio élégant, rendu professionnel e-commerce`,
+        options: { storeId: productContext?.storeId },
+      });
+      if (!result?.mediaUrl) {
+        throw new Error("Aucune image retournée par le moteur IA.");
+      }
+      const figureHtml = `<figure style="margin:12px 0; text-align:center;"><img src="${result.mediaUrl}" alt="${promptSubject.replace(/"/g, '&quot;')}" style="max-width:100%; border-radius:14px; display:inline-block; object-fit:cover;" /></figure><p><br/></p>`;
+      if (editorRef.current) {
+        editorRef.current.innerHTML = `${editorRef.current.innerHTML}${figureHtml}`;
+        onChange(editorRef.current.innerHTML);
+      } else {
+        onChange(`${value || ''}${figureHtml}`);
+      }
+      playValidationBeep();
+      setAiFeedback({ type: 'success', text: '🎨 Image IA insérée dans votre description !' });
+    } catch (err: any) {
+      setAiFeedback({
+        type: 'error',
+        text: `Image IA indisponible (${err?.message || 'vérifiez la connexion serveur'}). Utilisez le bouton Image pour importer votre photo.`,
+      });
+    } finally {
+      setIsAiImageGenerating(false);
+    }
+  };
 
   const closeAllMenus = () => {
     setShowColorPalette(false);
@@ -1308,6 +1411,25 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             )}
           </div>
 
+          {/* Assistant IA Rédaction & Image sur-mesure (Gemini) */}
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              closeAllMenus();
+              setShowAiPanel((prev) => !prev);
+            }}
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-black transition cursor-pointer ${
+              showAiPanel
+                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-indigo-400 shadow-sm'
+                : 'bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border-indigo-400/40'
+            }`}
+            title="Générer une description unique ou une image grâce à l'IA"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <span className="text-[10.5px]">IA Rédaction</span>
+          </button>
+
           {/* Modèle de Description Complète */}
           <button
             type="button"
@@ -1316,7 +1438,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             title="Insérer une structure e-commerce complète prête à l'emploi"
           >
             <Wand2 className="w-3.5 h-3.5 text-amber-400" />
-            <span className="hidden sm:inline text-[10px]">Modèle Pro</span>
+            <span className="hidden sm:inline text-[10px]">Modèle</span>
           </button>
         </div>
 
@@ -1348,6 +1470,105 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           </button>
         </div>
       </div>
+
+      {/* -------------------------------------------------------------------
+          PANNEAU ASSISTANT IA INTÉGRÉ (DESCRIPTION UNIQUE GEMINI + IMAGE IA)
+         ------------------------------------------------------------------- */}
+      {showAiPanel && (
+        <div className="p-3 bg-gradient-to-br from-slate-900 via-indigo-950/60 to-slate-900 border-b border-indigo-500/30 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-black text-indigo-200">
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span>Assistant IA Rédaction & Visuel sur-mesure</span>
+            </div>
+            {productContext?.name && (
+              <span className="text-[10px] font-bold text-slate-400 truncate max-w-[180px]">
+                Offre : {productContext.name}
+              </span>
+            )}
+          </div>
+
+          <textarea
+            rows={2}
+            value={aiBrief}
+            onChange={(e) => setAiBrief(e.target.value)}
+            placeholder="Décrivez en 1 phrase vos points clés (ex: montre étanche acier inox, garantie 1 an, livraison 24h, promo -20%...)"
+            className="w-full rounded-xl bg-slate-950/90 border border-indigo-500/30 focus:border-indigo-400 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 outline-none resize-none"
+          />
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'persuasif', label: '🔥 Persuasif' },
+                { id: 'luxe', label: '💎 Luxe' },
+                { id: 'court', label: '⚡ Court' },
+                { id: 'service', label: '🛠️ Prestation' },
+                { id: 'digital', label: '💻 Digital' },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setAiTone(t.id);
+                }}
+                className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                  aiTone === t.id
+                    ? 'bg-indigo-600 text-white border-indigo-400'
+                    : 'bg-slate-900/80 text-slate-300 border-slate-700 hover:border-indigo-400/50'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              disabled={isAiGenerating || isAiImageGenerating}
+              onClick={() => handleAiGenerateDescription('generate')}
+              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-50 text-white text-[11px] font-black flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+            >
+              {isAiGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-amber-300" />}
+              <span>{isAiGenerating ? 'Rédaction IA...' : 'Générer la description'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isAiGenerating || isAiImageGenerating}
+              onClick={() => handleAiGenerateDescription('improve')}
+              className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 border border-slate-700 text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Wand2 className="w-3.5 h-3.5 text-amber-400" />
+              <span>Améliorer mon texte</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isAiGenerating || isAiImageGenerating}
+              onClick={handleAiInsertImage}
+              className="px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 disabled:opacity-50 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              {isAiImageGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageIcon className="w-3.5 h-3.5" />}
+              <span>{isAiImageGenerating ? 'Création image...' : 'Insérer image IA'}</span>
+            </button>
+          </div>
+
+          {aiFeedback && (
+            <div
+              className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border ${
+                aiFeedback.type === 'success'
+                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                  : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+              }`}
+            >
+              {aiFeedback.text}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* -------------------------------------------------------------------
           ZONE D'ÉDITION & APERÇU EN DIRECT SYNCHRONISÉ
