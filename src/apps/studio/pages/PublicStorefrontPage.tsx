@@ -4,7 +4,7 @@ import { triggerOpenFunnel } from '../../../themes/themeUtils';
 import { StoreConfig, StoreProductItem } from '../../../components/storeBuilder/types';
 import { ProductDetailModal } from '../../../components/storeBuilder/ProductDetailModal';
 import { UltimateCheckout, CheckoutProductSummary } from '../../../components/payment/UltimateCheckout';
-import { ShoppingBag, CreditCard, Share2 } from 'lucide-react';
+import { ShoppingBag, CreditCard, Share2, Phone, X } from 'lucide-react';
 import { formatCFA, playTapBeep } from '../../../utils/audio';
 import { supabase } from '@/lib/supabase';
 import { ensureMandatoryProductSlug } from '../../../utils/slugEngine';
@@ -16,6 +16,7 @@ import { fetchPublicStoreBySlugOrId } from '../../../utils/slugService';
 import { FALLBACK_STUDIO_PRODUCTS } from '../../../components/storeBuilder/themeStudioConstants';
 import { CrossStoreDiscoveryFeed } from '../../../components/directory/CrossStoreDiscoveryFeed';
 import { SocialShareModal, SocialSharePayload } from '../../../components/common/SocialShareModal';
+import { BuyerLiveCallButton } from '../../../components/live/BuyerLiveCallButton';
 import {
   MarketplaceProductOffer,
   buildMarketplaceProductUrl,
@@ -254,6 +255,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('Tous les produits');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
+  const [isCallMenuOpen, setIsCallMenuOpen] = useState<boolean>(false);
 
   const currentSharePayload = useMemo<SocialSharePayload>(() => {
     const baseHref =
@@ -843,24 +845,123 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         />
       )}
 
-      {/* 1-ter. Bouton Flottant Partager (Boutique ou Produit en vue large -> Statut Facebook, WhatsApp, Telegram...) */}
-      {!isSandboxMode && (
-        <button
-          type="button"
-          onClick={() => {
-            playTapBeep();
-            setIsShareModalOpen(true);
-          }}
-          aria-label={selectedProduct ? `Partager ${selectedProduct.name}` : `Partager ${storeConfig.storeName}`}
-          title={selectedProduct ? 'Partager ce produit sur Facebook, WhatsApp, Telegram...' : 'Partager cette boutique'}
-          className={`fixed right-4 z-50 flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-slate-900/95 hover:bg-blue-600 text-white text-xs font-black shadow-xl border border-white/15 backdrop-blur-md transition active:scale-95 cursor-pointer ${
-            cartCount > 0 ? 'bottom-24' : 'bottom-5'
-          }`}
-        >
-          <Share2 className="w-4 h-4 text-blue-300" />
-          <span>{selectedProduct ? 'Partager le produit' : 'Partager'}</span>
-        </button>
-      )}
+      {/* 1-ter. Boutons Flottants : Icône Appel (Appel simple + Voir en direct si activé) & Partager */}
+      {!isSandboxMode && (() => {
+        const rawPhone = String(
+          storeConfig.whatsappPhone || (storeConfig as any).phone || (storeConfig as any).supportPhone || ''
+        ).trim();
+        const cleanTel = rawPhone.replace(/[^0-9+]/g, '');
+        const cleanWa = rawPhone.replace(/[^0-9]/g, '');
+        const isStoreLiveViewEnabled = Boolean(
+          (storeConfig as any)?.hasLiveDemo ||
+            (storeConfig as any)?.enableLiveView ||
+            (storeConfig as any)?.liveCallEnabled ||
+            selectedProduct?.hasLiveDemo ||
+            products.some((p: any) => Boolean(p?.hasLiveDemo))
+        );
+        const featuredProd = selectedProduct || products[0];
+
+        return (
+          <div
+            className={`fixed right-4 z-50 flex flex-col items-end gap-2 ${
+              cartCount > 0 ? 'bottom-24' : 'bottom-5'
+            }`}
+          >
+            {/* Menu contextuel d'appel : 1 bouton (Appel simple) ou 2 boutons (+ Voir en direct si activé par le vendeur) */}
+            {isCallMenuOpen && (
+              <div className="w-60 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-2xl p-3 space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+                <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+                  <span className="text-[11px] font-black text-slate-800 uppercase tracking-wider">
+                    Contacter la boutique
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsCallMenuOpen(false)}
+                    className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    aria-label="Fermer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* 1. Bouton Appel Simple */}
+                {cleanTel ? (
+                  <a
+                    href={`tel:${cleanTel}`}
+                    onClick={() => {
+                      playTapBeep();
+                      setIsCallMenuOpen(false);
+                    }}
+                    className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center justify-center gap-2 shadow-sm transition"
+                  >
+                    <Phone className="w-3.5 h-3.5 shrink-0" />
+                    <span>Appel simple</span>
+                  </a>
+                ) : (
+                  <div className="text-[11px] text-slate-500 text-center py-1">
+                    Numéro d&apos;appel non renseigné
+                  </div>
+                )}
+
+                {/* 2. Bouton Voir en Direct (affiché UNIQUEMENT si le vendeur l'a activé sur la boutique) */}
+                {isStoreLiveViewEnabled && (
+                  <BuyerLiveCallButton
+                    productId={featuredProd?.id || 'store-live'}
+                    productName={featuredProd?.name || storeConfig.storeName}
+                    productPrice={featuredProd?.price || 0}
+                    productImage={featuredProd?.image || storeConfig.logoUrl}
+                    storeName={storeConfig.storeName}
+                    whatsappPhone={cleanWa || rawPhone}
+                    sellerId={actualStoreId || targetStoreId}
+                    buttonText="🔴 Voir en direct"
+                    className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-xs font-black flex items-center justify-center gap-2 shadow-sm transition"
+                  />
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              {/* Icône Appel flottante sur chaque boutique */}
+              {(cleanTel || isStoreLiveViewEnabled) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setIsCallMenuOpen((prev) => !prev);
+                  }}
+                  aria-label="Appeler la boutique"
+                  title={isStoreLiveViewEnabled ? 'Appel simple ou Voir en direct' : 'Appeler la boutique'}
+                  className="relative flex items-center justify-center w-10 h-10 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-xl border border-emerald-400/50 transition active:scale-95 cursor-pointer"
+                >
+                  {isStoreLiveViewEnabled && (
+                    <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-85" />
+                      <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500 border border-white" />
+                    </span>
+                  )}
+                  <Phone className="w-4 h-4" />
+                </button>
+              )}
+
+              {/* Bouton Partager */}
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setIsCallMenuOpen(false);
+                  setIsShareModalOpen(true);
+                }}
+                aria-label={selectedProduct ? `Partager ${selectedProduct.name}` : `Partager ${storeConfig.storeName}`}
+                title={selectedProduct ? 'Partager ce produit sur Facebook, WhatsApp, Telegram...' : 'Partager cette boutique'}
+                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-slate-900/95 hover:bg-blue-600 text-white text-xs font-black shadow-xl border border-white/15 backdrop-blur-md transition active:scale-95 cursor-pointer"
+              >
+                <Share2 className="w-4 h-4 text-blue-300" />
+                <span>{selectedProduct ? 'Partager le produit' : 'Partager'}</span>
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       <SocialShareModal
         isOpen={isShareModalOpen}

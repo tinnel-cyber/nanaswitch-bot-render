@@ -508,17 +508,37 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
               </div>
             </div>
 
-            {/* DOUBLE BOUTON D'ACHAT & WISHLIST */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                {/* Bouton Ajouter au Panier (Outline Bleu) */}
+            {/* BOUTON PRIORITAIRE WHATSAPP + PETIT BOUTON AJOUTER */}
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playValidationBeep();
+                    const cleanWa = String(whatsappPhone || '').replace(/[^0-9]/g, '');
+                    if (cleanWa) {
+                      const url = typeof window !== 'undefined' ? window.location.href : '';
+                      const msg = `Bonjour ${storeName || ''}, je souhaite commander :\n• ${product.name} (x${quantity})\n• Total : ${formatCFA(product.price * quantity)}\n${url}`;
+                      window.open(`https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                    } else {
+                      handleBuyNow();
+                    }
+                  }}
+                  className="flex-1 py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm tracking-wide rounded-lg transition flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-95"
+                >
+                  <Zap className="w-4 h-4 fill-white shrink-0" />
+                  <span>Commander sur WhatsApp</span>
+                </button>
+
+                {/* Petit bouton Ajouter */}
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  className="flex-1 py-3 px-4 bg-white hover:bg-blue-50 text-[#0056D2] border-2 border-[#0056D2] font-black text-xs uppercase tracking-wider rounded-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-95"
+                  className="py-3.5 px-3.5 bg-white hover:bg-blue-50 text-[#0056D2] border border-[#0056D2] font-black text-xs rounded-lg transition flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95 shrink-0"
+                  title="Ajouter au panier"
                 >
-                  <ShoppingCart className="w-4 h-4 stroke-[2.5]" />
-                  <span>Ajouter au panier</span>
+                  <ShoppingCart className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>+ Ajouter</span>
                 </button>
 
                 {/* Bouton Wishlist */}
@@ -528,7 +548,7 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                     playTapBeep();
                     setIsWishlisted(!isWishlisted);
                   }}
-                  className={`p-3 rounded-xs border transition cursor-pointer ${
+                  className={`p-3 rounded-lg border transition cursor-pointer shrink-0 ${
                     isWishlisted 
                       ? 'bg-rose-50 border-rose-300 text-rose-600' 
                       : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
@@ -538,16 +558,6 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                   <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-rose-600' : ''}`} />
                 </button>
               </div>
-
-              {/* Grand Bouton Acheter Maintenant (Plein Bleu) */}
-              <button
-                type="button"
-                onClick={handleBuyNow}
-                className="w-full py-3.5 px-6 bg-[#0056D2] hover:bg-[#0046AB] text-white font-black text-sm uppercase tracking-wider rounded-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-95"
-              >
-                <Zap className="w-4 h-4 fill-white" />
-                <span>Acheter maintenant</span>
-              </button>
 
               {/* Case Conditions Générales de Vente */}
               <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer pt-1">

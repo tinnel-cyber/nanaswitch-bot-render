@@ -548,8 +548,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Bouton Live Shopping / Voir en Direct (WebRTC Natif) */}
-          {product.hasLiveDemo !== false && (
+          {/* Bouton Live Shopping / Voir en Direct (UNIQUEMENT si activé par le vendeur) */}
+          {Boolean(product.hasLiveDemo) && (
             <div className="w-full my-1">
               <BuyerLiveCallButton
                 productId={product.id}
@@ -560,22 +560,22 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 whatsappPhone={wPhone}
                 sellerId={merchantId}
                 subscription={subscription}
-                buttonText="Voir en Direct • Live Shopping"
+                buttonText="🔴 Voir en direct"
                 className="w-full text-xs font-black py-2.5 rounded-xl shadow-md bg-gradient-to-r from-rose-600 via-rose-500 to-red-600 hover:from-rose-500 hover:to-red-500 text-white flex items-center justify-center gap-2"
               />
             </div>
           )}
 
-          {/* Bouton Tunnel (uniquement si expressément activé sur le produit) */}
+          {/* Bouton Tunnel (UNIQUEMENT si expressément activé sur le produit) */}
           {hasExplicitProductFunnel(product) && (
             <button
               type="button"
               onClick={handleOpenLinkedTunnel}
-              className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 cursor-pointer transition transform"
-              title="Ouvrir le tunnel de vente interactif (12 Blocs par défaut) dans le tiroir dépliable"
+              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.99] text-white font-black text-xs flex items-center justify-center gap-2 shadow-md shadow-indigo-600/25 cursor-pointer transition"
+              title="Ouvrir le tunnel de vente"
             >
               <Rocket className="w-4 h-4 text-white" />
-              <span>Ouvrir le tunnel de vente (12 Blocs)</span>
+              <span>Voir le Tunnel</span>
             </button>
           )}
 
@@ -601,27 +601,57 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
           )}
 
-          {/* 1. Bouton Principal Prominent : Acheter maintenant */}
-          <button
-            type="button"
-            onClick={() => {
-              playValidationBeep();
-              if (onDirectCheckout) {
-                onDirectCheckout(product, quantity);
-              }
-            }}
-            className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-400 hover:to-orange-400 active:scale-[0.99] text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25 cursor-pointer transition transform"
-          >
-            <Zap className="w-4 h-4 fill-slate-950" />
-            <span>Acheter maintenant • {formatCFA(totalAmount)}</span>
-          </button>
+          {/* 1. PRIORITÉ PRODUIT PHYSIQUE : Commander sur WhatsApp + petit bouton Ajouter */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                playValidationBeep();
+                const cleanWa = String(wPhone || '').replace(/[^0-9]/g, '');
+                if (cleanWa) {
+                  const prodLink = typeof window !== 'undefined' ? window.location.href : '';
+                  const msg = `Bonjour ${storeName || ''}, je souhaite commander :\n• ${product.name} (x${quantity})\n• Total : ${formatCFA(totalAmount)}\n${prodLink}`;
+                  window.open(`https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                } else if (onDirectCheckout) {
+                  onDirectCheckout(product, quantity);
+                }
+              }}
+              className="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25 cursor-pointer transition"
+            >
+              <MessageCircle className="w-4 h-4 fill-white/20 shrink-0" />
+              <span className="truncate">Commander sur WhatsApp</span>
+            </button>
 
-          {/* 2. Ligne Secondaire : Ajouter au panier + Wameet Direct sur une seule ligne */}
-          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={handleAdd}
-              className="py-2.5 px-3 rounded-xl bg-secondary hover:bg-card-hover text-body border border-theme active:scale-95 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs"
+              className="py-3 px-3.5 rounded-2xl bg-secondary hover:bg-card-hover text-body border border-theme active:scale-95 text-xs font-black flex items-center justify-center gap-1 transition cursor-pointer shadow-xs shrink-0"
+              title="Ajouter au panier"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Ajouter</span>
+            </button>
+          </div>
+
+          {/* 2. Paiement Direct / Checkout rapide si souhaité */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                playValidationBeep();
+                if (onDirectCheckout) {
+                  onDirectCheckout(product, quantity);
+                }
+              }}
+              className="py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 active:scale-95 text-[11px] font-black flex items-center justify-center gap-1.5 transition cursor-pointer"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Payer en ligne</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleAdd}
+              className="hidden"
             >
               {addedSuccess ? <Check className="w-4 h-4 text-emerald-500" /> : <ShoppingBag className="w-4 h-4 text-amber-500" />}
               <span>{addedSuccess ? 'Ajouté !' : 'Ajouter au panier'}</span>

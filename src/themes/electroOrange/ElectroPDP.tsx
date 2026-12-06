@@ -548,27 +548,51 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
                 </button>
               </div>
 
-              {/* Bouton Acheter : Caisse Checkout Principale Sebpay */}
+              {/* Bouton Prioritaire : Commander sur WhatsApp (ou Checkout direct si pas de numéro) */}
               <button
                 type="button"
-                onClick={handleProceedToPurchase}
-                className="flex-1 h-12 rounded-[50px] bg-[#FF6A00] hover:bg-[#E05D00] text-white font-extrabold text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-md shadow-orange-500/25 cursor-pointer transform hover:-translate-y-0.5"
-                title="Acheter via la caisse Checkout principale Sebpay"
+                onClick={() => {
+                  playValidationBeep();
+                  const cleanWa = String(whatsappPhone || '').replace(/[^0-9]/g, '');
+                  if (cleanWa) {
+                    const url = typeof window !== 'undefined' ? window.location.href : '';
+                    const msg = `Bonjour ${storeName || ''}, je souhaite commander :\n• ${product.name} (x${quantity})\n• Total : ${formatCFA(product.price * quantity)}\n${url}`;
+                    window.open(`https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                  } else {
+                    handleProceedToPurchase();
+                  }
+                }}
+                className="flex-1 h-12 px-5 rounded-[50px] bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition shadow-md shadow-emerald-600/25 cursor-pointer transform hover:-translate-y-0.5"
+                title="Commander directement sur WhatsApp"
               >
-                <ShoppingCart className="w-4 h-4 stroke-[2.5]" />
-                <span>Acheter</span>
+                <ShoppingCart className="w-4 h-4 stroke-[2.5] shrink-0" />
+                <span>Commander sur WhatsApp</span>
               </button>
 
-              {/* Bouton Voir Tunnel (uniquement si expressément activé sur le produit) */}
+              {/* Petit bouton Ajouter au Panier */}
+              <button
+                type="button"
+                onClick={() => {
+                  playValidationBeep();
+                  onAddToCart(product, quantity);
+                }}
+                className="px-4 h-12 rounded-[50px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-1 transition cursor-pointer shrink-0 border border-slate-200"
+                title="Ajouter au panier"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Ajouter</span>
+              </button>
+
+              {/* Bouton Voir Tunnel (UNIQUEMENT si activé sur le produit) */}
               {hasExplicitProductFunnel(product) && (
                 <button
                   type="button"
                   onClick={handleOpenTunnelDirect}
                   className="px-4 h-12 rounded-[50px] border-2 border-[#FF6A00] text-[#FF6A00] hover:bg-orange-50 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
-                  title="Voir le tunnel de vente 12 blocs"
+                  title="Voir le tunnel de vente"
                 >
                   <Zap className="w-3.5 h-3.5 fill-current" />
-                  <span>Voir Tunnel</span>
+                  <span>Tunnel</span>
                 </button>
               )}
 
