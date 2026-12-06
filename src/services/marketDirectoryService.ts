@@ -630,7 +630,9 @@ export async function getStoreMarketCard(storeId: string): Promise<(MarketDirect
 
 export interface MarketplaceProductOffer {
   id: string;
+  productSlug?: string;
   name: string;
+  description?: string;
   price: number;
   originalPrice?: number;
   imageUrl: string;
@@ -639,63 +641,363 @@ export interface MarketplaceProductOffer {
   storeName: string;
   shopUrl: string;
   slug: string;
+  city?: string;
+  isPro?: boolean;
+  verified?: boolean;
   whatsappPhone?: string;
 }
 
+function normalizeStoreKey(value?: string | null): string {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^store-/, '');
+}
+
 /**
- * Récupère les vrais produits publiés appartenant uniquement aux boutiques validées sur NaNa Market.
+ * Construit l'URL de destination directe vers la fiche produit sur le site vitrine du marchand.
+ */
+export function buildMarketplaceProductUrl(offer: MarketplaceProductOffer): string {
+  const productParam = encodeURIComponent(offer.productSlug || offer.id);
+  const rawShop = (offer.shopUrl || '').trim();
+
+  if (rawShop && /^https?:\/\//i.test(rawShop)) {
+    try {
+      const url = new URL(rawShop);
+      url.searchParams.set('product', offer.productSlug || offer.id);
+      return url.toString();
+    } catch {
+      const sep = rawShop.includes('?') ? '&' : '?';
+      return `${rawShop}${sep}product=${productParam}`;
+    }
+  }
+
+  const targetSlug = encodeURIComponent(
+    (offer.slug || offer.storeId || '').replace(/^store-/, '')
+  );
+  return `/shop/${targetSlug}?product=${productParam}`;
+}
+
+/**
+ * Interclasse les produits de plusieurs boutiques (round-robin) afin d'éviter
+ * qu'une seule boutique monopolise tout le flux de découverte.
+ */
+function interleaveOffersByStore(
+  offers: MarketplaceProductOffer[],
+  preferredCategory?: string
+): MarketplaceProductOffer[] {
+  const prefCat = (preferredCategory || '').trim().toLowerCase();
+
+  // Regrouper par boutique
+  const byStore = new Map<string, MarketplaceProductOffer[]>();
+  offers.forEach((offer) => {
+    const key = normalizeStoreKey(offer.storeId || offer.slug);
+    const bucket = byStore.get(key) || [];
+    bucket.push(offer);
+    byStore.set(key, bucket);
+  });
+
+  // Dans chaque boutique, mettre en avant la catégorie similaire puis les promotions
+  byStore.forEach((bucket) => {
+    bucket.sort((a, b) => {
+      if (prefCat) {
+        const aMatch = (a.category || '').toLowerCase().includes(prefCat) ? 1 : 0;
+        const bMatch = (b.category || '').toLowerCase().includes(prefCat) ? 1 : 0;
+        if (aMatch !== bMatch) return bMatch - aMatch;
+      }
+      const aDiscount = a.originalPrice && a.originalPrice > a.price ? 1 : 0;
+      const bDiscount = b.originalPrice && b.originalPrice > b.price ? 1 : 0;
+      return bDiscount - aDiscount;
+    });
+  });
+
+  // Trier les boutiques : Pro / catégorie correspondante en premier
+  const storeBuckets = Array.from(byStore.values()).sort((a, b) => {
+    const aPro = a[0]?.isPro ? 1 : 0;
+    const bPro = b[0]?.isPro ? 1 : 0;
+    if (aPro !== bPro) return bPro - aPro;
+    if (prefCat) {
+      const aCat = a.some((p) => (p.category || '').toLowerCase().includes(prefCat)) ? 1 : 0;
+      const bCat = b.some((p) => (p.category || '').toLowerCase().includes(prefCat)) ? 1 : 0;
+      if (aCat !== bCat) return bCat - aCat;
+    }
+    return b.length - a.length;
+  });
+
+  // Round-robin inter-boutiques
+  const result: MarketplaceProductOffer[] = [];
+  let maxLen = 0;
+  storeBuckets.forEach((b) => {
+    if (b.length > maxLen) maxLen = b.length;
+  });
+
+  for (let i = 0; i < maxLen; i++) {
+    for (const bucket of storeBuckets) {
+      if (i < bucket.length) {
+        result.push(bucket[i]);
+      }
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Récupère tous les vrais produits publiés appartenant aux boutiques validées sur NaNa Market.
+ * - Sans plafond artificiel de 50 boutiques / 60 produits (requêtes par lots de 50).
+ * - Fait correspondre toutes les variantes d'identifiant (storeId, id, slug, avec/sans préfixe store-).
+ * - Complète avec la table SQL `products` si une boutique n'a pas encore de miroir dans `app_registry`.
  */
 export async function fetchApprovedMarketplaceProducts(
-  approvedStores: MarketDirectoryStore[]
+  approvedStores: MarketDirectoryStore[],
+  options?: { maxResults?: number; preferredCategory?: string }
 ): Promise<MarketplaceProductOffer[]> {
   if (!approvedStores || approvedStores.length === 0) return [];
-  const storeMap = new Map<string, MarketDirectoryStore>();
-  const storeIds: string[] = [];
+
+  const candidateToStore = new Map<string, MarketDirectoryStore>();
+  const candidateIdsSet = new Set<string>();
+
   approvedStores.forEach((s) => {
-    const id = s.storeId || s.id;
-    if (id) {
-      storeMap.set(id, s);
-      storeIds.push(id);
-    }
-  });
-  if (storeIds.length === 0) return [];
-
-  try {
-    const { data: rows, error } = await supabase
-      .from('app_registry')
-      .select('tenant_id, config_json')
-      .eq('module_key', 'products')
-      .in('tenant_id', storeIds.slice(0, 50));
-
-    if (error || !rows) return [];
-    const offers: MarketplaceProductOffer[] = [];
-
-    rows.forEach((row: any) => {
-      const store = storeMap.get(row.tenant_id);
-      if (!store) return;
-      const list = Array.isArray(row.config_json?.products) ? row.config_json.products : [];
-      list.forEach((p: any) => {
-        const price = Number(p.sellingPrice ?? p.price ?? 0);
-        if (!p?.name || price <= 0) return;
-        offers.push({
-          id: String(p.id || `${row.tenant_id}_${p.name}`),
-          name: String(p.name),
-          price,
-          originalPrice: p.originalPrice ? Number(p.originalPrice) : undefined,
-          imageUrl: String(p.photoUrl || p.image || p.imageUrl || store.logoUrl || store.bannerImage || ''),
-          category: String(p.category || store.category || ''),
-          storeId: store.storeId || store.id,
-          storeName: store.storeName,
-          shopUrl: store.shopUrl || '',
-          slug: store.slug || store.id,
-          whatsappPhone: store.whatsappPhone || store.phone,
-        });
+    const rawIds = [s.storeId, s.id, s.slug].filter(Boolean) as string[];
+    rawIds.forEach((raw) => {
+      const trimmed = raw.trim();
+      if (!trimmed || /^https?:\/\//i.test(trimmed)) return;
+      const clean = trimmed.replace(/^store-/, '');
+      [trimmed, clean, `store-${clean}`].forEach((variant) => {
+        if (variant) {
+          candidateIdsSet.add(variant);
+          if (!candidateToStore.has(variant)) {
+            candidateToStore.set(variant, s);
+          }
+        }
       });
     });
+  });
 
-    return offers.slice(0, 60);
+  const candidateIds = Array.from(candidateIdsSet);
+  if (candidateIds.length === 0) return [];
+
+  const dedupMap = new Map<string, MarketplaceProductOffer>();
+  const storesWithProducts = new Set<string>();
+
+  const pushOffer = (store: MarketDirectoryStore, p: any, fallbackPrefix: string) => {
+    const price = Number(p?.sellingPrice ?? p?.price ?? 0);
+    if (!p?.name || price <= 0) return;
+    if (p?.isActive === false || p?.is_active === false) return;
+
+    const canonicalStoreId = store.storeId || store.id;
+    const prodId = String(p.id || `${fallbackPrefix}_${p.name}`);
+    const dedupKey = `${normalizeStoreKey(canonicalStoreId)}::${prodId.toLowerCase()}`;
+    if (dedupMap.has(dedupKey)) return;
+
+    storesWithProducts.add(normalizeStoreKey(canonicalStoreId));
+
+    const cleanSlug =
+      store.slug && !/^https?:\/\//i.test(store.slug)
+        ? store.slug
+        : canonicalStoreId.replace(/^store-/, '');
+
+    dedupMap.set(dedupKey, {
+      id: prodId,
+      productSlug: p.slug || p.productSlug || undefined,
+      name: String(p.name),
+      description: String(p.shortDescription || p.description || '').slice(0, 140) || undefined,
+      price,
+      originalPrice: p.originalPrice ? Number(p.originalPrice) : undefined,
+      imageUrl: String(
+        p.photoUrl || p.image || p.imageUrl || p.image_url || store.logoUrl || store.bannerImage || ''
+      ),
+      category: String(p.category || store.category || ''),
+      storeId: canonicalStoreId,
+      storeName: store.storeName,
+      shopUrl: store.shopUrl || '',
+      slug: cleanSlug,
+      city: store.city || '',
+      isPro: isProStore(store),
+      verified: store.verified !== false,
+      whatsappPhone: store.whatsappPhone || store.phone,
+    });
+  };
+
+  try {
+    // 1. Requêtes par lots de 50 sur app_registry (module_key = 'products')
+    const CHUNK_SIZE = 50;
+    for (let i = 0; i < candidateIds.length; i += CHUNK_SIZE) {
+      const chunk = candidateIds.slice(i, i + CHUNK_SIZE);
+      const { data: rows, error } = await supabase
+        .from('app_registry')
+        .select('tenant_id, config_json')
+        .eq('module_key', 'products')
+        .in('tenant_id', chunk);
+
+      if (error || !rows) continue;
+
+      rows.forEach((row: any) => {
+        const store = candidateToStore.get(row.tenant_id);
+        if (!store) return;
+        const list = Array.isArray(row.config_json?.products) ? row.config_json.products : [];
+        list.forEach((p: any) => pushOffer(store, p, row.tenant_id));
+      });
+    }
+
+    // 2. Fallback SQL `products` pour les boutiques validées sans produits trouvés dans app_registry
+    const missingCandidates: string[] = [];
+    approvedStores.forEach((s) => {
+      const canonical = normalizeStoreKey(s.storeId || s.id);
+      if (!storesWithProducts.has(canonical)) {
+        const rawIds = [s.storeId, s.id, s.slug].filter(Boolean) as string[];
+        rawIds.forEach((raw) => {
+          const t = raw.trim();
+          if (t && !/^https?:\/\//i.test(t)) {
+            missingCandidates.push(t);
+          }
+        });
+      }
+    });
+
+    if (missingCandidates.length > 0) {
+      const uniqueMissing = Array.from(new Set(missingCandidates));
+      for (let i = 0; i < uniqueMissing.length; i += CHUNK_SIZE) {
+        const chunk = uniqueMissing.slice(i, i + CHUNK_SIZE);
+        const { data: sqlRows } = await supabase
+          .from('products')
+          .select('id, name, price, description, category, image_url, vendor_id, slug, is_active')
+          .in('vendor_id', chunk)
+          .limit(200);
+
+        if (Array.isArray(sqlRows)) {
+          sqlRows.forEach((row: any) => {
+            const store = candidateToStore.get(row.vendor_id);
+            if (!store) return;
+            pushOffer(store, row, row.vendor_id);
+          });
+        }
+      }
+    }
+
+    const interleaved = interleaveOffersByStore(
+      Array.from(dedupMap.values()),
+      options?.preferredCategory
+    );
+
+    if (options?.maxResults && options.maxResults > 0) {
+      return interleaved.slice(0, options.maxResults);
+    }
+    return interleaved;
   } catch {
     return [];
   }
 }
+
+/**
+ * Abonnement temps réel aux produits des boutiques validées (Supabase Realtime sur app_registry).
+ * Dès qu'un marchand ajoute ou modifie un produit, la Marketplace se met à jour automatiquement.
+ */
+export function subscribeToMarketplaceProducts(
+  approvedStores: MarketDirectoryStore[],
+  onUpdate: (offers: MarketplaceProductOffer[]) => void
+): () => void {
+  if (!approvedStores || approvedStores.length === 0) {
+    onUpdate([]);
+    return () => {};
+  }
+
+  let cancelled = false;
+  const refresh = async () => {
+    const list = await fetchApprovedMarketplaceProducts(approvedStores);
+    if (!cancelled) onUpdate(list);
+  };
+
+  refresh();
+
+  const channelName = `market_products_live_${Math.random().toString(36).slice(2, 8)}`;
+  const channel = supabase
+    .channel(channelName)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'app_registry',
+        filter: 'module_key=eq.products',
+      },
+      () => {
+        refresh();
+      }
+    )
+    .subscribe();
+
+  return () => {
+    cancelled = true;
+    supabase.removeChannel(channel);
+  };
+}
+
+export interface CrossStoreDiscoveryResult {
+  items: MarketplaceProductOffer[];
+  total: number;
+  hasMore: boolean;
+}
+
+// Cache mémoire court (60s) des produits inter-boutiques pour des transitions 0ms entre vitrines
+let crossStoreCatalogCache: { timestamp: number; offers: MarketplaceProductOffer[] } | null = null;
+
+/**
+ * Flux de découverte inter-boutiques (style Amazon) affiché en bas de chaque site vitrine.
+ * Exclut automatiquement la boutique courante et renvoie des pages progressives de produits
+ * d'autres boutiques validées, permettant une navigation infinie de site en site.
+ */
+export async function fetchCrossStoreDiscoveryProducts(params: {
+  excludeStoreId?: string | null;
+  excludeSlug?: string | null;
+  preferredCategory?: string | null;
+  offset?: number;
+  limit?: number;
+  forceRefresh?: boolean;
+}): Promise<CrossStoreDiscoveryResult> {
+  const offset = Math.max(0, params.offset || 0);
+  const limit = Math.max(1, params.limit || 12);
+
+  try {
+    let allOffers: MarketplaceProductOffer[] = [];
+    const now = Date.now();
+
+    if (
+      !params.forceRefresh &&
+      crossStoreCatalogCache &&
+      now - crossStoreCatalogCache.timestamp < 60_000
+    ) {
+      allOffers = crossStoreCatalogCache.offers;
+    } else {
+      const stores = await getDirectoryStores();
+      allOffers = await fetchApprovedMarketplaceProducts(stores);
+      crossStoreCatalogCache = { timestamp: now, offers: allOffers };
+    }
+
+    const excludedKeys = new Set<string>();
+    if (params.excludeStoreId) excludedKeys.add(normalizeStoreKey(params.excludeStoreId));
+    if (params.excludeSlug) excludedKeys.add(normalizeStoreKey(params.excludeSlug));
+
+    const otherStoreOffers = allOffers.filter((offer) => {
+      const offerStoreKey = normalizeStoreKey(offer.storeId);
+      const offerSlugKey = normalizeStoreKey(offer.slug);
+      return !excludedKeys.has(offerStoreKey) && !excludedKeys.has(offerSlugKey);
+    });
+
+    const ranked = interleaveOffersByStore(
+      otherStoreOffers,
+      params.preferredCategory || undefined
+    );
+
+    const pageItems = ranked.slice(offset, offset + limit);
+    return {
+      items: pageItems,
+      total: ranked.length,
+      hasMore: offset + pageItems.length < ranked.length,
+    };
+  } catch {
+    return { items: [], total: 0, hasMore: false };
+  }
+}
+
 

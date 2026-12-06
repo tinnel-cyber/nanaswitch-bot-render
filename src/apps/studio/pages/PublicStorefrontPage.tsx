@@ -14,12 +14,19 @@ import { initPixels } from '../../../utils/pixelTrackingEngine';
 import { resolveThemeFromPrefix, THEME_PREFIX_REGEX } from '../../../utils/themeRoutePrefix';
 import { fetchPublicStoreBySlugOrId } from '../../../utils/slugService';
 import { FALLBACK_STUDIO_PRODUCTS } from '../../../components/storeBuilder/themeStudioConstants';
+import { CrossStoreDiscoveryFeed } from '../../../components/directory/CrossStoreDiscoveryFeed';
+import {
+  MarketplaceProductOffer,
+  buildMarketplaceProductUrl,
+} from '../../../services/marketDirectoryService';
 
 interface PublicStorefrontPageProps {
   storeId?: string | null;
   initialProductId?: string | null;
   whiteLabelConfig?: any;
   onBack?: () => void;
+  onNavigateToStoreProduct?: (storeId: string, productId?: string | null) => void;
+  onOpenMarketplace?: () => void;
 }
 
 // Helpers Cache Rapide 0ms (Stale-While-Revalidate)
@@ -50,7 +57,9 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
   storeId: propStoreId,
   initialProductId,
   whiteLabelConfig,
-  onBack
+  onBack,
+  onNavigateToStoreProduct,
+  onOpenMarketplace
 }) => {
   // 1. Extraction et résolution des paramètres d'URL et thèmes (useMemo déclarés AVANT les états et effets)
   const resolvedStoreSlug = useMemo(() => {
@@ -490,12 +499,25 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     return products.length > 0 ? products : FALLBACK_STUDIO_PRODUCTS;
   }, [products]);
 
+  // Réinitialisation propre lors d'une transition vers une autre boutique (boucle inter-boutiques)
+  useEffect(() => {
+    setSelectedProduct(null);
+    setSelectedCategory('Tous les produits');
+    setSearchQuery('');
+  }, [resolvedStoreSlug]);
+
   // Résolution 0ms immédiate du produit cible (via prop ou Deep-Link URL ?product= / ?produit= / #product-)
   useEffect(() => {
     if (effectiveAllProducts.length === 0) return;
     let foundTarget: StoreProductItem | undefined = undefined;
     if (initialProductId) {
-      foundTarget = effectiveAllProducts.find(p => p.id === initialProductId || p.slug === initialProductId);
+      const targetLower = initialProductId.toLowerCase();
+      foundTarget = effectiveAllProducts.find(
+        (p) =>
+          p.id === initialProductId ||
+          (p.slug && p.slug.toLowerCase() === targetLower) ||
+          (p.productSlug && p.productSlug.toLowerCase() === targetLower)
+      );
     }
     if (!foundTarget && typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -746,6 +768,33 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         bannerScrollRef={{ current: null }}
         onScrollBanner={() => {}}
       />
+
+      {/* 1-bis. Boucle de Découverte Inter-Boutiques NaNa Market (effet Amazon à l'infini) */}
+      {!isSandboxMode && (
+        <CrossStoreDiscoveryFeed
+          currentStoreId={actualStoreId || targetStoreId}
+          currentStoreSlug={resolvedStoreSlug}
+          preferredCategory={
+            selectedProduct?.category ||
+            (selectedCategory !== 'Tous les produits' ? selectedCategory : undefined)
+          }
+          onSelectOffer={(offer: MarketplaceProductOffer) => {
+            const nextStore = offer.slug || offer.storeId;
+            const nextProduct = offer.productSlug || offer.id;
+            if (onNavigateToStoreProduct) {
+              onNavigateToStoreProduct(nextStore, nextProduct);
+              if (typeof window !== 'undefined') {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+              return;
+            }
+            if (typeof window !== 'undefined') {
+              window.location.href = buildMarketplaceProductUrl(offer);
+            }
+          }}
+          onOpenMarketplace={onOpenMarketplace}
+        />
+      )}
 
       {/* 2. Barre Flottante Panier pour le Client */}
       {cartCount > 0 && (

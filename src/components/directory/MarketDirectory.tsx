@@ -54,13 +54,14 @@ import {
   isProStore,
   DirectoryMainTab,
   subscribeToNanaMarketCards,
-  fetchApprovedMarketplaceProducts,
+  subscribeToMarketplaceProducts,
+  buildMarketplaceProductUrl,
   MarketplaceProductOffer
 } from '../../services/marketDirectoryService';
 
 export interface MarketDirectoryProps {
   onNavigateHome?: () => void;
-  onOpenStore?: (storeId: string) => void;
+  onOpenStore?: (storeId: string, productId?: string | null) => void;
   onOpenMerchantSignup?: () => void;
 }
 
@@ -225,8 +226,11 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   const [stores, setStores] = useState<MarketDirectoryStore[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [marketViewMode, setMarketViewMode] = useState<'STORES' | 'PRODUCTS'>('STORES');
+  const [marketViewMode, setMarketViewMode] = useState<'STORES' | 'PRODUCTS'>('PRODUCTS');
   const [marketProducts, setMarketProducts] = useState<MarketplaceProductOffer[]>([]);
+  const [visibleProductCount, setVisibleProductCount] = useState<number>(24);
+  const userSwitchedViewRef = useRef<boolean>(false);
+  const productsSentinelRef = useRef<HTMLDivElement | null>(null);
 
   // PWA Nanamarket (/manifest-market.json?v=market_v1)
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
@@ -327,25 +331,72 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       setMarketProducts([]);
       return;
     }
-    let cancelled = false;
-    fetchApprovedMarketplaceProducts(stores).then((list) => {
-      if (!cancelled) setMarketProducts(list);
+    const unsubscribe = subscribeToMarketplaceProducts(stores, (list) => {
+      setMarketProducts(list);
+      // Si aucune offre produit n'existe encore mais des boutiques sont disponibles, basculer automatiquement sur Boutiques
+      if (!userSwitchedViewRef.current) {
+        if (list.length === 0 && stores.length > 0) {
+          setMarketViewMode('STORES');
+        } else if (list.length > 0) {
+          setMarketViewMode('PRODUCTS');
+        }
+      }
     });
     return () => {
-      cancelled = true;
+      unsubscribe();
     };
   }, [stores]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const cityClean = selectedCity !== 'Toutes les Villes' ? selectedCity.toLowerCase() : '';
     return marketProducts.filter((p) => {
-      if (selectedCategory !== 'Toutes les Catégories' && p.category !== selectedCategory) return false;
-      if (q && !p.name.toLowerCase().includes(q) && !p.storeName.toLowerCase().includes(q) && !(p.category || '').toLowerCase().includes(q)) {
+      if (onlyPro && !p.isPro) return false;
+      if (selectedCategory !== 'Toutes les Catégories' && !(p.category || '').toLowerCase().includes(selectedCategory.toLowerCase())) {
+        return false;
+      }
+      if (cityClean && !(p.city || '').toLowerCase().includes(cityClean)) return false;
+      if (
+        q &&
+        !p.name.toLowerCase().includes(q) &&
+        !p.storeName.toLowerCase().includes(q) &&
+        !(p.category || '').toLowerCase().includes(q) &&
+        !(p.description || '').toLowerCase().includes(q)
+      ) {
         return false;
       }
       return true;
     });
-  }, [marketProducts, searchQuery, selectedCategory]);
+  }, [marketProducts, searchQuery, selectedCategory, selectedCity, onlyPro]);
+
+  // Réinitialiser la pagination produits lors d'un changement de filtre
+  useEffect(() => {
+    setVisibleProductCount(24);
+  }, [searchQuery, selectedCategory, selectedCity, onlyPro]);
+
+  // Infinite scroll sur la grille produits de la Marketplace
+  useEffect(() => {
+    if (marketViewMode !== 'PRODUCTS') return;
+    if (visibleProductCount >= filteredProducts.length) return;
+    const node = productsSentinelRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleProductCount((prev) => prev + 24);
+        }
+      },
+      { rootMargin: '240px 0px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [marketViewMode, visibleProductCount, filteredProducts.length]);
+
+  const visibleProducts = useMemo(
+    () => filteredProducts.slice(0, visibleProductCount),
+    [filteredProducts, visibleProductCount]
+  );
 
   // Dépliants Mega-Menu
   const [isProductsMenuOpen, setIsProductsMenuOpen] = useState<boolean>(false);
@@ -569,6 +620,18 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
     if (typeof window !== 'undefined') {
       const targetPath = store.slug ? `/shop/${store.slug}` : `/shop/${store.storeId || store.id}`;
       window.location.href = targetPath;
+    }
+  };
+
+  const handleVisitProduct = (prod: MarketplaceProductOffer) => {
+    const targetStore = prod.slug || prod.storeId;
+    const targetProduct = prod.productSlug || prod.id;
+    if (onOpenStore) {
+      onOpenStore(targetStore, targetProduct);
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      window.location.href = buildMarketplaceProductUrl(prod);
     }
   };
 
@@ -1388,22 +1451,14 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               ({marketViewMode === 'STORES' ? filteredStores.length : filteredProducts.length} résultat{(marketViewMode === 'STORES' ? filteredStores.length : filteredProducts.length) > 1 ? 's' : ''})
             </span>
 
-            {/* Sélecteur Boutiques vs Produits réels */}
+            {/* Sélecteur Produits réels vs Boutiques */}
             <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl border border-gray-200 ml-1">
               <button
                 type="button"
-                onClick={() => setMarketViewMode('STORES')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  marketViewMode === 'STORES'
-                    ? 'bg-white text-blue-700 shadow-xs'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                Boutiques ({filteredStores.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setMarketViewMode('PRODUCTS')}
+                onClick={() => {
+                  userSwitchedViewRef.current = true;
+                  setMarketViewMode('PRODUCTS');
+                }}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                   marketViewMode === 'PRODUCTS'
                     ? 'bg-white text-emerald-700 shadow-xs'
@@ -1411,6 +1466,20 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                 }`}
               >
                 Produits & Offres ({filteredProducts.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  userSwitchedViewRef.current = true;
+                  setMarketViewMode('STORES');
+                }}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  marketViewMode === 'STORES'
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Boutiques ({filteredStores.length})
               </button>
             </div>
           </div>
@@ -1454,61 +1523,110 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               <Package className="w-10 h-10 text-gray-400 mx-auto" />
               <h3 className="text-base font-black text-gray-900">Aucun produit trouvé</h3>
               <p className="text-xs text-gray-500">
-                Les produits des boutiques validées sur NaNa Market apparaîtront ici automatiquement.
+                Les produits des boutiques validées sur NaNa Market apparaîtront ici automatiquement en temps réel.
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4 pt-5">
-              {filteredProducts.map((prod) => (
-                <div
-                  key={`${prod.storeId}_${prod.id}`}
-                  className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="aspect-[4/3] bg-gray-100 overflow-hidden relative">
-                      {prod.imageUrl ? (
-                        <img src={prod.imageUrl} alt={prod.name} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-gray-300">
-                          <Package className="w-8 h-8" />
-                        </div>
-                      )}
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/90 text-[10px] font-bold text-slate-800 shadow-xs truncate max-w-[85%]">
-                        {prod.storeName}
-                      </span>
-                    </div>
-                    <div className="p-3 space-y-1">
-                      <h4 className="text-xs sm:text-sm font-black text-gray-900 line-clamp-2">{prod.name}</h4>
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-sm font-black text-blue-700">
-                          {prod.price.toLocaleString('fr-FR')} F
-                        </span>
-                        {prod.originalPrice && prod.originalPrice > prod.price && (
-                          <span className="text-[11px] text-gray-400 line-through">
-                            {prod.originalPrice.toLocaleString('fr-FR')} F
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="px-3 pb-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (onOpenStore) {
-                          onOpenStore(prod.storeId);
-                        } else if (prod.shopUrl) {
-                          window.open(prod.shopUrl.startsWith('http') ? prod.shopUrl : `https://${prod.shopUrl}`, '_blank');
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4 pt-5">
+                {visibleProducts.map((prod) => {
+                  const discountPct =
+                    prod.originalPrice && prod.originalPrice > prod.price
+                      ? Math.round(((prod.originalPrice - prod.price) / prod.originalPrice) * 100)
+                      : 0;
+                  return (
+                    <div
+                      key={`${prod.storeId}_${prod.id}`}
+                      onClick={() => handleVisitProduct(prod)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleVisitProduct(prod);
                         }
                       }}
-                      className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition cursor-pointer"
+                      className="group bg-white rounded-2xl border border-gray-200 hover:border-blue-300 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between cursor-pointer hover:-translate-y-0.5"
                     >
-                      Voir & Commander
-                    </button>
-                  </div>
+                      <div>
+                        <div className="aspect-[4/3] bg-gray-100 overflow-hidden relative">
+                          {prod.imageUrl ? (
+                            <img
+                              src={prod.imageUrl}
+                              alt={prod.name}
+                              loading="lazy"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-gray-300">
+                              <Package className="w-8 h-8" />
+                            </div>
+                          )}
+                          <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 pointer-events-none">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/95 text-[10px] font-bold text-slate-800 shadow-xs truncate max-w-[78%]">
+                              <Store className="w-2.5 h-2.5 text-blue-600 shrink-0" />
+                              <span className="truncate">{prod.storeName}</span>
+                              {prod.isPro && <CheckCircle2 className="w-2.5 h-2.5 text-blue-600 shrink-0" />}
+                            </span>
+                            {discountPct > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black shadow-xs shrink-0">
+                                -{discountPct}%
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="p-3 space-y-1">
+                          <h4 className="text-xs sm:text-sm font-black text-gray-900 group-hover:text-blue-700 transition-colors line-clamp-2">
+                            {prod.name}
+                          </h4>
+                          <div className="flex items-baseline gap-2 flex-wrap">
+                            <span className="text-sm font-black text-blue-700">
+                              {prod.price.toLocaleString('fr-FR')} F
+                            </span>
+                            {prod.originalPrice && prod.originalPrice > prod.price && (
+                              <span className="text-[11px] text-gray-400 line-through">
+                                {prod.originalPrice.toLocaleString('fr-FR')} F
+                              </span>
+                            )}
+                          </div>
+                          {prod.city && (
+                            <div className="flex items-center gap-1 text-[10px] text-gray-500 truncate">
+                              <MapPin className="w-2.5 h-2.5 text-gray-400 shrink-0" />
+                              <span className="truncate">{prod.city}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="px-3 pb-3">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleVisitProduct(prod);
+                          }}
+                          className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5"
+                        >
+                          <span>Voir & Commander</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {visibleProductCount < filteredProducts.length && (
+                <div ref={productsSentinelRef} className="pt-6 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleProductCount((prev) => prev + 24)}
+                    className="px-5 py-2.5 rounded-xl bg-white hover:bg-blue-50 border border-gray-300 hover:border-blue-400 text-gray-800 hover:text-blue-700 text-xs font-bold shadow-2xs transition cursor-pointer"
+                  >
+                    Charger plus de produits ({filteredProducts.length - visibleProductCount} restants)
+                  </button>
                 </div>
-              ))}
-            </div>
+              )}
+            </>
           )
         ) : isLoading ? (
           <div className="py-20 text-center space-y-3">
