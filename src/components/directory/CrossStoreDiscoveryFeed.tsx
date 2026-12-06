@@ -13,6 +13,7 @@ import {
   MarketplaceProductOffer,
   fetchCrossStoreDiscoveryProducts,
   buildMarketplaceProductUrl,
+  prefetchStorefrontForOffer,
 } from '../../services/marketDirectoryService';
 
 export interface CrossStoreDiscoveryFeedProps {
@@ -212,6 +213,8 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
                   <article
                     key={`${offer.storeId}::${offer.id}`}
                     onClick={() => handleCardClick(offer)}
+                    onMouseEnter={() => prefetchStorefrontForOffer(offer)}
+                    onTouchStart={() => prefetchStorefrontForOffer(offer)}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
@@ -229,6 +232,7 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
                             src={offer.imageUrl}
                             alt={offer.name}
                             loading="lazy"
+                            decoding="async"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
                         ) : (

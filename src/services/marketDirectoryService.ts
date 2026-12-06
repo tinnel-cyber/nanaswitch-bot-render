@@ -75,6 +75,35 @@ export function sortStoresWithProFirst(stores: MarketDirectoryStore[]): MarketDi
 // ============================================================================
 
 const CACHE_KEY = 'nana_market_directory_cache_v2';
+const PRODUCTS_CACHE_KEY = 'nana_market_products_cache_v1';
+
+/**
+ * Lecture synchrone 0ms du cache local des boutiques (Stale-While-Revalidate)
+ */
+export function getCachedDirectoryStores(): MarketDirectoryStore[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Lecture synchrone 0ms du cache local des produits Marketplace (Stale-While-Revalidate)
+ */
+export function getCachedMarketplaceProducts(): MarketplaceProductOffer[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(PRODUCTS_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 const EXCLUDED_SYSTEM_STORE_KEYS = new Set([
   'sandbox',
@@ -1062,6 +1091,13 @@ export async function fetchApprovedMarketplaceProducts(
       options?.preferredCategory
     );
 
+    // Mise en cache Stale-While-Revalidate (jusqu'à 200 offres pour affichage 0ms)
+    if (!options?.preferredCategory && typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(interleaved.slice(0, 200)));
+      } catch {}
+    }
+
     if (options?.maxResults && options.maxResults > 0) {
       return interleaved.slice(0, options.maxResults);
     }
@@ -1069,6 +1105,45 @@ export async function fetchApprovedMarketplaceProducts(
   } catch {
     return [];
   }
+}
+
+const prefetchedStoreKeys = new Set<string>();
+
+/**
+ * Précharge silencieusement la configuration d'une boutique au survol / toucher d'une carte
+ * afin que le clic ouvre la vitrine à 0ms (warmup du sessionStorage fast-cache).
+ */
+export function prefetchStorefrontForOffer(offer: Pick<MarketplaceProductOffer, 'slug' | 'storeId'>): void {
+  if (typeof window === 'undefined') return;
+  const slug = (offer.slug || offer.storeId || '').trim().replace(/^store-/, '');
+  if (!slug) return;
+  const key = slug.toLowerCase();
+  if (prefetchedStoreKeys.has(key)) return;
+  prefetchedStoreKeys.add(key);
+
+  import('../utils/slugService')
+    .then(({ fetchPublicStoreBySlugOrId }) => fetchPublicStoreBySlugOrId(slug))
+    .then((storeDoc) => {
+      if (!storeDoc) return;
+      try {
+        const cacheKey = `nana_fast_cache_${slug}`;
+        const existingRaw = sessionStorage.getItem(cacheKey);
+        const existing = existingRaw ? JSON.parse(existingRaw) : {};
+        sessionStorage.setItem(
+          cacheKey,
+          JSON.stringify({
+            ...existing,
+            storeConfig: {
+              ...(existing.storeConfig || {}),
+              ...storeDoc,
+            },
+          })
+        );
+      } catch {}
+    })
+    .catch(() => {
+      prefetchedStoreKeys.delete(key);
+    });
 }
 
 /**

@@ -44,18 +44,22 @@ import {
   Sparkle,
   Sliders,
   PlusCircle,
-  Download
+  Download,
+  ArrowUp
 } from 'lucide-react';
 import { MarketDirectoryStore } from '../../types';
 import {
   DIRECTORY_CATEGORIES,
   getDirectoryStores,
+  getCachedDirectoryStores,
+  getCachedMarketplaceProducts,
   filterDirectoryStores,
   isProStore,
   DirectoryMainTab,
   subscribeToNanaMarketCards,
   subscribeToMarketplaceProducts,
   buildMarketplaceProductUrl,
+  prefetchStorefrontForOffer,
   MarketplaceProductOffer
 } from '../../services/marketDirectoryService';
 
@@ -223,12 +227,17 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   // --------------------------------------------------------------------------
   // 1. ÉTATS DES DONNÉES & CHARGEMENT
   // --------------------------------------------------------------------------
-  const [stores, setStores] = useState<MarketDirectoryStore[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [stores, setStores] = useState<MarketDirectoryStore[]>(() => getCachedDirectoryStores());
+  const [isLoading, setIsLoading] = useState<boolean>(() => getCachedDirectoryStores().length === 0);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [marketViewMode, setMarketViewMode] = useState<'STORES' | 'PRODUCTS'>('PRODUCTS');
-  const [marketProducts, setMarketProducts] = useState<MarketplaceProductOffer[]>([]);
+  const [marketProducts, setMarketProducts] = useState<MarketplaceProductOffer[]>(() => getCachedMarketplaceProducts());
+  const [isProductsLoading, setIsProductsLoading] = useState<boolean>(() => getCachedMarketplaceProducts().length === 0);
   const [visibleProductCount, setVisibleProductCount] = useState<number>(24);
+  const [sortBy, setSortBy] = useState<'TRENDING' | 'PROMO' | 'PRICE_ASC' | 'PRICE_DESC'>('TRENDING');
+  const [offerTypeFilter, setOfferTypeFilter] = useState<'ALL' | 'PHYSICAL' | 'SERVICE' | 'DIGITAL' | 'LIVE'>('ALL');
+  const [quickViewProduct, setQuickViewProduct] = useState<MarketplaceProductOffer | null>(null);
+  const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
   const userSwitchedViewRef = useRef<boolean>(false);
   const productsSentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -321,18 +330,52 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   // 2. ÉTATS DES FILTRES & RECHERCHE
   // --------------------------------------------------------------------------
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState<string>('');
   const [activeTab, setActiveTab] = useState<DirectoryMainTab>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<string>('Toutes les Catégories');
   const [selectedCity, setSelectedCity] = useState<string>('Toutes les Villes');
   const [onlyPro, setOnlyPro] = useState<boolean>(false);
 
+  // Debounce 180ms sur la recherche pour conserver 60 FPS sur mobile
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Mémoire de scroll au retour + bouton "Retour en haut"
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const savedY = sessionStorage.getItem('nana_market_scroll_y');
+      if (savedY) {
+        const y = parseInt(savedY, 10);
+        if (!Number.isNaN(y) && y > 0) {
+          requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'auto' }));
+        }
+        sessionStorage.removeItem('nana_market_scroll_y');
+      }
+    } catch {}
+
+    const onScroll = () => {
+      setShowScrollTop(window.scrollY > 600);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   useEffect(() => {
     if (!stores || stores.length === 0) {
-      setMarketProducts([]);
+      if (!isLoading) {
+        setMarketProducts([]);
+        setIsProductsLoading(false);
+      }
       return;
     }
     const unsubscribe = subscribeToMarketplaceProducts(stores, (list) => {
       setMarketProducts(list);
+      setIsProductsLoading(false);
       // Si aucune offre produit n'existe encore mais des boutiques sont disponibles, basculer automatiquement sur Boutiques
       if (!userSwitchedViewRef.current) {
         if (list.length === 0 && stores.length > 0) {
@@ -345,13 +388,36 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
     return () => {
       unsubscribe();
     };
-  }, [stores]);
+  }, [stores, isLoading]);
+
+  const promoOffers = useMemo(() => {
+    return marketProducts
+      .filter((p) => p.originalPrice && p.originalPrice > p.price)
+      .sort((a, b) => {
+        const pctA = a.originalPrice ? (a.originalPrice - a.price) / a.originalPrice : 0;
+        const pctB = b.originalPrice ? (b.originalPrice - b.price) / b.originalPrice : 0;
+        return pctB - pctA;
+      })
+      .slice(0, 12);
+  }, [marketProducts]);
 
   const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearchQuery.trim().toLowerCase();
     const cityClean = selectedCity !== 'Toutes les Villes' ? selectedCity.toLowerCase() : '';
-    return marketProducts.filter((p) => {
+    const filtered = marketProducts.filter((p) => {
       if (onlyPro && !p.isPro) return false;
+      const lowerTheme = String(p.activeThemeId || '').toLowerCase();
+      const isService = lowerTheme.includes('service-portfolio') || lowerTheme.includes('service');
+      const isDigital = lowerTheme.includes('digital');
+      const isLive = lowerTheme.includes('livestream');
+
+      if (offerTypeFilter === 'SERVICE' && !isService) return false;
+      if (offerTypeFilter === 'DIGITAL' && !isDigital) return false;
+      if (offerTypeFilter === 'LIVE' && !isLive) return false;
+      if (offerTypeFilter === 'PHYSICAL' && (isService || isDigital || isLive)) return false;
+
+      if (sortBy === 'PROMO' && !(p.originalPrice && p.originalPrice > p.price)) return false;
+
       if (selectedCategory !== 'Toutes les Catégories' && !(p.category || '').toLowerCase().includes(selectedCategory.toLowerCase())) {
         return false;
       }
@@ -367,12 +433,27 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       }
       return true;
     });
-  }, [marketProducts, searchQuery, selectedCategory, selectedCity, onlyPro]);
+
+    if (sortBy === 'PRICE_ASC') {
+      return [...filtered].sort((a, b) => a.price - b.price);
+    }
+    if (sortBy === 'PRICE_DESC') {
+      return [...filtered].sort((a, b) => b.price - a.price);
+    }
+    if (sortBy === 'PROMO') {
+      return [...filtered].sort((a, b) => {
+        const pctA = a.originalPrice ? (a.originalPrice - a.price) / a.originalPrice : 0;
+        const pctB = b.originalPrice ? (b.originalPrice - b.price) / b.originalPrice : 0;
+        return pctB - pctA;
+      });
+    }
+    return filtered;
+  }, [marketProducts, debouncedSearchQuery, selectedCategory, selectedCity, onlyPro, sortBy, offerTypeFilter]);
 
   // Réinitialiser la pagination produits lors d'un changement de filtre
   useEffect(() => {
     setVisibleProductCount(24);
-  }, [searchQuery, selectedCategory, selectedCity, onlyPro]);
+  }, [debouncedSearchQuery, selectedCategory, selectedCity, onlyPro, sortBy, offerTypeFilter]);
 
   // Infinite scroll sur la grille produits de la Marketplace
   useEffect(() => {
@@ -525,23 +606,10 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   }, []);
 
   useEffect(() => {
-    loadStores();
-
-    // Écoute en temps réel des publications de cartes NanaMarket (/nanamarket_cards)
-    const unsubscribeSnapshot = subscribeToNanaMarketCards((realtimeCards) => {
-      if (!realtimeCards || realtimeCards.length === 0) return;
-      setStores(prev => {
-        const map = new Map<string, MarketDirectoryStore>();
-        // Insérer les cartes en temps réel en tête
-        realtimeCards.forEach(c => map.set(c.id, c));
-        // Conserver les boutiques existantes si pas déjà dans la map
-        prev.forEach(s => {
-          if (!map.has(s.id)) {
-            map.set(s.id, s);
-          }
-        });
-        return Array.from(map.values());
-      });
+    // Chargement unique unifié + écoute temps réel (vrais sites vitrines + produits)
+    const unsubscribeSnapshot = subscribeToNanaMarketCards((realtimeStores) => {
+      setStores(realtimeStores);
+      setIsLoading(false);
     });
 
     const handleCustomCardsUpdated = (e: any) => {
@@ -590,20 +658,28 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   // --------------------------------------------------------------------------
   const filteredStores = useMemo(() => {
     return filterDirectoryStores(stores, {
-      queryText: searchQuery,
+      queryText: debouncedSearchQuery,
       selectedCategory,
       selectedCity,
       onlyPro,
       activeTab
     });
-  }, [stores, searchQuery, selectedCategory, selectedCity, onlyPro, activeTab]);
+  }, [stores, debouncedSearchQuery, selectedCategory, selectedCity, onlyPro, activeTab]);
 
   const proCount = useMemo(() => stores.filter(isProStore).length, [stores]);
 
   // --------------------------------------------------------------------------
   // 5. NAVIGATION & ACTIONS
   // --------------------------------------------------------------------------
+  const saveScrollPosition = () => {
+    if (typeof window === 'undefined') return;
+    try {
+      sessionStorage.setItem('nana_market_scroll_y', String(window.scrollY || 0));
+    } catch {}
+  };
+
   const handleVisitStore = (store: MarketDirectoryStore) => {
+    saveScrollPosition();
     if (store.shopUrl && typeof window !== 'undefined') {
       const targetUrl = store.shopUrl.startsWith('http') ? store.shopUrl : `https://${store.shopUrl}`;
       window.open(targetUrl, '_blank');
@@ -624,6 +700,8 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   };
 
   const handleVisitProduct = (prod: MarketplaceProductOffer) => {
+    saveScrollPosition();
+    setQuickViewProduct(null);
     const targetStore = prod.slug || prod.storeId;
     const targetProduct = prod.productSlug || prod.id;
     if (onOpenStore) {
@@ -1516,15 +1594,192 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
           </div>
         </div>
 
+        {/* BARRE EXPRESS DE TRI & FILTRES PAR UNIVERS (MODE PRODUITS) */}
+        {marketViewMode === 'PRODUCTS' && (
+          <div className="pt-4 space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+                {[
+                  { id: 'ALL', label: '🔥 Tout voir' },
+                  { id: 'PHYSICAL', label: '🛍️ Produits' },
+                  { id: 'SERVICE', label: '🛠️ Prestations' },
+                  { id: 'DIGITAL', label: '💻 Digital' },
+                  { id: 'LIVE', label: '🔴 Live' },
+                ].map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setOfferTypeFilter(pill.id as any)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer border ${
+                      offerTypeFilter === pill.id
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                        : 'bg-white text-gray-700 border-gray-200 hover:border-blue-300 hover:text-blue-700'
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+                {promoOffers.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSortBy(sortBy === 'PROMO' ? 'TRENDING' : 'PROMO')}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer border ${
+                      sortBy === 'PROMO'
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                        : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                    }`}
+                  >
+                    ⚡ Promos ({promoOffers.length})
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-700 shrink-0">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600" />
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as any)}
+                  className="bg-transparent text-xs font-bold text-gray-700 focus:outline-none cursor-pointer"
+                  aria-label="Trier les offres"
+                >
+                  <option value="TRENDING">Tri : Tendances</option>
+                  <option value="PROMO">Tri : Meilleures promos</option>
+                  <option value="PRICE_ASC">Prix : Croissant</option>
+                  <option value="PRICE_DESC">Prix : Décroissant</option>
+                </select>
+              </div>
+            </div>
+
+            {/* BANDEAU HORIZONTAL DYNAMIQUE : PROMOS & BONS PLANS */}
+            {promoOffers.length >= 2 && !debouncedSearchQuery && sortBy === 'TRENDING' && offerTypeFilter === 'ALL' && selectedCategory === 'Toutes les Catégories' && (
+              <div className="rounded-2xl bg-gradient-to-r from-rose-50 via-orange-50/60 to-amber-50/70 border border-rose-200/70 p-3.5 sm:p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-rose-600 text-white shadow-xs">
+                      <Flame className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h4 className="text-xs sm:text-sm font-black text-slate-900">Ventes Flash & Promos en cours</h4>
+                      <p className="text-[11px] text-slate-500">Meilleures réductions vérifiées sur les boutiques actives</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSortBy('PROMO')}
+                    className="text-xs font-bold text-rose-700 hover:text-rose-800 flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <span>Tout voir</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex items-stretch gap-3 overflow-x-auto scrollbar-none pb-1">
+                  {promoOffers.map((promo) => {
+                    const pct = promo.originalPrice
+                      ? Math.round(((promo.originalPrice - promo.price) / promo.originalPrice) * 100)
+                      : 0;
+                    return (
+                      <div
+                        key={`promo_${promo.storeId}_${promo.id}`}
+                        onClick={() => handleVisitProduct(promo)}
+                        onMouseEnter={() => prefetchStorefrontForOffer(promo)}
+                        onTouchStart={() => prefetchStorefrontForOffer(promo)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleVisitProduct(promo);
+                          }
+                        }}
+                        className="w-40 sm:w-44 shrink-0 bg-white rounded-xl border border-rose-200/80 hover:border-rose-400 overflow-hidden shadow-2xs hover:shadow-md transition cursor-pointer group"
+                      >
+                        <div className="aspect-[4/3] bg-gray-100 relative overflow-hidden">
+                          {promo.imageUrl ? (
+                            <img
+                              src={promo.imageUrl}
+                              alt={promo.name}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-gray-300">
+                              <Package className="w-6 h-6" />
+                            </div>
+                          )}
+                          {pct > 0 && (
+                            <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black shadow-xs">
+                              -{pct}%
+                            </span>
+                          )}
+                        </div>
+                        <div className="p-2.5 space-y-0.5">
+                          <div className="text-[10px] font-semibold text-gray-500 truncate">{promo.storeName}</div>
+                          <div className="text-xs font-bold text-gray-900 line-clamp-1 group-hover:text-rose-700">
+                            {promo.name}
+                          </div>
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-xs font-black text-rose-600">
+                              {promo.price.toLocaleString('fr-FR')} F
+                            </span>
+                            {promo.originalPrice && (
+                              <span className="text-[10px] text-gray-400 line-through">
+                                {promo.originalPrice.toLocaleString('fr-FR')} F
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* CONTENU DE LA GRILLE */}
         {marketViewMode === 'PRODUCTS' ? (
-          filteredProducts.length === 0 ? (
+          isProductsLoading && visibleProducts.length === 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4 pt-5">
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div
+                  key={`skel_${idx}`}
+                  className="bg-white rounded-2xl border border-gray-200 overflow-hidden animate-pulse"
+                >
+                  <div className="aspect-[4/3] bg-gray-200" />
+                  <div className="p-3 space-y-2">
+                    <div className="h-3.5 bg-gray-200 rounded w-4/5" />
+                    <div className="h-4 bg-gray-200 rounded w-1/2" />
+                    <div className="h-8 bg-gray-100 rounded-xl w-full mt-2" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredProducts.length === 0 ? (
             <div className="py-16 text-center max-w-md mx-auto space-y-3">
               <Package className="w-10 h-10 text-gray-400 mx-auto" />
               <h3 className="text-base font-black text-gray-900">Aucun produit trouvé</h3>
               <p className="text-xs text-gray-500">
-                Les produits des boutiques validées sur NaNa Market apparaîtront ici automatiquement en temps réel.
+                Les produits des boutiques actives sur NaNa Market apparaissent ici automatiquement en temps réel.
               </p>
+              {(offerTypeFilter !== 'ALL' || sortBy !== 'TRENDING' || searchQuery || selectedCategory !== 'Toutes les Catégories') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOfferTypeFilter('ALL');
+                    setSortBy('TRENDING');
+                    setSearchQuery('');
+                    setSelectedCategory('Toutes les Catégories');
+                    setSelectedCity('Toutes les Villes');
+                    setOnlyPro(false);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                >
+                  Réinitialiser les filtres
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -1549,6 +1804,8 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                     <div
                       key={`${prod.storeId}_${prod.id}`}
                       onClick={() => handleVisitProduct(prod)}
+                      onMouseEnter={() => prefetchStorefrontForOffer(prod)}
+                      onTouchStart={() => prefetchStorefrontForOffer(prod)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
@@ -1566,6 +1823,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                               src={prod.imageUrl}
                               alt={prod.name}
                               loading="lazy"
+                              decoding="async"
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />
                           ) : (
@@ -1598,6 +1856,20 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                               {isServiceOffer ? '🛠️ Prestation' : isDigitalOffer ? '💻 Digital' : '🔴 Live'}
                             </span>
                           )}
+                          {/* Bouton Aperçu Rapide (Quick View) sans quitter la Marketplace */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              prefetchStorefrontForOffer(prod);
+                              setQuickViewProduct(prod);
+                            }}
+                            title="Aperçu rapide"
+                            aria-label={`Aperçu rapide de ${prod.name}`}
+                            className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-white/95 hover:bg-blue-600 text-slate-700 hover:text-white shadow-sm flex items-center justify-center transition cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                         <div className="p-3 space-y-1">
                           <h4 className="text-xs sm:text-sm font-black text-gray-900 group-hover:text-blue-700 transition-colors line-clamp-2">
@@ -1938,6 +2210,142 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
           © {new Date().getFullYear()} Nanasore. Tous droits réservés.
         </p>
       </footer>
+
+      {/* ==================================================================== */}
+      {/* APERÇU RAPIDE (QUICK VIEW) SANS QUITTER LA MARKETPLACE               */}
+      {/* ==================================================================== */}
+      <AnimatePresence>
+        {quickViewProduct && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setQuickViewProduct(null)}
+            className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 24, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.18 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border border-gray-200"
+            >
+              <div className="relative aspect-[16/10] bg-gray-100 overflow-hidden">
+                {quickViewProduct.imageUrl ? (
+                  <img
+                    src={quickViewProduct.imageUrl}
+                    alt={quickViewProduct.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-gray-300">
+                    <Package className="w-12 h-12" />
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setQuickViewProduct(null)}
+                  className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 hover:bg-gray-100 text-gray-700 shadow-md flex items-center justify-center cursor-pointer"
+                  aria-label="Fermer l'aperçu rapide"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+
+                <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 text-xs font-bold text-slate-800 shadow-xs">
+                  <Store className="w-3.5 h-3.5 text-blue-600" />
+                  <span>{quickViewProduct.storeName}</span>
+                  {quickViewProduct.verified && <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />}
+                </span>
+              </div>
+
+              <div className="p-5 space-y-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 flex-wrap text-[11px] text-gray-500">
+                    {quickViewProduct.category && (
+                      <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold">
+                        {quickViewProduct.category}
+                      </span>
+                    )}
+                    {quickViewProduct.city && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-gray-400" />
+                        {quickViewProduct.city}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-lg font-black text-slate-900 leading-snug">
+                    {quickViewProduct.name}
+                  </h3>
+                  <div className="flex items-baseline gap-2.5">
+                    <span className="text-xl font-black text-blue-700">
+                      {quickViewProduct.price.toLocaleString('fr-FR')} FCFA
+                    </span>
+                    {quickViewProduct.originalPrice && quickViewProduct.originalPrice > quickViewProduct.price && (
+                      <span className="text-sm text-gray-400 line-through">
+                        {quickViewProduct.originalPrice.toLocaleString('fr-FR')} FCFA
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {quickViewProduct.description && (
+                  <p className="text-xs sm:text-sm text-gray-600 leading-relaxed line-clamp-3">
+                    {quickViewProduct.description}
+                  </p>
+                )}
+
+                <div className="flex items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleVisitProduct(quickViewProduct)}
+                    className="flex-1 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>Ouvrir sur la boutique</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  {quickViewProduct.whatsappPhone && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const phone = (quickViewProduct.whatsappPhone || '').replace(/[^0-9]/g, '');
+                        if (!phone) return;
+                        const msg = encodeURIComponent(
+                          `Bonjour *${quickViewProduct.storeName}*, je suis intéressé(e) par *${quickViewProduct.name}* (${quickViewProduct.price.toLocaleString('fr-FR')} FCFA) vu sur NaNa Market !`
+                        );
+                        window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+                      }}
+                      className="p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-700 transition cursor-pointer shrink-0"
+                      title="Contacter sur WhatsApp"
+                    >
+                      <Phone className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* BOUTON FLOTTANT RETOUR EN HAUT */}
+      <AnimatePresence>
+        {showScrollTop && (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, scale: 0.85, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.85, y: 12 }}
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="fixed bottom-5 right-5 z-50 w-11 h-11 rounded-full bg-slate-900 hover:bg-blue-600 text-white shadow-xl flex items-center justify-center transition cursor-pointer"
+            title="Retour en haut"
+            aria-label="Retour en haut de la Marketplace"
+          >
+            <ArrowUp className="w-5 h-5" />
+          </motion.button>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
