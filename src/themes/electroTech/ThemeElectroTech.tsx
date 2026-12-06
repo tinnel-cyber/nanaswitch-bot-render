@@ -511,23 +511,23 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
                       type="button"
                       onClick={() => {
                         playTapBeep();
-                        alert("Garantie VIP : Tous les équipements électroniques bénéficient d'une garantie constructeur de 2 ans avec échange express.");
+                        document.getElementById('catalog-section')?.scrollIntoView({ behavior: 'smooth' });
                       }}
                       className="px-3.5 py-2 rounded-full text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all cursor-pointer"
                     >
-                      Garantie VIP
+                      Catalogue
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playTapBeep();
-                        alert("Suivi de commande en temps réel activé par notification WhatsApp & SMS.");
-                      }}
-                      className="px-3.5 py-2 rounded-full text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all cursor-pointer"
-                    >
-                      Track Your Order
-                    </button>
+                    {(storeConfig as any)?.whatsappPhone && (
+                      <a
+                        href={`https://wa.me/${String((storeConfig as any).whatsappPhone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Bonjour ${storeConfig?.storeName || ''}, je souhaite suivre ma commande.`)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-full text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all cursor-pointer"
+                      >
+                        Suivre ma commande
+                      </a>
+                    )}
 
                     {(storeConfig as any)?.whatsappPhone && (
                       <a

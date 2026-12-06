@@ -27,15 +27,15 @@ export const BeautyEmeraldFooter: React.FC<BeautyEmeraldFooterProps> = ({
   const storeName = customConfig?.storeName || storeConfig?.storeName || storeConfig?.name || 'Glow';
   const logoUrl = customConfig?.logoUrl || storeConfig?.logoUrl || storeConfig?.logo_url;
   const currentYear = new Date().getFullYear();
-  const addressText = customConfig?.customization?.footer?.address || customConfig?.footerAddress || storeConfig?.description || 'Boulevard Hassan II, Cocody Ambassades';
-  const whatsappPhone = customConfig?.customization?.footer?.contactPhone || customConfig?.whatsappNumber || storeConfig?.whatsappPhone || '+225 07 00 00 00 00';
-  const supportPhone = customConfig?.supportPhone || '05 00 00 00 00';
-  const cleanWaDigits = whatsappPhone.replace(/\D/g, '') || '2250700000000';
-  const emailAddr = customConfig?.customization?.footer?.email || customConfig?.footerEmail || `contact@${storeName.toLowerCase().replace(/\s+/g, '')}.com`;
+  const addressText = customConfig?.customization?.footer?.address || customConfig?.footerAddress || storeConfig?.description || '';
+  const whatsappPhone = customConfig?.customization?.footer?.contactPhone || customConfig?.whatsappNumber || storeConfig?.whatsappPhone || '';
+  const supportPhone = customConfig?.supportPhone || '';
+  const cleanWaDigits = whatsappPhone.replace(/\D/g, '');
+  const emailAddr = customConfig?.customization?.footer?.email || customConfig?.footerEmail || '';
   const aboutTitle = customConfig?.storeTagline || 'Haute Cosmétique Botanique & Rituels Purs';
   const aboutText = customConfig?.customization?.footer?.aboutText || customConfig?.footerAboutText || "Formulés à partir d'extraits végétaux rares et testés dermatologiquement, nos soins subliment l'équilibre naturel de votre peau pour révéler un éclat sans compromis.";
   const showPaymentIcons = customConfig?.paymentIconsVisible !== false;
-  const copyrightText = customConfig?.customization?.footer?.copyright || customConfig?.copyrightText || whiteLabelConfig?.customFooterText || `© ${currentYear} ${storeName}. Tous droits réservés. Écrin Haute Cosmétique Botanique.`;
+  const copyrightText = customConfig?.customization?.footer?.copyright || customConfig?.copyrightText || whiteLabelConfig?.customFooterText || `© ${currentYear} ${storeName}. Tous droits réservés.`;
 
   return (
     <footer className="beauty-emerald-footer relative bg-[#111C18] text-white overflow-hidden border-t border-[#C59B27]/30">
@@ -61,7 +61,7 @@ export const BeautyEmeraldFooter: React.FC<BeautyEmeraldFooterProps> = ({
           <div className="space-y-8 lg:pr-10">
             <div>
               <span className="font-['Outfit'] text-[11px] font-bold uppercase tracking-[2px] text-[#C59B27] block mb-3">
-                LOCALISATION
+                BOUTIQUE
               </span>
               <div className="flex items-start gap-3.5 group">
                 <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center shrink-0 group-hover:border-[#C59B27] transition-colors">
@@ -69,55 +69,60 @@ export const BeautyEmeraldFooter: React.FC<BeautyEmeraldFooterProps> = ({
                 </div>
                 <div>
                   <h4 className="font-['Syne'] font-bold text-sm text-white">
-                    Maison {storeName}
+                    {storeName}
                   </h4>
                   <p className="font-['Outfit'] text-xs sm:text-sm text-[#B0B8B4] mt-0.5 leading-relaxed">
-                    {addressText}<br />
-                    {customConfig?.footerMapCity || "Abidjan, Côte d'Ivoire & Livraison Afrique de l'Ouest"}
+                    {addressText || customConfig?.footerMapCity || 'Boutique en ligne officielle • Livraison rapide'}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="space-y-4 pt-2">
-              <span className="font-['Outfit'] text-[11px] font-bold uppercase tracking-[2px] text-[#C59B27] block">
-                CONTACTEZ-NOUS
-              </span>
+            {(cleanWaDigits || emailAddr) && (
+              <div className="space-y-4 pt-2">
+                <span className="font-['Outfit'] text-[11px] font-bold uppercase tracking-[2px] text-[#C59B27] block">
+                  CONTACTEZ-NOUS
+                </span>
 
-              {/* Téléphone / WhatsApp Direct */}
-              <div className="flex items-center gap-3.5 group">
-                <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center shrink-0 group-hover:border-[#0F4C3A] transition-colors">
-                  <Phone className="w-4 h-4 text-[#C59B27]" />
-                </div>
-                <div>
-                  <span className="font-['Outfit'] text-[11px] text-[#B0B8B4] block">Assistance Téléphonique & WhatsApp</span>
-                  <a 
-                    href={`https://wa.me/${cleanWaDigits}`} 
-                    target="_blank" 
-                    rel="noreferrer"
-                    className="font-['Outfit'] font-semibold text-sm text-white hover:text-[#C59B27] transition-colors"
-                  >
-                    {whatsappPhone} {supportPhone ? `/ ${supportPhone}` : ''}
-                  </a>
-                </div>
-              </div>
+                {/* Téléphone / WhatsApp Direct */}
+                {cleanWaDigits && (
+                  <div className="flex items-center gap-3.5 group">
+                    <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center shrink-0 group-hover:border-[#0F4C3A] transition-colors">
+                      <Phone className="w-4 h-4 text-[#C59B27]" />
+                    </div>
+                    <div>
+                      <span className="font-['Outfit'] text-[11px] text-[#B0B8B4] block">Assistance Téléphonique & WhatsApp</span>
+                      <a 
+                        href={`https://wa.me/${cleanWaDigits}`} 
+                        target="_blank" 
+                        rel="noreferrer"
+                        className="font-['Outfit'] font-semibold text-sm text-white hover:text-[#C59B27] transition-colors"
+                      >
+                        {whatsappPhone} {supportPhone ? `/ ${supportPhone}` : ''}
+                      </a>
+                    </div>
+                  </div>
+                )}
 
-              {/* Email */}
-              <div className="flex items-center gap-3.5 group">
-                <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center shrink-0 group-hover:border-[#C59B27] transition-colors">
-                  <Mail className="w-4 h-4 text-[#C59B27]" />
-                </div>
-                <div>
-                  <span className="font-['Outfit'] text-[11px] text-[#B0B8B4] block">Service Client & Commandes Spéciales</span>
-                  <a 
-                    href={`mailto:${emailAddr}`}
-                    className="font-['Outfit'] font-semibold text-sm text-white hover:text-[#C59B27] transition-colors"
-                  >
-                    {emailAddr}
-                  </a>
-                </div>
+                {/* Email */}
+                {emailAddr && (
+                  <div className="flex items-center gap-3.5 group">
+                    <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center shrink-0 group-hover:border-[#C59B27] transition-colors">
+                      <Mail className="w-4 h-4 text-[#C59B27]" />
+                    </div>
+                    <div>
+                      <span className="font-['Outfit'] text-[11px] text-[#B0B8B4] block">Service Client & Commandes Spéciales</span>
+                      <a 
+                        href={`mailto:${emailAddr}`}
+                        className="font-['Outfit'] font-semibold text-sm text-white hover:text-[#C59B27] transition-colors"
+                      >
+                        {emailAddr}
+                      </a>
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
           </div>
 
           {/* ================= COLONNE CENTRALE : LOGO, MISSION & RÉSEAUX SOCIAUX ================= */}

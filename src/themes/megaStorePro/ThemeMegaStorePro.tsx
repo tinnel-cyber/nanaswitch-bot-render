@@ -430,57 +430,23 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
             )}
           </div>
 
-          {/* Liens Rapides à droite (Connexion, Devise, Aide, Blog) */}
+          {/* Liens Rapides réels à droite */}
           <div className="flex items-center gap-4 sm:gap-6 uppercase tracking-wider text-[10.5px] shrink-0">
-            <button 
-              type="button" 
-              onClick={() => {
-                playTapBeep();
-                alert("Espace Client : Connectez-vous avec votre numéro WhatsApp ou email pour suivre vos commandes.");
-              }}
-              className="hover:text-white transition flex items-center gap-1 cursor-pointer"
-            >
-              <span>CONNEXION</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
-            </button>
-
-            <button 
-              type="button" 
-              onClick={() => {
-                playTapBeep();
-                alert("Création de compte express Nanasore.");
-              }}
-              className="hidden sm:inline hover:text-white transition cursor-pointer"
-            >
-              INSCRIPTION
-            </button>
-
             <div className="flex items-center gap-1 text-slate-300">
               <span className="text-amber-400 font-bold">XOF CFA</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
             </div>
 
-            <button 
-              type="button" 
-              onClick={() => {
-                playTapBeep();
-                alert("Assistance Nanasore disponible 7j/7 via WhatsApp.");
-              }}
-              className="hover:text-white transition cursor-pointer"
-            >
-              AIDE
-            </button>
-
-            <button 
-              type="button" 
-              onClick={() => {
-                playTapBeep();
-                alert("Blog Nanasore : Conseils E-commerce et nouveautés high-tech.");
-              }}
-              className="hidden md:inline hover:text-white transition cursor-pointer"
-            >
-              BLOG
-            </button>
+            {safeWhatsApp && (
+              <a
+                href={`https://wa.me/${safeWhatsApp.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Bonjour ${displayStoreName || ''}, j'ai besoin d'aide concernant vos produits.`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => playTapBeep()}
+                className="hover:text-white transition cursor-pointer"
+              >
+                AIDE WHATSAPP
+              </a>
+            )}
           </div>
         </div>
       </div>
@@ -596,18 +562,25 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
               </div>
             </div>
 
-            {/* Service Client WhatsApp */}
-            <div className="hidden lg:flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-blue-50 text-[#0056D2] flex items-center justify-center">
-                <Phone className="w-4 h-4" />
-              </div>
-              <div className="text-left leading-tight text-xs">
-                <span className="text-[10px] text-slate-500 font-medium block">Service Client</span>
-                <strong className="text-slate-900 font-black block">
-                  {customConfig?.whatsappNumber || customConfig?.supportPhone || safeWhatsApp || '+221 77 000 00 00'}
-                </strong>
-              </div>
-            </div>
+            {/* Service Client WhatsApp (affiché uniquement si configuré par le vendeur) */}
+            {(customConfig?.whatsappNumber || customConfig?.supportPhone || safeWhatsApp) && (
+              <a
+                href={`https://wa.me/${String(customConfig?.whatsappNumber || customConfig?.supportPhone || safeWhatsApp).replace(/[^0-9]/g, '')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden lg:flex items-center gap-2 hover:opacity-80 transition"
+              >
+                <div className="w-8 h-8 rounded-full bg-blue-50 text-[#0056D2] flex items-center justify-center">
+                  <Phone className="w-4 h-4" />
+                </div>
+                <div className="text-left leading-tight text-xs">
+                  <span className="text-[10px] text-slate-500 font-medium block">Service Client</span>
+                  <strong className="text-slate-900 font-black block">
+                    {customConfig?.whatsappNumber || customConfig?.supportPhone || safeWhatsApp}
+                  </strong>
+                </div>
+              </a>
+            )}
 
             {/* Panier d'achat avec montant */}
             <button 
@@ -668,53 +641,36 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
               type="button"
               onClick={() => {
                 playTapBeep();
-                alert("Rayons & Modes : Affichage modulable haute densité activé.");
+                setViewMode('catalog');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               className="hover:text-[#0056D2] flex items-center gap-1 cursor-pointer transition shrink-0"
             >
-              <span>RAYONS & MODES</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              <span>OFFRES & PROMOS</span>
             </button>
 
             <button
               type="button"
               onClick={() => {
                 playTapBeep();
-                alert("Engagements : Découvrir nos politiques de livraison, CGV et garanties.");
+                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
               }}
               className="hidden md:flex items-center gap-1 hover:text-[#0056D2] cursor-pointer transition shrink-0"
             >
               <span>ENGAGEMENTS</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                alert("Guides Pro : Derniers conseils d'achat et comparatifs tests.");
-              }}
-              className="hidden lg:flex items-center gap-1 hover:text-[#0056D2] cursor-pointer transition shrink-0"
-            >
-              <span>GUIDES PRO</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                if (safeWhatsApp) {
-                  window.open(`https://wa.me/${safeWhatsApp.replace(/[^0-9]/g, '')}`, '_blank');
-                } else {
-                  alert("Contactez le service client via le bouton WhatsApp.");
-                }
-              }}
-              className="hover:text-[#0056D2] flex items-center gap-1 cursor-pointer transition shrink-0"
-            >
-              <span>CONTACTEZ-NOUS</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-            </button>
+            {safeWhatsApp && (
+              <a
+                href={`https://wa.me/${safeWhatsApp.replace(/[^0-9]/g, '')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => playTapBeep()}
+                className="hover:text-[#0056D2] flex items-center gap-1 cursor-pointer transition shrink-0"
+              >
+                <span>CONTACTEZ-NOUS</span>
+              </a>
+            )}
           </nav>
 
           {/* Raccourci Galerie de Thèmes à droite */}

@@ -292,7 +292,7 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
   const servicesList = filteredProducts && filteredProducts.length > 0 ? filteredProducts : allProducts;
   const brandTitle = customConfig?.storeName || storeConfig?.storeName || 'Nom Complet • Studio';
   const brandTagline = customConfig?.storeTagline || storeConfig?.welcomeText || 'Nom professionnel • Expertise & Réalisations Sur-Mesure';
-  const whatsappSupport = customConfig?.whatsappNumber || storeConfig?.whatsappPhone || '+22666782920';
+  const whatsappSupport = customConfig?.whatsappNumber || storeConfig?.whatsappPhone || '';
 
   const getServiceSalesCount = (svc: StoreProductItem): number => {
     const base = Number(svc.salesCount) || 0;

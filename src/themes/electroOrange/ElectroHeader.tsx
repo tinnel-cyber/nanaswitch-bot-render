@@ -57,55 +57,43 @@ export const ElectroHeader: React.FC<ElectroHeaderProps> = ({
           
           {/* Texte d'accueil à gauche */}
           <div className="text-[11.5px] font-medium text-slate-600 flex items-center gap-2">
-            <span>{customConfig?.announcementBarText || 'Welcome to Worldwide Electronics Store'}</span>
+            <span>{customConfig?.announcementBarText || `Bienvenue chez ${displayStoreName || 'notre boutique officielle'}`}</span>
             <span className="hidden md:inline text-slate-300">|</span>
             <span className="hidden md:inline text-slate-700 font-semibold">
-              {displayStoreName || 'Electro Orange Store'}
+              {displayStoreName || 'Boutique Officielle'}
             </span>
           </div>
 
-          {/* Liens utilitaires à droite */}
+          {/* Liens utilitaires réels à droite */}
           <div className="flex items-center gap-4 sm:gap-6 text-[11.5px] font-semibold text-slate-600">
             <button 
               type="button" 
               onClick={() => {
                 playTapBeep();
-                alert("Store Locator : Points de retrait et boutiques partenaires Nanasore.");
+                onNavigate('shop');
               }}
               className="hover:text-[#FF6A00] transition flex items-center gap-1.5 cursor-pointer"
             >
               <MapPin className="w-3.5 h-3.5 text-slate-500" />
-              <span>Store Locator</span>
+              <span>Catalogue</span>
             </button>
 
-            <button 
-              type="button" 
-              onClick={() => {
-                playTapBeep();
-                alert("Track Your Order : Suivez l'acheminement de votre colis avec votre numéro de commande.");
-              }}
-              className="hover:text-[#FF6A00] transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <Truck className="w-3.5 h-3.5 text-slate-500" />
-              <span>Track Your Order</span>
-            </button>
+            {(customConfig?.whatsappNumber || storeConfig?.whatsappPhone) && (
+              <a
+                href={`https://wa.me/${String(customConfig?.whatsappNumber || storeConfig?.whatsappPhone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Bonjour ${displayStoreName || ''}, je souhaite suivre ma commande.`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => playTapBeep()}
+                className="hover:text-[#FF6A00] transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Truck className="w-3.5 h-3.5 text-slate-500" />
+                <span>Suivre ma commande</span>
+              </a>
+            )}
 
             <div className="flex items-center gap-1 text-slate-700">
               <span className="font-bold text-[#FF6A00]">XOF CFA</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
             </div>
-
-            <button 
-              type="button" 
-              onClick={() => {
-                playTapBeep();
-                alert("Espace Client : Connectez-vous ou créez votre compte.");
-              }}
-              className="hover:text-[#FF6A00] transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <User className="w-3.5 h-3.5 text-slate-500" />
-              <span>Register or Sign in</span>
-            </button>
           </div>
         </div>
       </div>
@@ -226,59 +214,13 @@ export const ElectroHeader: React.FC<ElectroHeaderProps> = ({
             </div>
           </div>
 
-          {/* DROITE : Comparer, Favoris, et Panier */}
-          <div className="flex items-center gap-5 sm:gap-6 shrink-0">
-            
-            {/* Comparer */}
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                alert(`Comparateur : ${compareCount} produit(s) dans votre liste.`);
-              }}
-              className={`relative transition cursor-pointer ${
-                isInternal ? 'text-white hover:text-amber-200' : 'text-slate-600 hover:text-[#FF6A00]'
-              }`}
-              title="Comparer des produits"
-            >
-              <RefreshCw className="w-5 h-5" />
-              {compareCount > 0 && (
-                <span className={`absolute -top-1.5 -right-2 text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-xs ${
-                  isInternal ? 'bg-[#333E48] text-white' : 'bg-[#FF6A00] text-white'
-                }`}>
-                  {compareCount}
-                </span>
-              )}
-            </button>
-
-            {/* Favoris */}
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                alert(`Favoris : ${wishlistCount} produit(s) sauvegardé(s).`);
-              }}
-              className={`relative transition cursor-pointer ${
-                isInternal ? 'text-white hover:text-amber-200' : 'text-slate-600 hover:text-[#FF6A00]'
-              }`}
-              title="Liste d'envies / Favoris"
-            >
-              <Heart className="w-5 h-5" />
-              {wishlistCount > 0 && (
-                <span className={`absolute -top-1.5 -right-2 text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-xs ${
-                  isInternal ? 'bg-[#333E48] text-white' : 'bg-[#FF6A00] text-white'
-                }`}>
-                  {wishlistCount}
-                </span>
-              )}
-            </button>
-
+          {/* DROITE : Panier & Accès Rapide */}
+          <div className="flex items-center gap-4 sm:gap-5 shrink-0">
             {/* Panier */}
             <div
               onClick={() => {
                 playTapBeep();
                 if (onCartClick) onCartClick();
-                else alert(`Panier : ${cartCount} article(s).`);
               }}
               className="flex items-center gap-3 cursor-pointer group"
               title="Consulter le panier"
@@ -425,11 +367,11 @@ export const ElectroHeader: React.FC<ElectroHeaderProps> = ({
                 type="button" 
                 onClick={() => {
                   playTapBeep();
-                  alert("Bons d'Achat : Code promo & bons de réduction exclusifs Electro Orange.");
+                  onNavigate('shop');
                 }}
                 className="hover:text-[#FF6A00] transition cursor-pointer"
               >
-                Bons d'Achat
+                Offres & Promos
               </button>
             </nav>
 
