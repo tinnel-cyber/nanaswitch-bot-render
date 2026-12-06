@@ -53,6 +53,7 @@ import { submitKycSubmission, fileToDataUrl } from '../../utils/kycService';
 import { KycSubmission } from '../../types';
 import { saveLocalUserLicense, getLocalUserLicense } from '../../services/contextualLicensingService';
 import { EcosystemDocPortalApp } from '../docs/EcosystemDocPortalApp';
+import { StoreDelegationModal } from './StoreDelegationModal';
 import { 
   collection, 
   doc, 
@@ -363,6 +364,10 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
   const [isDocsOpen, setIsDocsOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isDelegationModalOpen, setIsDelegationModalOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).has('invite_store_token');
+  });
   const [currentUser, setCurrentUser] = useState<any>(() => {
     if (propCurrentUser) return propCurrentUser;
     if (typeof window !== 'undefined') {
@@ -1932,6 +1937,38 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
                       <span>En cours de validation</span>
                     </span>
                   )}
+
+                  {/* Bouton Gestion Déléguée : Boutiques Clients & Équipe */}
+                  <button
+                    type="button"
+                    onClick={() => setIsDelegationModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 shadow-xs transition cursor-pointer"
+                    title="Créer/gérer des boutiques pour des clients ou inviter un gestionnaire"
+                  >
+                    <Users className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden md:inline">Clients &amp; Équipe</span>
+                  </button>
+
+                  <StoreDelegationModal
+                    isOpen={isDelegationModalOpen}
+                    onClose={() => setIsDelegationModalOpen(false)}
+                    currentUserId={String(currentUser?.id || currentUser?.uid || '')}
+                    currentTenantId={String(selectedApp?.id || currentUser?.storeId || '')}
+                    currentStoreName={String(selectedApp?.name || 'Ma Boutique')}
+                    onSwitchManagedStore={(tenantId, storeName, themeId) => {
+                      try {
+                        localStorage.setItem('nana_active_managed_store_id', tenantId);
+                        localStorage.setItem('nana_active_managed_store_name', storeName);
+                        if (themeId) localStorage.setItem(`nana_tenant_${tenantId}_active_theme`, themeId);
+                      } catch {}
+                      showToast(`Espace client "${storeName}" chargé en mode Gestionnaire.`, 'success');
+                      window.dispatchEvent(
+                        new CustomEvent('nana:open-managed-store', {
+                          detail: { tenantId, storeName, themeId },
+                        })
+                      );
+                    }}
+                  />
                 </div>
               </div>
             )}
