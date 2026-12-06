@@ -16,7 +16,7 @@ import {
   ELECTRO_SMARTPHONE_GOLD_SVG
 } from './electroOrangeAssets';
 import { ELECTRO_ADDITIONAL_PRODUCTS, ELECTRO_SHOWCASE_PRODUCTS } from './electroTechData';
-import { triggerOpenFunnel, hasExplicitProductFunnel } from '../themeUtils';
+import { triggerOpenFunnel, hasExplicitProductFunnel, isDigitalProduct } from '../themeUtils';
 import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
 
 interface ElectroPDPProps {
@@ -556,35 +556,50 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
                 </button>
               </div>
 
-              {/* Bouton Prioritaire : Commander sur WhatsApp (ou Checkout direct si pas de numéro) */}
-              <button
-                type="button"
-                onClick={() => {
-                  playValidationBeep();
-                  const cleanWa = String(whatsappPhone || '').replace(/[^0-9]/g, '');
-                  if (cleanWa) {
-                    setWaOrderPayload({
-                      storeId,
-                      storeName: storeName || 'Boutique',
-                      vendorWhatsapp: cleanWa,
-                      productId: product.id,
-                      productName: product.name,
-                      productPrice: Number(product.price) || 0,
-                      productImage: product.image,
-                      quantity,
-                      variantLabel: selectedColor?.name,
-                      productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
-                    });
-                  } else {
+              {/* Bouton Prioritaire : Digital -> Acheter | Physique & Service -> Commander sur WhatsApp */}
+              {isDigitalProduct(product) ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playValidationBeep();
                     handleProceedToPurchase();
-                  }
-                }}
-                className="flex-1 h-12 px-5 rounded-[50px] bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition shadow-md shadow-emerald-600/25 cursor-pointer transform hover:-translate-y-0.5"
-                title="Commander directement sur WhatsApp"
-              >
-                <ShoppingCart className="w-4 h-4 stroke-[2.5] shrink-0" />
-                <span>Commander sur WhatsApp</span>
-              </button>
+                  }}
+                  className="flex-1 h-12 px-5 rounded-[50px] bg-[#0056D2] hover:bg-[#0046AB] text-white font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition shadow-md shadow-blue-600/25 cursor-pointer transform hover:-translate-y-0.5"
+                  title="Acheter ce produit digital"
+                >
+                  <Zap className="w-4 h-4 stroke-[2.5] shrink-0" />
+                  <span>Acheter</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playValidationBeep();
+                    const cleanWa = String(whatsappPhone || '').replace(/[^0-9]/g, '');
+                    if (cleanWa) {
+                      setWaOrderPayload({
+                        storeId,
+                        storeName: storeName || 'Boutique',
+                        vendorWhatsapp: cleanWa,
+                        productId: product.id,
+                        productName: product.name,
+                        productPrice: Number(product.price) || 0,
+                        productImage: product.image,
+                        quantity,
+                        variantLabel: selectedColor?.name,
+                        productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                      });
+                    } else {
+                      handleProceedToPurchase();
+                    }
+                  }}
+                  className="flex-1 h-12 px-5 rounded-[50px] bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition shadow-md shadow-emerald-600/25 cursor-pointer transform hover:-translate-y-0.5"
+                  title="Commander directement sur WhatsApp"
+                >
+                  <ShoppingCart className="w-4 h-4 stroke-[2.5] shrink-0" />
+                  <span>Commander sur WhatsApp</span>
+                </button>
+              )}
 
               {/* Petit bouton Ajouter au Panier */}
               <button

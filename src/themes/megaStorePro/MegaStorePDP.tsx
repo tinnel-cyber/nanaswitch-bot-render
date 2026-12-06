@@ -17,6 +17,7 @@ import {
   WATCH_IMG_1, WATCH_IMG_2
 } from './megaStoreAssets';
 import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
+import { isDigitalProduct } from '../themeUtils';
 
 interface MegaStorePDPProps {
   product: StoreProductItem;
@@ -514,37 +515,51 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
               </div>
             </div>
 
-            {/* BOUTON PRIORITAIRE WHATSAPP + PETIT BOUTON AJOUTER */}
+            {/* BOUTON PRIORITAIRE : Digital -> Acheter | Physique & Service -> WhatsApp + PETIT BOUTON AJOUTER */}
             <div className="space-y-2.5">
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playValidationBeep();
-                    const cleanWa = String(whatsappPhone || '').replace(/[^0-9]/g, '');
-                    if (cleanWa) {
-                      const variantParts = [selectedColor?.name, selectedSize].filter(Boolean);
-                      setWaOrderPayload({
-                        storeId,
-                        storeName: storeName || 'Boutique',
-                        vendorWhatsapp: cleanWa,
-                        productId: product.id,
-                        productName: product.name,
-                        productPrice: Number(product.price) || 0,
-                        productImage: product.image,
-                        quantity,
-                        variantLabel: variantParts.length > 0 ? variantParts.join(' • ') : undefined,
-                        productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
-                      });
-                    } else {
+                {isDigitalProduct(product) ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playValidationBeep();
                       handleBuyNow();
-                    }
-                  }}
-                  className="flex-1 py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm tracking-wide rounded-lg transition flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-95"
-                >
-                  <Zap className="w-4 h-4 fill-white shrink-0" />
-                  <span>Commander sur WhatsApp</span>
-                </button>
+                    }}
+                    className="flex-1 py-3.5 px-4 bg-[#0056D2] hover:bg-[#0046AB] text-white font-black text-xs sm:text-sm tracking-wide rounded-lg transition flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-95"
+                  >
+                    <Zap className="w-4 h-4 fill-white shrink-0" />
+                    <span>Acheter</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playValidationBeep();
+                      const cleanWa = String(whatsappPhone || '').replace(/[^0-9]/g, '');
+                      if (cleanWa) {
+                        const variantParts = [selectedColor?.name, selectedSize].filter(Boolean);
+                        setWaOrderPayload({
+                          storeId,
+                          storeName: storeName || 'Boutique',
+                          vendorWhatsapp: cleanWa,
+                          productId: product.id,
+                          productName: product.name,
+                          productPrice: Number(product.price) || 0,
+                          productImage: product.image,
+                          quantity,
+                          variantLabel: variantParts.length > 0 ? variantParts.join(' • ') : undefined,
+                          productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                        });
+                      } else {
+                        handleBuyNow();
+                      }
+                    }}
+                    className="flex-1 py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm tracking-wide rounded-lg transition flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-95"
+                  >
+                    <Zap className="w-4 h-4 fill-white shrink-0" />
+                    <span>Commander sur WhatsApp</span>
+                  </button>
+                )}
 
                 {/* Petit bouton Ajouter */}
                 <button

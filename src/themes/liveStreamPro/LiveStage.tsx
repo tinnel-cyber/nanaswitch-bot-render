@@ -26,6 +26,11 @@ interface LiveStageProps {
   pinnedProduct: LiveProductItem;
   onOpenOffer: (product: LiveProductItem) => void;
   onAddToCart?: (product: LiveProductItem) => void;
+  onBuyNow?: (product: LiveProductItem) => void;
+  onWhatsAppOrder?: (product: LiveProductItem) => void;
+  whatsappPhone?: string;
+  enableWhatsappOrder?: boolean;
+  enableDirectBuy?: boolean;
   liveId?: string;
   isHost?: boolean;
   enableScreenRecorder?: boolean;
@@ -40,6 +45,11 @@ export const LiveStage: React.FC<LiveStageProps> = ({
   pinnedProduct,
   onOpenOffer,
   onAddToCart,
+  onBuyNow,
+  onWhatsAppOrder,
+  whatsappPhone,
+  enableWhatsappOrder,
+  enableDirectBuy,
   liveId = 'live-stream-pro',
   isHost = false,
   enableScreenRecorder = true
@@ -279,6 +289,11 @@ export const LiveStage: React.FC<LiveStageProps> = ({
             <LiveOfferHud
               product={pinnedProduct}
               onOpenOffer={onOpenOffer}
+              onBuyNow={onBuyNow}
+              onWhatsAppOrder={onWhatsAppOrder}
+              whatsappPhone={whatsappPhone}
+              enableWhatsappOrder={enableWhatsappOrder}
+              enableDirectBuy={enableDirectBuy}
             />
 
             {/* 5. Moteur E-Commerce & Tiroir Nanasore Live Sync (activeProductId -> Pop-up -> Bottom Sheet 50vh) */}

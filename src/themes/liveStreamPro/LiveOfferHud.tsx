@@ -1,20 +1,37 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, Zap, Flame, Clock, ChevronDown, ChevronUp } from 'lucide-react';
+import { Sparkles, Zap, Flame, Clock, ChevronDown, ChevronUp, MessageCircle } from 'lucide-react';
 import { LiveProductItem } from './liveStreamAssets';
-import { formatCFA, playTapBeep } from '../../utils/audio';
+import { formatCFA, playTapBeep, playValidationBeep } from '../../utils/audio';
+import { resolveLiveStreamActionModes } from '../themeUtils';
 
 interface LiveOfferHudProps {
   product: LiveProductItem;
   onOpenOffer: (product: LiveProductItem) => void;
+  onBuyNow?: (product: LiveProductItem) => void;
+  onWhatsAppOrder?: (product: LiveProductItem) => void;
+  whatsappPhone?: string;
+  enableWhatsappOrder?: boolean;
+  enableDirectBuy?: boolean;
 }
 
 export const LiveOfferHud: React.FC<LiveOfferHudProps> = ({
   product,
-  onOpenOffer
+  onOpenOffer,
+  onBuyNow,
+  onWhatsAppOrder,
+  whatsappPhone,
+  enableWhatsappOrder,
+  enableDirectBuy
 }) => {
   const [isMinimized, setIsMinimized] = useState(false);
   const [timeLeftSeconds, setTimeLeftSeconds] = useState(268); // ~4min 28s
   const [currentStock, setCurrentStock] = useState(product.stockLeft || 4);
+
+  const actionModes = resolveLiveStreamActionModes(product, {
+    whatsappPhone,
+    enableWhatsappOrder,
+    enableDirectBuy,
+  });
 
   // Décompte fluide du compte à rebours de l'offre flash
   useEffect(() => {
@@ -35,7 +52,33 @@ export const LiveOfferHud: React.FC<LiveOfferHudProps> = ({
   const handleCtaClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     playTapBeep();
-    onOpenOffer(product);
+    if (actionModes.primary === 'whatsapp' && onWhatsAppOrder) {
+      onWhatsAppOrder(product);
+    } else if (onBuyNow) {
+      onBuyNow(product);
+    } else {
+      onOpenOffer(product);
+    }
+  };
+
+  const handleBuyClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    playValidationBeep();
+    if (onBuyNow) {
+      onBuyNow(product);
+    } else {
+      onOpenOffer(product);
+    }
+  };
+
+  const handleWhatsappClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    playValidationBeep();
+    if (onWhatsAppOrder) {
+      onWhatsAppOrder(product);
+    } else {
+      onOpenOffer(product);
+    }
   };
 
   return (
@@ -131,15 +174,30 @@ export const LiveOfferHud: React.FC<LiveOfferHudProps> = ({
               </div>
             </div>
 
-            {/* Bouton Lumineux : ⚡ Saisir l'offre maintenant */}
-            <button
-              type="button"
-              onClick={handleCtaClick}
-              className="w-full py-2.5 sm:py-3 px-4 rounded-xl text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 live-btn-accent cursor-pointer group shadow-lg active:scale-98 tracking-wide"
-            >
-              <Zap className="w-4 h-4 fill-white group-hover:scale-110 transition-transform text-amber-300" />
-              <span>⚡ Saisir l'offre maintenant</span>
-            </button>
+            {/* Boutons Live adaptatifs : Commander sur WhatsApp & Acheter selon produit / vendeur */}
+            <div className={`grid gap-2 ${actionModes.showWhatsapp && actionModes.showBuyOnline ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {actionModes.showWhatsapp && (
+                <button
+                  type="button"
+                  onClick={handleWhatsappClick}
+                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-lg shadow-emerald-600/30 active:scale-98"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{actionModes.showBuyOnline ? 'WhatsApp' : 'Commander sur WhatsApp'}</span>
+                </button>
+              )}
+
+              {actionModes.showBuyOnline && (
+                <button
+                  type="button"
+                  onClick={handleBuyClick}
+                  className="w-full py-2.5 px-3 rounded-xl text-white font-extrabold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 live-btn-accent cursor-pointer group shadow-lg active:scale-98 tracking-wide"
+                >
+                  <Zap className="w-3.5 h-3.5 fill-white group-hover:scale-110 transition-transform text-amber-300 shrink-0" />
+                  <span className="truncate">Acheter</span>
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           /* Vue minimisée compacte */
@@ -161,7 +219,7 @@ export const LiveOfferHud: React.FC<LiveOfferHudProps> = ({
               className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer shrink-0"
             >
               <Zap className="w-3 h-3 text-amber-300 fill-amber-300" />
-              <span>Voir</span>
+              <span>{actionModes.primary === 'whatsapp' ? 'WhatsApp' : 'Acheter'}</span>
             </button>
           </div>
         )}

@@ -6,6 +6,7 @@ import {
 import { LiveProductItem } from './liveStreamAssets';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../utils/audio';
 import { sanitizeRichHtml } from '../../utils/security';
+import { resolveLiveStreamActionModes } from '../themeUtils';
 
 interface LiveHighTicketDetailModalProps {
   product: LiveProductItem | null;
@@ -13,7 +14,11 @@ interface LiveHighTicketDetailModalProps {
   onClose: () => void;
   onOpenFunnel: (product: LiveProductItem) => void;
   onAddToCart?: (product: LiveProductItem) => void;
+  onBuyNow?: (product: LiveProductItem) => void;
+  onWhatsAppOrder?: (product: LiveProductItem) => void;
   whatsappPhone?: string;
+  enableWhatsappOrder?: boolean;
+  enableDirectBuy?: boolean;
 }
 
 export const LiveHighTicketDetailModal: React.FC<LiveHighTicketDetailModalProps> = ({
@@ -22,7 +27,11 @@ export const LiveHighTicketDetailModal: React.FC<LiveHighTicketDetailModalProps>
   onClose,
   onOpenFunnel,
   onAddToCart,
-  whatsappPhone
+  onBuyNow,
+  onWhatsAppOrder,
+  whatsappPhone,
+  enableWhatsappOrder,
+  enableDirectBuy
 }) => {
   const [secondsLeft, setSecondsLeft] = useState(1480); // ~24m 40s
 
@@ -314,32 +323,55 @@ export const LiveHighTicketDetailModal: React.FC<LiveHighTicketDetailModalProps>
             </div>
           </div>
 
-          {/* ================= 4. BOUTON D'ACTION & SUPPORT WHATSAPP ================= */}
-          <div className="space-y-3 pt-2">
-            
-            {/* Gros Bouton d'Achat : Ouvre le SlideOutFunnel sans couper la vidéo */}
-            <button
-              type="button"
-              onClick={handleCtaClick}
-              className="w-full py-4 px-6 rounded-2xl text-sm sm:text-base font-black uppercase tracking-wider text-white live-btn-accent flex items-center justify-center gap-2.5 shadow-xl shadow-indigo-600/40 cursor-pointer transition active:scale-98"
-            >
-              <Zap className="w-5 h-5 text-amber-300 fill-amber-300" />
-              <span>⚡ Saisir l'Offre & Tous les Bonus Maintenant</span>
-              <ArrowRight className="w-5 h-5" />
-            </button>
+          {/* ================= 4. BOUTONS D'ACTION LIVE : WhatsApp & Acheter selon produit / vendeur ================= */}
+          {(() => {
+            const actionModes = resolveLiveStreamActionModes(product, {
+              whatsappPhone,
+              enableWhatsappOrder,
+              enableDirectBuy,
+            });
+            return (
+              <div className="space-y-3 pt-2">
+                {actionModes.showWhatsapp && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playValidationBeep();
+                      if (onWhatsAppOrder) {
+                        onWhatsAppOrder(product);
+                      } else {
+                        window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+                      }
+                    }}
+                    className="w-full py-3.5 px-6 rounded-2xl text-sm sm:text-base font-black uppercase tracking-wider text-white bg-emerald-600 hover:bg-emerald-500 flex items-center justify-center gap-2.5 shadow-xl shadow-emerald-600/30 cursor-pointer transition active:scale-98"
+                  >
+                    <MessageCircle className="w-5 h-5 shrink-0" />
+                    <span>Commander sur WhatsApp</span>
+                  </button>
+                )}
 
-            {/* Bouton Support WhatsApp en Direct */}
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 flex items-center justify-center gap-2 transition cursor-pointer"
-            >
-              <MessageCircle className="w-4 h-4 text-emerald-400" />
-              <span>💬 Une question pendant le Live ? Écrivez-nous sur WhatsApp</span>
-            </a>
-
-          </div>
+                {actionModes.showBuyOnline && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playValidationBeep();
+                      if (onBuyNow) {
+                        onClose();
+                        onBuyNow(product);
+                      } else {
+                        handleCtaClick();
+                      }
+                    }}
+                    className="w-full py-4 px-6 rounded-2xl text-sm sm:text-base font-black uppercase tracking-wider text-white live-btn-accent flex items-center justify-center gap-2.5 shadow-xl shadow-indigo-600/40 cursor-pointer transition active:scale-98"
+                  >
+                    <Zap className="w-5 h-5 text-amber-300 fill-amber-300" />
+                    <span>Acheter maintenant</span>
+                    <ArrowRight className="w-5 h-5" />
+                  </button>
+                )}
+              </div>
+            );
+          })()}
 
         </div>
 

@@ -21,6 +21,7 @@ import {
 import { triggerOpenFunnel } from '../themeUtils';
 import { AdminSectionEditTrigger } from '../../components/storeBuilder/AdminSectionEditTrigger';
 import { openStoreLegalModal } from '../../components/storeBuilder/StoreLegalAndTrackingModals';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
 import './liveStreamTheme.css';
 
 export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
@@ -66,6 +67,38 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
   const activeCartCount = parentCartCount !== undefined ? parentCartCount : localCartCount;
   const [isAlertModalOpen, setIsAlertModalOpen] = useState(false);
   const [highTicketProduct, setHighTicketProduct] = useState<LiveProductItem | null>(null);
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
+
+  const liveWhatsappPhone = customConfig?.whatsappNumber || storeConfig.whatsappPhone || storeConfig.wPhone || '';
+  const liveWhatsappEnabled = (customConfig as any)?.liveWhatsappEnabled;
+  const liveDirectBuyEnabled = (customConfig as any)?.liveDirectBuyEnabled;
+
+  const handleWhatsAppOrder = (prod: LiveProductItem) => {
+    const cleanWa = String(liveWhatsappPhone || '').replace(/[^0-9]/g, '');
+    if (cleanWa) {
+      setWaOrderPayload({
+        storeId: (storeConfig as any)?.id || (storeConfig as any)?.storeId || storeConfig.slug,
+        storeName: customConfig?.storeName || storeConfig.storeName || storeConfig.name || 'Live Shop',
+        vendorWhatsapp: cleanWa,
+        productId: prod.id,
+        productName: prod.name,
+        productPrice: Number(prod.price) || 0,
+        productImage: prod.image,
+        quantity: 1,
+        productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+      });
+    } else if (onBuyNow) {
+      onBuyNow(prod, 1);
+    }
+  };
+
+  const handleDirectBuy = (prod: LiveProductItem) => {
+    if (onBuyNow) {
+      onBuyNow(prod, 1);
+    } else if (onAddToCart) {
+      onAddToCart(prod, 1);
+    }
+  };
 
   const handleOpenCart = () => {
     playTapBeep();
@@ -200,6 +233,11 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
             pinnedProduct={pinnedProduct}
             onOpenOffer={handleOpenOfferInSlideOut}
             onAddToCart={handleAddToCart}
+            onBuyNow={handleDirectBuy}
+            onWhatsAppOrder={handleWhatsAppOrder}
+            whatsappPhone={liveWhatsappPhone}
+            enableWhatsappOrder={liveWhatsappEnabled}
+            enableDirectBuy={liveDirectBuyEnabled}
             isHost={Boolean(isStoreAdmin || isAdminPreview)}
             enableScreenRecorder={customConfig?.enableLiveScreenRecorder ?? true}
           />
@@ -219,6 +257,11 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
             products={effectiveLiveProducts}
             onOpenTunnel={(prod) => setHighTicketProduct(prod)}
             onAddToCart={handleAddToCart}
+            onBuyNow={handleDirectBuy}
+            onWhatsAppOrder={handleWhatsAppOrder}
+            whatsappPhone={liveWhatsappPhone}
+            enableWhatsappOrder={liveWhatsappEnabled}
+            enableDirectBuy={liveDirectBuyEnabled}
             isPublicView={isPublicView}
             isAdminPreview={isAdminPreview}
             storeSlug={storeConfig.slug || storeConfig.storeName}
@@ -326,7 +369,17 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
         }}
         onOpenFunnel={handleOpenOfferInSlideOut}
         onAddToCart={handleAddToCart}
-        whatsappPhone={storeConfig.whatsappPhone || storeConfig.wPhone}
+        onBuyNow={handleDirectBuy}
+        onWhatsAppOrder={handleWhatsAppOrder}
+        whatsappPhone={liveWhatsappPhone}
+        enableWhatsappOrder={liveWhatsappEnabled}
+        enableDirectBuy={liveDirectBuyEnabled}
+      />
+
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
       />
 
       {/* ================= BOUTON FLOTTANT WHATSAPP EN DIRECT DU LIVE ================= */}

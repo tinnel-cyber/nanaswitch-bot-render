@@ -1083,7 +1083,7 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
                     onClick={() => handleExecuteBuyNow(specialOfferProduct, 1)}
                     className="flex-1 md:flex-initial px-6 py-3 rounded-xl bg-[#0056D2] hover:bg-[#0046AB] text-white font-bold text-xs transition cursor-pointer shadow-md"
                   >
-                    Accéder maintenant
+                    Acheter
                   </button>
                 </div>
               </div>
@@ -1255,7 +1255,7 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
                         </div>
                       </div>
 
-                      {/* Boutons d'Action : Tunnel optionnel + Ajouter au panier */}
+                      {/* Boutons d'Action Digital : Acheter en priorité (+ Tunnel optionnel) */}
                       <div className="flex items-center gap-1.5 flex-wrap justify-end">
                         {hasExplicitProductFunnel(prod) && (
                           <button
@@ -1276,13 +1276,13 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
                           onClick={(e) => {
                             e.stopPropagation();
                             playValidationBeep();
-                            props.onAddToCart?.(prod, 1);
+                            handleExecuteBuyNow(prod, 1);
                           }}
-                          className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#0056D2] hover:bg-[#0046AB] text-white text-[11px] sm:text-xs font-bold shadow-sm hover:shadow transition-all cursor-pointer active:scale-95 inline-flex items-center gap-1 whitespace-nowrap"
-                          title="Ajouter au panier"
+                          className="px-3 sm:px-3.5 py-1.5 rounded-xl bg-[#0056D2] hover:bg-[#0046AB] text-white text-[11px] sm:text-xs font-extrabold shadow-sm hover:shadow transition-all cursor-pointer active:scale-95 inline-flex items-center gap-1.5 whitespace-nowrap"
+                          title="Acheter ce produit digital"
                         >
                           <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-                          <span>{hasExplicitProductFunnel(prod) ? 'Panier' : 'Ajouter au panier'}</span>
+                          <span>Acheter</span>
                         </button>
                       </div>
                     </div>

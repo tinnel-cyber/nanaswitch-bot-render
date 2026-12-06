@@ -1,16 +1,21 @@
 import React from 'react';
-import { Flame, Zap, Lock, ExternalLink, Sparkles, Clock, ShoppingBag } from 'lucide-react';
+import { Flame, Zap, Lock, ExternalLink, Sparkles, Clock, ShoppingBag, MessageCircle } from 'lucide-react';
 import { LiveProductItem } from './liveStreamAssets';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../utils/audio';
 import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProductQuickBar';
 import { StoreProductItem } from '../../components/storeBuilder/types';
-import { hasExplicitProductFunnel } from '../themeUtils';
+import { hasExplicitProductFunnel, resolveLiveStreamActionModes } from '../themeUtils';
 
 interface LiveDropProductCardProps {
   product: LiveProductItem;
   lotIndex: number;
   onOpenTunnel: (product: LiveProductItem) => void;
   onAddToCart?: (product: LiveProductItem) => void;
+  onBuyNow?: (product: LiveProductItem) => void;
+  onWhatsAppOrder?: (product: LiveProductItem) => void;
+  whatsappPhone?: string;
+  enableWhatsappOrder?: boolean;
+  enableDirectBuy?: boolean;
   isPublicView?: boolean;
   isAdminPreview?: boolean;
   storeSlug?: string;
@@ -23,6 +28,11 @@ export const LiveDropProductCard: React.FC<LiveDropProductCardProps> = ({
   lotIndex,
   onOpenTunnel,
   onAddToCart,
+  onBuyNow,
+  onWhatsAppOrder,
+  whatsappPhone,
+  enableWhatsappOrder,
+  enableDirectBuy,
   isPublicView,
   isAdminPreview,
   storeSlug,
@@ -38,6 +48,11 @@ export const LiveDropProductCard: React.FC<LiveDropProductCardProps> = ({
     : 40;
 
   const isLocked = Boolean(product.isLocked);
+  const actionModes = resolveLiveStreamActionModes(product, {
+    whatsappPhone,
+    enableWhatsappOrder,
+    enableDirectBuy,
+  });
 
   const handleOpenTunnel = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -45,11 +60,23 @@ export const LiveDropProductCard: React.FC<LiveDropProductCardProps> = ({
     onOpenTunnel(product);
   };
 
-  const handleAddToCart = (e: React.MouseEvent) => {
+  const handleBuyClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    playTapBeep();
-    if (onAddToCart) {
+    playValidationBeep();
+    if (onBuyNow) {
+      onBuyNow(product);
+    } else if (onAddToCart) {
       onAddToCart(product);
+    } else {
+      onOpenTunnel(product);
+    }
+  };
+
+  const handleWhatsappClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    playValidationBeep();
+    if (onWhatsAppOrder) {
+      onWhatsAppOrder(product);
     } else {
       onOpenTunnel(product);
     }
@@ -185,35 +212,55 @@ export const LiveDropProductCard: React.FC<LiveDropProductCardProps> = ({
           )}
         </div>
 
-        {/* ================= BOUTONS D'ACTION (Tunnel optionnel + Panier) ================= */}
-        <div className={`pt-2 grid gap-2 ${hasExplicitProductFunnel(product) ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          
+        {/* ================= BOUTONS D'ACTION LIVE : WhatsApp & Acheter selon produit / activation vendeur ================= */}
+        <div className="pt-2 space-y-2">
+          <div className={`grid gap-2 ${actionModes.showWhatsapp && actionModes.showBuyOnline ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {actionModes.showWhatsapp && (
+              <button
+                type="button"
+                onClick={handleWhatsappClick}
+                disabled={isLocked}
+                className={`py-2.5 px-2.5 rounded-xl text-xs font-extrabold text-white flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-md ${
+                  isLocked
+                    ? 'bg-slate-800 text-slate-400 cursor-not-allowed opacity-60'
+                    : 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/30'
+                }`}
+                title="Commander sur WhatsApp"
+              >
+                <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{actionModes.showBuyOnline ? 'WhatsApp' : 'Commander sur WhatsApp'}</span>
+              </button>
+            )}
+
+            {actionModes.showBuyOnline && (
+              <button
+                type="button"
+                onClick={handleBuyClick}
+                disabled={isLocked}
+                className={`py-2.5 px-2.5 rounded-xl text-xs font-extrabold text-white flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-md ${
+                  isLocked
+                    ? 'bg-slate-800 text-slate-400 cursor-not-allowed opacity-60'
+                    : 'live-btn-accent shadow-indigo-600/30'
+                }`}
+                title="Acheter en ligne"
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className="truncate">Acheter</span>
+              </button>
+            )}
+          </div>
+
           {hasExplicitProductFunnel(product) && (
             <button
               type="button"
               onClick={handleOpenTunnel}
-              className="py-2.5 px-2 rounded-xl text-xs font-bold text-slate-200 hover:text-white live-btn-glass flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
+              className="w-full py-2 px-2 rounded-xl text-[11px] font-bold text-slate-200 hover:text-white live-btn-glass flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
               title="Ouvrir le tunnel de vente dépliable"
             >
               <ExternalLink className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
               <span className="truncate">Voir Tunnel</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={handleAddToCart}
-            disabled={isLocked}
-            className={`py-2.5 px-2 rounded-xl text-xs font-extrabold text-white flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-md ${
-              isLocked 
-                ? 'bg-slate-800 text-slate-400 cursor-not-allowed opacity-60'
-                : 'live-btn-accent shadow-indigo-600/30'
-            }`}
-          >
-            <ShoppingBag className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            <span className="truncate">{hasExplicitProductFunnel(product) ? 'Panier' : 'Ajouter au panier'}</span>
-          </button>
-
         </div>
 
       </div>

@@ -20,7 +20,7 @@ import {
   saveProductModularFunnelRTDB,
   saveProductUltimateFunnelRTDB
 } from '../../../../services/omniFunnelService';
-import { triggerOpenFunnel, hasExplicitProductFunnel } from '../../../../themes/themeUtils';
+import { triggerOpenFunnel, hasExplicitProductFunnel, isDigitalProduct } from '../../../../themes/themeUtils';
 import { buildPublicShopUrl } from '../../../../config/domains';
 import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../../../components/common/WhatsAppQuickOrderModal';
 
@@ -603,34 +603,52 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
           )}
 
-          {/* 1. PRIORITÉ PRODUIT PHYSIQUE : Commander sur WhatsApp + petit bouton Ajouter */}
+          {/* 1. PRIORITÉ PRODUIT : Digital -> Acheter | Physique & Service -> Commander sur WhatsApp + petit bouton Ajouter */}
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                playValidationBeep();
-                const cleanWa = String(wPhone || '').replace(/[^0-9]/g, '');
-                if (cleanWa) {
-                  setWaOrderPayload({
-                    storeId: merchantId,
-                    storeName: storeName || 'Boutique',
-                    vendorWhatsapp: cleanWa,
-                    productId: product.id,
-                    productName: product.name,
-                    productPrice: Number(product.price) || 0,
-                    productImage: product.image,
-                    quantity,
-                    productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
-                  });
-                } else if (onDirectCheckout) {
-                  onDirectCheckout(product, quantity);
-                }
-              }}
-              className="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25 cursor-pointer transition"
-            >
-              <MessageCircle className="w-4 h-4 fill-white/20 shrink-0" />
-              <span className="truncate">Commander sur WhatsApp</span>
-            </button>
+            {isDigitalProduct(product) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  playValidationBeep();
+                  if (onDirectCheckout) {
+                    onDirectCheckout(product, quantity);
+                  } else {
+                    handleAdd();
+                  }
+                }}
+                className="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 cursor-pointer transition"
+              >
+                <Zap className="w-4 h-4 fill-white/20 shrink-0" />
+                <span className="truncate">Acheter</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  playValidationBeep();
+                  const cleanWa = String(wPhone || '').replace(/[^0-9]/g, '');
+                  if (cleanWa) {
+                    setWaOrderPayload({
+                      storeId: merchantId,
+                      storeName: storeName || 'Boutique',
+                      vendorWhatsapp: cleanWa,
+                      productId: product.id,
+                      productName: product.name,
+                      productPrice: Number(product.price) || 0,
+                      productImage: product.image,
+                      quantity,
+                      productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                    });
+                  } else if (onDirectCheckout) {
+                    onDirectCheckout(product, quantity);
+                  }
+                }}
+                className="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25 cursor-pointer transition"
+              >
+                <MessageCircle className="w-4 h-4 fill-white/20 shrink-0" />
+                <span className="truncate">Commander sur WhatsApp</span>
+              </button>
+            )}
 
             <button
               type="button"

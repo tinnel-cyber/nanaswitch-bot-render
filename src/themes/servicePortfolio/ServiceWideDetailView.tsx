@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Lock,
+  MessageCircle,
   MessageSquare,
   Play,
   ShieldCheck,
@@ -20,6 +21,7 @@ import { StoreConfig, StoreProductItem } from '../../types/theme';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../utils/audio';
 import { sanitizeRichHtml } from '../../utils/security';
 import { BuyerLiveCallButton } from '../../components/live/BuyerLiveCallButton';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
 
 interface ServiceReview {
   id: string;
@@ -82,6 +84,7 @@ export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
   onBuyNow,
 }) => {
   const isCoachingLinked = (service as any).linkedToLiveCoaching !== false;
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
 
   // Construction du carrousel unifié (Image principale + mediaSlides + videoUrl)
   const slides = useMemo<MediaSlideItem[]>(() => {
@@ -585,16 +588,32 @@ export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
             <button
               type="button"
               onClick={() => {
-                playTapBeep();
-                onBuyNow(service, 1);
+                playValidationBeep();
+                const cleanWa = String(whatsappSupport || '').replace(/[^0-9]/g, '');
+                if (cleanWa) {
+                  setWaOrderPayload({
+                    storeId: (storeConfig as any)?.id || storeSlug,
+                    storeName: brandTitle || 'Prestataire',
+                    vendorWhatsapp: cleanWa,
+                    productId: service.id,
+                    productName: service.name,
+                    productPrice: Number(service.price) || 0,
+                    productImage: service.image,
+                    quantity: 1,
+                    variantLabel: service.category || 'Prestation de service',
+                    productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                  });
+                } else {
+                  onBuyNow(service, 1);
+                }
               }}
-              className="w-full py-3.5 px-4 rounded-2xl bg-black hover:bg-slate-950 border border-amber-400/60 text-white font-black text-sm flex items-center justify-between gap-3 shadow-lg transition cursor-pointer"
+              className="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/50 text-white font-black text-sm flex items-center justify-between gap-3 shadow-lg shadow-emerald-600/25 transition cursor-pointer"
             >
               <span className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-amber-400" />
-                Commander
+                <MessageCircle className="w-4 h-4 text-white shrink-0" />
+                Commander sur WhatsApp
               </span>
-              <span className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-mono text-xs font-black">
+              <span className="px-2.5 py-1 rounded-xl bg-white/15 text-white font-mono text-xs font-black shrink-0">
                 {service.price > 0 ? formatCFA(service.price) : 'Sur devis'}
               </span>
             </button>
@@ -650,6 +669,12 @@ export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
           </div>
         </aside>
       </div>
+
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
+      />
     </div>
   );
 };

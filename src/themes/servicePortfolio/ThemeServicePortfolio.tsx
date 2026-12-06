@@ -8,6 +8,7 @@ import { ServiceWideDetailView } from './ServiceWideDetailView';
 import { LiveEditable } from '../../components/storeBuilder/LiveEditable';
 import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProductQuickBar';
 import { openStoreLegalModal } from '../../components/storeBuilder/StoreLegalAndTrackingModals';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
 import { supabase } from '@/lib/supabase';
 import {
   Calendar,
@@ -31,6 +32,7 @@ import {
   Phone,
   User,
   MessageSquare,
+  MessageCircle,
   Award
 } from 'lucide-react';
 
@@ -130,6 +132,7 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
 
   const [activeTab, setActiveTab] = useState<'SERVICES' | 'PORTFOLIO'>('SERVICES');
   const [detailService, setDetailService] = useState<StoreProductItem | null>(selectedProduct || null);
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
   const [heroIndex, setHeroIndex] = useState(0);
   const [isHeroPaused, setIsHeroPaused] = useState(false);
 
@@ -862,15 +865,31 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
                             <button
                               type="button"
                               onClick={() => {
-                                playTapBeep();
-                                onBuyNow(service, 1);
+                                playValidationBeep();
+                                const cleanWa = String(whatsappSupport || '').replace(/[^0-9]/g, '');
+                                if (cleanWa) {
+                                  setWaOrderPayload({
+                                    storeId: storeId || storeSlug,
+                                    storeName: brandTitle || 'Prestataire',
+                                    vendorWhatsapp: cleanWa,
+                                    productId: service.id,
+                                    productName: service.name,
+                                    productPrice: Number(service.price) || 0,
+                                    productImage: service.image,
+                                    quantity: 1,
+                                    variantLabel: service.category || 'Prestation de service',
+                                    productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                                  });
+                                } else {
+                                  onBuyNow(service, 1);
+                                }
                               }}
                               className={`py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition cursor-pointer ${
                                 !isCoachingLinked ? 'sm:col-span-3' : ''
                               }`}
                             >
-                              <Lock className="w-4 h-4" />
-                              <span>Réserver (Escrow)</span>
+                              <MessageCircle className="w-4 h-4 shrink-0" />
+                              <span>Commander sur WhatsApp</span>
                             </button>
                           </div>
                             <button
@@ -1282,6 +1301,12 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
           </div>
         </div>
       )}
+
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
+      />
     </div>
   );
 };
