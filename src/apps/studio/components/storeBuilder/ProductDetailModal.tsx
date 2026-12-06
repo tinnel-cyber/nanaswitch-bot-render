@@ -215,7 +215,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             <Interactive3dLoupeImage
               src={product.image}
               alt={product.name}
-              containerClassName="w-full h-44 sm:h-52 bg-secondary border-b border-theme flex items-center justify-center shrink-0"
+              containerClassName="w-full aspect-[4/3] sm:aspect-[16/11] max-h-[340px] bg-secondary border-b border-theme flex items-center justify-center shrink-0"
               className="w-full h-full object-cover"
               borderRadius="0"
               maxScale={1.42}
@@ -242,7 +242,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
             </Interactive3dLoupeImage>
           ) : (
-            <div className="relative h-44 sm:h-52 bg-secondary border-b border-theme flex items-center justify-center overflow-hidden shrink-0">
+            <div className="relative aspect-[4/3] sm:aspect-[16/11] max-h-[320px] bg-secondary border-b border-theme flex items-center justify-center overflow-hidden shrink-0">
               <div className="flex flex-col items-center justify-center p-6 text-center text-muted">
                 <ShoppingBag className="w-16 h-16 text-indigo-500/40 mb-2" />
                 <span className="text-xs font-bold text-muted uppercase tracking-wider">{product.category}</span>

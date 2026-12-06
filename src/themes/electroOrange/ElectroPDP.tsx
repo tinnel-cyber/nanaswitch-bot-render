@@ -283,8 +283,8 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
              ===================================================================== */}
           <div className="lg:col-span-5 flex flex-col gap-4">
             
-            {/* Image Principale Grande Taille (aspect-ratio: 1/1, object-fit: contain) sur fond blanc */}
-            <div className="relative w-full aspect-square bg-white border border-[#EAEAEA] rounded-lg p-6 flex items-center justify-center overflow-hidden shadow-xs group">
+            {/* Image Principale Grande Taille Plein Bord (aspect-ratio: 1/1, object-fit: cover) */}
+            <div className="relative w-full aspect-square bg-white border border-slate-200/70 rounded-xl flex items-center justify-center overflow-hidden shadow-xs group">
               {discountPercent > 0 && (
                 <span className="absolute top-4 left-4 bg-[#FF6A00] text-white text-xs font-black px-2.5 py-1 rounded shadow-sm z-10 uppercase tracking-wider">
                   -{discountPercent}% PROMO
@@ -294,18 +294,18 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
               <img
                 src={galleryImages[activeImageIndex] || product.image}
                 alt={product.name}
-                className="max-h-full max-w-full object-contain transform group-hover:scale-105 transition-transform duration-300 select-none"
+                className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-300 select-none"
               />
 
               {/* Badges de Réassurance Visuelle en bas de l'image */}
               <div className="absolute bottom-3 right-3 flex items-center gap-1.5 z-10">
-                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50/95 backdrop-blur-xs text-emerald-700 border border-emerald-200">
                   Certifié d'origine
                 </span>
               </div>
             </div>
 
-            {/* Rangée de Miniatures Carrées sous l'image principale (border: 1px solid #EAEAEA) */}
+            {/* Rangée de Miniatures Carrées sous l'image principale */}
             <div className="grid grid-cols-4 gap-3">
               {galleryImages.map((imgUrl, idx) => {
                 const isActive = activeImageIndex === idx;
@@ -317,7 +317,7 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
                       playTapBeep();
                       setActiveImageIndex(idx);
                     }}
-                    className={`aspect-square rounded bg-white p-2 flex items-center justify-center transition-all cursor-pointer ${
+                    className={`aspect-square rounded-lg overflow-hidden bg-white flex items-center justify-center transition-all cursor-pointer ${
                       isActive 
                         ? 'border-2 border-[#FF6A00] shadow-sm ring-2 ring-orange-100' 
                         : 'border border-[#EAEAEA] hover:border-slate-400 opacity-80 hover:opacity-100'
@@ -326,7 +326,7 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
                     <img
                       src={imgUrl}
                       alt={`Miniature ${idx + 1}`}
-                      className="max-h-full max-w-full object-contain"
+                      className="w-full h-full object-cover"
                     />
                   </button>
                 );

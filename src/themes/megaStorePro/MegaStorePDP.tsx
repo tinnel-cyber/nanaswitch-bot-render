@@ -240,11 +240,11 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                       }}
                       className="flex items-center gap-3 p-1.5 hover:bg-slate-50 rounded cursor-pointer transition group"
                     >
-                      <div className="w-12 h-12 rounded bg-slate-50 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center p-1">
+                      <div className="w-12 h-12 rounded-lg bg-slate-50 border border-slate-200/70 overflow-hidden shrink-0 flex items-center justify-center">
                         <img 
                           src={p.image || HEADSET_IMG_1} 
                           alt={p.name}
-                          className="w-full h-full object-contain group-hover:scale-105 transition-transform" 
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
                         />
                       </div>
                       <div className="flex-1 min-w-0">
@@ -268,7 +268,7 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
           <div className="lg:col-span-5 space-y-4">
             
             {/* Image Principale Agrandie */}
-            <div className="w-full aspect-square bg-[#FFFFFF] rounded border border-[#EBEBEB] relative flex items-center justify-center p-6 shadow-xs overflow-hidden group">
+            <div className="w-full aspect-square bg-[#FFFFFF] rounded-xl border border-slate-200/70 relative flex items-center justify-center shadow-xs overflow-hidden group">
               
               {/* Badge Remise en haut à gauche */}
               {discountPercent > 0 && (
@@ -286,7 +286,7 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
               <img 
                 src={galleryImages[activeImageIndex] || product.image || HEADSET_IMG_1} 
                 alt={product.name}
-                className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
 
               {/* Flèches de Défilement Rapide */}
@@ -323,7 +323,7 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                       playTapBeep();
                       setActiveImageIndex(idx);
                     }}
-                    className={`w-16 h-16 sm:w-20 sm:h-20 rounded border-2 p-1 bg-white cursor-pointer transition shrink-0 ${
+                    className={`w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden border-2 bg-white cursor-pointer transition shrink-0 ${
                       activeImageIndex === idx 
                         ? 'border-[#0056D2] shadow-sm' 
                         : 'border-[#EBEBEB] hover:border-slate-300 opacity-70 hover:opacity-100'
@@ -332,7 +332,7 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                     <img 
                       src={img} 
                       alt={`Miniature ${idx + 1}`} 
-                      className="w-full h-full object-contain"
+                      className="w-full h-full object-cover"
                     />
                   </button>
                 ))}

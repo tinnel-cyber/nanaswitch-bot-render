@@ -482,7 +482,7 @@ export const ModularProductSection: React.FC<ModularProductSectionProps> = ({
                 <img
                   src={activeImageUrl}
                   alt={product.name}
-                  className="w-full h-full object-contain p-4"
+                  className="w-full h-full object-cover"
                 />
               ) : (
                 <div className="w-full h-full bg-gradient-to-br from-slate-100 via-sky-50 to-slate-100 flex items-center justify-center text-slate-400 text-xs font-bold">

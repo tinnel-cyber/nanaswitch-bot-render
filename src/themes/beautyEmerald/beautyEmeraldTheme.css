@@ -667,12 +667,12 @@
   transition: transform 0.25s ease;
 }
 
-/* Conteneur Image : aspect-ratio: 4 / 5, #EFECE6 (Sable chaud), padding: 24px */
+/* Conteneur Image : aspect-ratio: 4 / 5, plein bord élégant */
 .emerald-card-media {
   width: 100%;
   aspect-ratio: 4 / 5;
   background-color: var(--emerald-card-bg);
-  padding: 24px;
+  padding: 0;
   position: relative;
   overflow: hidden;
   display: flex;
@@ -684,7 +684,7 @@
 .emerald-card-img {
   width: 100%;
   height: 100%;
-  object-fit: contain !important;
+  object-fit: cover !important;
   transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
 }
@@ -1247,8 +1247,8 @@
 .beauty-main-image {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  padding: 24px;
+  object-fit: cover;
+  padding: 0;
   transition: transform 0.15s ease-out;
   transform-origin: center center;
 }
@@ -1270,7 +1270,8 @@
   aspect-ratio: 1 / 1;
   background-color: var(--emerald-card-bg);
   border: 1.5px solid transparent;
-  padding: 6px;
+  padding: 0;
+  overflow: hidden;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1286,7 +1287,7 @@
 .beauty-thumb-btn img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
 
 .beauty-thumb-nav-btn {

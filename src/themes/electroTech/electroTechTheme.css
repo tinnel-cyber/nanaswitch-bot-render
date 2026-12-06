@@ -36,11 +36,11 @@
   border-color: rgba(0, 86, 210, 0.2);
 }
 
-/* 2. Conteneur d'image Strict 4:3 Anti-Déformation */
+/* 2. Conteneur d'image Carré 1:1 Plein Bord */
 .product-image-container-electro,
 .electro-img-container {
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1 / 1;
   overflow: hidden;
   border-radius: 12px 12px 0 0;
   background-color: var(--electro-bg-contain);
@@ -50,13 +50,13 @@
   justify-content: center;
 }
 
-/* 3. Rendu d'image contain sécurisé */
+/* 3. Rendu d'image plein cadre élégant */
 .electro-img-container img,
 .electro-img-contain {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  padding: 12px;
+  object-fit: cover;
+  padding: 0;
   display: block;
   transition: transform 0.35s ease;
 }

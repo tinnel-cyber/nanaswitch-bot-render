@@ -53,8 +53,8 @@ export const ElectroProductCard: React.FC<ElectroProductCardProps> = ({
       />
 
       {/* 1. HAUT DE CARTE : Catégorie en tout petit gris (12px) & Titre en Bleu AU-DESSUS de l'image */}
-      <div className="space-y-1">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block truncate">
+      <div className="px-3 pt-2.5 pb-1.5 space-y-0.5">
+        <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 block truncate">
           {product.category || 'Électronique'}
         </span>
         <h3 
@@ -65,24 +65,24 @@ export const ElectroProductCard: React.FC<ElectroProductCardProps> = ({
         </h3>
       </div>
 
-      {/* 2. MILIEU : Image du produit (aspect-ratio: 1/1, object-fit: contain, padding: 15px) */}
-      <div className="w-full aspect-square my-2 relative flex items-center justify-center p-3 bg-white">
+      {/* 2. MILIEU : Image du produit plein bord (aspect-ratio: 1/1, object-fit: cover) */}
+      <div className="w-full aspect-square relative overflow-hidden flex items-center justify-center bg-slate-50">
         {discountPercent !== null && (
-          <span className="absolute top-1 left-1 bg-[#E52E04] text-white text-[10px] font-black px-1.5 py-0.5 rounded shadow-xs z-10">
+          <span className="absolute top-2 left-2 bg-[#E52E04] text-white text-[10px] font-black px-1.5 py-0.5 rounded shadow-xs z-10">
             -{discountPercent}%
           </span>
         )}
         <img
           src={product.image || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400'}
           alt={product.name}
-          className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-200"
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           loading="lazy"
         />
       </div>
 
       {/* 3. BAS DE CARTE : Prix à gauche & Bouton rond d'ajout au panier à droite */}
-      <div>
-        <div className="flex items-center justify-between pt-1">
+      <div className="px-3 pb-3 pt-2">
+        <div className="flex items-center justify-between">
           <div className="flex flex-col">
             {isDiscounted && (
               <span className="text-[11px] text-slate-400 line-through leading-none mb-0.5 font-medium">

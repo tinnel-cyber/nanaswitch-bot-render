@@ -707,7 +707,7 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                     playTapBeep();
                     onSelectProduct(prod);
                   }}
-                  className="w-full rounded-2xl p-2.5 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:scale-[1.01] hover:z-30 group relative bg-card border border-theme hover:border-emerald-500 shadow-xs hover:shadow-md"
+                  className="w-full rounded-2xl p-0 overflow-hidden flex flex-col justify-between cursor-pointer transition-all duration-200 hover:scale-[1.01] hover:z-30 group relative bg-card border border-theme hover:border-emerald-500 shadow-xs hover:shadow-md"
                 >
                   <AdminProductQuickBar
                     product={prod}
@@ -720,23 +720,23 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                   <Interactive3dLoupeImage
                     src={prod.image || ''}
                     alt={prod.name}
-                    containerClassName="w-full h-24 sm:h-28 rounded-xl mb-1.5 bg-secondary"
+                    containerClassName="w-full aspect-square bg-secondary"
                     className="w-full h-full object-cover"
-                    borderRadius="0.75rem"
+                    borderRadius="0"
                     maxScale={1.42}
                     maxRotate={15}
                   >
                     {discount > 0 ? (
-                      <span className="absolute top-1 left-1 bg-rose-600 text-white text-[8.5px] font-black px-1.5 py-0.5 rounded-md shadow-md uppercase tracking-tight z-10 pointer-events-none">
+                      <span className="absolute top-1.5 left-1.5 bg-rose-600 text-white text-[8.5px] font-black px-1.5 py-0.5 rounded-md shadow-md uppercase tracking-tight z-10 pointer-events-none">
                         -{discount}%
                       </span>
                     ) : prod.badge ? (
-                      <span className="absolute top-1 left-1 bg-amber-500 text-slate-950 text-[8.5px] font-black px-1.5 py-0.5 rounded-md shadow-md uppercase z-10 pointer-events-none">
+                      <span className="absolute top-1.5 left-1.5 bg-amber-500 text-slate-950 text-[8.5px] font-black px-1.5 py-0.5 rounded-md shadow-md uppercase z-10 pointer-events-none">
                         {prod.badge}
                       </span>
                     ) : null}
 
-                    <div className="absolute top-1 right-1 backdrop-blur-xs text-[8px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-1 z-10 pointer-events-none bg-card/90 text-emerald-500 border border-theme/60">
+                    <div className="absolute top-1.5 right-1.5 backdrop-blur-xs text-[8px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-1 z-10 pointer-events-none bg-card/90 text-emerald-500 border border-theme/60">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                       En stock
                     </div>
@@ -748,7 +748,7 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                         playTapBeep();
                         onSelectProduct(prod);
                       }}
-                      className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md text-[8.5px] font-bold backdrop-blur-xs border shadow-xs flex items-center gap-1 transition-all z-20 cursor-pointer pointer-events-auto bg-card/90 text-body hover:bg-emerald-600 hover:text-white border-theme"
+                      className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[8.5px] font-bold backdrop-blur-xs border shadow-xs flex items-center gap-1 transition-all z-20 cursor-pointer pointer-events-auto bg-card/90 text-body hover:bg-emerald-600 hover:text-white border-theme"
                       title={`Aperçu rapide : ${prod.name}`}
                     >
                       <Eye className="w-2.5 h-2.5 text-emerald-500" />
@@ -756,7 +756,7 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                     </button>
                   </Interactive3dLoupeImage>
 
-                  <div className="space-y-0.5">
+                  <div className="p-2.5 space-y-0.5">
                     <span className="text-[9px] font-bold uppercase tracking-wider block text-muted">
                       {prod.category}
                     </span>
@@ -1003,7 +1003,7 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                   playTapBeep();
                   onSelectProduct(prod);
                 }}
-                className="rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:scale-[1.01] hover:z-30 group relative bg-card border border-theme hover:border-emerald-500 shadow-xs hover:shadow-lg"
+                className="rounded-2xl p-0 overflow-hidden flex flex-col justify-between cursor-pointer transition-all duration-200 hover:scale-[1.01] hover:z-30 group relative bg-card border border-theme hover:border-emerald-500 shadow-xs hover:shadow-lg"
               >
                 <AdminProductQuickBar
                   product={prod}
@@ -1016,24 +1016,24 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                 <Interactive3dLoupeImage
                   src={prod.image || ''}
                   alt={prod.name}
-                  containerClassName="w-full h-32 sm:h-36 rounded-xl mb-2 bg-secondary"
+                  containerClassName="w-full aspect-square bg-secondary"
                   className="w-full h-full object-cover"
-                  borderRadius="0.75rem"
+                  borderRadius="0"
                   maxScale={1.42}
                   maxRotate={15}
                 >
 
                   {discount > 0 ? (
-                    <div className="absolute top-1.5 left-1.5 z-10 pointer-events-none bg-rose-600 text-white text-[9.5px] font-black px-2 py-0.5 rounded-lg shadow-md uppercase tracking-tight">
+                    <div className="absolute top-2 left-2 z-10 pointer-events-none bg-rose-600 text-white text-[9.5px] font-black px-2 py-0.5 rounded-lg shadow-md uppercase tracking-tight">
                       -{discount}%
                     </div>
                   ) : prod.badge ? (
-                    <div className="absolute top-1.5 left-1.5 z-10 pointer-events-none bg-amber-500 text-slate-950 text-[9.5px] font-black px-2 py-0.5 rounded-lg shadow-md uppercase">
+                    <div className="absolute top-2 left-2 z-10 pointer-events-none bg-amber-500 text-slate-950 text-[9.5px] font-black px-2 py-0.5 rounded-lg shadow-md uppercase">
                       {prod.badge}
                     </div>
                   ) : null}
 
-                  <div className="absolute top-1.5 right-1.5 backdrop-blur-xs text-[8.5px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-1 z-10 pointer-events-none bg-card/90 text-emerald-500 border border-theme/60">
+                  <div className="absolute top-2 right-2 backdrop-blur-xs text-[8.5px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-1 z-10 pointer-events-none bg-card/90 text-emerald-500 border border-theme/60">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     En stock
                   </div>
@@ -1045,7 +1045,7 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                       playTapBeep();
                       onSelectProduct(prod);
                     }}
-                    className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-lg text-[9px] sm:text-[9.5px] font-bold backdrop-blur-xs border shadow-xs flex items-center gap-1 transition-all z-20 cursor-pointer group/qv pointer-events-auto bg-card/90 text-body hover:bg-emerald-600 hover:text-white border-theme"
+                    className="absolute bottom-2 left-2 px-2 py-0.5 rounded-lg text-[9px] sm:text-[9.5px] font-bold backdrop-blur-xs border shadow-xs flex items-center gap-1 transition-all z-20 cursor-pointer group/qv pointer-events-auto bg-card/90 text-body hover:bg-emerald-600 hover:text-white border-theme"
                     title={`Aperçu rapide : ${prod.name}`}
                     aria-label={`Aperçu rapide : ${prod.name}`}
                   >
@@ -1054,7 +1054,7 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                   </button>
                 </Interactive3dLoupeImage>
 
-                <div className="space-y-1">
+                <div className="p-2.5 sm:p-3 space-y-1">
                   <span className="text-[9.5px] font-bold uppercase tracking-wider block text-muted">
                     {prod.category}
                   </span>

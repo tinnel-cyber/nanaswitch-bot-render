@@ -101,12 +101,12 @@ export const LiveHighTicketDetailModal: React.FC<LiveHighTicketDetailModalProps>
           {/* Rangée Principale : Miniature + Détails Clés */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
             
-            {/* Colonne Image (1:1 carré avec reflets studio) */}
-            <div className="md:col-span-5 relative aspect-square rounded-2xl bg-[#0F111A] border border-white/15 overflow-hidden p-4 flex items-center justify-center shadow-inner">
+            {/* Colonne Image (1:1 carré plein bord) */}
+            <div className="md:col-span-5 relative aspect-square rounded-2xl bg-[#0F111A] border border-white/15 overflow-hidden flex items-center justify-center shadow-inner">
               <img 
                 src={product.image} 
                 alt={product.name} 
-                className="w-full h-full object-contain"
+                className="w-full h-full object-cover"
               />
               <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#FF2A54] text-white text-[10px] font-black uppercase tracking-wider shadow-lg">
                 OFFRE DIRECT

@@ -68,8 +68,8 @@ export const LiveDropProductCard: React.FC<LiveDropProductCardProps> = ({
         onEditProduct={onEditProduct}
         onPreviewFunnel={onPreviewFunnel}
       />
-      {/* ================= CONTENEUR IMAGE (FORMAT CARRÉ 1:1 FACEBOOK ADS) ================= */}
-      <div className="relative w-full aspect-square bg-[#0B0D14] overflow-hidden flex items-center justify-center p-3 select-none">
+      {/* ================= CONTENEUR IMAGE (FORMAT CARRÉ 1:1 PLEIN BORD) ================= */}
+      <div className="relative w-full aspect-square bg-[#0B0D14] overflow-hidden flex items-center justify-center select-none">
         
         {/* Image du Produit */}
         <img 

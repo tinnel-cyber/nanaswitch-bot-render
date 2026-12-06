@@ -677,11 +677,11 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
                   )}
                 </div>
 
-                {/* Visuel du Produit avec contain sécurisé et gestion des erreurs */}
+                {/* Visuel du Produit plein bord élégant */}
                 <img 
                   src={activeMainImage} 
                   alt={currentPdpProduct.name}
-                  className="w-full h-full object-contain p-6 transition-all duration-300"
+                  className="w-full h-full object-cover transition-all duration-300"
                   onError={(e) => {
                     // Fallback anti-erreur instantané si l'URL est cassée
                     e.currentTarget.src = CURVED_MONITOR_SVG;
@@ -701,17 +701,17 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
                         playTapBeep();
                         setSelectedThumbIndex(idx);
                       }}
-                      className={`relative aspect-[4/3] rounded-xl overflow-hidden bg-[#F9F9FB] border p-2 flex items-center justify-center transition-all duration-200 cursor-pointer ${
+                      className={`relative aspect-square rounded-xl overflow-hidden bg-[#F9F9FB] border flex items-center justify-center transition-all duration-200 cursor-pointer ${
                         isActiveThumb
                           ? 'border-[#0056D2] ring-2 ring-[#0056D2]/30 opacity-100 shadow-sm'
-                          : 'border-slate-200 opacity-60 hover:opacity-100 hover:border-slate-300'
+                          : 'border-slate-200 opacity-70 hover:opacity-100 hover:border-slate-300'
                       }`}
                       title={`Afficher la vue ${idx + 1}`}
                     >
                       <img 
                         src={thumbUrl} 
                         alt={`${currentPdpProduct.name} vue ${idx + 1}`} 
-                        className="w-full h-full object-contain"
+                        className="w-full h-full object-cover"
                         onError={(e) => {
                           e.currentTarget.src = CURVED_MONITOR_SVG;
                         }}

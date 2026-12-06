@@ -69,7 +69,7 @@ export const MegaStoreProductCard: React.FC<MegaStoreProductCardProps> = ({
   return (
     <div
       onClick={handleCardClick}
-      className={`mega-product-card p-3 cursor-pointer group relative ${className}`}
+      className={`mega-product-card p-0 cursor-pointer group relative ${className}`}
     >
       <AdminProductQuickBar
         product={product}
@@ -144,7 +144,7 @@ export const MegaStoreProductCard: React.FC<MegaStoreProductCardProps> = ({
       </div>
 
       {/* 3. BLOC DE CONVERSION EN BAS DE LA CARTE */}
-      <div className="pt-3 space-y-2 flex-1 flex flex-col justify-between">
+      <div className="p-3 space-y-2 flex-1 flex flex-col justify-between">
         
         <div className="space-y-1">
           {/* Nom du produit bridé à 2 lignes */}
