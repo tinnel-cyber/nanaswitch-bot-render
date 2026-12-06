@@ -270,6 +270,21 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
   const [showSellNudge, setShowSellNudge] = useState<boolean>(false);
   const [sellNudgeIndex, setSellNudgeIndex] = useState<number>(0);
+  const [marketLang, setMarketLang] = useState<'fr' | 'en'>(() => {
+    if (typeof window === 'undefined') return 'fr';
+    return localStorage.getItem('nana_market_lang') === 'en' ? 'en' : 'fr';
+  });
+  const isEn = marketLang === 'en';
+  const toggleMarketLang = useCallback(() => {
+    setMarketLang((prev) => {
+      const next: 'fr' | 'en' = prev === 'fr' ? 'en' : 'fr';
+      try {
+        localStorage.setItem('nana_market_lang', next);
+        if (typeof document !== 'undefined') document.documentElement.lang = next;
+      } catch {}
+      return next;
+    });
+  }, []);
   const lastNudgeDismissedAtRef = useRef<number>(0);
   const lastNudgeScrollStepRef = useRef<number>(0);
   const userSwitchedViewRef = useRef<boolean>(false);
@@ -957,16 +972,40 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                 >
                   <Download className="w-3.5 h-3.5 text-blue-600" />
                 </motion.span>
-                <span className="relative z-10">Installer</span>
+                <span className="relative z-10">{isEn ? 'Install' : 'Installer'}</span>
               </motion.button>
             )}
+
+            {/* Toggle Changeur de Langue FR / EN */}
+            <button
+              type="button"
+              onClick={toggleMarketLang}
+              className="inline-flex items-center p-0.5 rounded-full bg-gray-100 border border-gray-200 hover:border-blue-300 transition cursor-pointer shrink-0"
+              title={isEn ? 'Passer en Français' : 'Switch to English'}
+              aria-label={isEn ? 'Passer en Français' : 'Switch to English'}
+            >
+              <span
+                className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10.5px] font-black transition-all ${
+                  !isEn ? 'bg-blue-600 text-white shadow-2xs' : 'text-gray-500 hover:text-gray-800'
+                }`}
+              >
+                FR
+              </span>
+              <span
+                className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10.5px] font-black transition-all ${
+                  isEn ? 'bg-blue-600 text-white shadow-2xs' : 'text-gray-500 hover:text-gray-800'
+                }`}
+              >
+                EN
+              </span>
+            </button>
 
             <button
               type="button"
               onClick={openMarketplaceShare}
               className="p-2 rounded-lg text-gray-600 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer"
-              title="Partager NaNa Market (WhatsApp, Facebook, Telegram, Copier le lien)"
-              aria-label="Partager NaNa Market"
+              title={isEn ? 'Share NaNa Market' : 'Partager NaNa Market (WhatsApp, Facebook, Telegram, Copier le lien)'}
+              aria-label={isEn ? 'Share NaNa Market' : 'Partager NaNa Market'}
             >
               <Share2 className="w-4 h-4" />
             </button>
@@ -976,7 +1015,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               onClick={() => loadStores(true)}
               disabled={isRefreshing}
               className="p-2 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition cursor-pointer"
-              title="Rafraîchir la marketplace"
+              title={isEn ? 'Refresh marketplace' : 'Rafraîchir la marketplace'}
             >
               <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
             </button>
@@ -996,7 +1035,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
               className="relative overflow-hidden flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white font-black text-[11px] sm:text-xs shadow-md shadow-blue-600/25 cursor-pointer shrink-0"
-              title="Ouvrir votre boutique en 1 clic sur NaNa Market"
+              title={isEn ? 'Open your store in 1 click on NaNa Market' : 'Ouvrir votre boutique en 1 clic sur NaNa Market'}
             >
               {/* Reflet lumineux shimmer infini */}
               <motion.span
@@ -1011,8 +1050,8 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-300" />
                 </span>
                 <Store className="w-3.5 h-3.5 shrink-0" />
-                <span className="sm:hidden">Vendre</span>
-                <span className="hidden sm:inline">Vendre sur NaNa</span>
+                <span className="sm:hidden">{isEn ? 'Sell' : 'Vendre'}</span>
+                <span className="hidden sm:inline">{isEn ? 'Sell on NaNa' : 'Vendre sur NaNa'}</span>
               </span>
             </motion.button>
           </div>
@@ -1207,7 +1246,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 sm:px-8 py-2.5 sm:py-3 rounded-full text-xs sm:text-sm transition cursor-pointer flex items-center gap-2 shadow-xs shrink-0"
             >
               <Search className="w-4 h-4 hidden sm:inline" />
-              <span>Rechercher</span>
+              <span>{isEn ? 'Search' : 'Rechercher'}</span>
             </button>
           </div>
         </div>
@@ -1787,9 +1826,9 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
                 {[
-                  { id: 'ALL', label: '🔥 Tout voir' },
-                  { id: 'PHYSICAL', label: '🛍️ Produits' },
-                  { id: 'SERVICE', label: '🛠️ Prestations' },
+                  { id: 'ALL', label: isEn ? '🔥 All' : '🔥 Tout voir' },
+                  { id: 'PHYSICAL', label: isEn ? '🛍️ Products' : '🛍️ Produits' },
+                  { id: 'SERVICE', label: isEn ? '🛠️ Services' : '🛠️ Prestations' },
                   { id: 'DIGITAL', label: '💻 Digital' },
                   { id: 'LIVE', label: '🔴 Live' },
                 ].map((pill) => (
@@ -1816,7 +1855,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                         : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
                     }`}
                   >
-                    ⚡ Promos ({promoOffers.length})
+                    ⚡ {isEn ? 'Deals' : 'Promos'} ({promoOffers.length})
                   </button>
                 )}
               </div>
@@ -1827,12 +1866,12 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as any)}
                   className="bg-transparent text-xs font-bold text-gray-700 focus:outline-none cursor-pointer"
-                  aria-label="Trier les offres"
+                  aria-label={isEn ? 'Sort offers' : 'Trier les offres'}
                 >
-                  <option value="TRENDING">Tri : Tendances</option>
-                  <option value="PROMO">Tri : Meilleures promos</option>
-                  <option value="PRICE_ASC">Prix : Croissant</option>
-                  <option value="PRICE_DESC">Prix : Décroissant</option>
+                  <option value="TRENDING">{isEn ? 'Sort: Trending' : 'Tri : Tendances'}</option>
+                  <option value="PROMO">{isEn ? 'Sort: Best deals' : 'Tri : Meilleures promos'}</option>
+                  <option value="PRICE_ASC">{isEn ? 'Price: Low to High' : 'Prix : Croissant'}</option>
+                  <option value="PRICE_DESC">{isEn ? 'Price: High to Low' : 'Prix : Décroissant'}</option>
                 </select>
               </div>
             </div>
@@ -2014,23 +2053,23 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   const isLiveOffer = lowerTheme.includes('livestream');
                   const isLiveNow = Boolean(prod.isLiveNow);
                   const ctaLabel = isLiveNow
-                    ? 'En direct'
+                    ? (isEn ? 'Live Now' : 'En direct')
                     : isServiceOffer
-                    ? 'Prestation'
+                    ? (isEn ? 'Service' : 'Prestation')
                     : isDigitalOffer
                     ? 'Digital'
                     : isLiveOffer
                     ? 'Live'
-                    : 'Commander';
+                    : (isEn ? 'Order' : 'Commander');
                   const ctaLabelDesktop = isLiveNow
-                    ? 'Rejoindre le Live'
+                    ? (isEn ? 'Join Live' : 'Rejoindre le Live')
                     : isServiceOffer
-                    ? 'Voir la prestation'
+                    ? (isEn ? 'View Service' : 'Voir la prestation')
                     : isDigitalOffer
-                    ? "Voir l'offre digitale"
+                    ? (isEn ? 'View Digital Offer' : "Voir l'offre digitale")
                     : isLiveOffer
-                    ? 'Voir le Live'
-                    : 'Voir & Commander';
+                    ? (isEn ? 'Watch Live' : 'Voir le Live')
+                    : (isEn ? 'View & Order' : 'Voir & Commander');
                   return (
                     <div
                       key={`${prod.storeId}_${prod.id}`}
