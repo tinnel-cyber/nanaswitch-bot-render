@@ -2479,8 +2479,43 @@ export default function App() {
     return unsub;
   }, []);
 
+  // Boutique client gérée en mode Agence / Gestionnaire (déclenchée via bouton "Gérer")
+  const [managedClientStore, setManagedClientStore] = useState<{
+    tenantId: string;
+    storeName: string;
+    themeId?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onOpenManagedStore = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ tenantId?: string; storeName?: string; themeId?: string }>).detail;
+      if (!detail?.tenantId) return;
+      if (detail.themeId) {
+        try {
+          localStorage.setItem(`nana_tenant_${detail.tenantId}_active_theme`, detail.themeId);
+        } catch {}
+      }
+      setManagedClientStore({
+        tenantId: detail.tenantId,
+        storeName: detail.storeName || 'Boutique Client',
+        themeId: detail.themeId,
+      });
+      setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
+      setCurrentView('STUDIO');
+      try {
+        window.history.pushState({}, '', '/dashboard/vitrine-eshop');
+      } catch {}
+    };
+    window.addEventListener('nana:open-managed-store', onOpenManagedStore);
+    return () => window.removeEventListener('nana:open-managed-store', onOpenManagedStore);
+  }, []);
+
   // Résout systématiquement l'identifiant strict de la boutique / univers actif du compte connecté
   const getCurrentStoreId = (): string => {
+    if (managedClientStore?.tenantId) {
+      return managedClientStore.tenantId;
+    }
     if (isCustomDomain && customTenant?.storeId) {
       return customTenant.storeId;
     }
@@ -6429,7 +6464,7 @@ export default function App() {
   }
 
   // 0.053 NaNa Market : Annuaire B2B2C des Boutiques (/market, /directory, /annuaire)
-  if (currentView === 'MARKET_DIRECTORY' || currentView === 'market_directory') {
+  if ((currentView === 'MARKET_DIRECTORY' || currentView === 'market_directory') && !publicBoutiqueParams.isBoutique) {
     return (
       <React.Suspense fallback={<LazyModuleFallback label="Chargement de NaNa Market..." />}>
         <MarketDirectory
@@ -7543,11 +7578,15 @@ export default function App() {
             <ModuleErrorBoundary moduleName="Studio - Thèmes & Vitrine">
               <React.Suspense fallback={<LazyModuleFallback label="Chargement Nanasore Studio..." />}>
                 <StoreStudioPage
+                  key={managedClientStore?.tenantId || getCurrentStoreId()}
                   storeId={getCurrentStoreId()}
                   currentUser={currentUser}
                   subscription={subscription}
                   inventory={inventory}
-                  initialOpenThemes={!(typeof window !== 'undefined' && Boolean(localStorage.getItem('nana_express_onboarding_track')))}
+                  initialOpenThemes={
+                    !managedClientStore &&
+                    !(typeof window !== 'undefined' && Boolean(localStorage.getItem('nana_express_onboarding_track')))
+                  }
                   onAddInventoryProduct={(newProd) => {
                     const currentStoreId = getCurrentStoreId();
                     const safeProduct: InventoryProduct = {
@@ -7563,6 +7602,11 @@ export default function App() {
                     });
                   }}
                   onBackToDashboard={() => {
+                    setManagedClientStore(null);
+                    try {
+                      localStorage.removeItem('nana_active_managed_store_id');
+                      localStorage.removeItem('nana_active_managed_store_name');
+                    } catch {}
                     setCurrentView('NANA_SWITCH_APP');
                     if (typeof window !== 'undefined') {
                       window.history.pushState({}, '', '/dashboard');

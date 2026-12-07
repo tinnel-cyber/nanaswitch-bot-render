@@ -269,7 +269,7 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
           price: inv.sellingPrice || inv.salePrice || inv.price || 0,
           originalPrice: inv.originalPrice || (inv.price ? inv.price * 1.2 : 0),
           category: inv.category || 'Tous les produits',
-          image: inv.photoUrl || inv.imageUrl || inv.image || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&auto=format&fit=crop&q=80',
+          image: inv.photoUrl || inv.imageUrl || inv.image || '',
           stock: inv.stock !== undefined ? inv.stock : (inv.currentStock || 10),
           description: inv.richDescription || inv.description || '',
           richDescription: inv.richDescription || inv.description || '',
@@ -1294,7 +1294,7 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
               }}
               displayBanners={[
                 {
-                  image: draftThemeConfig.heroBannerImageUrl || storeConfig.bannerImage || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&auto=format&fit=crop&q=80",
+                  image: draftThemeConfig.heroBannerImageUrl || storeConfig.bannerImage || "",
                   badge: draftThemeConfig.heroSubtitle || "PROMO EXCLUSIVE",
                   title: draftThemeConfig.heroTitle || draftThemeConfig.storeName || storeConfig.storeName || "Vitrine Studio",
                   subtitle: draftThemeConfig.heroDescription || storeConfig.welcomeText || "Découvrez notre collection"
