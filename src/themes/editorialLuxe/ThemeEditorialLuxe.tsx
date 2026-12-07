@@ -548,24 +548,26 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
 
             <div className="p-3 sm:px-6 sm:py-3.5 bg-white border-t border-stone-200 shrink-0 space-y-2">
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTapBeep();
-                    onAddToCart(activeProduct, detailQty);
-                    setActiveProduct(null);
-                  }}
-                  className="px-4 py-3 rounded-full bg-white hover:bg-stone-50 border-2 border-[#111827] text-[#111827] font-extrabold text-xs sm:text-sm shrink-0 transition cursor-pointer"
-                >
-                  Ajouter
-                </button>
+                <div className="p-[2px] rounded-lg bg-gradient-to-r from-[#0056D2] via-blue-500 to-sky-400 shrink-0 shadow-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      onAddToCart(activeProduct, detailQty);
+                      setActiveProduct(null);
+                    }}
+                    className="px-4 py-2.5 rounded-[6px] bg-white hover:bg-blue-50 text-[#0056D2] font-extrabold text-xs sm:text-sm transition cursor-pointer block"
+                  >
+                    Ajouter
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
                     playTapBeep();
                     setWaModalProduct(activeProduct);
                   }}
-                  className="flex-1 py-3 px-4 rounded-full bg-[#25D366] hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                  className="flex-1 py-3 px-4 rounded-lg bg-[#25D366] hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Commander sur WhatsApp</span>
@@ -578,7 +580,7 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                   onBuyNow(activeProduct, detailQty);
                   setActiveProduct(null);
                 }}
-                className="w-full py-2.5 px-4 rounded-full bg-[#111827] hover:bg-stone-800 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-lg bg-[#111827] hover:bg-stone-800 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Acheter maintenant • {formatCFA(activeProduct.price * detailQty)}</span>

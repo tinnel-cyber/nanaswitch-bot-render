@@ -477,7 +477,12 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
           routineVideoUrls: item.routineVideoUrls,
           bundleProductIds: item.bundleProductIds,
           bundleDiscountPercent: item.bundleDiscountPercent,
-          liveLotBadge: item.liveLotBadge
+          liveLotBadge: item.liveLotBadge,
+          mediaSlides: item.mediaSlides,
+          images: item.images,
+          gallery: item.gallery,
+          secondaryImage: item.secondaryImage,
+          catalogThumbShape: item.catalogThumbShape
         };
         productMap.set(id, productItem);
       });

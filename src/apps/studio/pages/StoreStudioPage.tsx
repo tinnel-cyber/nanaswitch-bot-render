@@ -290,7 +290,12 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
           routineVideoUrls: inv.routineVideoUrls,
           bundleProductIds: inv.bundleProductIds,
           bundleDiscountPercent: inv.bundleDiscountPercent,
-          liveLotBadge: inv.liveLotBadge
+          liveLotBadge: inv.liveLotBadge,
+          mediaSlides: inv.mediaSlides,
+          images: inv.images,
+          gallery: inv.gallery,
+          secondaryImage: inv.secondaryImage,
+          catalogThumbShape: inv.catalogThumbShape
         };
       });
     }
