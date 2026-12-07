@@ -108,7 +108,7 @@ export function fromRomanNumeral(str: string): number | null {
  * - Blank Theme : chiffre romain ('i', 'ii', 'v', 'x'...)
  */
 export function getThemeRoutePrefix(themeId?: string, blankIndex = 1): string {
-  if (!themeId) return 'se';
+  if (!themeId) return 'mr';
   const cleanId = themeId.toLowerCase().trim();
 
   // Si c'est un Blank Theme
@@ -123,7 +123,7 @@ export function getThemeRoutePrefix(themeId?: string, blankIndex = 1): string {
     return PREDEFINED_THEME_PREFIXES[cleanId];
   }
 
-  return 'se';
+  return 'mr';
 }
 
 /**

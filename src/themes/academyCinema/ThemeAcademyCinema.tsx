@@ -173,7 +173,6 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
     playTapBeep();
     setActiveProduct(prod);
     setSelectedChapterIdx(0);
-    onSelectProduct(prod);
   };
 
   const activeChapters = useMemo(() => {
@@ -494,7 +493,7 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
       {/* SALLE DE LECTURE & PROGRAMME STRUCTURÉ */}
       {activeProduct && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setActiveProduct(null)}
         >
           <div

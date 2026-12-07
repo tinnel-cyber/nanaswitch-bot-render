@@ -219,11 +219,12 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     if (isSandboxMode) return base;
     const cached = readFastStoreCache(resolvedStoreSlug);
     if (cached?.storeConfig) {
+      const nonBlankInitial = activeInitialTheme && activeInitialTheme !== 'theme-blank-custom' ? activeInitialTheme : undefined;
       return {
         ...base,
         ...cached.storeConfig,
-        active_theme_id: activeInitialTheme || cached.storeConfig.active_theme_id || cached.storeConfig.activeThemeId || base.active_theme_id,
-        activeThemeId: activeInitialTheme || cached.storeConfig.activeThemeId || cached.storeConfig.active_theme_id || base.activeThemeId,
+        active_theme_id: urlPreviewTheme || nonBlankInitial || cached.storeConfig.active_theme_id || cached.storeConfig.activeThemeId || activeInitialTheme || base.active_theme_id,
+        activeThemeId: urlPreviewTheme || nonBlankInitial || cached.storeConfig.activeThemeId || cached.storeConfig.active_theme_id || activeInitialTheme || base.activeThemeId,
         themeCustomization: (cached.storeConfig as any).themeCustomization || base.themeCustomization
       };
     }
@@ -364,6 +365,8 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
           const cfg = appRegData.config_json as any;
           setStoreConfig(prev => {
             const c = cfg.customConfig || {};
+            const cloudTheme = cfg.activeThemeId || cfg.active_theme_id || (appRegData as any).theme_key;
+            const resolvedTheme = urlPreviewTheme || cloudTheme || activeInitialTheme || prev.active_theme_id;
             const nextConfig = {
               ...prev,
               storeName: c.storeName || prev.storeName,
@@ -377,8 +380,8 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
               orangeMerchantCode: c.orangeMerchantCode || c.siteSettings?.orangeMerchantCode || (prev as any).orangeMerchantCode,
               wavePaymentLink: c.wavePaymentLink || c.siteSettings?.wavePaymentLink || (prev as any).wavePaymentLink,
               merchantCountry: c.merchantCountry || c.siteSettings?.merchantCountry || (prev as any).merchantCountry,
-              active_theme_id: activeInitialTheme || cfg.activeThemeId || cfg.active_theme_id || prev.active_theme_id,
-              activeThemeId: activeInitialTheme || cfg.activeThemeId || cfg.active_theme_id || prev.activeThemeId,
+              active_theme_id: resolvedTheme,
+              activeThemeId: resolvedTheme,
               themeCustomization: cfg.customConfig || (prev as any).themeCustomization
             };
             writeFastStoreCache(resolvedStoreSlug, { storeConfig: nextConfig });
@@ -785,7 +788,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
       {/* 1. Rendu Authoritaire du Thème Client Résolu (Isolation 100% sans aucun composant Dashboard) */}
       <ThemeWrapper
         storeConfig={storeConfig}
-        forcedThemeId={urlPreviewTheme || activeInitialTheme || storeConfig.active_theme_id || storeConfig.activeThemeId}
+        forcedThemeId={urlPreviewTheme || storeConfig.active_theme_id || storeConfig.activeThemeId || activeInitialTheme}
         customConfig={isSandboxMode && sandboxDraftConfig ? sandboxDraftConfig : (storeConfig as any).themeCustomization}
         storeTheme="light"
         whiteLabelConfig={whiteLabelConfig}
@@ -1037,23 +1040,8 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
           rawTheme.includes('livestream') ||
           rawTheme.includes('service-portfolio') ||
           rawTheme.includes('service');
-        if (hasNativeLargePDP) return null;
-        return (
-          <ProductDetailModal
-            product={selectedProduct}
-            storeName={storeConfig.storeName}
-            whatsappPhone={storeConfig.whatsappPhone}
-            merchantId={targetStoreId}
-            onClose={() => handleSelectProduct(null)}
-            onAddToCart={handleAddToCart}
-            onDirectCheckout={(prod, qty) => {
-              handleSelectProduct(null);
-              handleBuyNow(prod, qty);
-            }}
-            onOpenTunnel={handleOpenTunnel}
-            isPublicView={true}
-          />
-        );
+        if (hasNativeLargePDP || true) return null;
+        return null;
       })()}
 
       {/* 4. Caisse Checkout Principale Sebpay Pop-in */}

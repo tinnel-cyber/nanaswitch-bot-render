@@ -228,10 +228,12 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
       ).trim();
       if (!storeName) return;
 
-      const activeThemeId = String(cfg.activeThemeId || cfg.active_theme_id || '').trim();
+      const activeThemeId = String(cfg.activeThemeId || cfg.active_theme_id || 'theme-minimal-royal').trim();
       const lowerTheme = activeThemeId.toLowerCase();
-      const themePrefix = String(cfg.themePrefix || (activeThemeId ? getThemeRoutePrefix(activeThemeId) : '')).trim();
-      const isDigitalTheme = lowerTheme.includes('digital');
+      const themePrefix = String(
+        activeThemeId ? getThemeRoutePrefix(activeThemeId) : (cfg.themePrefix || 'mr')
+      ).trim();
+      const isDigitalTheme = lowerTheme.includes('digital') || lowerTheme.includes('academy-cinema');
       const isLiveTheme = lowerTheme.includes('livestream');
       const isServiceTheme = lowerTheme.includes('service-portfolio') || lowerTheme.includes('service');
 
@@ -252,7 +254,11 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
       );
       const city = String(overlay.city || custom.city || cfg.city || 'En ligne');
       const phone = String(custom.whatsappNumber || custom.phone || overlay.phone || '');
-      const shopUrl = String(cfg.publicShopUrl || overlay.shopUrl || '');
+      const rawShopUrl = String(cfg.publicShopUrl || overlay.shopUrl || '');
+      const shopUrl =
+        rawShopUrl && !lowerTheme.includes('blank') && /\/i\//i.test(rawShopUrl)
+          ? rawShopUrl.replace(/\/i\//i, `/${themePrefix}/`)
+          : rawShopUrl;
       const updatedMs = row.updated_at ? new Date(row.updated_at).getTime() : Date.now();
       const baseTags = Array.isArray(overlay.searchTags)
         ? overlay.searchTags

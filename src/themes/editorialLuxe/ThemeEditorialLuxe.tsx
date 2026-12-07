@@ -92,7 +92,6 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
     setActiveProduct(prod);
     setActiveImageIdx(0);
     setDetailQty(1);
-    onSelectProduct(prod);
   };
 
   const activeImages = useMemo(() => {
@@ -370,7 +369,7 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
       {/* VUE LARGE PRODUIT PLEIN ÉCRAN MOBILE + MINIATURES CATALOGUE ALTERNÉES ROND / RECTANGLE */}
       {activeProduct && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setActiveProduct(null)}
         >
           <div

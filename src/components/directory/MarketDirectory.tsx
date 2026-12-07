@@ -46,7 +46,8 @@ import {
   PlusCircle,
   Download,
   ArrowUp,
-  Share2
+  Share2,
+  Menu
 } from 'lucide-react';
 import { SocialShareModal, SocialSharePayload } from '../common/SocialShareModal';
 import { MarketplaceLiveReelsStrip } from './MarketplaceLiveReelsStrip';
@@ -438,6 +439,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState<string>('');
   const [activeTab, setActiveTab] = useState<DirectoryMainTab>('ALL');
   const [isConciergeModalOpen, setIsConciergeModalOpen] = useState(false);
+  const [isAppMenuOpen, setIsAppMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('Toutes les Catégories');
   const [selectedCountry, setSelectedCountry] = useState<string>('Tous les pays');
   const [selectedCity, setSelectedCity] = useState<string>('Toutes les Villes');
@@ -588,7 +590,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       if (onlyPro && !p.isPro) return false;
       const lowerTheme = String(p.activeThemeId || '').toLowerCase();
       const isService = lowerTheme.includes('service-portfolio') || lowerTheme.includes('service');
-      const isDigital = lowerTheme.includes('digital');
+      const isDigital = lowerTheme.includes('digital') || lowerTheme.includes('academy-cinema');
       const isLive = lowerTheme.includes('livestream');
 
       if (offerTypeFilter === 'SERVICE' && !isService) return false;
@@ -975,6 +977,17 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       <header className="sticky top-0 z-50 bg-white border-b border-slate-200/90 shadow-xs">
         <div className="max-w-7xl mx-auto px-2.5 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-4">
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+            {/* Bouton Menu 3 traits (☰) façon application mobile */}
+            <button
+              type="button"
+              onClick={() => setIsAppMenuOpen(true)}
+              className="p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-800 hover:text-[#0056D2] transition cursor-pointer shrink-0"
+              aria-label="Ouvrir le menu"
+              title="Menu, Catégories & Filtres"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
             {onNavigateHome && (
               <button
                 type="button"
@@ -1080,6 +1093,187 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
         </div>
       </header>
 
+      {/* TIROIR MENU APPLICATION (☰) : Catégories, Pays/Ville/GPS, Boutiques, Ambassadeur, Expert */}
+      {isAppMenuOpen && (
+        <div
+          className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex"
+          onClick={() => setIsAppMenuOpen(false)}
+        >
+          <div
+            className="w-[85vw] max-w-xs bg-white h-full shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between bg-[#F4F6F9]">
+              <div className="flex items-center gap-2">
+                <img src="/market-icon.svg?v=market_v1" alt="Nanamarket" className="w-7 h-7 object-contain" />
+                <span className="text-base font-black text-slate-900">Nana<span className="text-[#0056D2]">market</span></span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAppMenuOpen(false)}
+                className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 cursor-pointer"
+                aria-label="Fermer le menu"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-5 text-xs">
+              <div className="space-y-1.5">
+                <div className="text-[10.5px] font-black uppercase tracking-wider text-slate-400">Affichage</div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      userSwitchedViewRef.current = true;
+                      setMarketViewMode('PRODUCTS');
+                      setIsAppMenuOpen(false);
+                    }}
+                    className={`py-2 px-3 rounded-xl font-bold border transition cursor-pointer ${
+                      marketViewMode === 'PRODUCTS'
+                        ? 'bg-[#0056D2] text-white border-[#0056D2]'
+                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    Produits ({filteredProducts.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      userSwitchedViewRef.current = true;
+                      setMarketViewMode('STORES');
+                      setIsAppMenuOpen(false);
+                    }}
+                    className={`py-2 px-3 rounded-xl font-bold border transition cursor-pointer ${
+                      marketViewMode === 'STORES'
+                        ? 'bg-[#0056D2] text-white border-[#0056D2]'
+                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    Boutiques ({filteredStores.length})
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-[10.5px] font-black uppercase tracking-wider text-slate-400">Localisation &amp; Proximité</div>
+                <button
+                  type="button"
+                  onClick={handleRefineGpsLocation}
+                  disabled={isLocatingGps}
+                  className="w-full py-2 px-3 rounded-xl bg-blue-50 text-[#0056D2] border border-blue-200 font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Compass className={`w-3.5 h-3.5 ${isLocatingGps ? 'animate-spin' : ''}`} />
+                  <span>
+                    {isLocatingGps
+                      ? 'Localisation GPS...'
+                      : clientGeo
+                        ? `Ma position : ${clientGeo.city || clientGeo.countryName}`
+                        : 'Activer la proximité GPS'}
+                  </span>
+                </button>
+                <select
+                  value={selectedCountry}
+                  onChange={(e) => {
+                    setSelectedCountry(e.target.value);
+                    setSelectedCity('Toutes les Villes');
+                  }}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
+                >
+                  <option value="Tous les pays">Tous les pays</option>
+                  {SUPPORTED_MARKET_COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>{c.name}</option>
+                  ))}
+                </select>
+                <select
+                  value={selectedCity}
+                  onChange={(e) => setSelectedCity(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
+                >
+                  {availableCities.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[10.5px] font-black uppercase tracking-wider text-slate-400">Catégories</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {DIRECTORY_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory(cat);
+                        setIsAppMenuOpen(false);
+                      }}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                        selectedCategory === cat
+                          ? 'bg-[#0056D2] text-white border-[#0056D2]'
+                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlyPro(!onlyPro);
+                    setIsAppMenuOpen(false);
+                  }}
+                  className={`w-full py-2.5 px-3 rounded-xl font-bold border flex items-center justify-between cursor-pointer ${
+                    onlyPro ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700'
+                  }`}
+                >
+                  <span>Boutiques Sponsorisées Pro</span>
+                  <span>({proCount})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAppMenuOpen(false);
+                    setIsConciergeModalOpen(true);
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-left cursor-pointer"
+                >
+                  Faire créer ma boutique par un expert
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAppMenuOpen(false);
+                    if (typeof window !== 'undefined') {
+                      window.history.pushState({}, '', '/ambassadeur');
+                      window.dispatchEvent(new PopStateEvent('popstate'));
+                    }
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-bold text-left cursor-pointer"
+                >
+                  Devenir Ambassadeur (20%)
+                </button>
+                {!isPwaInstalled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAppMenuOpen(false);
+                      handleInstallMarketPwa();
+                    }}
+                    className="w-full py-2.5 px-3 rounded-xl bg-blue-50 border border-blue-200 text-[#0056D2] font-bold text-left cursor-pointer"
+                  >
+                    Installer l&apos;application Nanamarket
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showPwaInstallHint && (
         <div className="bg-blue-50 border-b border-blue-200 px-4 py-2.5">
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 text-xs text-blue-900">
@@ -1097,10 +1291,8 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
         </div>
       )}
 
-      {/* ==================================================================== */}
-      {/* 1. LA NAVIGATION PAR BULLES (INFINITE CIRCLE CATEGORIES)              */}
-      {/* ==================================================================== */}
-      <section className="bg-white border-b border-gray-100 relative group/carousel">
+      {/* Catégories circulaires déplacées dans le menu ☰ pour remonter les produits immédiatement en haut */}
+      <section className="hidden bg-white border-b border-gray-100 relative group/carousel">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 relative">
           {/* Bouton défilement gauche */}
           <button
@@ -1175,7 +1367,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       {/* ==================================================================== */}
       {/* 2. LA "MASTER SEARCH BAR" (BARRE DE RECHERCHE CENTRALE STYLE EBAY)   */}
       {/* ==================================================================== */}
-      <section className="bg-white pt-4 pb-2 px-4 sm:px-6">
+      <section className="bg-white pt-2 pb-1.5 px-3 sm:px-6 border-b border-gray-100">
         <div className="max-w-6xl mx-auto">
           <div className={`w-full rounded-full bg-white border-2 transition-all duration-200 flex items-center shadow-xs p-1 sm:p-1.5 ${
             isListening
@@ -1265,19 +1457,71 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             <button
               type="button"
               onClick={() => {}}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 sm:px-8 py-2.5 sm:py-3 rounded-full text-xs sm:text-sm transition cursor-pointer flex items-center gap-2 shadow-xs shrink-0"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 sm:px-8 py-2 sm:py-3 rounded-full text-xs sm:text-sm transition cursor-pointer flex items-center gap-2 shadow-xs shrink-0"
             >
               <Search className="w-4 h-4 hidden sm:inline" />
               <span>{isEn ? 'Search' : 'Rechercher'}</span>
+            </button>
+          </div>
+
+          {/* Barre App 1-ligne : Tous, Produits, Prestations de service, Digital, Live, Boutiques */}
+          <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+            {([
+              { id: 'ALL', label: isEn ? 'All' : 'Tous' },
+              { id: 'PHYSICAL', label: isEn ? 'Products' : 'Produits' },
+              { id: 'SERVICE', label: isEn ? 'Services' : 'Prestations de service' },
+              { id: 'DIGITAL', label: isEn ? 'Digital & Courses' : 'Digital & Formations' },
+              { id: 'LIVE', label: isEn ? 'Live & Events' : 'Live & Événements' }
+            ] as const).map((pill) => {
+              const isSelected = marketViewMode === 'PRODUCTS' && offerTypeFilter === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => {
+                    userSwitchedViewRef.current = true;
+                    setMarketViewMode('PRODUCTS');
+                    setOfferTypeFilter(pill.id);
+                    setActiveTab(
+                      pill.id === 'DIGITAL' || pill.id === 'LIVE'
+                        ? 'DIGITAL_EVENTS'
+                        : pill.id === 'PHYSICAL'
+                          ? 'PHYSICAL'
+                          : 'ALL'
+                    );
+                  }}
+                  className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer border ${
+                    isSelected
+                      ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs'
+                      : 'bg-gray-100 text-gray-700 border-transparent hover:bg-gray-200'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                userSwitchedViewRef.current = true;
+                setMarketViewMode('STORES');
+              }}
+              className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer border ${
+                marketViewMode === 'STORES'
+                  ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs'
+                  : 'bg-gray-100 text-gray-700 border-transparent hover:bg-gray-200'
+              }`}
+            >
+              {isEn ? 'Stores' : 'Boutiques'}
             </button>
           </div>
         </div>
       </section>
 
       {/* ==================================================================== */}
-      {/* 3. LE MEGA-MENU HORIZONTAL & LES DÉPLIANTS (SIDEBARS/DROPDOWNS)     */}
+      {/* 3. LE MEGA-MENU HORIZONTAL (Masqué — déplacé dans le menu ☰)         */}
       {/* ==================================================================== */}
-      <section className="bg-white border-b border-gray-200/80 relative z-40">
+      <section className="hidden bg-white border-b border-gray-200/80 relative z-40">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between gap-3 text-xs py-2 select-none">
             {/* Extrémité GAUCHE : Dépliant "Explorer les Produits" */}
@@ -1665,14 +1909,14 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       {/* ==================================================================== */}
       {/* 5. LA GRILLE DE PRODUITS EN DIRECT (AU PREMIER RENDEZ-VOUS)          */}
       {/* ==================================================================== */}
-      <main className="max-w-6xl mx-auto px-3 sm:px-6 pt-3 pb-6 flex-1 w-full">
+      <main className="max-w-6xl mx-auto px-2.5 sm:px-6 pt-2 pb-6 flex-1 w-full">
         <ConciergeStoreRequestModal
           isOpen={isConciergeModalOpen}
           onClose={() => setIsConciergeModalOpen(false)}
         />
 
-        {/* Barre d'état des résultats & filtres rapides */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-gray-200">
+        {/* Barre d'état des résultats & filtres rapides (Desktop uniquement — tout est dans le menu ☰ sur mobile) */}
+        <div className="hidden lg:flex flex-row items-center justify-between gap-3 pb-4 border-b border-gray-200">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-base sm:text-lg font-black text-gray-900 tracking-tight">
               {selectedCategory === 'Toutes les Catégories' ? 'Vitrines & Univers Recommandés' : selectedCategory}
@@ -1794,9 +2038,9 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
           </div>
         </div>
 
-        {/* BARRE EXPRESS DE TRI & FILTRES PAR UNIVERS (MODE PRODUITS) */}
+        {/* BARRE EXPRESS DE TRI & FILTRES PAR UNIVERS (Masquée — déplacée directement sous la barre de recherche) */}
         {marketViewMode === 'PRODUCTS' && (
-          <div className="pt-4 space-y-4">
+          <div className="hidden pt-4 space-y-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
                 {[

@@ -137,10 +137,10 @@ export async function fetchPublicStoreBySlugOrId(storeSlugOrId: string): Promise
         .maybeSingle();
 
       const themeCfg = (appReg?.config_json as any) || {};
-      const themeId = themeCfg.activeThemeId || themeCfg.active_theme_id || appReg?.theme_key || tenantData.settings?.themeId || 'theme-default';
+      const themeId = themeCfg.activeThemeId || themeCfg.active_theme_id || appReg?.theme_key || tenantData.settings?.themeId || 'theme-minimal-royal';
       const resolvedSlug = tenantData.slug || cleanSlugOnly;
-      const prefix = themeCfg.themePrefix || getThemeRoutePrefix(themeId, themeCfg.blankIndex || 1);
-      const publicShopUrl = themeCfg.publicShopUrl || buildPublicShopUrl(resolvedSlug, { themeId, blankIndex: themeCfg.blankIndex });
+      const prefix = getThemeRoutePrefix(themeId, themeCfg.blankIndex || 1);
+      const publicShopUrl = buildPublicShopUrl(resolvedSlug, { themeId, blankIndex: themeCfg.blankIndex });
 
       return {
         id: tenantId,
@@ -173,10 +173,10 @@ export async function fetchPublicStoreBySlugOrId(storeSlugOrId: string): Promise
     if (regList && regList.length > 0) {
       const reg = regList[0];
       const cfg = (reg.config_json as any) || {};
-      const themeId = cfg.activeThemeId || cfg.active_theme_id || reg.theme_key || 'theme-default';
+      const themeId = cfg.activeThemeId || cfg.active_theme_id || reg.theme_key || 'theme-minimal-royal';
       const resolvedSlug = cfg.storeSlug || cleanSlugOnly;
-      const prefix = cfg.themePrefix || getThemeRoutePrefix(themeId, cfg.blankIndex || 1);
-      const publicShopUrl = cfg.publicShopUrl || buildPublicShopUrl(resolvedSlug, { themeId, blankIndex: cfg.blankIndex });
+      const prefix = getThemeRoutePrefix(themeId, cfg.blankIndex || 1);
+      const publicShopUrl = buildPublicShopUrl(resolvedSlug, { themeId, blankIndex: cfg.blankIndex });
 
       return {
         id: reg.tenant_id || cleanParam,
