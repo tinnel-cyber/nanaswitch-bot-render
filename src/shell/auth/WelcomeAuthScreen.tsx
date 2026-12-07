@@ -1419,7 +1419,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                   </div>
                   <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                     {onboardingTrack === 'agency_pro'
-                      ? 'Créer votre Compte Agence / Pro'
+                      ? 'Créer votre Compte Pro (Agences, Campus, etc.)'
                       : 'Ouvrez votre vraie boutique pro en 30s'}
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
@@ -1428,7 +1428,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                 </div>
 
                 <form onSubmit={handleRegister} className="space-y-3.5">
-                  {/* Choix du parcours : Express (30s) vs Agence / Pro / Campus */}
+                  {/* Choix du parcours : Express (30s) vs Autres (agences, campus, etc.) */}
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
                       <span>1. Choisissez votre univers (vrai thème activé auto) :</span>
@@ -1469,7 +1469,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                         {
                           id: 'agency_pro',
                           emoji: '🏢',
-                          title: 'Agence / Pro / Campus',
+                          title: 'Autres (agences, campus, etc.)',
                           sub: 'Multi-clients, Ambassadeur & Académie',
                           badge: 'Complet',
                         },
