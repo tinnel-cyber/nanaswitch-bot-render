@@ -93,3 +93,65 @@ export const SHOPIFY_AVATAR_PLACEHOLDER_LIGHT = buildPlaceholderSvg({
   accent: '#94A3B8',
   kind: 'avatar',
 });
+
+const LEGACY_MOCK_URL_REGEX = /^https?:\/\/images\.unsplash\.com\//i;
+
+/**
+ * Supprime récursivement les anciennes URLs mockées (images.unsplash.com)
+ * sauvegardées dans une config thème ou un brouillon, sans jamais toucher
+ * aux vraies photos vendeurs (S3, R2, Supabase, Cloudinary, data URLs...).
+ */
+export function stripLegacyMockImageUrls<T>(input: T): T {
+  if (typeof input === 'string') {
+    return (LEGACY_MOCK_URL_REGEX.test(input.trim()) ? '' : input) as unknown as T;
+  }
+  if (Array.isArray(input)) {
+    return input.map((item) => stripLegacyMockImageUrls(item)) as unknown as T;
+  }
+  if (input && typeof input === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(input as Record<string, any>)) {
+      out[k] = stripLegacyMockImageUrls(v);
+    }
+    return out as T;
+  }
+  return input;
+}
+
+const PURGE_FLAG_KEY = 'nana_mock_unsplash_purged_v1';
+
+/**
+ * Nettoie une seule fois les anciennes URLs Unsplash qui auraient été
+ * mises en cache dans localStorage (brouillons studio, thèmes blancs, inventaires).
+ */
+export function purgeLegacyMockImagesFromLocalStorageOnce(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    if (localStorage.getItem(PURGE_FLAG_KEY) === '1') return;
+    const keysToScan: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith('nana') || k.includes('theme') || k.includes('studio') || k.includes('store'))) {
+        keysToScan.push(k);
+      }
+    }
+    for (const key of keysToScan) {
+      const raw = localStorage.getItem(key);
+      if (!raw || !raw.includes('images.unsplash.com')) continue;
+      try {
+        const parsed = JSON.parse(raw);
+        const cleaned = stripLegacyMockImageUrls(parsed);
+        localStorage.setItem(key, JSON.stringify(cleaned));
+      } catch {
+        // Si ce n'est pas du JSON, remplacer simplement l'URL brute
+        if (LEGACY_MOCK_URL_REGEX.test(raw.trim())) {
+          localStorage.setItem(key, '');
+        }
+      }
+    }
+    localStorage.setItem(PURGE_FLAG_KEY, '1');
+  } catch {
+    // Ignorer si localStorage est restreint
+  }
+}
+

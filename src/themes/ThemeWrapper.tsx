@@ -13,7 +13,11 @@
  */
 
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { SHOPIFY_BANNER_PLACEHOLDER_LIGHT } from '../utils/shopifyPlaceholder';
+import {
+  SHOPIFY_BANNER_PLACEHOLDER_LIGHT,
+  stripLegacyMockImageUrls,
+  purgeLegacyMockImagesFromLocalStorageOnce,
+} from '../utils/shopifyPlaceholder';
 import { StoreThemeProps } from '../types/theme';
 import { StoreProductItem } from '../components/storeBuilder/types';
 import { getThemeDefinition, isValidTheme, normalizeThemeId } from './themeRegistry';
@@ -341,8 +345,14 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
     return merged;
   }, [props.customConfig, storeData]);
 
+  useEffect(() => {
+    purgeLegacyMockImagesFromLocalStorageOnce();
+  }, []);
+
   const effectiveCustomConfig = useMemo(() => {
-    return normalizeModularCustomization(rawCustomConfig, props.storeConfig || storeData);
+    return stripLegacyMockImageUrls(
+      normalizeModularCustomization(rawCustomConfig, props.storeConfig || storeData)
+    );
   }, [rawCustomConfig, props.storeConfig, storeData]);
 
   // Fusion transparente des données Supabase & CustomConfig dans storeConfig (Exécuté inconditionnellement avant tout return)
