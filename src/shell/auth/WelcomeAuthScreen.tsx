@@ -43,7 +43,9 @@ import {
   CreditCard,
   Building2,
   Globe,
-  Sparkles
+  Store,
+  LayoutTemplate,
+  Headphones
 } from 'lucide-react';
 import { TurnstileWidget } from '../../components/auth/TurnstileWidget';
 
@@ -1177,8 +1179,9 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                   ))}
                 </div>
 
-                <div className="pt-1 text-[10.5px] font-extrabold text-amber-300 flex items-center gap-1">
-                  <span>✦ {activeSlideData.highlight}</span>
+                <div className="pt-1 text-[10.5px] font-extrabold text-amber-300 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span>{activeSlideData.highlight}</span>
                 </div>
               </div>
 
@@ -1411,7 +1414,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
               <div className="space-y-4 animate-in fade-in duration-200">
                 <div>
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-black uppercase tracking-wide mb-2">
-                    <Sparkles className="w-3 h-3" />
+                    <LayoutTemplate className="w-3 h-3" />
                     <span>Vrais thèmes pro façon Shopify • Prête en 30s</span>
                   </div>
                   <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
@@ -1518,7 +1521,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                   {onboardingTrack !== 'agency_pro' && (
                     <div className="space-y-1.5">
                       <label className="block text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                        <Store className="w-3.5 h-3.5 text-emerald-600" />
                         {onboardingTrack === 'service'
                           ? '2. Nom de votre studio / activité :'
                           : onboardingTrack === 'digital'
@@ -1717,7 +1720,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                     }}
                     className="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold text-[11px] flex items-center justify-center gap-1.5 transition cursor-pointer"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <Headphones className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     <span>Faire créer par un expert</span>
                   </button>
 

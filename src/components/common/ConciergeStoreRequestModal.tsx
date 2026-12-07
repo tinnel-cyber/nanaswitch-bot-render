@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Sparkles, MessageCircle, Store, Phone, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import { X, Headphones, MessageCircle, Store, Phone, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
 import { playTapBeep, playValidationBeep } from '../../utils/audio';
 import { supabase } from '@/lib/supabase';
 
@@ -112,7 +112,7 @@ export const ConciergeStoreRequestModal: React.FC<ConciergeStoreRequestModalProp
         <div className="px-5 py-4 bg-gradient-to-r from-emerald-600 via-teal-600 to-blue-600 text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5 text-amber-300" />
+              <Headphones className="w-5 h-5 text-amber-300" />
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-black leading-tight truncate">

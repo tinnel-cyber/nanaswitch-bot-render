@@ -4,7 +4,7 @@ import {
   Mail, 
   Lock, 
   User, 
-  Sparkles, 
+  UserPlus, 
   CheckCircle2, 
   GraduationCap, 
   Store, 
@@ -300,7 +300,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         <div className="relative z-10 space-y-8 my-auto py-12 max-w-xl">
           
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-bold uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+            {isTeacher ? <GraduationCap className="w-3.5 h-3.5 text-indigo-300" /> : <Store className="w-3.5 h-3.5 text-indigo-300" />}
             <span>{isTeacher ? "Espace Enseignement Supérieur & Formations" : "Espace Retail & Commerce Connecté"}</span>
           </div>
 
@@ -699,7 +699,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </>
               ) : (
                 <>
-                  {isSignUp ? <Sparkles className="w-4 h-4 text-amber-300" /> : <ArrowRight className="w-4 h-4 text-white" />}
+                  {isSignUp ? <UserPlus className="w-4 h-4 text-white" /> : <ArrowRight className="w-4 h-4 text-white" />}
                   <span>{ctaSubmitText}</span>
                 </>
               )}
