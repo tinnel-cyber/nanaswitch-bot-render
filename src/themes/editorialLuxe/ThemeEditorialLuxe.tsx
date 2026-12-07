@@ -307,6 +307,11 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                     decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
+                  {prod.originalPrice && prod.originalPrice > prod.price && (
+                    <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-[#0056D2] text-white text-[10px] font-black shadow-md pointer-events-none">
+                      -{Math.round(((prod.originalPrice - prod.price) / prod.originalPrice) * 100)}%
+                    </span>
+                  )}
                 </div>
 
                 {/* Pied de carte sobre & aligné */}

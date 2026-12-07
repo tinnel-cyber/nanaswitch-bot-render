@@ -2077,7 +2077,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                             <Package className="w-6 h-6 sm:w-8 sm:h-8" />
                           </div>
                         )}
-                        {isLiveNow && (
+                        {isLiveNow ? (
                           <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-600 text-white text-[8.5px] sm:text-[9.5px] font-black uppercase tracking-wide shadow-md pointer-events-none">
                             <span className="relative flex h-1.5 w-1.5">
                               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80" />
@@ -2085,7 +2085,11 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                             </span>
                             <span>LIVE</span>
                           </span>
-                        )}
+                        ) : prod.originalPrice && prod.originalPrice > prod.price ? (
+                          <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-[#0056D2] text-white text-[10px] font-black shadow-md pointer-events-none">
+                            -{Math.round(((prod.originalPrice - prod.price) / prod.originalPrice) * 100)}%
+                          </span>
+                        ) : null}
                         {/* Bouton Aperçu Rapide (Vue large) */}
                         <button
                           type="button"

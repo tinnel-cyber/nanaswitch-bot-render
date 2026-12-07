@@ -124,35 +124,7 @@ export const AdminProductQuickBar: React.FC<AdminProductQuickBarProps> = ({
         <span className="hidden sm:inline">Modifier</span>
       </button>
 
-      {/* 2. Bouton 🔗 Tunnel (⚡ Actif vs + Lier) */}
-      <button
-        type="button"
-        onClick={handleTunnelAction}
-        className={`px-2 py-1 rounded-lg text-[10.5px] font-bold flex items-center gap-1 transition-all cursor-pointer shrink-0 ${
-          hasActiveFunnel
-            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
-            : 'bg-blue-600/15 text-blue-300 border border-blue-500/30 hover:bg-blue-600/25'
-        }`}
-        title={
-          hasActiveFunnel 
-            ? 'Tester ce tunnel de vente en direct (0ms) dans le Studio' 
-            : 'Lier un tunnel de vente 1-clic à ce produit'
-        }
-      >
-        {hasActiveFunnel ? (
-          <>
-            <Zap className="w-3 h-3 text-emerald-400 animate-pulse fill-emerald-400" />
-            <span>⚡ Tunnel Actif</span>
-          </>
-        ) : (
-          <>
-            <LinkIcon className="w-3 h-3 text-blue-400" />
-            <span>+ 🔗 Tunnel</span>
-          </>
-        )}
-      </button>
-
-      {/* 3. Bouton 📋 Pub (Lien Publicitaire) */}
+      {/* 2. Bouton 📋 Pub (Lien Publicitaire) */}
       <button
         type="button"
         onClick={handleCopyAdLink}

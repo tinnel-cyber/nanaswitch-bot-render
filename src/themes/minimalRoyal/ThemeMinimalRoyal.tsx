@@ -321,6 +321,11 @@ export const ThemeMinimalRoyal: React.FC<StoreThemeProps> = ({
                     decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
+                  {prod.originalPrice && prod.originalPrice > prod.price && (
+                    <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-[#0056D2] text-white text-[10px] font-black shadow-md pointer-events-none">
+                      -{Math.round(((prod.originalPrice - prod.price) / prod.originalPrice) * 100)}%
+                    </span>
+                  )}
                 </div>
 
                 {/* Contenu propre : titre en haut, prix + bouton toujours visible en bas */}
