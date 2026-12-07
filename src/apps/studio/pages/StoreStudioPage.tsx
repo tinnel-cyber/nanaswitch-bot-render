@@ -129,7 +129,14 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
     return true;
   });
   const [showMarketplaceModal, setShowMarketplaceModal] = useState<boolean>(false);
-  const [showAddProductModal, setShowAddProductModal] = useState<boolean>(false);
+  const [showAddProductModal, setShowAddProductModal] = useState<boolean>(() => {
+    try {
+      const key = `nana_add_product_modal_open_${storeId || 'default'}`;
+      return localStorage.getItem(key) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [isQuickCatalogOpen, setIsQuickCatalogOpen] = useState<boolean>(false);
   const [showPresetsModal, setShowPresetsModal] = useState<boolean>(false);
   const [showSiteSettingsModal, setShowSiteSettingsModal] = useState<boolean>(false);
@@ -1565,6 +1572,10 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
         <AddProductModal
           isOpen={showAddProductModal}
           onClose={() => {
+            try {
+              localStorage.removeItem(`nana_add_product_modal_open_${targetStoreId || 'default'}`);
+              localStorage.removeItem(`nana_add_product_modal_open_${storeId || 'default'}`);
+            } catch {}
             setShowAddProductModal(false);
             setProductToEdit(null);
             setAddProductInitialCard(undefined);

@@ -108,6 +108,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const [linkedToLiveCoaching, setLinkedToLiveCoaching] = useState(true);
   const [codOnly, setCodOnly] = useState(false);
   const [mediaSlides, setMediaSlides] = useState<Array<{ id: string; type: 'image' | 'video'; url: string; title?: string }>>([]);
+  const [catalogThumbShape, setCatalogThumbShape] = useState<'alternate' | 'rectangle' | 'round' | 'star'>('alternate');
+  const [hasSavedDraft, setHasSavedDraft] = useState<boolean>(false);
   const [slideTypeInput, setSlideTypeInput] = useState<'image' | 'video'>('image');
   const [slideUrlInput, setSlideUrlInput] = useState('');
   const [slideTitleInput, setSlideTitleInput] = useState('');
@@ -230,6 +232,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         setLinkedToLiveCoaching((productToEdit as any).linkedToLiveCoaching !== false);
         setCodOnly(Boolean((productToEdit as any).codOnly));
         setMediaSlides(Array.isArray((productToEdit as any).mediaSlides) ? (productToEdit as any).mediaSlides : []);
+        setCatalogThumbShape(((productToEdit as any).catalogThumbShape as any) || 'alternate');
+        setHasSavedDraft(false);
         setFaqs(Array.isArray((productToEdit as any).faqs) ? (productToEdit as any).faqs : []);
         setAffiliateEnabled(Boolean((productToEdit as any).affiliateEnabled));
         setAffiliateCommissionPercent(Number((productToEdit as any).affiliateCommissionPercent) || 10);
@@ -272,23 +276,37 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           setIsBoostersOpen(false);
         }
       } else {
-        setName('');
-        setCategory('Alimentation');
-        setSellingPrice('');
-        setOriginalPrice('');
-        setCostPrice('');
-        setStock(10);
-        setUnit('pièce');
-        setDescription('');
-        setRichDescription('');
-        setShortDescription('');
-        setBadge('');
-        setPhotoUrl('');
-        setHasLiveDemo(false);
+        // Restaurer automatiquement le brouillon localStorage (anti-perte lors d'un changement d'onglet sur mobile)
+        let restored: any = null;
+        try {
+          const rawDraft = localStorage.getItem(`nana_add_product_draft_${storeId || 'default'}`);
+          if (rawDraft) {
+            const parsed = JSON.parse(rawDraft);
+            if (parsed && (parsed.name || parsed.sellingPrice || parsed.photoUrl || parsed.description || (Array.isArray(parsed.mediaSlides) && parsed.mediaSlides.length > 0))) {
+              restored = parsed;
+            }
+          }
+        } catch {}
+
+        setName(restored?.name || '');
+        setCategory(restored?.category || 'Alimentation');
+        setSellingPrice(restored?.sellingPrice || '');
+        setOriginalPrice(restored?.originalPrice || '');
+        setCostPrice(restored?.costPrice || '');
+        setStock(typeof restored?.stock === 'number' ? restored.stock : 10);
+        setUnit(restored?.unit || 'pièce');
+        setDescription(restored?.description || '');
+        setRichDescription(restored?.richDescription || '');
+        setShortDescription(restored?.shortDescription || '');
+        setBadge(restored?.badge || '');
+        setPhotoUrl(restored?.photoUrl || '');
+        setHasLiveDemo(Boolean(restored?.hasLiveDemo));
         setLinkedToLiveCoaching(true);
-        setCodOnly(false);
-        setMediaSlides([]);
-        setFaqs([]);
+        setCodOnly(Boolean(restored?.codOnly));
+        setMediaSlides(Array.isArray(restored?.mediaSlides) ? restored.mediaSlides : []);
+        setCatalogThumbShape(restored?.catalogThumbShape || 'alternate');
+        setHasSavedDraft(Boolean(restored));
+        setFaqs(Array.isArray(restored?.faqs) ? restored.faqs : []);
         setLinkedFunnelId(null);
         setHasModularFunnel(true);
         setUseUltimateFunnel(false);
@@ -310,6 +328,94 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       setErrorMsg(null);
     }
   }, [isOpen, productToEdit]);
+
+  const draftStorageKey = `nana_add_product_draft_${storeId || 'default'}`;
+  const modalOpenFlagKey = `nana_add_product_modal_open_${storeId || 'default'}`;
+
+  const clearProductDraft = () => {
+    try {
+      localStorage.removeItem(draftStorageKey);
+      localStorage.removeItem(modalOpenFlagKey);
+    } catch {}
+    setHasSavedDraft(false);
+  };
+
+  // Sauvegarde automatique en temps réel (anti-perte sur mobile lors d'un changement d'onglet ou d'application)
+  useEffect(() => {
+    if (!isOpen || productToEdit) return;
+    try {
+      localStorage.setItem(modalOpenFlagKey, '1');
+    } catch {}
+
+    const saveNow = () => {
+      const hasContent = Boolean(
+        name.trim() ||
+          sellingPrice.trim() ||
+          photoUrl.trim() ||
+          description.trim() ||
+          richDescription.trim() ||
+          mediaSlides.length > 0
+      );
+      try {
+        if (!hasContent) return;
+        const payload = {
+          name,
+          category,
+          sellingPrice,
+          originalPrice,
+          costPrice,
+          stock,
+          unit,
+          description,
+          richDescription,
+          shortDescription,
+          badge,
+          photoUrl,
+          hasLiveDemo,
+          codOnly,
+          mediaSlides,
+          catalogThumbShape,
+          faqs,
+          updatedAt: Date.now(),
+        };
+        localStorage.setItem(draftStorageKey, JSON.stringify(payload));
+        setHasSavedDraft(true);
+      } catch {}
+    };
+
+    saveNow();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') saveNow();
+    };
+    window.addEventListener('pagehide', saveNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', saveNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [
+    isOpen,
+    productToEdit,
+    draftStorageKey,
+    modalOpenFlagKey,
+    name,
+    category,
+    sellingPrice,
+    originalPrice,
+    costPrice,
+    stock,
+    unit,
+    description,
+    richDescription,
+    shortDescription,
+    badge,
+    photoUrl,
+    hasLiveDemo,
+    codOnly,
+    mediaSlides,
+    catalogThumbShape,
+    faqs,
+  ]);
 
   // Liste des produits disponibles pour le bundle (Cross-sell)
   const candidateBundleProducts = useMemo(() => {
@@ -623,6 +729,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         linkedToLiveCoaching: Boolean(linkedToLiveCoaching),
         codOnly: Boolean(codOnly),
         mediaSlides,
+        catalogThumbShape,
         images: Array.from(
           new Set(
             [
@@ -742,6 +849,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       } catch {}
 
       playValidationBeep();
+      clearProductDraft();
       if (productToEdit && onProductUpdated) {
         onProductUpdated(resolvedProduct);
       } else {
@@ -1105,6 +1213,62 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     }}
                   />
                 </div>
+
+                {/* Choix de la forme d'affichage des miniatures du catalogue (Rectangle, Rond, Étoile, Alterné) */}
+                <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+                  <span className="text-[10.5px] font-bold text-muted">Forme d&apos;affichage du catalogue :</span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {[
+                      { id: 'alternate', label: 'Alterné' },
+                      { id: 'rectangle', label: 'Rectangle' },
+                      { id: 'round', label: 'Rond' },
+                      { id: 'star', label: 'Étoile ★' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          playTapBeep();
+                          setCatalogThumbShape(opt.id as any);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold border transition cursor-pointer ${
+                          catalogThumbShape === opt.id
+                            ? 'bg-[#0056D2] text-white border-blue-500 shadow-2xs'
+                            : 'bg-card text-body border-theme hover:border-blue-400'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Indicateur sauvegarde automatique anti-perte sur mobile */}
+                {!productToEdit && hasSavedDraft && (
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[10.5px]">
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Brouillon sauvegardé automatiquement (anti-perte mobile)</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearProductDraft();
+                        setName('');
+                        setSellingPrice('');
+                        setOriginalPrice('');
+                        setDescription('');
+                        setRichDescription('');
+                        setPhotoUrl('');
+                        setMediaSlides([]);
+                        setCatalogThumbShape('alternate');
+                      }}
+                      className="text-[10px] font-extrabold text-slate-500 hover:text-red-500 underline cursor-pointer shrink-0"
+                    >
+                      Vider
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex items-center gap-1.5">
                   <input

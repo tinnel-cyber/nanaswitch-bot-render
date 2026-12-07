@@ -429,7 +429,9 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                   <div className="absolute inset-x-0 bottom-3 px-3 flex flex-col gap-2">
                     <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
                       {activeImages.map((img, idx) => {
-                        const isRound = idx % 2 === 1;
+                        const thumbShape = String((activeProduct as any).catalogThumbShape || 'alternate');
+                        const isStar = thumbShape === 'star';
+                        const isRound = thumbShape === 'round' || (thumbShape === 'alternate' && idx % 2 === 1);
                         const isActive = idx === activeImageIdx;
                         return (
                           <button
@@ -439,15 +441,39 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                               playTapBeep();
                               setActiveImageIdx(idx);
                             }}
-                            className={`w-14 h-14 sm:w-16 sm:h-16 shrink-0 overflow-hidden bg-[#18181B] border-2 shadow-lg transition cursor-pointer ${
-                              isRound ? 'rounded-full' : 'rounded-xl'
+                            style={
+                              isStar
+                                ? {
+                                    clipPath:
+                                      'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
+                                  }
+                                : undefined
+                            }
+                            className={`w-14 h-14 sm:w-16 sm:h-16 shrink-0 overflow-hidden bg-[#18181B] shadow-lg transition cursor-pointer ${
+                              isStar ? 'p-[2px] bg-white' : `border-2 ${isRound ? 'rounded-full' : 'rounded-xl'}`
                             } ${
                               isActive
-                                ? 'border-white ring-2 ring-stone-900 scale-105 opacity-100'
-                                : 'border-white/50 opacity-80 hover:opacity-100'
+                                ? isStar
+                                  ? 'scale-110 opacity-100'
+                                  : 'border-white ring-2 ring-stone-900 scale-105 opacity-100'
+                                : isStar
+                                  ? 'opacity-80 hover:opacity-100'
+                                  : 'border-white/50 opacity-80 hover:opacity-100'
                             }`}
                           >
-                            <img src={img} alt={`Vue ${idx + 1}`} className="w-full h-full object-cover" />
+                            <img
+                              src={img}
+                              alt={`Vue ${idx + 1}`}
+                              style={
+                                isStar
+                                  ? {
+                                      clipPath:
+                                        'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
+                                    }
+                                  : undefined
+                              }
+                              className="w-full h-full object-cover"
+                            />
                           </button>
                         );
                       })}
