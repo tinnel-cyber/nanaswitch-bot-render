@@ -1968,23 +1968,24 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             lowerCat.includes('logiciel') ||
             lowerCat.includes('e-book') ||
             lowerCat.includes('prestation');
-          const mobileColsClass = isWidePosterMode
-            ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-4'
-            : 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-4';
+          const mobileColsClass = 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-4 items-stretch';
 
           if (marketViewMode === 'PRODUCTS') {
             return isProductsLoading && visibleProducts.length === 0 ? (
             <div className={`grid ${mobileColsClass} pt-5`}>
-              {Array.from({ length: isWidePosterMode ? 6 : 9 }).map((_, idx) => (
+              {Array.from({ length: 8 }).map((_, idx) => (
                 <div
                   key={`skel_${idx}`}
-                  className="bg-white rounded-xl sm:rounded-2xl border border-gray-200 overflow-hidden animate-pulse"
+                  className="h-full flex flex-col bg-white rounded-2xl border border-gray-200 overflow-hidden animate-pulse"
                 >
-                  <div className={isWidePosterMode ? 'aspect-[16/10] bg-gray-200' : 'aspect-[4/3] bg-gray-200'} />
-                  <div className="p-2 sm:p-3 space-y-1.5 sm:space-y-2">
+                  <div className={isWidePosterMode ? 'aspect-[16/10] bg-gray-200' : 'aspect-square bg-gray-200'} />
+                  <div className="p-2.5 sm:p-3 flex-1 flex flex-col gap-2">
                     <div className="h-3 bg-gray-200 rounded w-4/5" />
-                    <div className="h-3.5 bg-gray-200 rounded w-1/2" />
-                    <div className="h-7 bg-gray-100 rounded-lg w-full mt-1" />
+                    <div className="h-3 bg-gray-200 rounded w-3/5" />
+                    <div className="mt-auto pt-2 space-y-2">
+                      <div className="h-3.5 bg-gray-200 rounded w-1/2" />
+                      <div className="h-8 bg-gray-100 rounded-xl w-full" />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1996,7 +1997,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               <p className="text-xs text-gray-500">
                 Les produits des boutiques actives sur NaNa Market apparaissent ici automatiquement en temps réel.
               </p>
-              {(offerTypeFilter !== 'ALL' || sortBy !== 'TRENDING' || searchQuery || selectedCategory !== 'Toutes les Catégories') && (
+              {(offerTypeFilter !== 'ALL' || sortBy !== 'TRENDING' || searchQuery || selectedCategory !== 'Toutes les Catégories' || selectedCountry !== 'Tous les pays' || selectedCity !== 'Toutes les Villes') && (
                 <button
                   type="button"
                   onClick={() => {
@@ -2004,6 +2005,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                     setSortBy('TRENDING');
                     setSearchQuery('');
                     setSelectedCategory('Toutes les Catégories');
+                    setSelectedCountry('Tous les pays');
                     setSelectedCity('Toutes les Villes');
                     setOnlyPro(false);
                   }}
@@ -2017,10 +2019,6 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             <>
               <div className={`grid ${mobileColsClass} pt-4 sm:pt-5`}>
                 {visibleProducts.map((prod) => {
-                  const discountPct =
-                    prod.originalPrice && prod.originalPrice > prod.price
-                      ? Math.round(((prod.originalPrice - prod.price) / prod.originalPrice) * 100)
-                      : 0;
                   const lowerTheme = String(prod.activeThemeId || '').toLowerCase();
                   const isServiceOffer = lowerTheme.includes('service-portfolio') || lowerTheme.includes('service');
                   const isDigitalOffer = lowerTheme.includes('digital');
@@ -2058,88 +2056,89 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                           handleVisitProduct(prod);
                         }
                       }}
-                      className={`group bg-white rounded-2xl border overflow-hidden shadow-[0_4px_16px_rgba(15,23,42,0.08)] hover:shadow-[0_10px_28px_rgba(15,23,42,0.14)] transition-all flex flex-col justify-between cursor-pointer hover:-translate-y-0.5 ${
+                      className={`group relative h-full flex flex-col bg-white rounded-2xl border overflow-hidden shadow-[0_4px_16px_rgba(15,23,42,0.08)] hover:shadow-[0_12px_30px_rgba(15,23,42,0.16)] transition-all duration-200 cursor-pointer hover:-translate-y-0.5 sm:hover:scale-[1.015] hover:z-10 ${
                         isLiveNow
                           ? 'border-blue-500 ring-1 ring-blue-300/70'
                           : 'border-slate-200/75 hover:border-blue-300'
                       }`}
                     >
-                      <div>
-                        {/* Zone image à fond foncé (#121722) pour sublimer la qualité visuelle, sans badges rouges ni chiffres en haut */}
-                        <div className={`${isWidePosterMode ? 'aspect-[16/10]' : 'aspect-square'} bg-[#121722] overflow-hidden relative`}>
-                          {prod.imageUrl ? (
-                            <img
-                              src={prod.imageUrl}
-                              alt={prod.name}
-                              loading="lazy"
-                              decoding="async"
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-slate-600">
-                              <Package className="w-6 h-6 sm:w-8 sm:h-8" />
-                            </div>
-                          )}
-                          {isLiveNow && (
-                            <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-600 text-white text-[8.5px] sm:text-[9.5px] font-black uppercase tracking-wide shadow-md pointer-events-none">
-                              <span className="relative flex h-1.5 w-1.5">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80" />
-                                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white" />
-                              </span>
-                              <span>LIVE</span>
-                            </span>
-                          )}
-                          {/* Bouton Aperçu Rapide (Vue large) */}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              prefetchStorefrontForOffer(prod);
-                              setQuickViewProduct(prod);
-                            }}
-                            title="Aperçu rapide"
-                            aria-label={`Aperçu rapide de ${prod.name}`}
-                            className="absolute bottom-1.5 right-1.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/95 hover:bg-[#0056D2] text-slate-700 hover:text-white shadow-md flex items-center justify-center transition cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
-                          >
-                            <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                          </button>
-                        </div>
-
-                        {/* Infos essentielles épurées : Titre, Boutique, Prix en Bleu Royal */}
-                        <div className="p-2 sm:p-3 space-y-1">
-                          <h4 className="text-[11px] sm:text-sm font-extrabold text-slate-900 group-hover:text-[#0056D2] transition-colors line-clamp-2 leading-snug">
-                            {prod.name}
-                          </h4>
-                          <div className="flex items-center gap-1 text-[9.5px] sm:text-[11px] text-slate-500 truncate">
-                            <Store className="w-2.5 h-2.5 text-[#0056D2] shrink-0" />
-                            <span className="truncate font-medium">{prod.storeName}</span>
+                      {/* Zone image à ratio fixe + fond foncé (#121722) pour sublimer la qualité visuelle */}
+                      <div className={`${isWidePosterMode ? 'aspect-[16/10]' : 'aspect-square'} w-full shrink-0 bg-[#121722] overflow-hidden relative`}>
+                        {prod.imageUrl ? (
+                          <img
+                            src={prod.imageUrl}
+                            alt={prod.name}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-slate-600">
+                            <Package className="w-6 h-6 sm:w-8 sm:h-8" />
                           </div>
-                          <div className="flex items-baseline gap-1.5 flex-wrap pt-0.5">
-                            <span className="text-xs sm:text-sm font-black text-[#0056D2]">
-                              {prod.price.toLocaleString('fr-FR')} F
+                        )}
+                        {isLiveNow && (
+                          <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-600 text-white text-[8.5px] sm:text-[9.5px] font-black uppercase tracking-wide shadow-md pointer-events-none">
+                            <span className="relative flex h-1.5 w-1.5">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80" />
+                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white" />
                             </span>
-                            {prod.originalPrice && prod.originalPrice > prod.price && (
-                              <span className="text-[9.5px] sm:text-[11px] text-slate-400 line-through">
-                                {prod.originalPrice.toLocaleString('fr-FR')} F
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="px-2 pb-2 sm:px-3 sm:pb-3">
+                            <span>LIVE</span>
+                          </span>
+                        )}
+                        {/* Bouton Aperçu Rapide (Vue large) */}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleVisitProduct(prod);
+                            prefetchStorefrontForOffer(prod);
+                            setQuickViewProduct(prod);
                           }}
-                          className="w-full py-1.5 sm:py-2 rounded-xl bg-[#0056D2] hover:bg-blue-700 text-white text-[10px] sm:text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
+                          title="Aperçu rapide"
+                          aria-label={`Aperçu rapide de ${prod.name}`}
+                          className="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full bg-white/95 hover:bg-[#0056D2] text-slate-700 hover:text-white shadow-md flex items-center justify-center transition cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
                         >
-                          <span className="sm:hidden truncate">{ctaLabel}</span>
-                          <span className="hidden sm:inline">{ctaLabelDesktop}</span>
-                          <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                          <Eye className="w-3.5 h-3.5" />
                         </button>
+                      </div>
+
+                      {/* Corps extensible (flex-1) : titre/boutique en haut, prix + CTA calés en bas (mt-auto) */}
+                      <div className="flex-1 flex flex-col p-2.5 sm:p-3">
+                        <div className="space-y-1">
+                          <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-[#0056D2] transition-colors line-clamp-2 leading-snug">
+                            {prod.name}
+                          </h4>
+                          <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-slate-500 truncate">
+                            <Store className="w-3 h-3 text-[#0056D2] shrink-0" />
+                            <span className="truncate font-medium">{prod.storeName}</span>
+                          </div>
+                        </div>
+
+                        <div className="mt-auto pt-2.5 space-y-2">
+                          <div className="flex items-baseline gap-1.5 flex-wrap">
+                            <span className="text-xs sm:text-sm font-black text-[#0056D2]">
+                              {prod.price.toLocaleString('fr-FR')} F
+                            </span>
+                            {prod.originalPrice && prod.originalPrice > prod.price && (
+                              <span className="text-[10px] sm:text-[11px] text-slate-400 line-through">
+                                {prod.originalPrice.toLocaleString('fr-FR')} F
+                              </span>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleVisitProduct(prod);
+                            }}
+                            className="w-full py-2 rounded-xl bg-[#0056D2] hover:bg-blue-700 text-white text-[11px] sm:text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
+                          >
+                            <span className="sm:hidden truncate">{ctaLabel}</span>
+                            <span className="hidden sm:inline">{ctaLabelDesktop}</span>
+                            <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
