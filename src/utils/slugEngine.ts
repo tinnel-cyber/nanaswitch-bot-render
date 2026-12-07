@@ -134,12 +134,11 @@ export function ensureMandatoryStoreSlug(
     return cleaned;
   }
   const uidSuffix = (userId || 'usr').replace(/^store-/, '').slice(0, 6).toLowerCase();
-  const rawBase =
-    storeName && storeName.trim() && storeName !== 'Boutique Officielle'
-      ? storeName
-      : (userDisplayNameOrEmail || '').split('@')[0] || `boutique-${uidSuffix}`;
-  const baseSlug = slugifyText(rawBase, 'boutique');
-  const resolved = baseSlug.endsWith(uidSuffix) ? baseSlug : `${baseSlug}-${uidSuffix.slice(0, 4)}`;
+  const hasExplicitName = Boolean(storeName && storeName.trim() && storeName !== 'Boutique Officielle');
+  const rawBase = hasExplicitName
+    ? storeName!
+    : (userDisplayNameOrEmail || '').split('@')[0] || `boutique-${uidSuffix}`;
+  const resolved = slugifyText(rawBase, 'boutique');
   if (typeof window !== 'undefined') {
     (window as any).storeSlug = resolved;
   }

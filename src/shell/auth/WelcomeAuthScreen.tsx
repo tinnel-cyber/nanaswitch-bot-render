@@ -901,8 +901,20 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '')
-        .slice(0, 28);
-      const finalStoreSlug = `${slugBase || 'boutique'}-${uid.slice(0, 4)}`;
+        .slice(0, 36);
+      let finalStoreSlug = slugBase || `boutique-${uid.slice(0, 4)}`;
+      if (slugBase) {
+        try {
+          const { data: taken } = await supabase
+            .from('app_registry')
+            .select('id')
+            .eq('store_slug', slugBase)
+            .limit(1);
+          if (taken && taken.length > 0) {
+            finalStoreSlug = `${slugBase}-${uid.slice(0, 4)}`;
+          }
+        } catch {}
+      }
 
       const userProfileData: any = {
         id: uid,

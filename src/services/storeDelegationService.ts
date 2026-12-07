@@ -53,9 +53,36 @@ function slugifyStoreName(name: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 32);
-  const suffix = Math.random().toString(36).substring(2, 6);
-  return `${base || 'boutique'}-${suffix}`;
+    .slice(0, 36);
+  return base || 'boutique';
+}
+
+async function resolveUniqueStoreSlug(name: string): Promise<string> {
+  const cleanBase = slugifyStoreName(name);
+  try {
+    const { data } = await supabase
+      .from('app_registry')
+      .select('id')
+      .eq('store_slug', cleanBase)
+      .limit(1);
+    if (!data || data.length === 0) {
+      return cleanBase;
+    }
+    for (let i = 2; i <= 9; i += 1) {
+      const candidate = `${cleanBase}-${i}`;
+      const { data: check } = await supabase
+        .from('app_registry')
+        .select('id')
+        .eq('store_slug', candidate)
+        .limit(1);
+      if (!check || check.length === 0) {
+        return candidate;
+      }
+    }
+    return `${cleanBase}-${Math.random().toString(36).substring(2, 5)}`;
+  } catch {
+    return cleanBase;
+  }
 }
 
 function generateSecureToken(): string {
@@ -114,7 +141,7 @@ export async function createClientStoreAsManager(params: {
   const cleanName = params.storeName.trim();
   if (!cleanName) throw new Error('Veuillez saisir le nom de la boutique ou du service client.');
 
-  const storeSlug = slugifyStoreName(cleanName);
+  const storeSlug = await resolveUniqueStoreSlug(cleanName);
   const tenantId = `store-client-${storeSlug}`;
   const themePrefix = getThemeRoutePrefix(params.themeId || 'theme-electro-orange');
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nsore.shop';
