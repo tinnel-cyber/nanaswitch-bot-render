@@ -13,11 +13,13 @@
 
 // Mapping des thèmes présents prédéfinis vers leurs 2 initiales
 export const PREDEFINED_THEME_PREFIXES: Record<string, string> = {
+  'theme-minimal-royal': 'mr',   // Boutique Directe Pro (Bleu Royal)
+  'theme-editorial-luxe': 'el',  // Atelier Prestige (Épuré)
   'theme-default': 'se',        // Standard Élite
   'theme-digital-pro': 'dp',     // Digital Pro
   'theme-electro-tech': 'et',    // Electro Tech
-  'theme-mega-store-pro': 'ms',  // Mega Store
-  'theme-electro-orange': 'eo',  // Electro Orange
+  'theme-mega-store-pro': 'ms',  // Mega Store (Grand Commerce)
+  'theme-electro-orange': 'eo',  // Electro Orange (Grand Commerce)
   'theme-beauty-emerald': 'ep',  // Émeraude Prestige
   'theme-livestream-pro': 'lp',  // LiveStream Pro
   'theme-service-portfolio': 'sp', // Service Portfolio Prestige
@@ -27,6 +29,8 @@ export const PREDEFINED_THEME_PREFIXES: Record<string, string> = {
 
 // Inversion pour décodage rapide depuis l'URL
 export const PREFIX_TO_THEME_ID: Record<string, string> = {
+  mr: 'theme-minimal-royal',
+  el: 'theme-editorial-luxe',
   se: 'theme-default',
   dp: 'theme-digital-pro',
   et: 'theme-electro-tech',

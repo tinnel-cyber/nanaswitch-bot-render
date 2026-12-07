@@ -40,10 +40,12 @@ export interface StoreDelegationModalProps {
 }
 
 const CLIENT_THEMES = [
-  { id: 'theme-electro-orange', label: '🛍️ E-commerce / Boutique', sub: 'Produits physiques' },
-  { id: 'theme-service-portfolio', label: '🛠️ Prestation de service', sub: 'Portfolio, slides & devis' },
-  { id: 'theme-digital-pro', label: '💻 Produits digitaux', sub: 'Ebooks & formations' },
-  { id: 'theme-livestream-pro', label: '📺 Live Shopping', sub: 'Vente en direct' },
+  { id: 'theme-minimal-royal', label: 'Boutique Directe Pro (Bleu Royal)', sub: 'Simple, rapide & photos plein cadre' },
+  { id: 'theme-editorial-luxe', label: 'Atelier Prestige (Mode & Beauté)', sub: 'Épuré, grands portraits 4:5' },
+  { id: 'theme-service-portfolio', label: 'Prestation de service', sub: 'Portfolio, slides & devis' },
+  { id: 'theme-digital-pro', label: 'Produits digitaux', sub: 'Ebooks & formations' },
+  { id: 'theme-livestream-pro', label: 'Live Shopping', sub: 'Vente en direct' },
+  { id: 'theme-mega-store-pro', label: 'Grand Commerce (Mini-Marketplace)', sub: 'Gros catalogues & rayons multiples' },
 ];
 
 export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
@@ -65,7 +67,7 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
 
   // Formulaire : Créer une boutique pour un client
   const [newClientStoreName, setNewClientStoreName] = useState('');
-  const [newClientThemeId, setNewClientThemeId] = useState('theme-electro-orange');
+  const [newClientThemeId, setNewClientThemeId] = useState('theme-minimal-royal');
   const [newClientContact, setNewClientContact] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 

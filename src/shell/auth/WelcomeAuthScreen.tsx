@@ -885,7 +885,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         resolvedTrack === 'digital' ||
         resolvedTrack === 'livestream';
       const expressThemeMap: Record<'ecommerce' | 'service' | 'digital' | 'livestream', { themeId: string; prefix: string; sellerMode: 'merchant_ecommerce' | 'creator_trainer' }> = {
-        ecommerce: { themeId: 'theme-electro-orange', prefix: 'eo', sellerMode: 'merchant_ecommerce' },
+        ecommerce: { themeId: 'theme-minimal-royal', prefix: 'mr', sellerMode: 'merchant_ecommerce' },
         service: { themeId: 'theme-service-portfolio', prefix: 'sp', sellerMode: 'merchant_ecommerce' },
         digital: { themeId: 'theme-digital-pro', prefix: 'dp', sellerMode: 'creator_trainer' },
         livestream: { themeId: 'theme-livestream-pro', prefix: 'lp', sellerMode: 'creator_trainer' },

@@ -9,10 +9,46 @@ import { ThemeBeautyEmerald } from './beautyEmerald/ThemeBeautyEmerald';
 import { ThemeLiveStreamPro } from './liveStreamPro/ThemeLiveStreamPro';
 import { ThemeBlankCustom } from './blankCustom/ThemeBlankCustom';
 import { ThemeServicePortfolio } from './servicePortfolio/ThemeServicePortfolio';
+import { ThemeMinimalRoyal } from './minimalRoyal/ThemeMinimalRoyal';
+import { ThemeEditorialLuxe } from './editorialLuxe/ThemeEditorialLuxe';
 
-export const DEFAULT_THEME_ID: ThemeId = 'theme-default';
+export const DEFAULT_THEME_ID: ThemeId = 'theme-minimal-royal';
 
 export const AVAILABLE_THEMES: ThemeDefinition[] = [
+  {
+    id: 'theme-minimal-royal',
+    name: 'Boutique Directe Pro (Bleu Royal)',
+    subtitle: 'Simple, Rapide & Pro • Produits dès le 1er écran • Photos plein cadre',
+    description: 'Le thème e-commerce simple et premium par défaut. Fond blanc cassé #F4F6F9, accents Bleu Royal #0056D2, en-tête 1 ligne, produits visibles immédiatement sans bannières superflues, cadre photo foncé #121722 pour sublimer les photos prises au téléphone, et commande directe WhatsApp + Achat + Appel.',
+    badge: 'RECOMMANDÉ • SIMPLE & PRO',
+    version: '1.0.0',
+    previewMockup: 'minimal-royal',
+    features: [
+      'Produits affichés immédiatement dès l’ouverture (zéro friction)',
+      'Cadre photo foncé (#121722) plein bord object-cover pour photos téléphone',
+      'Cartes alignées haut & bas avec bouton Commander toujours visible sur mobile',
+      'Fiche produit fluide avec Commander sur WhatsApp, Acheter et Appeler'
+    ],
+    isAvailable: true,
+    component: ThemeMinimalRoyal
+  },
+  {
+    id: 'theme-editorial-luxe',
+    name: 'Atelier Prestige (Mode & Lifestyle)',
+    subtitle: 'Épuré, Grands Portraits 4:5 & Expérience Créateur',
+    description: 'Conçu pour les boutiques de mode, cosmétiques, bijoux, accessoires et créateurs. Esthétique ivoire & encre ultra-lisible, grandes photos portrait 4:5 plein cadre, zéro popup intrusive et tunnel de commande directe WhatsApp + Achat.',
+    badge: 'NOUVEAU • SIMPLE & PREMIUM',
+    version: '1.0.0',
+    previewMockup: 'editorial-luxe',
+    features: [
+      'Direction artistique sobre Ivoire (#FAF9F7) & Encre (#111827)',
+      'Grands visuels portrait 4:5 plein cadre sur fond anthracite',
+      'Navigation ultra-simple : recherche dépliable, catégories & panier direct',
+      'Fiche produit épurée avec WhatsApp Express, Achat et Appel vendeur'
+    ],
+    isAvailable: true,
+    component: ThemeEditorialLuxe
+  },
   {
     id: 'theme-service-portfolio',
     name: 'Prestige Services & Portfolio (Prestataires)',
@@ -90,18 +126,18 @@ export const AVAILABLE_THEMES: ThemeDefinition[] = [
   },
   {
     id: 'theme-electro-orange',
-    name: 'Electro Orange & Blanc',
-    subtitle: 'High-Tech, Électronique & Électroménager',
-    description: 'Inspiré de l\'architecture mondiale "Electro", revisité en Orange Vif (#FF6A00) & Blanc. Header 3 niveaux adaptatif (barre centrale orange sur pages internes), Mega-Menu 270px, Fiche Produit PDP complète avec Pack Bundle Accessoires, Page Catalogue avec filtres latéraux et Footer multi-niveaux.',
-    badge: 'Nouveau',
+    name: 'Electro Orange (Grand Commerce)',
+    subtitle: 'Propre Marketplace High-Tech, Électronique & Grandes Enseignes',
+    description: 'Réservé aux grandes boîtes de commerce, magasins high-tech et catalogues multi-rayons. Header 3 niveaux, Mega-Menu 270px, Fiche Produit PDP complète avec Pack Bundle Accessoires, Page Catalogue avec filtres latéraux et Footer multi-niveaux.',
+    badge: 'GRAND COMMERCE • MARKETPLACE',
     version: '1.2.0',
     previewMockup: 'electro-orange',
     features: [
-      'Header adaptatif (Orange #FF6A00 sur PDP & Catalogue)',
-      'Fiche Produit (PDP) 2 colonnes avec sélecteur de variantes & tunnel direct',
+      'Conçu pour les grandes enseignes & catalogues multi-rayons',
+      'Header 3 niveaux + Mega-Menu de catégories complet',
       'Vente groupée "Bundle Accessoires" avec recalcul dynamique du total',
       'Page Catalogue avec filtres latéraux 270px & carrousel Recommandés',
-      'Footer complet avec marques grayscale, mini-listes & bandeau newsletter'
+      'Footer complet avec marques, mini-listes & bandeau newsletter'
     ],
     isAvailable: true,
     component: ThemeElectroOrange
@@ -126,10 +162,10 @@ export const AVAILABLE_THEMES: ThemeDefinition[] = [
   },
   {
     id: 'theme-mega-store-pro',
-    name: 'Mega-Store Pro',
-    subtitle: 'Marketplace Haute Densité (Amazon & Grands Catalogues)',
-    description: 'Structure retail haute densité pour gros catalogues. Header 3 niveaux avec barre de recherche géante et menu déroulant de catégories intégré, navigation verticale avec Mega-Menu déroulant et Hero asymétrique 70/30.',
-    badge: 'Nouveau',
+    name: 'Mega-Store Pro (Propre Marketplace)',
+    subtitle: 'Grand Commerce Haute Densité (Type Amazon / Jumia & Gros Catalogues)',
+    description: 'Réservé aux grandes entreprises commerciales voulant leur propre mini-marketplace. Header 3 niveaux avec recherche par catégorie, navigation verticale avec Mega-Menu, Hero 70/30 et espace Ventes Flash.',
+    badge: 'GRAND COMMERCE • MARKETPLACE',
     version: '1.0.0',
     previewMockup: 'mega-store-pro',
     features: [
@@ -221,6 +257,14 @@ export const normalizeThemeId = (themeId?: string | null): ThemeId => {
   const clean = themeId.trim().toLowerCase();
 
   const ALIAS_MAP: Record<string, ThemeId> = {
+    'theme-minimal-royal': 'theme-minimal-royal',
+    'minimal-royal': 'theme-minimal-royal',
+    'boutique-directe': 'theme-minimal-royal',
+
+    'theme-editorial-luxe': 'theme-editorial-luxe',
+    'editorial-luxe': 'theme-editorial-luxe',
+    'atelier-prestige': 'theme-editorial-luxe',
+
     'theme-blank-custom': 'theme-blank-custom',
     'blank-custom': 'theme-blank-custom',
     'blank': 'theme-blank-custom',

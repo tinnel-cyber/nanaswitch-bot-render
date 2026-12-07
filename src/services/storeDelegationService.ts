@@ -143,7 +143,7 @@ export async function createClientStoreAsManager(params: {
 
   const storeSlug = await resolveUniqueStoreSlug(cleanName);
   const tenantId = `store-client-${storeSlug}`;
-  const themePrefix = getThemeRoutePrefix(params.themeId || 'theme-electro-orange');
+  const themePrefix = getThemeRoutePrefix(params.themeId || 'theme-minimal-royal');
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nsore.shop';
   const publicShopUrl = `${origin}/${themePrefix}/${storeSlug}`;
 
