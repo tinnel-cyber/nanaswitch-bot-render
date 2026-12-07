@@ -42,7 +42,8 @@ import {
   Layers,
   CreditCard,
   Building2,
-  Globe
+  Globe,
+  Sparkles
 } from 'lucide-react';
 import { TurnstileWidget } from '../../components/auth/TurnstileWidget';
 

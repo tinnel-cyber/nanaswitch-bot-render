@@ -150,6 +150,18 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   // UI State
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const activeStoreThemeId = useMemo(() => {
+    try {
+      const sid = currentUser?.storeId || storeId;
+      return (
+        (sid ? localStorage.getItem(`nana_tenant_${sid}_active_theme`) : null) ||
+        localStorage.getItem('nana_express_onboarding_track') ||
+        ''
+      );
+    } catch {
+      return '';
+    }
+  }, [currentUser?.storeId, storeId]);
   const [isMarketingAIOpen, setIsMarketingAIOpen] = useState(false);
   const [isGeneratingFullAi, setIsGeneratingFullAi] = useState(false);
 
@@ -319,7 +331,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const handleGenerateAllWithAi = async () => {
     playTapBeep();
     setIsGeneratingFullAi(true);
-    setError(null);
+    setErrorMsg(null);
     try {
       const prodName = name.trim() || `Offre ${category || 'Premium'}`;
       if (!name.trim()) setName(prodName);
@@ -362,7 +374,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         }
       } else {
         const errData = await aiRes.json().catch(() => ({}));
-        setError(errData?.error || 'Impossible de générer la description IA pour le moment.');
+        setErrorMsg(errData?.error || 'Impossible de générer la description IA pour le moment.');
       }
 
       if (!photoUrl) {
@@ -378,13 +390,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           }
         } catch (imgErr: any) {
           console.warn("Génération photo IA directe indisponible :", imgErr);
-          setError(`Description IA générée ! Note : la génération d'image IA est momentanément indisponible (${imgErr?.message || 'service image hors ligne'}). Vous pouvez téléverser votre photo.`);
+          setErrorMsg(`Description IA générée ! Note : la génération d'image IA est momentanément indisponible (${imgErr?.message || 'service image hors ligne'}). Vous pouvez téléverser votre photo.`);
         }
       }
       playValidationBeep();
     } catch (err: any) {
       console.error("Erreur génération IA :", err);
-      setError(err?.message || 'Erreur lors de la génération IA.');
+      setErrorMsg(err?.message || 'Erreur lors de la génération IA.');
     } finally {
       setIsGeneratingFullAi(false);
     }
