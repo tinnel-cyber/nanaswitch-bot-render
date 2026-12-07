@@ -3,8 +3,9 @@ import {
   X, Plus, Camera, Sparkles, Check, AlertCircle, 
   Upload, Tag, ShoppingBag, Package, RefreshCw, Trash2, Edit3,
   Crown, Radio, Copy, ChevronDown, ChevronUp, Layers, CheckCircle2,
-  Tv, Video, Palette, Percent, ExternalLink, Zap, Sliders, GraduationCap
+  Tv, Video, Palette, Percent, ExternalLink, Zap, Sliders, GraduationCap, Crop
 } from 'lucide-react';
+import { ProductImageCropperModal } from '../../../../components/common/ProductImageCropperModal';
 import { InventoryProduct, StoreUser, StoreSubscription } from '../../../../types';
 import { StoreProductItem, ProductVariant } from './types';
 import { uploadProductImageToCloud } from '../../../../utils/cloudImageUpload';
@@ -403,11 +404,23 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   };
 
   // Compression WebP Haute Fidélité (1600px) + Upload Direct Amazon S3
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const [pendingCrop, setPendingCrop] = useState<{
+    src: string;
+    file?: File;
+    fileName?: string;
+    isObjectUrl?: boolean;
+  } | null>(null);
 
-    playTapBeep();
+  const closePendingCrop = () => {
+    if (pendingCrop?.isObjectUrl && pendingCrop.src) {
+      try {
+        URL.revokeObjectURL(pendingCrop.src);
+      } catch {}
+    }
+    setPendingCrop(null);
+  };
+
+  const uploadFinalProductPhoto = async (file: File) => {
     setIsUploadingPhoto(true);
     try {
       const res = await uploadProductImageToCloud(file, 1600, { folder: 'product-images' });
@@ -420,6 +433,21 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     } finally {
       setIsUploadingPhoto(false);
     }
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    playTapBeep();
+    const previewUrl = URL.createObjectURL(file);
+    setPendingCrop({
+      src: previewUrl,
+      file,
+      fileName: file.name,
+      isObjectUrl: true,
+    });
   };
 
   const handleCopyFunnelLink = async () => {
@@ -884,17 +912,34 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               />
 
               {photoUrl ? (
-                <div className="relative w-full h-40 bg-secondary rounded-2xl overflow-hidden border border-theme flex items-center justify-center group">
-                  <img 
-                    src={photoUrl} 
-                    alt="Aperçu article" 
-                    className="w-full h-full object-cover" 
-                  />
-                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
+                <div className="space-y-2">
+                  <div className="relative w-full h-44 bg-[#121722] rounded-2xl overflow-hidden border border-theme flex items-center justify-center group">
+                    <img 
+                      src={photoUrl} 
+                      alt="Aperçu article" 
+                      className="w-full h-full object-cover" 
+                    />
+                  </div>
+                  <div className="flex items-center flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setPendingCrop({
+                          src: photoUrl,
+                          fileName: `${name || 'produit'}.jpg`,
+                          isObjectUrl: false,
+                        });
+                      }}
+                      className="bg-[#0056D2] hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+                    >
+                      <Crop className="w-3.5 h-3.5" />
+                      <span>Recadrer</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="bg-card hover:bg-card-hover text-body border border-theme px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
+                      className="bg-card hover:bg-card-hover text-body border border-theme px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>Changer</span>
@@ -911,7 +956,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                         setAiImagePrompt(name ? `Photo studio 4K professionnelle de ${name}, fond blanc épuré, éclairage publicitaire commercial` : 'Photo studio 4K professionnelle d\'article e-commerce, fond épuré');
                         setIsAiImageModalOpen(true);
                       }}
-                      className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
+                      className="bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 dark:text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer transition"
                       title="Générer avec l'IA"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
@@ -920,7 +965,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setPhotoUrl('')}
-                      className="bg-red-600 hover:bg-red-500 text-white p-1.5 rounded-xl cursor-pointer shadow-md"
+                      className="bg-red-600/15 hover:bg-red-600 text-red-600 hover:text-white border border-red-500/30 p-1.5 rounded-xl cursor-pointer transition ml-auto"
                       title="Supprimer la photo"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -2642,6 +2687,28 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           </div>
         </div>
       )}
+
+      {/* MODALE DE RECADRAGE PRODUIT (1:1, 4:5, 4:3, 16:9, Zoom, Pan & Rotation) */}
+      <ProductImageCropperModal
+        isOpen={Boolean(pendingCrop)}
+        imageSrc={pendingCrop?.src || ''}
+        fileName={pendingCrop?.fileName}
+        defaultAspect="1:1"
+        onCancel={closePendingCrop}
+        onSkipCrop={
+          pendingCrop?.file
+            ? () => {
+                const rawFile = pendingCrop.file!;
+                closePendingCrop();
+                uploadFinalProductPhoto(rawFile);
+              }
+            : undefined
+        }
+        onConfirm={(croppedFile) => {
+          closePendingCrop();
+          uploadFinalProductPhoto(croppedFile);
+        }}
+      />
     </div>
   );
 };
