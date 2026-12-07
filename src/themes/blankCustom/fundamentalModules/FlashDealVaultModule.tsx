@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { Flame, Clock, Check, ShoppingBag, ArrowRight, ShieldCheck, Zap } from 'lucide-react';
 import { CustomSectionInstance } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -43,7 +44,7 @@ const DEMO_FLASH_PRODUCT: StoreProductItem = {
   price: 18500,
   originalPrice: 25000,
   category: "Exclusivité",
-  image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=80",
+  image: SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
   stock: 5,
   description: "Sélection spéciale à tarif préférentiel garanti pour une durée limitée.",
   badge: "Vente Flash"

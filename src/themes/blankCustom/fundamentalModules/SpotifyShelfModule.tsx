@@ -1,4 +1,5 @@
 import React, { useRef, useState, useMemo } from 'react';
+import { SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { ChevronLeft, ChevronRight, Play, ShoppingBag, Flame, Sparkles, Zap } from 'lucide-react';
 import { CustomSectionInstance } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -62,7 +63,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
     price: 18500,
     originalPrice: 22000,
     category: "Soins Visage",
-    image: "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=600&auto=format&fit=crop&q=80",
+    image: SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
     stock: 15,
     badge: "Bestseller"
   },
@@ -72,7 +73,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
     price: 14000,
     originalPrice: 17500,
     category: "Sérums",
-    image: "https://images.unsplash.com/photo-1608248597359-e93574c8b056?w=600&auto=format&fit=crop&q=80",
+    image: SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
     stock: 12,
     badge: "Bio 100%"
   },
@@ -82,7 +83,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
     price: 12500,
     originalPrice: 15000,
     category: "Corps",
-    image: "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=600&auto=format&fit=crop&q=80",
+    image: SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
     stock: 20,
     badge: "Nouveau"
   },
@@ -92,7 +93,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
     price: 35000,
     originalPrice: 45000,
     category: "Coffrets",
-    image: "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=600&auto=format&fit=crop&q=80",
+    image: SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
     stock: 8,
     badge: "Promo Flash"
   }

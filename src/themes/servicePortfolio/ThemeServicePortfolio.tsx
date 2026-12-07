@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { SHOPIFY_BANNER_PLACEHOLDER_DARK } from '../../utils/shopifyPlaceholder';
 import { StoreThemeProps } from '../../types/theme';
 import { StoreProductItem } from '../../components/storeBuilder/types';
 import { sanitizeRichHtml } from '../../utils/security';
@@ -50,19 +51,19 @@ const DEFAULT_HERO_BANNERS = [
     badge: 'DIRECTION ARTISTIQUE & DÉVELOPPEMENT',
     title: 'Transformez votre vision en projet d’exception',
     subtitle: 'Accompagnement sur-mesure, livrables certifiés et paiement 100% protégé sous séquestre.',
-    image: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=1400&auto=format&fit=crop&q=80'
+    image: SHOPIFY_BANNER_PLACEHOLDER_DARK
   },
   {
     badge: 'CONSULTATION VIDÉO DIRECTE 1-TO-1',
     title: 'Échangez en direct avant de démarrer',
     subtitle: 'Planifiez un rendez-vous ou lancez un appel vidéo immédiat pour cadrer votre besoin.',
-    image: 'https://images.unsplash.com/photo-1553877522-43269d4ea984?w=1400&auto=format&fit=crop&q=80'
+    image: SHOPIFY_BANNER_PLACEHOLDER_DARK
   },
   {
     badge: 'GARANTIE ESCROW MONDIALE',
     title: 'Devis clair, jalons suivis & zéro risque',
     subtitle: 'Vos fonds restent sécurisés sur la plateforme jusqu’à votre validation finale.',
-    image: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1400&auto=format&fit=crop&q=80'
+    image: SHOPIFY_BANNER_PLACEHOLDER_DARK
   }
 ];
 
@@ -81,9 +82,9 @@ const DEFAULT_PORTFOLIO_ITEMS: PortfolioItem[] = [
     subtitle: 'Sélection de réalisations récentes',
     url: '',
     slideshowUrls: [
-      'https://images.unsplash.com/photo-1561070791-2526d30994b5?w=1000&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?w=1000&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1558655146-9f40138edfeb?w=1000&auto=format&fit=crop&q=80'
+      SHOPIFY_BANNER_PLACEHOLDER_DARK,
+      SHOPIFY_BANNER_PLACEHOLDER_DARK,
+      SHOPIFY_BANNER_PLACEHOLDER_DARK
     ]
   }
 ];

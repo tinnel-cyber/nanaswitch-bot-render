@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
+import { SHOPIFY_BANNER_PLACEHOLDER_DARK } from '../../../utils/shopifyPlaceholder';
 import { Radio, Share2, Sparkles, ExternalLink } from 'lucide-react';
 import { CustomSectionInstance } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -69,7 +70,7 @@ export const OmniLiveStudioModule: React.FC<OmniLiveStudioModuleProps> = ({
       aspectRatio: effectiveAspectRatio,
       status: cfg.isLive !== false ? 'live' : 'scheduled',
       streamUrl: cfg.streamUrl || 'https://www.youtube.com/watch?v=live_stream',
-      posterUrl: cfg.posterUrl || 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=1080&h=1080&q=80',
+      posterUrl: cfg.posterUrl || SHOPIFY_BANNER_PLACEHOLDER_DARK,
       viewerCount: cfg.viewerCount || 142,
       scheduledAt: cfg.countdownTargetDate,
       pinnedProductId: pinnedProduct?.id,

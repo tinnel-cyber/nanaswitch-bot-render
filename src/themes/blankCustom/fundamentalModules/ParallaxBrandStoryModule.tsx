@@ -1,4 +1,5 @@
 import React from 'react';
+import { SHOPIFY_BANNER_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { Award, ShieldCheck, Heart, Sparkles, CheckCircle2 } from 'lucide-react';
 import { CustomSectionInstance } from '../../../types';
 import { MoodStyleConfig } from '../moodStyles';
@@ -25,7 +26,7 @@ export const ParallaxBrandStoryModule: React.FC<ParallaxBrandStoryModuleProps> =
   const content = cfg.content || "Fondée avec la volonté d'offrir des produits authentiques et irréprochables en Afrique de l'Ouest, notre boutique sélectionne chaque référence avec un contrôle rigoureux pour garantir votre satisfaction complète à chaque commande.";
   const quote = cfg.quote || "« La confiance de nos clients ne se négocie pas : chaque colis livré doit être une expérience parfaite. »";
   const founderName = cfg.founderName || "Le Fondateur & L'Équipe Nanasore";
-  const imageUrl = cfg.imageUrl || "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?w=800&auto=format&fit=crop&q=80";
+  const imageUrl = cfg.imageUrl || SHOPIFY_BANNER_PLACEHOLDER_LIGHT;
 
   // 3 Chiffres clés configurables
   const stats = cfg.stats || [

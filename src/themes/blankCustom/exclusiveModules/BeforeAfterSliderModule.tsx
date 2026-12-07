@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { SHOPIFY_BANNER_PLACEHOLDER_LIGHT, SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { Sparkles, ShoppingBag, ArrowRight, CheckCircle2, ShieldCheck, Flame, Zap } from 'lucide-react';
 import { CustomSectionInstance } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -41,7 +42,7 @@ export const BeforeAfterSliderModule: React.FC<BeforeAfterSliderModuleProps> = (
   price: 17500,
   originalPrice: 22000,
   category: "Soins & Éclat",
-  image: "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=800&auto=format&fit=crop&q=80",
+  image: SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
   stock: 8,
   description: "La formule testée et validée par nos clients qui produit la transformation visible dès les premières applications.",
   badge: "Résultat Prouvé"
@@ -52,8 +53,8 @@ export const BeforeAfterSliderModule: React.FC<BeforeAfterSliderModuleProps> = (
   const title = section.title || cfg.title || "La Preuve en Image : Avant vs Après";
   const subtitle = section.subtitle || cfg.subtitle || "RÉSULTATS VISIBLES • GLISSEZ POUR COMPARER";
 
-  const beforeImage = cfg.beforeImage || "https://images.unsplash.com/photo-1512290900672-1f02e1b1d7d0?w=800&auto=format&fit=crop&q=80";
-  const afterImage = cfg.afterImage || "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=800&auto=format&fit=crop&q=80";
+  const beforeImage = cfg.beforeImage || SHOPIFY_BANNER_PLACEHOLDER_LIGHT;
+  const afterImage = cfg.afterImage || SHOPIFY_BANNER_PLACEHOLDER_LIGHT;
   const beforeLabel = cfg.beforeLabel || "AVANT (Sans le produit)";
   const afterLabel = cfg.afterLabel || "APRÈS (Résultat visible)";
 

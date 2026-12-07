@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { SHOPIFY_AVATAR_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { Play, Pause, Volume2, Sparkles, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { CustomSectionInstance } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -42,7 +43,7 @@ export const VoiceNotePitchModule: React.FC<VoiceNotePitchModuleProps> = ({
   const title = section.title || cfg.title || "🎙️ Écoutez Pourquoi Ce Produit Change Tout";
   const subtitle = section.subtitle || cfg.subtitle || "NOTE VOCALE CONFIDENTIELLE DU FONDATEUR";
   const founderName = cfg.founderName || "Mamadou K. • Fondateur";
-  const founderAvatar = cfg.founderAvatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80";
+  const founderAvatar = cfg.founderAvatar || SHOPIFY_AVATAR_PLACEHOLDER_LIGHT;
   const audioUrl = cfg.audioUrl || "";
   const audioDuration = cfg.durationLabel || "0:38";
   

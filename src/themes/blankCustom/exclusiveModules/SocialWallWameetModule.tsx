@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { SHOPIFY_AVATAR_PLACEHOLDER_LIGHT, SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { MessageCircle, Check, CheckCheck, Sparkles, ShoppingBag, ArrowRight, ShieldCheck, Heart } from 'lucide-react';
 import { CustomSectionInstance } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -38,22 +39,22 @@ export const SocialWallWameetModule: React.FC<SocialWallWameetModuleProps> = ({
       author: "Aïcha Traoré",
       location: "Abidjan, Cocody",
       time: "Hier à 14:28",
-      avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
+      avatar: SHOPIFY_AVATAR_PLACEHOLDER_LIGHT,
       message: "Colis bien reçu par le livreur tout à l'heure ! J'ai pu vérifier avant de payer par Wave. La qualité est juste incroyable, rien à voir avec les copies qu'on voit ailleurs. Merci beaucoup !",
       productName: products[0]?.name || "Produit Vedette",
-      productImage: products[0]?.image || "https://images.unsplash.com/photo-1542838132-92c53300491e?w=300",
+      productImage: products[0]?.image || SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
       productPrice: products[0]?.price || 18000,
-      photoProof: "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=500&auto=format&fit=crop&q=80"
+      photoProof: SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT
     },
     {
       id: 'tw_2',
       author: "Serge Kouamé",
       location: "Bouaké / Commerce",
       time: "Aujourd'hui à 10:15",
-      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
+      avatar: SHOPIFY_AVATAR_PLACEHOLDER_LIGHT,
       message: "Franchement le service client est super réactif. Le livreur m'a appelé 30min avant pour caler l'heure. Produit testé immédiatement : 10/10 !",
       productName: products[1]?.name || products[0]?.name || "Pack Spécial",
-      productImage: products[1]?.image || products[0]?.image || "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=300",
+      productImage: products[1]?.image || products[0]?.image || SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
       productPrice: products[1]?.price || products[0]?.price || 25000
     },
     {
@@ -61,10 +62,10 @@ export const SocialWallWameetModule: React.FC<SocialWallWameetModuleProps> = ({
       author: "Fatou Dieng",
       location: "Dakar, Almadies",
       time: "Il y a 2 jours à 18:40",
-      avatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80",
+      avatar: SHOPIFY_AVATAR_PLACEHOLDER_LIGHT,
       message: "J'avais un gros doute au début mais dès que j'ai ouvert le paquet j'étais rassurée. Emballage soigné avec le sceau de garantie. Je recommande à toutes mes copines !",
       productName: products[2]?.name || products[0]?.name || "Édition Privilège",
-      productImage: products[2]?.image || products[0]?.image || "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=300",
+      productImage: products[2]?.image || products[0]?.image || SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
       productPrice: products[2]?.price || products[0]?.price || 32000
     }
   ];

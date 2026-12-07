@@ -1,4 +1,5 @@
 import React from 'react';
+import { SHOPIFY_BANNER_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { ShoppingBag, ArrowRight, Sparkles, ShieldCheck, Flame, Zap } from 'lucide-react';
 import { CustomSectionInstance } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -44,7 +45,7 @@ const DEMO_BENTO_MAIN: StoreProductItem = {
   price: 25000,
   originalPrice: 35000,
   category: "Sélection",
-  image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=80",
+  image: SHOPIFY_BANNER_PLACEHOLDER_LIGHT,
   stock: 12,
   description: "Conçu pour apporter un résultat immédiat avec garantie satisfaction et livraison express.",
   badge: "Bestseller"
@@ -56,7 +57,7 @@ const DEMO_BENTO_SIDE1: StoreProductItem = {
   price: 12000,
   originalPrice: 16000,
   category: "Accessoires",
-  image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80",
+  image: SHOPIFY_BANNER_PLACEHOLDER_LIGHT,
   stock: 8,
   description: "Le complément idéal testé et approuvé par nos clients fidèles.",
   badge: "Nouveau"
@@ -68,7 +69,7 @@ const DEMO_BENTO_SIDE2: StoreProductItem = {
   price: 18500,
   originalPrice: 24000,
   category: "Coffrets",
-  image: "https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=800&auto=format&fit=crop&q=80",
+  image: SHOPIFY_BANNER_PLACEHOLDER_LIGHT,
   stock: 5,
   description: "Pack exclusif à tarif avantageux garanti jusqu'à épuisement.",
   badge: "Flash"
@@ -84,7 +85,7 @@ const DEMO_BENTO_SIDE2: StoreProductItem = {
   const description = cfg.description || "Des produits d'exception conçus pour vous apporter un résultat immédiat avec garantie satisfaction et livraison express partout en Côte d'Ivoire.";
   const ctaText = cfg.ctaText || "Commander maintenant";
   const priceHighlight = cfg.priceHighlight || (mainProduct ? `${mainProduct.price.toLocaleString('fr-FR')} FCFA` : "À partir de 15 000 FCFA");
-  const heroImageUrl = cfg.imageUrl || mainProduct?.image || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&auto=format&fit=crop&q=80";
+  const heroImageUrl = cfg.imageUrl || mainProduct?.image || SHOPIFY_BANNER_PLACEHOLDER_LIGHT;
 
   const handleProductClick = (product?: StoreProductItem) => {
     if (!product) return;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { Sparkles, ShoppingBag, ArrowRight, CheckCircle2, Clock, Flame, ShieldAlert, Award, Zap } from 'lucide-react';
 import { CustomSectionInstance } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -41,7 +42,7 @@ export const LiveHaggleOfferModule: React.FC<LiveHaggleOfferModuleProps> = ({
   price: 25000,
   originalPrice: 32000,
   category: "Packs",
-  image: "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=800&auto=format&fit=crop&q=80",
+  image: SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
   stock: 6,
   description: "Faites votre offre directement pour ce coffret complet et obtenez une remise immédiate.",
   badge: "Négociable"

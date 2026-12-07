@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../utils/shopifyPlaceholder';
 import { 
   Search, ShoppingCart, Phone, MapPin, ChevronDown, ChevronRight, 
   Menu, X, Store, Baby, Sparkles, Cpu, Home as HomeIcon, Utensils, 
@@ -1656,7 +1657,7 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
                             <span className="mega-badge-discount">-{product.discountPercent}%</span>
                           )}
                           <img
-                            src={product.image || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400'}
+                            src={product.image || SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT}
                             alt={product.name}
                             className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                           />

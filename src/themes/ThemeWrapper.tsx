@@ -13,6 +13,7 @@
  */
 
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import { SHOPIFY_BANNER_PLACEHOLDER_LIGHT } from '../utils/shopifyPlaceholder';
 import { StoreThemeProps } from '../types/theme';
 import { StoreProductItem } from '../components/storeBuilder/types';
 import { getThemeDefinition, isValidTheme, normalizeThemeId } from './themeRegistry';
@@ -396,7 +397,7 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
     if (effectiveCustomConfig) {
       return [
         {
-          image: effectiveCustomConfig.heroBannerImageUrl || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&auto=format&fit=crop&q=80",
+          image: effectiveCustomConfig.heroBannerImageUrl || SHOPIFY_BANNER_PLACEHOLDER_LIGHT,
           title: effectiveCustomConfig.heroTitle || effectiveStoreConfig.storeName,
           subtitle: effectiveCustomConfig.heroDescription || "Découvrez notre collection d'exception",
           badge: effectiveCustomConfig.heroSubtitle || "OFFRE EXCLUSIVE"

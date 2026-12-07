@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { Package, Plus, Trash2, Gift, Sparkles, ShoppingBag, ArrowRight, Check, CheckCircle2, Zap } from 'lucide-react';
 import { CustomSectionInstance } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -101,7 +102,7 @@ export const InteractiveBundleLabModule: React.FC<InteractiveBundleLabModuleProp
       name: `Box Sur-Mesure (${selectedProducts.length} articles)${isGiftUnlocked ? ' + Cadeau VIP' : ''}`,
       price: finalPrice,
       originalPrice: subtotal,
-      image: selectedProducts[0]?.image || "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800",
+      image: selectedProducts[0]?.image || SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
       category: 'Box & Packs',
       stock: 10,
       description: `Composée de : ${selectedProducts.map(p => p.name).join(' + ')}`,

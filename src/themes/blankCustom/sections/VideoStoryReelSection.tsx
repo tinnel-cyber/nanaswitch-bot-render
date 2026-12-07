@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { SHOPIFY_BANNER_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { Play, ShoppingBag, Video, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { CustomThemeSection } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -43,19 +44,19 @@ export const VideoStoryReelSection: React.FC<VideoStoryReelSectionProps> = ({
       title: "Routine Soin Quotidien",
       videoUrl: cfg.videoUrls?.[0] || "https://assets.mixkit.co/videos/preview/mixkit-woman-applying-facial-cream-41589-large.mp4",
       productId: cfg.linkedProductIds?.[0] || products[0]?.id,
-      poster: "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=600&auto=format&fit=crop&q=80"
+      poster: SHOPIFY_BANNER_PLACEHOLDER_LIGHT
     },
     {
       title: "Test d'Efficacité & Éclat",
       videoUrl: cfg.videoUrls?.[1] || "https://assets.mixkit.co/videos/preview/mixkit-young-woman-applying-anti-aging-cream-on-her-face-41584-large.mp4",
       productId: cfg.linkedProductIds?.[1] || products[1]?.id || products[0]?.id,
-      poster: "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=600&auto=format&fit=crop&q=80"
+      poster: SHOPIFY_BANNER_PLACEHOLDER_LIGHT
     },
     {
       title: "Déballage & Packaging Luxe",
       videoUrl: cfg.videoUrls?.[2] || "https://assets.mixkit.co/videos/preview/mixkit-dropper-bottle-of-skin-care-serum-41595-large.mp4",
       productId: cfg.linkedProductIds?.[2] || products[2]?.id || products[0]?.id,
-      poster: "https://images.unsplash.com/photo-1608248597359-e93574c8b056?w=600&auto=format&fit=crop&q=80"
+      poster: SHOPIFY_BANNER_PLACEHOLDER_LIGHT
     }
   ];
 
