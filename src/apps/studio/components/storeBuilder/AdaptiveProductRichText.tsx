@@ -66,8 +66,13 @@ export const AdaptiveProductRichText: React.FC<AdaptiveProductRichTextProps> = (
     );
   }
 
-  const isHtml = /<[a-z][\s\S]*>/i.test(html);
-  const cleanHtml = sanitizeRichHtml(html);
+  // Nettoyer les balises parasites collées depuis des assistants IA (source-inline-chip, sup vides)
+  const preCleaned = html
+    .replace(/<div[^>]*class="[^"]*source-inline-chip[^"]*"[^>]*>[\s\S]*?<\/div>/gi, '')
+    .replace(/<sup[^>]*>[\s\S]*?<\/sup>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '');
+  const isHtml = /<[a-z][\s\S]*>/i.test(preCleaned);
+  const cleanHtml = sanitizeRichHtml(preCleaned);
 
   const themeClasses = themeVariant === 'shopify'
     ? 'text-slate-800 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:mt-6 [&_h2]:mb-3 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:mt-4 [&_h3]:mb-2 [&_p]:mb-3 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:space-y-1.5 [&_table]:w-full [&_table]:border [&_table]:border-slate-200 [&_table]:my-4 [&_th]:border [&_th]:border-slate-200 [&_th]:bg-slate-50 [&_th]:p-2.5 [&_th]:font-bold [&_th]:text-slate-900 [&_td]:border [&_td]:border-slate-200 [&_td]:p-2.5 [&_strong]:font-bold [&_strong]:text-slate-900 [&_img]:max-w-full [&_img]:rounded-lg [&_img]:my-4'

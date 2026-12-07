@@ -23,6 +23,11 @@ import { SHOPIFY_PRODUCT_PLACEHOLDER_DARK } from '../../utils/shopifyPlaceholder
 import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProductQuickBar';
 import { WhatsAppQuickOrderModal } from '../../components/common/WhatsAppQuickOrderModal';
 import { StoreTrustBar } from '../../components/common/StoreTrustBar';
+import {
+  AdaptiveProductRichText,
+  getSmartRichDescription,
+  getSmartShortDescription,
+} from '../../apps/studio/components/storeBuilder/AdaptiveProductRichText';
 
 interface StructuredChapter {
   id: string;
@@ -291,9 +296,9 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
               <h2 className="text-xl sm:text-2xl font-black text-white leading-tight">
                 {featuredItem.name}
               </h2>
-              {featuredItem.description && (
+              {getSmartShortDescription(featuredItem, 180) && (
                 <p className="text-xs sm:text-sm text-slate-300 line-clamp-3 leading-relaxed">
-                  {featuredItem.description}
+                  {getSmartShortDescription(featuredItem, 180)}
                 </p>
               )}
               <div className="flex items-center gap-3 text-[11px] text-slate-400 font-semibold">
@@ -433,9 +438,9 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
                       <h3 className="text-sm sm:text-base font-extrabold text-white group-hover:text-blue-400 transition-colors line-clamp-2 leading-snug">
                         {prod.name}
                       </h3>
-                      {prod.description && (
+                      {getSmartShortDescription(prod, 110) && (
                         <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
-                          {prod.description}
+                          {getSmartShortDescription(prod, 110)}
                         </p>
                       )}
                     </div>
@@ -572,14 +577,15 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
                   )}
                 </div>
 
-                {activeProduct.description && (
+                {getSmartRichDescription(activeProduct) && (
                   <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-1.5">
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
                       À propos de ce programme
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed whitespace-pre-line">
-                      {activeProduct.description}
-                    </p>
+                    <AdaptiveProductRichText
+                      html={getSmartRichDescription(activeProduct)}
+                      themeVariant="dark"
+                    />
                   </div>
                 )}
               </div>

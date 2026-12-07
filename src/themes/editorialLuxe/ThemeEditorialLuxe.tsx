@@ -11,6 +11,7 @@ import {
   Plus,
   Minus,
   CheckCircle2,
+  ChevronLeft,
 } from 'lucide-react';
 import { StoreThemeProps, StoreProductItem } from '../../types/theme';
 import { formatCFA, playTapBeep } from '../../utils/audio';
@@ -18,6 +19,10 @@ import { SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../utils/shopifyPlaceholde
 import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProductQuickBar';
 import { WhatsAppQuickOrderModal } from '../../components/common/WhatsAppQuickOrderModal';
 import { StoreTrustBar } from '../../components/common/StoreTrustBar';
+import {
+  AdaptiveProductRichText,
+  getSmartRichDescription,
+} from '../../apps/studio/components/storeBuilder/AdaptiveProductRichText';
 
 /**
  * Thème Premium & Simple #2 : Atelier Prestige (Mode, Beauté, Créateurs & Lifestyle)
@@ -93,13 +98,29 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
   const activeImages = useMemo(() => {
     if (!activeProduct) return [];
     const list: string[] = [];
-    if (activeProduct.image) list.push(activeProduct.image);
-    const extras = (activeProduct as any).images || (activeProduct as any).gallery || [];
-    if (Array.isArray(extras)) {
-      extras.forEach((u: any) => {
-        if (typeof u === 'string' && u.trim() && !list.includes(u)) list.push(u);
+    const pushUrl = (u: any) => {
+      if (typeof u === 'string' && u.trim() && !list.includes(u.trim())) {
+        list.push(u.trim());
+      }
+    };
+    const raw = activeProduct as any;
+    pushUrl(raw.image);
+    pushUrl(raw.secondaryImage);
+    if (Array.isArray(raw.mediaSlides)) {
+      raw.mediaSlides.forEach((slide: any) => {
+        if (!slide) return;
+        if (typeof slide === 'string') pushUrl(slide);
+        else if (slide.type !== 'video') pushUrl(slide.url || slide.imageUrl || slide.src);
       });
     }
+    [raw.images, raw.gallery, raw.additionalImages, raw.galleryImages].forEach((arr) => {
+      if (Array.isArray(arr)) {
+        arr.forEach((item: any) => {
+          if (typeof item === 'string') pushUrl(item);
+          else if (item && typeof item === 'object') pushUrl(item.url || item.imageUrl || item.src);
+        });
+      }
+    });
     return list.length > 0 ? list : [SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT];
   }, [activeProduct]);
 
@@ -266,7 +287,7 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
               <div
                 key={prod.id}
                 onClick={() => openDetail(prod)}
-                className="group relative h-full flex flex-col bg-white rounded-2xl border border-stone-200/80 hover:border-stone-400 overflow-hidden shadow-[0_4px_18px_rgba(17,24,39,0.05)] hover:shadow-[0_14px_32px_rgba(17,24,39,0.12)] transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
+                className="group relative h-full flex flex-col bg-white rounded-2xl border border-stone-200/80 hover:border-stone-400 overflow-hidden shadow-[0_10px_28px_-4px_rgba(17,24,39,0.16),0_4px_10px_-2px_rgba(17,24,39,0.08)] hover:shadow-[0_18px_38px_-6px_rgba(17,24,39,0.24)] transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
               >
                 <AdminProductQuickBar
                   product={prod}
@@ -341,32 +362,43 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
         </div>
       </footer>
 
-      {/* VUE DÉTAIL PRODUIT ÉDITORIALE */}
+      {/* VUE LARGE PRODUIT PLEIN ÉCRAN MOBILE + MINIATURES CATALOGUE ALTERNÉES ROND / RECTANGLE */}
       {activeProduct && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setActiveProduct(null)}
         >
           <div
-            className="bg-[#FAF9F7] w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col"
+            className="bg-[#FAF9F7] w-full h-full sm:h-auto sm:max-w-2xl sm:max-h-[94vh] rounded-none sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-stone-200 flex items-center justify-between gap-2 bg-white">
+            <div className="px-3 py-2.5 bg-[#18181B] text-white flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveProduct(null)}
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white shrink-0 cursor-pointer transition"
+                  aria-label="Retour"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
                 {logoUrl ? (
-                  <img src={logoUrl} alt={displayStoreName} className="w-7 h-7 rounded-full object-cover border border-stone-200 shrink-0" />
+                  <img src={logoUrl} alt={displayStoreName} className="w-8 h-8 rounded-full object-cover border border-white/25 bg-white shrink-0" />
                 ) : (
-                  <div className="w-7 h-7 rounded-full bg-[#111827] text-white flex items-center justify-center shrink-0">
-                    <Store className="w-3.5 h-3.5" />
+                  <div className="w-8 h-8 rounded-full bg-white/15 text-white flex items-center justify-center shrink-0">
+                    <Store className="w-4 h-4" />
                   </div>
                 )}
-                <span className="text-xs font-extrabold text-[#111827] truncate">{displayStoreName}</span>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-black text-white truncate leading-tight">{displayStoreName}</div>
+                  <div className="text-[10px] text-stone-300 truncate">{(storeConfig as any)?.city || 'Boutique vérifiée'}</div>
+                </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {cleanPhoneDigits && (
                   <a
                     href={`tel:+${cleanPhoneDigits}`}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-stone-100 text-[#111827] text-xs font-bold hover:bg-stone-200 transition"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition"
                   >
                     <Phone className="w-3.5 h-3.5" />
                     <span>Appeler</span>
@@ -375,7 +407,7 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveProduct(null)}
-                  className="p-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition"
                   aria-label="Fermer"
                 >
                   <X className="w-4 h-4" />
@@ -383,110 +415,142 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
               </div>
             </div>
 
-            <div className="overflow-y-auto p-4 sm:p-6 space-y-4">
-              <div className="aspect-[4/5] sm:aspect-[4/3] w-full rounded-2xl bg-[#18181B] overflow-hidden">
+            <div className="flex-1 overflow-y-auto">
+              {/* Grande image presque plein écran sur mobile + Miniatures catalogue superposées */}
+              <div className="relative w-full h-[58vh] sm:h-[440px] bg-[#18181B] overflow-hidden shrink-0">
                 <img
                   src={activeImages[activeImageIdx] || SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT}
                   alt={activeProduct.name}
                   className="w-full h-full object-cover"
                 />
-              </div>
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
 
-              {activeImages.length > 1 && (
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                  {activeImages.map((img, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setActiveImageIdx(idx)}
-                      className={`w-14 h-16 rounded-xl overflow-hidden border-2 shrink-0 bg-[#18181B] cursor-pointer ${
-                        idx === activeImageIdx ? 'border-[#111827]' : 'border-transparent opacity-70'
-                      }`}
-                    >
-                      <img src={img} alt="" className="w-full h-full object-cover" />
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <h2 className="text-lg sm:text-xl font-black text-[#111827] leading-snug">
-                  {activeProduct.name}
-                </h2>
-                <div className="flex items-baseline gap-2.5">
-                  <span className="text-xl sm:text-2xl font-black text-[#111827]">
-                    {formatCFA(activeProduct.price)}
-                  </span>
-                  {activeProduct.originalPrice && activeProduct.originalPrice > activeProduct.price && (
-                    <span className="text-sm text-stone-400 line-through">
-                      {formatCFA(activeProduct.originalPrice)}
-                    </span>
-                  )}
-                </div>
-                {activeProduct.description && (
-                  <p className="text-xs sm:text-sm text-stone-600 leading-relaxed whitespace-pre-line">
-                    {activeProduct.description}
-                  </p>
+                {activeImages.length > 1 && (
+                  <div className="absolute inset-x-0 bottom-3 px-3 flex flex-col gap-2">
+                    <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
+                      {activeImages.map((img, idx) => {
+                        const isRound = idx % 2 === 1;
+                        const isActive = idx === activeImageIdx;
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              playTapBeep();
+                              setActiveImageIdx(idx);
+                            }}
+                            className={`w-14 h-14 sm:w-16 sm:h-16 shrink-0 overflow-hidden bg-[#18181B] border-2 shadow-lg transition cursor-pointer ${
+                              isRound ? 'rounded-full' : 'rounded-xl'
+                            } ${
+                              isActive
+                                ? 'border-white ring-2 ring-stone-900 scale-105 opacity-100'
+                                : 'border-white/50 opacity-80 hover:opacity-100'
+                            }`}
+                          >
+                            <img src={img} alt={`Vue ${idx + 1}`} className="w-full h-full object-cover" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="flex items-center justify-center gap-1.5">
+                      {activeImages.map((_, idx) => (
+                        <span
+                          key={idx}
+                          className={`h-1.5 rounded-full transition-all ${
+                            idx === activeImageIdx ? 'w-5 bg-white' : 'w-1.5 bg-white/50'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
 
-              <div className="flex items-center justify-between bg-white border border-stone-200 rounded-full px-4 py-2">
-                <span className="text-xs font-bold text-stone-700">Quantité</span>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
-                    className="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-700 cursor-pointer"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="text-sm font-black w-6 text-center">{detailQty}</span>
-                  <button
-                    type="button"
-                    onClick={() => setDetailQty((q) => q + 1)}
-                    className="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-700 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
+              <div className="p-4 sm:p-6 space-y-4">
+                <div className="space-y-1.5">
+                  <h2 className="text-lg sm:text-xl font-black text-[#111827] leading-snug">
+                    {activeProduct.name}
+                  </h2>
+                  <div className="flex items-baseline gap-2.5">
+                    <span className="text-xl sm:text-2xl font-black text-[#111827]">
+                      {formatCFA(activeProduct.price)}
+                    </span>
+                    {activeProduct.originalPrice && activeProduct.originalPrice > activeProduct.price && (
+                      <span className="text-sm text-stone-400 line-through">
+                        {formatCFA(activeProduct.originalPrice)}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <div className="flex items-center justify-between bg-white border border-stone-200 rounded-full px-4 py-2">
+                  <span className="text-xs font-bold text-stone-700">Quantité</span>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
+                      className="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-700 cursor-pointer"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="text-sm font-black w-6 text-center">{detailQty}</span>
+                    <button
+                      type="button"
+                      onClick={() => setDetailQty((q) => q + 1)}
+                      className="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-700 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {getSmartRichDescription(activeProduct) && (
+                  <div className="pt-2 border-t border-stone-200/80">
+                    <AdaptiveProductRichText
+                      html={getSmartRichDescription(activeProduct)}
+                      themeVariant="shopify"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="p-3 sm:px-6 sm:py-3.5 bg-white border-t border-stone-200 shrink-0 space-y-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    onAddToCart(activeProduct, detailQty);
+                    setActiveProduct(null);
+                  }}
+                  className="px-4 py-3 rounded-full bg-white hover:bg-stone-50 border-2 border-[#111827] text-[#111827] font-extrabold text-xs sm:text-sm shrink-0 transition cursor-pointer"
+                >
+                  Ajouter
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     playTapBeep();
                     setWaModalProduct(activeProduct);
                   }}
-                  className="w-full py-3 px-4 rounded-full bg-[#16A34A] hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                  className="flex-1 py-3 px-4 rounded-full bg-[#25D366] hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Commander sur WhatsApp</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTapBeep();
-                    onBuyNow(activeProduct, detailQty);
-                    setActiveProduct(null);
-                  }}
-                  className="w-full py-3 px-4 rounded-full bg-[#111827] hover:bg-stone-800 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Acheter maintenant</span>
                 </button>
               </div>
               <button
                 type="button"
                 onClick={() => {
                   playTapBeep();
-                  onAddToCart(activeProduct, detailQty);
+                  onBuyNow(activeProduct, detailQty);
                   setActiveProduct(null);
                 }}
-                className="w-full py-2.5 rounded-full bg-white border border-stone-300 hover:bg-stone-100 text-[#111827] font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-full bg-[#111827] hover:bg-stone-800 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
-                <ShoppingBag className="w-3.5 h-3.5" />
-                <span>Ajouter au panier</span>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Acheter maintenant • {formatCFA(activeProduct.price * detailQty)}</span>
               </button>
             </div>
           </div>
