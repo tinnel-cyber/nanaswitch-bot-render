@@ -15,6 +15,7 @@
 export const PREDEFINED_THEME_PREFIXES: Record<string, string> = {
   'theme-minimal-royal': 'mr',   // Boutique Directe Pro (Bleu Royal)
   'theme-editorial-luxe': 'el',  // Atelier Prestige (Épuré)
+  'theme-academy-cinema': 'ac',  // Cinéma & Académie Vidéo Pro
   'theme-default': 'se',        // Standard Élite
   'theme-digital-pro': 'dp',     // Digital Pro
   'theme-electro-tech': 'et',    // Electro Tech
@@ -31,6 +32,7 @@ export const PREDEFINED_THEME_PREFIXES: Record<string, string> = {
 export const PREFIX_TO_THEME_ID: Record<string, string> = {
   mr: 'theme-minimal-royal',
   el: 'theme-editorial-luxe',
+  ac: 'theme-academy-cinema',
   se: 'theme-default',
   dp: 'theme-digital-pro',
   et: 'theme-electro-tech',

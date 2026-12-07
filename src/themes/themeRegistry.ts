@@ -11,6 +11,7 @@ import { ThemeBlankCustom } from './blankCustom/ThemeBlankCustom';
 import { ThemeServicePortfolio } from './servicePortfolio/ThemeServicePortfolio';
 import { ThemeMinimalRoyal } from './minimalRoyal/ThemeMinimalRoyal';
 import { ThemeEditorialLuxe } from './editorialLuxe/ThemeEditorialLuxe';
+import { ThemeAcademyCinema } from './academyCinema/ThemeAcademyCinema';
 
 export const DEFAULT_THEME_ID: ThemeId = 'theme-minimal-royal';
 
@@ -48,6 +49,23 @@ export const AVAILABLE_THEMES: ThemeDefinition[] = [
     ],
     isAvailable: true,
     component: ThemeEditorialLuxe
+  },
+  {
+    id: 'theme-academy-cinema',
+    name: 'Cinéma & Académie Vidéo Pro',
+    subtitle: 'Cours Vidéo Structurés, Masterclasses & Films Complets en Streaming HD',
+    description: 'Plateforme streaming & formation pro (style MasterClass / Netflix) dédiée aux formateurs, créateurs et réalisateurs. Programme vedette 16:9, filtres Cours / Films / Direct, salle de lecture intégrée avec chapitres structurés (épisode 1 gratuit + accès complet débloqué après achat).',
+    badge: 'NOUVEAU • COURS & FILMS HD',
+    version: '1.0.0',
+    previewMockup: 'academy-cinema',
+    features: [
+      'Design Streaming Cinéma sombre (#0B0F19) ultra-professionnel',
+      'Lecteur vidéo intégré (MP4/R2, YouTube, Vimeo) & programme vedette 16:9',
+      'Chapitres & modules structurés (Aperçu gratuit + verrouillage des cours payants)',
+      'Vente en 1 clic de cours complets ou de films/documentaires complets HD'
+    ],
+    isAvailable: true,
+    component: ThemeAcademyCinema
   },
   {
     id: 'theme-service-portfolio',
@@ -264,6 +282,11 @@ export const normalizeThemeId = (themeId?: string | null): ThemeId => {
     'theme-editorial-luxe': 'theme-editorial-luxe',
     'editorial-luxe': 'theme-editorial-luxe',
     'atelier-prestige': 'theme-editorial-luxe',
+
+    'theme-academy-cinema': 'theme-academy-cinema',
+    'academy-cinema': 'theme-academy-cinema',
+    'cinema': 'theme-academy-cinema',
+    'masterclass': 'theme-academy-cinema',
 
     'theme-blank-custom': 'theme-blank-custom',
     'blank-custom': 'theme-blank-custom',

@@ -44,6 +44,7 @@ const CLIENT_THEMES = [
   { id: 'theme-editorial-luxe', label: 'Atelier Prestige (Mode & Beauté)', sub: 'Épuré, grands portraits 4:5' },
   { id: 'theme-service-portfolio', label: 'Prestation de service', sub: 'Portfolio, slides & devis' },
   { id: 'theme-digital-pro', label: 'Produits digitaux', sub: 'Ebooks & formations' },
+  { id: 'theme-academy-cinema', label: 'Cinéma & Académie Vidéo Pro', sub: 'Cours vidéo structurés & films HD' },
   { id: 'theme-livestream-pro', label: 'Live Shopping', sub: 'Vente en direct' },
   { id: 'theme-mega-store-pro', label: 'Grand Commerce (Mini-Marketplace)', sub: 'Gros catalogues & rayons multiples' },
 ];
