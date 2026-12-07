@@ -51,6 +51,16 @@ import {
 import { SocialShareModal, SocialSharePayload } from '../common/SocialShareModal';
 import { MarketplaceLiveReelsStrip } from './MarketplaceLiveReelsStrip';
 import { ConciergeStoreRequestModal } from '../common/ConciergeStoreRequestModal';
+import {
+  ClientGeoLocation,
+  SUPPORTED_MARKET_COUNTRIES,
+  getCachedClientGeo,
+  detectGeoFromTimezone,
+  detectClientGeoLocation,
+  requestGpsClientLocation,
+  inferItemCountryCode,
+  computeProximityScore,
+} from '../../utils/clientGeoLocation';
 import { MarketDirectoryStore } from '../../types';
 import {
   DIRECTORY_CATEGORIES,
@@ -429,8 +439,38 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   const [activeTab, setActiveTab] = useState<DirectoryMainTab>('ALL');
   const [isConciergeModalOpen, setIsConciergeModalOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('Toutes les Catégories');
+  const [selectedCountry, setSelectedCountry] = useState<string>('Tous les pays');
   const [selectedCity, setSelectedCity] = useState<string>('Toutes les Villes');
   const [onlyPro, setOnlyPro] = useState<boolean>(false);
+  const [clientGeo, setClientGeo] = useState<ClientGeoLocation | null>(
+    () => getCachedClientGeo() || detectGeoFromTimezone()
+  );
+  const [isLocatingGps, setIsLocatingGps] = useState<boolean>(false);
+
+  // Détection automatique et silencieuse de la position du client (Pays / Ville / Proximité)
+  useEffect(() => {
+    let active = true;
+    detectClientGeoLocation().then((geo) => {
+      if (active && geo) {
+        setClientGeo(geo);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleRefineGpsLocation = async () => {
+    setIsLocatingGps(true);
+    try {
+      const gpsGeo = await requestGpsClientLocation(clientGeo);
+      if (gpsGeo) {
+        setClientGeo(gpsGeo);
+      }
+    } finally {
+      setIsLocatingGps(false);
+    }
+  };
 
   // Debounce 180ms sur la recherche pour conserver 60 FPS sur mobile
   useEffect(() => {
@@ -561,6 +601,10 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       if (selectedCategory !== 'Toutes les Catégories' && !(p.category || '').toLowerCase().includes(selectedCategory.toLowerCase())) {
         return false;
       }
+      if (selectedCountry !== 'Tous les pays') {
+        const itemCode = inferItemCountryCode(p);
+        if (itemCode !== selectedCountry) return false;
+      }
       if (cityClean && !(p.city || '').toLowerCase().includes(cityClean)) return false;
       if (
         q &&
@@ -584,16 +628,23 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       return [...filtered].sort((a, b) => {
         const pctA = a.originalPrice ? (a.originalPrice - a.price) / a.originalPrice : 0;
         const pctB = b.originalPrice ? (b.originalPrice - b.price) / b.originalPrice : 0;
-        return pctB - pctA;
+        if (pctB !== pctA) return pctB - pctA;
+        return computeProximityScore(b, clientGeo).score - computeProximityScore(a, clientGeo).score;
       });
     }
+    // Tri par défaut : proximité automatique (même ville -> même pays -> distance GPS)
+    if (clientGeo) {
+      return [...filtered].sort(
+        (a, b) => computeProximityScore(b, clientGeo).score - computeProximityScore(a, clientGeo).score
+      );
+    }
     return filtered;
-  }, [marketProducts, debouncedSearchQuery, selectedCategory, selectedCity, onlyPro, sortBy, offerTypeFilter]);
+  }, [marketProducts, debouncedSearchQuery, selectedCategory, selectedCountry, selectedCity, onlyPro, sortBy, offerTypeFilter, clientGeo]);
 
   // Réinitialiser la pagination produits lors d'un changement de filtre
   useEffect(() => {
     setVisibleProductCount(24);
-  }, [debouncedSearchQuery, selectedCategory, selectedCity, onlyPro, sortBy, offerTypeFilter]);
+  }, [debouncedSearchQuery, selectedCategory, selectedCountry, selectedCity, onlyPro, sortBy, offerTypeFilter]);
 
   // Infinite scroll sur la grille produits de la Marketplace
   useEffect(() => {
@@ -782,29 +833,43 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
     return () => clearInterval(interval);
   }, [isSliderHovered]);
 
-  // Liste dynamique des villes
+  // Liste dynamique des villes (filtrée par pays si un pays est choisi)
   const availableCities = useMemo(() => {
     const citySet = new Set<string>();
     stores.forEach(s => {
+      if (selectedCountry !== 'Tous les pays') {
+        const storeCode = inferItemCountryCode(s);
+        if (storeCode !== selectedCountry) return;
+      }
       if (s.city && s.city.trim() && !s.city.includes('En Ligne') && !s.city.includes('Streaming')) {
         citySet.add(s.city.trim());
       }
     });
     return ['Toutes les Villes', ...Array.from(citySet).sort()];
-  }, [stores]);
+  }, [stores, selectedCountry]);
 
   // --------------------------------------------------------------------------
   // 4. APPLICATION DU FILTRAGE & DU TRI
   // --------------------------------------------------------------------------
   const filteredStores = useMemo(() => {
-    return filterDirectoryStores(stores, {
+    const base = filterDirectoryStores(stores, {
       queryText: debouncedSearchQuery,
       selectedCategory,
       selectedCity,
       onlyPro,
       activeTab
     });
-  }, [stores, debouncedSearchQuery, selectedCategory, selectedCity, onlyPro, activeTab]);
+    const countryFiltered =
+      selectedCountry !== 'Tous les pays'
+        ? base.filter((s) => inferItemCountryCode(s) === selectedCountry)
+        : base;
+    if (clientGeo) {
+      return [...countryFiltered].sort(
+        (a, b) => computeProximityScore(b, clientGeo).score - computeProximityScore(a, clientGeo).score
+      );
+    }
+    return countryFiltered;
+  }, [stores, debouncedSearchQuery, selectedCategory, selectedCountry, selectedCity, onlyPro, activeTab, clientGeo]);
 
   const proCount = useMemo(() => stores.filter(isProStore).length, [stores]);
 
@@ -1649,14 +1714,62 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             </div>
           </div>
 
-          {/* Filtres secondaires : Onglets physiques vs digitaux & Pro */}
+          {/* Filtres secondaires : Position détectée, Pays, Ville & Pro */}
           <div className="flex items-center gap-2 flex-wrap text-xs">
+            {/* Badge Position détectée + Raffinement GPS 1-clic */}
+            <button
+              type="button"
+              onClick={handleRefineGpsLocation}
+              disabled={isLocatingGps}
+              title={
+                clientGeo
+                  ? `Tri automatique par proximité : ${clientGeo.city ? `${clientGeo.city}, ` : ''}${clientGeo.countryName} (${clientGeo.source === 'gps' ? 'GPS précis' : 'Auto'}). Cliquez pour affiner par GPS.`
+                  : 'Activer la localisation GPS pour afficher les produits les plus proches'
+              }
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold border transition cursor-pointer ${
+                clientGeo?.source === 'gps'
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                  : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+              }`}
+            >
+              <Compass className={`w-3.5 h-3.5 ${isLocatingGps ? 'animate-spin' : ''}`} />
+              <span className="max-w-[140px] truncate">
+                {isLocatingGps
+                  ? 'Localisation...'
+                  : clientGeo
+                    ? `${clientGeo.city || clientGeo.countryName}`
+                    : 'Autour de moi'}
+              </span>
+            </button>
+
+            {/* Filtre Pays */}
+            <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 text-gray-700">
+              <Globe className="w-3.5 h-3.5 text-blue-600" />
+              <select
+                value={selectedCountry}
+                onChange={(e) => {
+                  setSelectedCountry(e.target.value);
+                  setSelectedCity('Toutes les Villes');
+                }}
+                aria-label="Filtrer par pays"
+                className="bg-transparent text-xs text-gray-700 font-medium focus:outline-none cursor-pointer"
+              >
+                <option value="Tous les pays">Tous les pays</option>
+                {SUPPORTED_MARKET_COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Filtre Ville */}
             <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 text-gray-700">
               <MapPin className="w-3.5 h-3.5 text-blue-600" />
               <select
                 value={selectedCity}
                 onChange={(e) => setSelectedCity(e.target.value)}
+                aria-label="Filtrer par ville"
                 className="bg-transparent text-xs text-gray-700 font-medium focus:outline-none cursor-pointer"
               >
                 {availableCities.map(c => (
