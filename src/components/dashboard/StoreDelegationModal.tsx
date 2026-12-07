@@ -35,6 +35,7 @@ export interface StoreDelegationModalProps {
   currentUserId: string;
   currentTenantId: string;
   currentStoreName: string;
+  initialTab?: 'managed' | 'create' | 'team' | 'ambassador';
   onSwitchManagedStore?: (tenantId: string, storeName: string, themeId?: string) => void;
 }
 
@@ -51,9 +52,10 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
   currentUserId,
   currentTenantId,
   currentStoreName,
+  initialTab = 'create',
   onSwitchManagedStore,
 }) => {
-  const [activeTab, setActiveTab] = useState<'managed' | 'create' | 'team' | 'ambassador'>('managed');
+  const [activeTab, setActiveTab] = useState<'managed' | 'create' | 'team' | 'ambassador'>(initialTab);
   const [copiedAmbassadorLink, setCopiedAmbassadorLink] = useState(false);
   const [managedStores, setManagedStores] = useState<StoreCollaboratorRecord[]>([]);
   const [collaborators, setCollaborators] = useState<StoreCollaboratorRecord[]>([]);
@@ -99,12 +101,13 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
+      setActiveTab(initialTab);
       setGeneratedInvite(null);
       setError(null);
       setSuccessMsg(null);
       loadData();
     }
-  }, [isOpen, currentUserId, currentTenantId]);
+  }, [isOpen, currentUserId, currentTenantId, initialTab]);
 
   if (!isOpen) return null;
 
