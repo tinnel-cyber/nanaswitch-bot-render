@@ -2250,6 +2250,19 @@ export default function App() {
         setShowWelcomeShowcase(false);
       }
 
+      // Page publique Programme Ambassadeurs & Agences (/ambassadeur)
+      if (
+        pathname === '/ambassadeur' ||
+        pathname === '/ambassador' ||
+        pathname.startsWith('/ambassadeur/') ||
+        pathname.startsWith('/ambassador/')
+      ) {
+        setCurrentView('AMBASSADOR');
+        setShowWelcomeShowcase(false);
+        setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
+        return;
+      }
+
       // Annuaire B2B2C NaNa Market
       if (
         pathname === '/market' ||
@@ -6384,6 +6397,37 @@ export default function App() {
     );
   }
 
+  // 0.052 Page publique Programme Ambassadeurs & Agences (/ambassadeur)
+  if (
+    currentView === 'AMBASSADOR' ||
+    (typeof window !== 'undefined' &&
+      (window.location.pathname === '/ambassadeur' ||
+        window.location.pathname === '/ambassador' ||
+        window.location.pathname.startsWith('/ambassadeur/') ||
+        window.location.pathname.startsWith('/ambassador/')))
+  ) {
+    return (
+      <React.Suspense fallback={<LazyModuleFallback label="Chargement de l'espace Ambassadeur..." />}>
+        <AmbassadorLandingPage
+          onStartAmbassadorSignup={() => {
+            if (typeof window !== 'undefined') {
+              window.history.pushState({ intent: 'partner' }, '', '/signup?intent=partner');
+            }
+            setShowWelcomeShowcase(false);
+            setIsEmailAuthScreenOpen(true);
+            setCurrentView('DASHBOARD');
+          }}
+          onBackToMarketplace={() => {
+            if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/market');
+            }
+            setCurrentView('MARKET_DIRECTORY');
+          }}
+        />
+      </React.Suspense>
+    );
+  }
+
   // 0.053 NaNa Market : Annuaire B2B2C des Boutiques (/market, /directory, /annuaire)
   if (currentView === 'MARKET_DIRECTORY' || currentView === 'market_directory') {
     return (
@@ -6486,35 +6530,6 @@ export default function App() {
             }
             setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
             setCurrentView('NANA_SWITCH_APP');
-          }}
-        />
-      </React.Suspense>
-    );
-  }
-
-  // Page publique Programme Ambassadeurs & Agences (/ambassadeur)
-  if (
-    typeof window !== 'undefined' &&
-    (window.location.pathname === '/ambassadeur' ||
-      window.location.pathname === '/ambassador' ||
-      window.location.pathname.startsWith('/ambassadeur/'))
-  ) {
-    return (
-      <React.Suspense fallback={<LazyModuleFallback label="Chargement de l'espace Ambassadeur..." />}>
-        <AmbassadorLandingPage
-          onStartAmbassadorSignup={() => {
-            if (typeof window !== 'undefined') {
-              window.history.pushState({ intent: 'partner' }, '', '/register?intent=partner');
-              window.dispatchEvent(new PopStateEvent('popstate'));
-            }
-            setCurrentView('WELCOME_AUTH');
-          }}
-          onBackToMarketplace={() => {
-            if (typeof window !== 'undefined') {
-              window.history.pushState({}, '', '/marketplace');
-              window.dispatchEvent(new PopStateEvent('popstate'));
-            }
-            setCurrentView('MARKETPLACE');
           }}
         />
       </React.Suspense>
