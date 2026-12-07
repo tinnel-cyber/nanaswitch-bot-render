@@ -212,27 +212,43 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       if (productToEdit) {
-        setName(productToEdit.name || '');
-        setCategory(productToEdit.category || 'Alimentation');
-        setSellingPrice(productToEdit.sellingPrice ? String(productToEdit.sellingPrice) : '');
-        setOriginalPrice(productToEdit.originalPrice ? String(productToEdit.originalPrice) : '');
-        setCostPrice(productToEdit.costPrice ? String(productToEdit.costPrice) : '');
-        setStock(productToEdit.stock !== undefined ? productToEdit.stock : 10);
-        setUnit(productToEdit.unit || 'pièce');
-        setDescription(productToEdit.richDescription || productToEdit.description || '');
-        setRichDescription(productToEdit.richDescription || productToEdit.description || '');
-        setShortDescription(productToEdit.shortDescription || '');
-        setBadge(productToEdit.badge || '');
-        setPhotoUrl(productToEdit.photoUrl || '');
-        setHasLiveDemo(Boolean(productToEdit.hasLiveDemo));
-        setShowDigitalVideoPreview(Boolean((productToEdit as any).showDigitalVideoPreview));
-        setDigitalFileUrl(String((productToEdit as any).digitalFileUrl || (productToEdit as any).downloadUrl || ''));
-        setDigitalFileKey(String((productToEdit as any).digitalFileKey || ''));
-        setDigitalFileName(String((productToEdit as any).digitalFileName || ''));
-        setLinkedToLiveCoaching((productToEdit as any).linkedToLiveCoaching !== false);
-        setCodOnly(Boolean((productToEdit as any).codOnly));
-        setMediaSlides(Array.isArray((productToEdit as any).mediaSlides) ? (productToEdit as any).mediaSlides : []);
-        setCatalogThumbShape(((productToEdit as any).catalogThumbShape as any) || 'alternate');
+        const rawEdit = productToEdit as any;
+        const resolvedPrice = rawEdit.sellingPrice ?? rawEdit.price ?? rawEdit.salePrice;
+        const resolvedPhoto = rawEdit.photoUrl || rawEdit.image || rawEdit.imageUrl || '';
+        const existingMediaSlides = Array.isArray(rawEdit.mediaSlides) && rawEdit.mediaSlides.length > 0
+          ? rawEdit.mediaSlides
+          : Array.isArray(rawEdit.images || rawEdit.gallery)
+            ? (rawEdit.images || rawEdit.gallery)
+                .filter((u: any) => typeof u === 'string' && u.trim() && u.trim() !== resolvedPhoto)
+                .map((u: string, i: number) => ({
+                  id: `edit_img_${i}_${Date.now()}`,
+                  type: 'image' as const,
+                  url: u.trim(),
+                  title: `Image ${i + 1}`,
+                }))
+            : [];
+
+        setName(rawEdit.name || rawEdit.title || '');
+        setCategory(rawEdit.category || 'Alimentation');
+        setSellingPrice(resolvedPrice !== undefined && resolvedPrice !== null && resolvedPrice !== '' ? String(resolvedPrice) : '');
+        setOriginalPrice(rawEdit.originalPrice ? String(rawEdit.originalPrice) : '');
+        setCostPrice(rawEdit.costPrice ? String(rawEdit.costPrice) : '');
+        setStock(rawEdit.stock !== undefined ? rawEdit.stock : (rawEdit.currentStock ?? 10));
+        setUnit(rawEdit.unit || 'pièce');
+        setDescription(rawEdit.richDescription || rawEdit.description || '');
+        setRichDescription(rawEdit.richDescription || rawEdit.description || '');
+        setShortDescription(rawEdit.shortDescription || '');
+        setBadge(rawEdit.badge || '');
+        setPhotoUrl(resolvedPhoto);
+        setHasLiveDemo(Boolean(rawEdit.hasLiveDemo));
+        setShowDigitalVideoPreview(Boolean(rawEdit.showDigitalVideoPreview));
+        setDigitalFileUrl(String(rawEdit.digitalFileUrl || rawEdit.downloadUrl || ''));
+        setDigitalFileKey(String(rawEdit.digitalFileKey || ''));
+        setDigitalFileName(String(rawEdit.digitalFileName || ''));
+        setLinkedToLiveCoaching(rawEdit.linkedToLiveCoaching !== false);
+        setCodOnly(Boolean(rawEdit.codOnly));
+        setMediaSlides(existingMediaSlides);
+        setCatalogThumbShape((rawEdit.catalogThumbShape as any) || 'alternate');
         setHasSavedDraft(false);
         setFaqs(Array.isArray((productToEdit as any).faqs) ? (productToEdit as any).faqs : []);
         setAffiliateEnabled(Boolean((productToEdit as any).affiliateEnabled));
