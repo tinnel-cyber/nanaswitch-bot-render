@@ -210,17 +210,48 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </button>
         </div>
 
-        {/* Zone Scrollable Complète Produit (Image + Détails + Caractéristiques) */}
+        {/* Zone Scrollable Complète Produit (En-tête Boutique + Image + Détails + Caractéristiques) */}
         <div 
           className="flex-1 overflow-y-auto overscroll-y-contain scrollbar-none"
           style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
         >
-          {/* Zone Image Produit avec Badge Promo & Loupe 3D Interactive Invisible */}
+          {/* En-tête Boutique : Logo + Nom de la boutique + Bouton Appel (compact mobile) */}
+          <div className="px-3.5 py-2.5 pr-16 border-b border-theme bg-card flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-full overflow-hidden bg-blue-600/15 border border-blue-500/30 flex items-center justify-center shrink-0">
+                {(currentUser as any)?.logoUrl ? (
+                  <img src={(currentUser as any).logoUrl} alt={storeName} className="w-full h-full object-cover" />
+                ) : (
+                  <span className="text-xs font-black text-blue-600">
+                    {(storeName || 'B').charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-black text-body truncate">{storeName || 'Boutique Officielle'}</p>
+                <p className="text-[10px] text-muted truncate">Vendeur vérifié</p>
+              </div>
+            </div>
+
+            {cleanPhone && (
+              <a
+                href={`tel:${cleanPhone}`}
+                onClick={() => playTapBeep()}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-[11px] font-black transition shrink-0"
+                title="Appeler la boutique"
+              >
+                <PhoneCall className="w-3.5 h-3.5 shrink-0" />
+                <span>Appeler</span>
+              </a>
+            )}
+          </div>
+
+          {/* Zone Image Produit sur fond foncé (#121722) pour sublimer la qualité */}
           {product.image ? (
             <Interactive3dLoupeImage
               src={product.image}
               alt={product.name}
-              containerClassName="w-full aspect-[4/3] sm:aspect-[16/11] max-h-[340px] bg-secondary border-b border-theme flex items-center justify-center shrink-0"
+              containerClassName="w-full aspect-[4/3] sm:aspect-[16/11] max-h-[340px] bg-[#121722] border-b border-theme flex items-center justify-center shrink-0"
               className="w-full h-full object-cover"
               borderRadius="0"
               maxScale={1.42}

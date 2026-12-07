@@ -123,7 +123,28 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
   onBack,
   initialPlan,
 }) => {
-  const [step, setStep] = useState<ScreenStep>('LOGIN');
+  const [step, setStep] = useState<ScreenStep>(() => {
+    try {
+      if (initialPlan) return 'REGISTER';
+      if (typeof window !== 'undefined') {
+        const path = window.location.pathname.toLowerCase();
+        const params = new URLSearchParams(window.location.search);
+        const intent = (params.get('intent') || params.get('mode') || '').toLowerCase();
+        if (
+          path.startsWith('/register') ||
+          path.startsWith('/signup') ||
+          intent === 'vendor' ||
+          intent === 'partner' ||
+          intent === 'ambassador' ||
+          intent === 'register' ||
+          intent === 'signup'
+        ) {
+          return 'REGISTER';
+        }
+      }
+    } catch {}
+    return 'LOGIN';
+  });
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
@@ -1081,9 +1102,9 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       <div className="w-full max-w-5xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[640px] relative z-10">
         
         {/* =================================================================== */}
-        {/* COLONNE GAUCHE (5/12) : CARROUSEL D'IMAGES & SALUTATION             */}
+        {/* COLONNE GAUCHE (5/12) : CARROUSEL D'IMAGES & SALUTATION (DESKTOP)   */}
         {/* =================================================================== */}
-        <div className="lg:col-span-5 bg-gradient-to-br from-blue-700 via-indigo-900 to-slate-950 p-6 sm:p-8 lg:p-10 text-white flex flex-col justify-between relative overflow-hidden">
+        <div className="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-blue-700 via-indigo-900 to-slate-950 p-6 sm:p-8 lg:p-10 text-white flex-col justify-between relative overflow-hidden">
           
           <div className="absolute -top-24 -left-24 w-72 h-72 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
@@ -1217,9 +1238,25 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         {/* =================================================================== */}
         {/* COLONNE DROITE (7/12) : FORMULAIRE EN BLANC PUR & BLEU ROYAL        */}
         {/* =================================================================== */}
-        <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between bg-white overflow-y-auto">
+        <div className="lg:col-span-7 p-4 sm:p-8 lg:p-10 flex flex-col justify-between bg-white overflow-y-auto">
           
           <div>
+            {/* En-tête mobile compact (Logo + Retour) — le formulaire apparaît immédiatement */}
+            <div className="flex lg:hidden items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+              <div onClick={handleLogoTap} className="cursor-pointer">
+                <NanasoreLogo variant="horizontal" size="sm" theme="light" />
+              </div>
+              {onBack && (
+                <button
+                  type="button"
+                  onClick={() => { playTapBeep(); onBack(); }}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer flex items-center gap-1 text-xs font-bold"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Retour</span>
+                </button>
+              )}
+            </div>
             {/* Messages d'erreur ou de succès */}
             {errorMessage && (
               <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-800 text-xs flex items-center gap-2 animate-in fade-in">
