@@ -50,6 +50,7 @@ import {
 } from 'lucide-react';
 import { SocialShareModal, SocialSharePayload } from '../common/SocialShareModal';
 import { MarketplaceLiveReelsStrip } from './MarketplaceLiveReelsStrip';
+import { ConciergeStoreRequestModal } from '../common/ConciergeStoreRequestModal';
 import { MarketDirectoryStore } from '../../types';
 import {
   DIRECTORY_CATEGORIES,
@@ -421,6 +422,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState<string>('');
   const [activeTab, setActiveTab] = useState<DirectoryMainTab>('ALL');
+  const [isConciergeModalOpen, setIsConciergeModalOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('Toutes les Catégories');
   const [selectedCity, setSelectedCity] = useState<string>('Toutes les Villes');
   const [onlyPro, setOnlyPro] = useState<boolean>(false);
@@ -1759,6 +1761,61 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             }
           }}
           onOpenProduct={(prod) => handleVisitProduct(prod)}
+        />
+
+        {/* Bandeau compact : Faire créer ma boutique par un expert + Devenir Ambassadeur (20%) */}
+        <div className="mb-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setIsConciergeModalOpen(true)}
+            className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 border border-emerald-200/80 text-left transition cursor-pointer group"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Sparkles className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-black text-emerald-950 truncate">
+                  Faire créer ma boutique par un expert
+                </div>
+                <div className="text-[10px] text-emerald-700 truncate">
+                  Clé en main avec un vrai thème pro façon Shopify
+                </div>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-emerald-600 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.history.pushState({}, '', '/ambassadeur');
+                window.dispatchEvent(new PopStateEvent('popstate'));
+              }
+            }}
+            className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 border border-amber-200/80 text-left transition cursor-pointer group"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 shadow-xs">
+                <Award className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-black text-amber-950 truncate">
+                  Devenir Ambassadeur (20% / mois)
+                </div>
+                <div className="text-[10px] text-amber-800 truncate">
+                  Créez des boutiques pour les commerçants &amp; gagnez
+                </div>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-amber-600 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+          </button>
+        </div>
+
+        <ConciergeStoreRequestModal
+          isOpen={isConciergeModalOpen}
+          onClose={() => setIsConciergeModalOpen(false)}
         />
 
         {/* Barre d'état des résultats & filtres rapides */}

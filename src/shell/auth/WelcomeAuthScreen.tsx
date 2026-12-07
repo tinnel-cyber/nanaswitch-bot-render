@@ -18,6 +18,7 @@ import { saveUserProfile, getUserProfile, subscribeToPlatformLegal, DEFAULT_PLAT
 import { hashMasterPin, generateStoreUniqueId } from '../../utils/managerSecurityService';
 import { syncAuthProfileWithSupabase } from '../../services/authProfileSyncService';
 import { LegalDocModal } from '../../components/common/LegalDocModal';
+import { ConciergeStoreRequestModal } from '../../components/common/ConciergeStoreRequestModal';
 import { NanasoreLogo } from '../../components/common/NanasoreLogo';
 import { 
   ShieldCheck, 
@@ -132,8 +133,22 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
   const [currentSlide, setCurrentSlide] = useState<number>(0);
 
   // Form Fields
-  const [onboardingTrack, setOnboardingTrack] = useState<'ecommerce' | 'service' | 'digital' | 'livestream' | 'agency_pro'>('ecommerce');
+  const [onboardingTrack, setOnboardingTrack] = useState<'ecommerce' | 'service' | 'digital' | 'livestream' | 'agency_pro'>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const intent = new URLSearchParams(window.location.search).get('intent');
+        if (intent === 'partner' || intent === 'ambassador') return 'agency_pro';
+      }
+      const raw = localStorage.getItem('nana_pending_onboarding_choice');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.track) return parsed.track;
+      }
+    } catch {}
+    return 'ecommerce';
+  });
   const [expressStoreName, setExpressStoreName] = useState<string>('');
+  const [isConciergeOpen, setIsConciergeOpen] = useState<boolean>(false);
   const [fullName, setFullName] = useState<string>('');
   const [selectedCountry, setSelectedCountry] = useState<string>('BF');
   const [whatsappNumber, setWhatsappNumber] = useState<string>('');
@@ -1653,6 +1668,41 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                   </svg>
                   <span>S'inscrire avec Google</span>
                 </button>
+
+                {/* Options rapides : Faire créer par un expert + Programme Ambassadeur 20% */}
+                <div className="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setIsConciergeOpen(true);
+                    }}
+                    className="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold text-[11px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>Faire créer par un expert</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      if (typeof window !== 'undefined') {
+                        window.history.pushState({}, '', '/ambassadeur');
+                        window.dispatchEvent(new PopStateEvent('popstate'));
+                      }
+                    }}
+                    className="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold text-[11px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>Devenir Ambassadeur (20%)</span>
+                  </button>
+                </div>
+
+                <ConciergeStoreRequestModal
+                  isOpen={isConciergeOpen}
+                  onClose={() => setIsConciergeOpen(false)}
+                />
               </div>
             )}
 

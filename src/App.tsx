@@ -147,6 +147,7 @@ const TestSupabaseScreen = React.lazy(() => import('./components/TestSupabaseScr
 const ProductsScreen = React.lazy(() => import('./components/ProductsScreen'));
 const BarcodeStudioView = React.lazy(() => import('./tools/scanner/BarcodeStudioView'));
 const TenantEmailingDashboardPage = React.lazy(() => import('../app/dashboard/marketing/emailing/page'));
+const AmbassadorLandingPage = React.lazy(() => import('./components/common/AmbassadorLandingPage').then(m => ({ default: m.AmbassadorLandingPage || m.default })));
 import { getMarketplaceCourseById } from './services/marketplaceService';
 import { AuthProvider } from './context/AuthContext';
 import { useTenant } from './context/TenantContext';
@@ -6485,6 +6486,35 @@ export default function App() {
             }
             setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
             setCurrentView('NANA_SWITCH_APP');
+          }}
+        />
+      </React.Suspense>
+    );
+  }
+
+  // Page publique Programme Ambassadeurs & Agences (/ambassadeur)
+  if (
+    typeof window !== 'undefined' &&
+    (window.location.pathname === '/ambassadeur' ||
+      window.location.pathname === '/ambassador' ||
+      window.location.pathname.startsWith('/ambassadeur/'))
+  ) {
+    return (
+      <React.Suspense fallback={<LazyModuleFallback label="Chargement de l'espace Ambassadeur..." />}>
+        <AmbassadorLandingPage
+          onStartAmbassadorSignup={() => {
+            if (typeof window !== 'undefined') {
+              window.history.pushState({ intent: 'partner' }, '', '/register?intent=partner');
+              window.dispatchEvent(new PopStateEvent('popstate'));
+            }
+            setCurrentView('WELCOME_AUTH');
+          }}
+          onBackToMarketplace={() => {
+            if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/marketplace');
+              window.dispatchEvent(new PopStateEvent('popstate'));
+            }
+            setCurrentView('MARKETPLACE');
           }}
         />
       </React.Suspense>
