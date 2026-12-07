@@ -228,6 +228,13 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
             position="top-right"
           />
           <LiveStage
+            liveId={
+              String(storeConfig.slug || (storeConfig as any)?.id || (storeConfig as any)?.storeId || 'live-stream-pro')
+                .toLowerCase()
+                .replace(/[^a-z0-9_-]+/g, '-')
+                .replace(/^-+|-+$/g, '') || 'live-stream-pro'
+            }
+            storeName={customConfig?.storeName || storeConfig.storeName || storeConfig.name || 'Live Stream Pro'}
             streamUrl={customConfig?.heroVideoUrl || customConfig?.liveStreamVideoUrl || storeConfig.webinar_url || undefined}
             products={effectiveLiveProducts}
             pinnedProduct={pinnedProduct}

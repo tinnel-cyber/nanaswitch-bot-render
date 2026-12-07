@@ -32,6 +32,7 @@ interface LiveStageProps {
   enableWhatsappOrder?: boolean;
   enableDirectBuy?: boolean;
   liveId?: string;
+  storeName?: string;
   isHost?: boolean;
   enableScreenRecorder?: boolean;
 }
@@ -51,6 +52,7 @@ export const LiveStage: React.FC<LiveStageProps> = ({
   enableWhatsappOrder,
   enableDirectBuy,
   liveId = 'live-stream-pro',
+  storeName = 'Live Stream Pro',
   isHost = false,
   enableScreenRecorder = true
 }) => {
@@ -152,7 +154,7 @@ export const LiveStage: React.FC<LiveStageProps> = ({
             {isHost && isBroadcastingMode ? (
               <WhipLiveBroadcaster
                 storeSlug={liveId}
-                storeName="Live Stream Pro"
+                storeName={storeName}
                 className="w-full h-full"
                 onLiveStopped={() => setIsBroadcastingMode(false)}
               />
@@ -186,7 +188,7 @@ export const LiveStage: React.FC<LiveStageProps> = ({
               <HlsLivePlayer
                 storeSlug={liveId}
                 src={streamUrl || buildStoreHlsUrl(liveId)}
-                storeName="Live Stream Pro"
+                storeName={storeName}
                 autoPlay={isPlaying}
                 muted={isMuted}
                 className="w-full h-full"
