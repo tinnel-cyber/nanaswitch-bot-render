@@ -334,8 +334,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     setIsGeneratingFullAi(true);
     setErrorMsg(null);
     try {
-      const prodName = name.trim() || `Offre ${category || 'Premium'}`;
-      if (!name.trim()) setName(prodName);
+      const prodName = name.trim();
 
       const detectedOfferType =
         activeStoreThemeId?.includes('service') || localStorage.getItem('nana_express_onboarding_track') === 'service'
@@ -354,15 +353,19 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           category,
           price: Number(sellingPrice) || 0,
           offerType: detectedOfferType,
-          tone: detectedOfferType === 'service' ? 'service' : detectedOfferType === 'digital' ? 'digital' : 'persuasif',
+          tone: 'court',
           userPrompt: keyFeatures.filter(Boolean).join(', '),
           existingDescription: richDescription || description || '',
+          imageUrl: photoUrl || '',
           mode: 'generate',
         }),
       });
 
       if (aiRes.ok) {
         const aiData = await aiRes.json();
+        if (!prodName && aiData?.suggestedName) {
+          setName(aiData.suggestedName);
+        }
         if (aiData?.html) {
           setDescription(aiData.html);
           setRichDescription(aiData.html);
@@ -935,6 +938,16 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     >
                       <Crop className="w-3.5 h-3.5" />
                       <span>Recadrer</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleGenerateAllWithAi}
+                      disabled={isGeneratingFullAi}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition disabled:opacity-60"
+                      title="Scanner cette photo avec Gemini Vision pour rédiger une courte description promo à puces"
+                    >
+                      <Zap className={`w-3.5 h-3.5 ${isGeneratingFullAi ? 'animate-pulse' : ''}`} />
+                      <span>{isGeneratingFullAi ? 'Analyse image...' : 'Scanner & Décrire (IA)'}</span>
                     </button>
                     <button
                       type="button"

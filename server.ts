@@ -11836,6 +11836,8 @@ Produit 100% authentique. Commandez dès maintenant en toute confiance avec livr
         tone = 'persuasif',
         userPrompt = '',
         existingDescription = '',
+        imageUrl = '',
+        imageBase64 = '',
         mode = 'generate',
       } = req.body || {};
 
@@ -11843,71 +11845,162 @@ Produit 100% authentique. Commandez dès maintenant en toute confiance avec livr
       const cleanBrief = String(userPrompt || '').trim();
       const cleanCategory = String(category || '').trim();
       const cleanExisting = String(existingDescription || '').trim();
+      const cleanImageUrl = String(imageUrl || '').trim();
+      const cleanImageBase64 = String(imageBase64 || '').trim();
 
-      if (!cleanName && !cleanBrief && !cleanExisting) {
-        return res.status(400).json({ error: 'Veuillez renseigner un nom de produit ou un brief pour lancer la génération IA.' });
+      if (!cleanName && !cleanBrief && !cleanExisting && !cleanImageUrl && !cleanImageBase64) {
+        return res.status(400).json({ error: 'Veuillez renseigner un nom, un brief ou une photo produit pour lancer l’IA.' });
       }
 
-      const subject = cleanName || cleanBrief.slice(0, 80) || 'Votre offre';
+      const subject = cleanName || cleanBrief.slice(0, 80) || 'ce produit';
       const formattedPrice = Number(price) > 0 ? `${Number(price).toLocaleString('fr-FR')} F CFA` : '';
-      const ai = getGenAI();
+
+      // Même résolution propre de clé API que Aïcha & Directeur de Croissance
+      const apiKey = (
+        process.env.GEMINI_API_KEY ||
+        process.env.VITE_GEMINI_API_KEY ||
+        process.env.GOOGLE_API_KEY ||
+        ''
+      )
+        .replace(/^["'\s]+|["'\s]+$/g, '')
+        .trim();
+
+      // Préparation Vision multimodale : scanner réellement la photo du produit si fournie
+      let inlineImagePart: { inlineData: { mimeType: string; data: string } } | null = null;
+      try {
+        if (cleanImageBase64) {
+          const match = cleanImageBase64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+          if (match) {
+            inlineImagePart = { inlineData: { mimeType: match[1], data: match[2] } };
+          } else {
+            inlineImagePart = { inlineData: { mimeType: 'image/jpeg', data: cleanImageBase64 } };
+          }
+        } else if (cleanImageUrl && /^data:image\//i.test(cleanImageUrl)) {
+          const match = cleanImageUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+          if (match) {
+            inlineImagePart = { inlineData: { mimeType: match[1], data: match[2] } };
+          }
+        } else if (cleanImageUrl && /^https?:\/\//i.test(cleanImageUrl)) {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 5000);
+          const imgRes = await fetch(cleanImageUrl, { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (imgRes.ok) {
+            const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
+            if (contentType.startsWith('image/')) {
+              const arrBuf = await imgRes.arrayBuffer();
+              if (arrBuf.byteLength > 0 && arrBuf.byteLength <= 6 * 1024 * 1024) {
+                inlineImagePart = {
+                  inlineData: {
+                    mimeType: contentType.split(';')[0].trim(),
+                    data: Buffer.from(arrBuf).toString('base64'),
+                  },
+                };
+              }
+            }
+          }
+        }
+      } catch (imgFetchErr: any) {
+        console.warn('[/api/ai/product-description] Image scan skipped:', imgFetchErr?.message || imgFetchErr);
+      }
 
       const toneGuide: Record<string, string> = {
-        persuasif: 'Persuasif, orienté conversion e-commerce, bénéfices clients concrets et urgence élégante.',
-        luxe: 'Raffiné, prestige, éditorial haut de gamme, vocabulaire soigné et sobre.',
-        court: 'Direct, percutant, ultra-concis, idéal pour la lecture rapide sur mobile.',
-        service: 'Professionnel, orienté expertise, livrables clairs, méthodologie et prise de devis/rendez-vous.',
-        digital: 'Dynamique orienté résultats, accès immédiat, programme/contenu inclus et transformation client.',
+        persuasif: 'Promotionnel, moderne, direct et orienté achat immédiat sur mobile.',
+        luxe: 'Raffiné, sobre, élégant et concis.',
+        court: 'Ultra-court, percutant, lisible en 3 secondes sur téléphone.',
+        service: 'Professionnel, orienté résultat et prise de contact rapide.',
+        digital: 'Dynamique, clair, orienté bénéfice et accès immédiat.',
       };
       const selectedTone = toneGuide[String(tone || 'persuasif').toLowerCase()] || toneGuide.persuasif;
 
-      if (ai) {
-        try {
-          const promptText = `Tu es un rédacteur e-commerce senior spécialisé dans les fiches produits, prestations de services et produits digitaux en Afrique francophone.
+      if (apiKey && apiKey !== 'MY_GEMINI_API_KEY') {
+        const promptText = `Tu es un expert en copywriting e-commerce mobile (style Shopify / Apple / boutiques premium).
+${inlineImagePart ? `SCAN VISUEL OBLIGATOIRE : Observe attentivement la photo du produit fournie (forme, couleur, matière, détails visibles, usage réel) et décris CE PRODUIT PRÉCIS — n'invente rien qui contredise l'image.` : ''}
 ${mode === 'improve' && cleanExisting
-  ? `MISSION : Améliore, enrichis et structure en HTML moderne la description existante ci-dessous tout en gardant les informations réelles du vendeur.\nDESCRIPTION EXISTANTE :\n${cleanExisting.slice(0, 2500)}`
-  : `MISSION : Rédige une fiche descriptive HTML riche, 100% ORIGINALE et SPÉCIFIQUE à cette offre (ne réutilise jamais de phrases génériques passe-partout).`}
+  ? `MISSION : Réécris et raccourcis proprement la description existante en un format promotionnel court et design :\n${cleanExisting.slice(0, 1500)}`
+  : `MISSION : Rédige une COURTE description promotionnelle design, 100% originale et spécifique à ce produit (PAS LONGUE, zéro blabla générique).`}
 
-CONTEXTE DE L'OFFRE :
-- Nom : ${subject}
+INFOS PRODUIT :
+- Nom : ${cleanName || '(à déduire de l’image si vide)'}
 - Catégorie : ${cleanCategory || 'Général'}
-- Type d'offre : ${offerType}
+- Type : ${offerType}
 - Prix : ${formattedPrice || 'Non précisé'}
-- Ton souhaité : ${selectedTone}
-${cleanBrief ? `- Consignes / arguments spécifiques du vendeur : ${cleanBrief}` : ''}
+- Style : ${selectedTone}
+${cleanBrief ? `- Précisions vendeur : ${cleanBrief}` : ''}
 
-FORMAT DE SORTIE STRICT (JSON uniquement, sans markdown autour) :
+RÈGLES STRICTES DE LONGUEUR & DESIGN :
+1. MAXIMUM 80 à 110 mots au total (doit se lire en 5 secondes sur un écran de téléphone).
+2. Structure HTML propre (uniquement <h3>, <p>, <strong>, <ul>, <li> — aucun <style>, aucun <div> inutile) :
+   - Un titre court et vendeur en <h3> (max 8 mots)
+   - 1 seule phrase d'accroche promotionnelle en <p> (max 20 mots)
+   - Une liste à puces <ul> de 3 à 4 points forts courts (<li><strong>Mot-clé :</strong> bénéfice concret en 6-10 mots</li>)
+   - 1 courte ligne finale d'incitation en <p> (ex: livraison rapide / stock limité / commande WhatsApp directe)
+
+RÉPONDS UNIQUEMENT EN JSON VALIDE (sans texte avant ni après) :
 {
-  "html": "Code HTML propre utilisant uniquement <h2>, <h3>, <p>, <strong>, <ul>, <li>, <mark> (avec styles inline légers et lisibles sur fond clair comme sombre). Doit contenir : un titre accrocheur <h2> spécifique à ${subject}, 1 paragraphe d'accroche sur-mesure, une section <h3> + liste <ul> de 4 avantages précis et concrets adaptés à ${subject}, et une phrase finale rassurante adaptée au type (${offerType}).",
-  "keyFeatures": ["Point fort court 1 (max 55 caractères)", "Point fort court 2", "Point fort court 3"],
-  "badge": "Badge court 1 à 2 mots max (ex: Nouveau, Best-Seller, Accès Instant, Sur-Mesure)"
+  "suggestedName": "Nom court et vendeur du produit (utile si le nom était vide)",
+  "html": "<h3>...</h3><p>...</p><ul><li><strong>...</strong> ...</li></ul><p>...</p>",
+  "keyFeatures": ["Point fort 1 (max 45 car.)", "Point fort 2", "Point fort 3"],
+  "badge": "1 à 2 mots max (ex: Nouveauté, Top Vente, Promo)"
 }`;
 
-          const response = await callGeminiWithRetry(ai, {
-            contents: promptText,
-            config: {
-              temperature: 0.85,
-              responseMimeType: 'application/json',
-            },
-          });
+        const userParts: any[] = [];
+        if (inlineImagePart) userParts.push(inlineImagePart);
+        userParts.push({ text: promptText });
 
-          const rawText = (response.text || '').trim();
-          const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
-          const parsed = JSON.parse(cleanedJson);
+        const candidateModels = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
 
-          if (parsed && typeof parsed.html === 'string' && parsed.html.trim().length > 20) {
-            return res.json({
-              success: true,
-              source: 'gemini',
-              html: parsed.html.trim(),
-              keyFeatures: Array.isArray(parsed.keyFeatures)
-                ? parsed.keyFeatures.map((f: any) => String(f || '').trim()).filter(Boolean).slice(0, 4)
-                : [],
-              badge: typeof parsed.badge === 'string' ? parsed.badge.trim().slice(0, 24) : '',
-            });
+        for (const model of candidateModels) {
+          for (const apiVersion of ['v1beta', 'v1'] as const) {
+            try {
+              const endpoint = `https://generativelanguage.googleapis.com/${apiVersion}/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+              const apiRes = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ role: 'user', parts: userParts }],
+                  generationConfig: {
+                    temperature: 0.7,
+                    maxOutputTokens: 900,
+                  },
+                }),
+              });
+
+              if (!apiRes.ok) continue;
+              const apiJson: any = await apiRes.json();
+              const rawText = (apiJson?.candidates?.[0]?.content?.parts || [])
+                .map((p: any) => p?.text || '')
+                .join('')
+                .trim();
+
+              if (!rawText) continue;
+
+              const cleaned = rawText
+                .replace(/^```json\s*/i, '')
+                .replace(/^```\s*/i, '')
+                .replace(/\s*```$/i, '')
+                .trim();
+              const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+              if (!jsonMatch) continue;
+
+              const parsed = JSON.parse(jsonMatch[0]);
+              if (parsed && typeof parsed.html === 'string' && parsed.html.trim().length > 20) {
+                return res.json({
+                  success: true,
+                  source: inlineImagePart ? `gemini-vision:${model}` : `gemini:${model}`,
+                  scannedImage: Boolean(inlineImagePart),
+                  suggestedName: typeof parsed.suggestedName === 'string' ? parsed.suggestedName.trim().slice(0, 80) : '',
+                  html: parsed.html.trim(),
+                  keyFeatures: Array.isArray(parsed.keyFeatures)
+                    ? parsed.keyFeatures.map((f: any) => String(f || '').trim()).filter(Boolean).slice(0, 4)
+                    : [],
+                  badge: typeof parsed.badge === 'string' ? parsed.badge.trim().slice(0, 24) : '',
+                });
+              }
+            } catch (gemErr: any) {
+              console.warn(`[/api/ai/product-description] ${model}(${apiVersion}) failed:`, gemErr?.message || gemErr);
+            }
           }
-        } catch (gemErr: any) {
-          console.warn('[/api/ai/product-description] Gemini fallback:', gemErr?.message || gemErr);
         }
       }
 
