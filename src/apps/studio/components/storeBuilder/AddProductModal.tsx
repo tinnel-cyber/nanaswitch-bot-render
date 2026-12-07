@@ -3,7 +3,7 @@ import {
   X, Plus, Camera, Sparkles, Check, AlertCircle, 
   Upload, Tag, ShoppingBag, Package, RefreshCw, Trash2, Edit3,
   Crown, Radio, Copy, ChevronDown, ChevronUp, Layers, CheckCircle2,
-  Tv, Video, Palette, Percent, ExternalLink, Zap, Sliders
+  Tv, Video, Palette, Percent, ExternalLink, Zap, Sliders, GraduationCap
 } from 'lucide-react';
 import { InventoryProduct, StoreUser, StoreSubscription } from '../../../../types';
 import { StoreProductItem, ProductVariant } from './types';
@@ -26,6 +26,7 @@ import { buildPublicShopUrl } from '../../../../config/domains';
 import { ensureMandatoryProductSlug } from '../../../../utils/slugEngine';
 
 const MarketingAIAssistantModal = React.lazy(() => import('../../../../components/MarketingAIAssistantModal').then(m => ({ default: m.MarketingAIAssistantModal })));
+const AcademicUploadView = React.lazy(() => import('../../../../components/upload/AcademicUploadView').then(m => ({ default: m.AcademicUploadView || m.default })));
 
 interface AddProductModalProps {
   isOpen: boolean;
@@ -99,6 +100,10 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const [photoUrl, setPhotoUrl] = useState<string>('');
   const [hasLiveDemo, setHasLiveDemo] = useState(false);
   const [showDigitalVideoPreview, setShowDigitalVideoPreview] = useState(false);
+  const [isAcademicUploadOpen, setIsAcademicUploadOpen] = useState(false);
+  const [digitalFileUrl, setDigitalFileUrl] = useState('');
+  const [digitalFileKey, setDigitalFileKey] = useState('');
+  const [digitalFileName, setDigitalFileName] = useState('');
   const [linkedToLiveCoaching, setLinkedToLiveCoaching] = useState(true);
   const [codOnly, setCodOnly] = useState(false);
   const [mediaSlides, setMediaSlides] = useState<Array<{ id: string; type: 'image' | 'video'; url: string; title?: string }>>([]);
@@ -206,6 +211,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         setPhotoUrl(productToEdit.photoUrl || '');
         setHasLiveDemo(Boolean(productToEdit.hasLiveDemo));
         setShowDigitalVideoPreview(Boolean((productToEdit as any).showDigitalVideoPreview));
+        setDigitalFileUrl(String((productToEdit as any).digitalFileUrl || (productToEdit as any).downloadUrl || ''));
+        setDigitalFileKey(String((productToEdit as any).digitalFileKey || ''));
+        setDigitalFileName(String((productToEdit as any).digitalFileName || ''));
         setLinkedToLiveCoaching((productToEdit as any).linkedToLiveCoaching !== false);
         setCodOnly(Boolean((productToEdit as any).codOnly));
         setMediaSlides(Array.isArray((productToEdit as any).mediaSlides) ? (productToEdit as any).mediaSlides : []);
@@ -565,6 +573,10 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         badge: badge.trim() || '',
         hasLiveDemo: Boolean(hasLiveDemo),
         showDigitalVideoPreview: Boolean(showDigitalVideoPreview),
+        digitalFileUrl: digitalFileUrl || undefined,
+        digitalFileKey: digitalFileKey || undefined,
+        digitalFileName: digitalFileName || undefined,
+        isDigital: Boolean(digitalFileUrl || activeStoreThemeId?.includes('digital')),
         linkedToLiveCoaching: Boolean(linkedToLiveCoaching),
         codOnly: Boolean(codOnly),
         mediaSlides,
@@ -1497,12 +1509,62 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     showDigitalVideoPreview ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
                   }`}
                 >
-                  <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
-                      showDigitalVideoPreview ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
+                        showDigitalVideoPreview ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
                 </button>
+              </div>
+
+              {/* Bouton Upload Académique (Produits Digitaux & Formations : PDF, Ebooks, Cours, ZIP) */}
+              <div className="mt-2.5 p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-500/35 bg-gradient-to-r from-indigo-50/90 via-blue-50/70 to-emerald-50/70 dark:from-indigo-950/40 dark:via-slate-900/60 dark:to-emerald-950/30 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <GraduationCap className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <span>Upload Académique — Produits Digitaux &amp; Formations</span>
+                    </p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
+                      Réservé aux créateurs de produits digitaux et formations : uploadez votre Ebook (PDF), Pack ZIP, support de cours ou vidéo de formation sécurisée.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setIsAcademicUploadOpen(true);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-indigo-600/25 transition cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    <Upload className="w-3.5 h-3.5 shrink-0" />
+                    <span>{digitalFileUrl ? 'Remplacer le fichier' : 'Uploader un fichier'}</span>
+                  </button>
+                </div>
+
+                {digitalFileUrl && (
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      <span className="truncate">
+                        Fichier lié : {digitalFileName || 'Document digital sécurisé'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setDigitalFileUrl('');
+                        setDigitalFileKey('');
+                        setDigitalFileName('');
+                      }}
+                      className="text-rose-500 hover:text-rose-400 font-black text-[10px] px-1.5 py-0.5 rounded cursor-pointer shrink-0"
+                      title="Retirer ce fichier"
+                    >
+                      Retirer
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -2530,6 +2592,41 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 )}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modale d'Upload Académique (Produits Digitaux & Formations) */}
+      {isAcademicUploadOpen && (
+        <div
+          className="fixed inset-0 z-[10060] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-150"
+          onClick={() => setIsAcademicUploadOpen(false)}
+        >
+          <div
+            className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-slate-950 border border-white/15 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <React.Suspense
+              fallback={
+                <div className="p-10 flex items-center justify-center text-slate-300 text-sm font-bold gap-2">
+                  <RefreshCw className="w-4 h-4 animate-spin text-indigo-400" />
+                  <span>Chargement du module d&apos;upload académique...</span>
+                </div>
+              }
+            >
+              <AcademicUploadView
+                currentUser={currentUser}
+                initialRole="vendor"
+                onClose={() => setIsAcademicUploadOpen(false)}
+                onBack={() => setIsAcademicUploadOpen(false)}
+                onSuccess={(uploaded: any) => {
+                  playValidationBeep();
+                  if (uploaded?.publicUrl) setDigitalFileUrl(String(uploaded.publicUrl));
+                  if (uploaded?.fileKey) setDigitalFileKey(String(uploaded.fileKey));
+                  if (uploaded?.fileName) setDigitalFileName(String(uploaded.fileName));
+                }}
+              />
+            </React.Suspense>
           </div>
         </div>
       )}
