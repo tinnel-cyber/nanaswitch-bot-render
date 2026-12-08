@@ -94,8 +94,10 @@ export function parseCatalogMediaUrl(rawUrl: string, forcedType?: 'image' | 'vid
       url,
       isVideo: true,
       platform: 'youtube',
-      label: 'YouTube',
-      embedUrl: ytId ? `https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1` : undefined,
+      label: 'Vidéo',
+      embedUrl: ytId
+        ? `https://www.youtube-nocookie.com/embed/${ytId}?enablejsapi=1&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3&disablekb=1&fs=0`
+        : undefined,
       thumbnailUrl: ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : undefined,
       isDirectVideo: false
     };

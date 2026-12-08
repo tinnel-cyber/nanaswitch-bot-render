@@ -23,6 +23,7 @@ import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProduct
 import { WhatsAppQuickOrderModal } from '../../components/common/WhatsAppQuickOrderModal';
 import { StoreTrustBar } from '../../components/common/StoreTrustBar';
 import { ZoomableProductImage } from '../../components/common/ZoomableProductImage';
+import { MarketplaceAutoPlayVideo } from '../../components/directory/MarketplaceAutoPlayVideo';
 import {
   AdaptiveProductRichText,
   getSmartRichDescription,
@@ -432,45 +433,15 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                 {(() => {
                   const currentMedia = activeMedia[activeImageIdx] || activeMedia[0];
                   if (currentMedia?.isVideo) {
-                    if (currentMedia.isDirectVideo) {
-                      return (
-                        <video
-                          key={currentMedia.url}
-                          src={currentMedia.url}
-                          controls
-                          playsInline
-                          className="w-full h-full object-contain bg-black"
-                        />
-                      );
-                    }
-                    if (currentMedia.embedUrl) {
-                      return (
-                        <iframe
-                          key={currentMedia.embedUrl}
-                          src={currentMedia.embedUrl}
-                          title={`${activeProduct.name} - ${currentMedia.label}`}
-                          className="w-full h-full border-0 bg-black"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          allowFullScreen
-                        />
-                      );
-                    }
                     return (
-                      <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-gradient-to-br from-stone-900 to-black text-white">
-                        <div className="w-14 h-14 rounded-full bg-white/15 flex items-center justify-center">
-                          <Play className="w-7 h-7 fill-current text-white" />
-                        </div>
-                        <p className="text-sm font-bold">Vidéo {currentMedia.label}</p>
-                        <a
-                          href={currentMedia.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-stone-950 text-xs font-black transition shadow-lg"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Regarder sur {currentMedia.label}</span>
-                        </a>
-                      </div>
+                      <MarketplaceAutoPlayVideo
+                        key={currentMedia.url}
+                        videoUrl={currentMedia.url}
+                        posterUrl={currentMedia.thumbnailUrl || activeProduct.image}
+                        alt={activeProduct.name}
+                        interactive
+                        className="w-full h-full"
+                      />
                     );
                   }
                   return (
@@ -487,7 +458,7 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                 )}
 
                 {activeMedia.length > 1 && (
-                  <div className="absolute inset-x-0 bottom-3 px-3 flex flex-col gap-2 z-10">
+                  <div className="absolute inset-x-0 bottom-3 px-3 flex flex-col gap-2 z-20">
                     <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
                       {activeMedia.map((media, idx) => {
                         const thumbShape = String((activeProduct as any).catalogThumbShape || 'alternate');
@@ -525,11 +496,11 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                             {media.isVideo ? (
                               <div className="relative w-full h-full flex items-center justify-center bg-stone-900">
                                 {media.thumbnailUrl && (
-                                  <img src={media.thumbnailUrl} alt={media.label} className="w-full h-full object-cover opacity-75" />
+                                  <img src={media.thumbnailUrl} alt="Vidéo" className="w-full h-full object-cover opacity-75" />
                                 )}
                                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/35 text-white">
                                   <Play className="w-4 h-4 fill-current" />
-                                  <span className="text-[8px] font-black leading-none mt-0.5">{media.label}</span>
+                                  <span className="text-[8px] font-black leading-none mt-0.5">Vidéo</span>
                                 </div>
                               </div>
                             ) : (
