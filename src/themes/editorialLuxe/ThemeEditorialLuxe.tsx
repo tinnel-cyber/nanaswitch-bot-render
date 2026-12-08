@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   ShoppingBag,
@@ -52,6 +52,7 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
   onClearSearch,
   onSelectProduct,
   onAddToCart,
+  selectedProduct,
   onBuyNow,
   cartCount = 0,
   onOpenCart,
@@ -61,12 +62,20 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
   onPreviewFunnel,
   onOpenAddProduct,
 }) => {
-  const [activeProduct, setActiveProduct] = useState<StoreProductItem | null>(null);
+  const [activeProduct, setActiveProduct] = useState<StoreProductItem | null>(() => selectedProduct || null);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [detailQty, setDetailQty] = useState(1);
   const [showSearch, setShowSearch] = useState(false);
   const [waModalProduct, setWaModalProduct] = useState<StoreProductItem | null>(null);
   const [isStoreInfoOpen, setIsStoreInfoOpen] = useState(false);
+
+  useEffect(() => {
+    if (selectedProduct) {
+      setActiveProduct(selectedProduct);
+      setActiveImageIdx(0);
+      setDetailQty(1);
+    }
+  }, [selectedProduct?.id]);
 
   const displayStoreName =
     customConfig?.storeName || storeConfig?.storeName || (storeConfig as any)?.name || 'Atelier';

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   ShoppingBag,
@@ -53,6 +53,7 @@ export const ThemeMinimalRoyal: React.FC<StoreThemeProps> = ({
   searchQuery,
   onSearchChange,
   onClearSearch,
+  selectedProduct,
   onSelectProduct,
   onAddToCart,
   onBuyNow,
@@ -64,11 +65,19 @@ export const ThemeMinimalRoyal: React.FC<StoreThemeProps> = ({
   onPreviewFunnel,
   onOpenAddProduct,
 }) => {
-  const [activeProduct, setActiveProduct] = useState<StoreProductItem | null>(null);
+  const [activeProduct, setActiveProduct] = useState<StoreProductItem | null>(() => selectedProduct || null);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [detailQty, setDetailQty] = useState(1);
   const [waModalProduct, setWaModalProduct] = useState<StoreProductItem | null>(null);
   const [isStoreInfoOpen, setIsStoreInfoOpen] = useState(false);
+
+  useEffect(() => {
+    if (selectedProduct) {
+      setActiveProduct(selectedProduct);
+      setActiveImageIdx(0);
+      setDetailQty(1);
+    }
+  }, [selectedProduct?.id]);
 
   const displayStoreName =
     customConfig?.storeName || storeConfig?.storeName || (storeConfig as any)?.name || 'Ma Boutique';
