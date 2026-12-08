@@ -166,28 +166,28 @@ if (typeof window !== 'undefined') {
   captureSaasReferralFromUrl();
 }
 
-// 3. LoadingScreen ultra-léger et Cyber-Premium pour transition fluide en Code Splitting / Lazy Loading
-export const LoadingScreen: React.FC<{ message?: string; label?: string }> = ({ message, label }) => {
-  const displayLabel = message || label || 'Chargement de Nanasore...';
+// 3. LoadingScreen minimaliste et neutre (petit rond bleu qui tourne, sans logo Nanasore)
+export const LoadingScreen: React.FC<{ message?: string; label?: string }> = () => {
   return (
-    <div className="min-h-screen w-full bg-[#020B1E] flex flex-col items-center justify-center p-4 text-slate-100 font-sans select-none">
-      <div className="relative flex flex-col items-center justify-center mb-5">
-        <NanasoreLogo variant="full" size="lg" theme="dark" />
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-        <span className="text-xs font-black text-slate-200 tracking-wide">{displayLabel}</span>
-      </div>
+    <div
+      className="min-h-screen w-full bg-white/95 dark:bg-slate-950/95 flex items-center justify-center p-4 select-none"
+      role="status"
+      aria-label="Chargement"
+    >
+      <div className="w-9 h-9 rounded-full border-[3px] border-[#0056D2]/20 border-t-[#0056D2] animate-spin" />
     </div>
   );
 };
 
 const LazyModuleFallback = LoadingScreen;
 
-const LazyModalFallback: React.FC<{ label?: string }> = ({ label = 'Chargement...' }) => (
-  <div className="fixed inset-0 z-[9999] bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-slate-100">
-    <div className="w-10 h-10 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin mb-3" />
-    <span className="text-xs font-bold text-slate-300">{label}</span>
+const LazyModalFallback: React.FC<{ label?: string }> = () => (
+  <div
+    className="fixed inset-0 z-[9999] bg-black/25 backdrop-blur-[2px] flex items-center justify-center p-4"
+    role="status"
+    aria-label="Chargement"
+  >
+    <div className="w-9 h-9 rounded-full border-[3px] border-[#0056D2]/25 border-t-[#0056D2] animate-spin" />
   </div>
 );
 
