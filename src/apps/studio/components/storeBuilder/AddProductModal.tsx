@@ -25,6 +25,8 @@ import {
 } from '../../../../services/omniFunnelService';
 import { buildPublicShopUrl } from '../../../../config/domains';
 import { ensureMandatoryProductSlug } from '../../../../utils/slugEngine';
+import { isSocialOrDirectVideoUrl, parseCatalogMediaUrl } from '../../../../utils/socialVideoEmbed';
+import { CatalogMediaSourceModal } from './CatalogMediaSourceModal';
 
 const MarketingAIAssistantModal = React.lazy(() => import('../../../../components/MarketingAIAssistantModal').then(m => ({ default: m.MarketingAIAssistantModal })));
 const AcademicUploadView = React.lazy(() => import('../../../../components/upload/AcademicUploadView').then(m => ({ default: m.AcademicUploadView || m.default })));
@@ -81,6 +83,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const catalogFileInputRef = useRef<HTMLInputElement>(null);
   const [catalogImageUrlInput, setCatalogImageUrlInput] = useState('');
+  const [isCatalogSourceModalOpen, setIsCatalogSourceModalOpen] = useState(false);
   const card2Ref = useRef<HTMLDivElement>(null);
   const card3Ref = useRef<HTMLDivElement>(null);
 
@@ -1188,19 +1191,30 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               <div className="p-3 rounded-xl bg-secondary/70 border border-theme space-y-2.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[11px] font-extrabold text-body flex items-center gap-1.5">
-                    <span>📸 Catalogue d&apos;images du produit</span>
+                    <span>📸 Catalogue photos &amp; vidéos</span>
                     <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 text-[10px] font-black">
-                      {mediaSlides.filter((s) => s.type === 'image').length} image{mediaSlides.filter((s) => s.type === 'image').length > 1 ? 's' : ''}
+                      {mediaSlides.length} média{mediaSlides.length > 1 ? 's' : ''}
                     </span>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => { playTapBeep(); catalogFileInputRef.current?.click(); }}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition shadow-xs"
-                  >
-                    <Camera className="w-3 h-3" />
-                    <span>+ Uploader images</span>
-                  </button>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => { playTapBeep(); setIsCatalogSourceModalOpen(true); }}
+                      className="px-2.5 py-1 rounded-lg bg-[#0056D2] hover:bg-[#0044A8] text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition shadow-xs"
+                      title="Ouvrir Studio Pub IA, YouTube, TikTok ou Instagram pour copier un lien vidéo"
+                    >
+                      <Video className="w-3 h-3" />
+                      <span>Vidéo / Pub</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { playTapBeep(); catalogFileInputRef.current?.click(); }}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition shadow-xs"
+                    >
+                      <Camera className="w-3 h-3" />
+                      <span>+ Uploader images</span>
+                    </button>
+                  </div>
                   <input
                     ref={catalogFileInputRef}
                     type="file"
@@ -1291,18 +1305,31 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     type="url"
                     value={catalogImageUrlInput}
                     onChange={(e) => setCatalogImageUrlInput(e.target.value)}
-                    placeholder="Ou coller un lien d'image supplémentaire (https://...)"
-                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-card border border-theme text-xs text-body font-mono focus:border-emerald-500 focus:outline-none"
+                    placeholder="Coller un lien image ou vidéo (YouTube, TikTok, Instagram...)"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-card border border-theme text-xs text-body font-mono focus:border-emerald-500 focus:outline-none"
                   />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setIsCatalogSourceModalOpen(true);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer transition shrink-0 flex items-center gap-1"
+                    title="Ouvrir YouTube, TikTok, Instagram ou le Studio Pub IA"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span className="hidden sm:inline">Sources</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
                       const clean = catalogImageUrlInput.trim();
                       if (!clean) return;
                       playTapBeep();
+                      const detectedType: 'image' | 'video' = isSocialOrDirectVideoUrl(clean) ? 'video' : 'image';
                       setMediaSlides((prev) => [
                         ...prev,
-                        { id: `cat_url_${Date.now()}`, type: 'image', url: clean }
+                        { id: `cat_url_${Date.now()}`, type: detectedType, url: clean }
                       ]);
                       setCatalogImageUrlInput('');
                     }}
@@ -1312,12 +1339,28 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   </button>
                 </div>
 
-                {mediaSlides.some((s) => s.type === 'image') && (
+                {mediaSlides.length > 0 && (
                   <div className="flex items-center gap-2 flex-wrap pt-1">
-                    {mediaSlides.map((slide, idx) =>
-                      slide.type === 'image' ? (
-                        <div key={slide.id || idx} className="relative w-14 h-14 rounded-xl overflow-hidden border border-theme bg-card group">
-                          <img src={slide.url} alt={`Catalogue ${idx + 1}`} className="w-full h-full object-cover" />
+                    {mediaSlides.map((slide, idx) => {
+                      const parsed = parseCatalogMediaUrl(slide.url, slide.type);
+                      return (
+                        <div key={slide.id || idx} className="relative w-16 h-16 rounded-xl overflow-hidden border border-theme bg-slate-900 group">
+                          {parsed.isVideo ? (
+                            <>
+                              {parsed.thumbnailUrl ? (
+                                <img src={parsed.thumbnailUrl} alt={parsed.label} className="w-full h-full object-cover opacity-80" />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-br from-slate-800 to-slate-950 flex items-center justify-center">
+                                  <Video className="w-5 h-5 text-white/80" />
+                                </div>
+                              )}
+                              <div className="absolute inset-x-0 bottom-0 bg-black/75 text-white text-[8.5px] font-black text-center py-0.5 truncate px-1">
+                                ▶ {parsed.label}
+                              </div>
+                            </>
+                          ) : (
+                            <img src={slide.url} alt={`Catalogue ${idx + 1}`} className="w-full h-full object-cover" />
+                          )}
                           <button
                             type="button"
                             onClick={() => {
@@ -1325,18 +1368,18 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                               setMediaSlides((prev) => prev.filter((_, i) => i !== idx));
                             }}
                             className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center opacity-90 hover:opacity-100 cursor-pointer"
-                            title="Retirer cette image"
+                            title="Retirer ce média"
                           >
                             ✕
                           </button>
                         </div>
-                      ) : null
-                    )}
+                      );
+                    })}
                   </div>
                 )}
 
                 <p className="text-[10px] text-muted">
-                  Ces images s&apos;affichent dans la vue large du produit. Si vous n&apos;ajoutez qu&apos;une image principale, seule celle-ci sera affichée.
+                  Ces photos et vidéos (YouTube, TikTok, Instagram, MP4) s&apos;affichent dans la vue large du produit.
                 </p>
               </div>
             </div>
@@ -1831,9 +1874,17 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     </span>
                   </h4>
                   <p className="text-[11px] text-subtext">
-                    Collez vos liens d&apos;images ou de vidéos (YouTube, Vimeo, MP4). Le client voit la vue principale avec les vignettes juste à côté et le compteur total.
+                    Collez vos liens d&apos;images ou de vidéos (YouTube, TikTok, Instagram, Vimeo, MP4). Le client voit la vue principale avec les vignettes juste à côté et le compteur total.
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => { playTapBeep(); setIsCatalogSourceModalOpen(true); }}
+                  className="px-2.5 py-1 rounded-lg bg-[#0056D2] hover:bg-[#0044A8] text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition shadow-xs"
+                >
+                  <Video className="w-3 h-3" />
+                  <span>Vidéo / Pub</span>
+                </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
@@ -1849,7 +1900,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   type="url"
                   value={slideUrlInput}
                   onChange={(e) => setSlideUrlInput(e.target.value)}
-                  placeholder="https://... (lien image ou YouTube/MP4)"
+                  placeholder="https://... (image ou YouTube, TikTok, Instagram, MP4)"
                   className="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-body font-mono"
                 />
                 <input
@@ -1864,11 +1915,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   onClick={() => {
                     const url = slideUrlInput.trim();
                     if (!url) return;
+                    const resolvedType: 'image' | 'video' =
+                      slideTypeInput === 'video' || isSocialOrDirectVideoUrl(url) ? 'video' : 'image';
                     setMediaSlides((prev) => [
                       ...prev,
                       {
                         id: `slide-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                        type: slideTypeInput,
+                        type: resolvedType,
                         url,
                         title: slideTitleInput.trim() || undefined,
                       },
@@ -2900,6 +2953,21 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         onConfirm={(croppedFile) => {
           closePendingCrop();
           uploadFinalProductPhoto(croppedFile);
+        }}
+      />
+
+      {/* MODALE SOURCES VIDÉO / PUB (Générer pub IA, YouTube, TikTok, Instagram) */}
+      <CatalogMediaSourceModal
+        isOpen={isCatalogSourceModalOpen}
+        onClose={() => setIsCatalogSourceModalOpen(false)}
+        onFillInput={(url) => setCatalogImageUrlInput(url)}
+        onInsertUrl={(url, type) => {
+          playValidationBeep();
+          setMediaSlides((prev) => [
+            ...prev,
+            { id: `cat_media_${Date.now()}`, type, url }
+          ]);
+          setCatalogImageUrlInput('');
         }}
       />
     </div>

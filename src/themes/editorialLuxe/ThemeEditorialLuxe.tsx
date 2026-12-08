@@ -12,10 +12,13 @@ import {
   Minus,
   CheckCircle2,
   ChevronLeft,
+  Play,
+  ExternalLink,
 } from 'lucide-react';
 import { StoreThemeProps, StoreProductItem } from '../../types/theme';
 import { formatCFA, playTapBeep } from '../../utils/audio';
 import { SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../utils/shopifyPlaceholder';
+import { parseCatalogMediaUrl, ParsedCatalogMedia } from '../../utils/socialVideoEmbed';
 import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProductQuickBar';
 import { WhatsAppQuickOrderModal } from '../../components/common/WhatsAppQuickOrderModal';
 import { StoreTrustBar } from '../../components/common/StoreTrustBar';
@@ -94,33 +97,36 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
     setDetailQty(1);
   };
 
-  const activeImages = useMemo(() => {
+  const activeMedia = useMemo<ParsedCatalogMedia[]>(() => {
     if (!activeProduct) return [];
-    const list: string[] = [];
-    const pushUrl = (u: any) => {
-      if (typeof u === 'string' && u.trim() && !list.includes(u.trim())) {
-        list.push(u.trim());
-      }
+    const list: ParsedCatalogMedia[] = [];
+    const seen = new Set<string>();
+    const pushItem = (u: any, forcedType?: 'image' | 'video') => {
+      if (typeof u !== 'string') return;
+      const clean = u.trim();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      list.push(parseCatalogMediaUrl(clean, forcedType));
     };
     const raw = activeProduct as any;
-    pushUrl(raw.image);
-    pushUrl(raw.secondaryImage);
+    pushItem(raw.image, 'image');
+    pushItem(raw.secondaryImage, 'image');
     if (Array.isArray(raw.mediaSlides)) {
       raw.mediaSlides.forEach((slide: any) => {
         if (!slide) return;
-        if (typeof slide === 'string') pushUrl(slide);
-        else if (slide.type !== 'video') pushUrl(slide.url || slide.imageUrl || slide.src);
+        if (typeof slide === 'string') pushItem(slide);
+        else pushItem(slide.url || slide.imageUrl || slide.src, slide.type === 'video' ? 'video' : undefined);
       });
     }
     [raw.images, raw.gallery, raw.additionalImages, raw.galleryImages].forEach((arr) => {
       if (Array.isArray(arr)) {
         arr.forEach((item: any) => {
-          if (typeof item === 'string') pushUrl(item);
-          else if (item && typeof item === 'object') pushUrl(item.url || item.imageUrl || item.src);
+          if (typeof item === 'string') pushItem(item);
+          else if (item && typeof item === 'object') pushItem(item.url || item.imageUrl || item.src, item.type === 'video' ? 'video' : undefined);
         });
       }
     });
-    return list.length > 0 ? list : [SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT];
+    return list.length > 0 ? list : [parseCatalogMediaUrl(SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT, 'image')];
   }, [activeProduct]);
 
   return (
@@ -420,19 +426,68 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto">
-              {/* Grande image presque plein écran sur mobile + Miniatures catalogue superposées */}
+              {/* Grande image / vidéo presque plein écran sur mobile + Miniatures catalogue superposées */}
               <div className="relative w-full h-[58vh] sm:h-[440px] bg-[#18181B] overflow-hidden shrink-0">
-                <img
-                  src={activeImages[activeImageIdx] || SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT}
-                  alt={activeProduct.name}
-                  className="w-full h-full object-cover"
-                />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+                {(() => {
+                  const currentMedia = activeMedia[activeImageIdx] || activeMedia[0];
+                  if (currentMedia?.isVideo) {
+                    if (currentMedia.isDirectVideo) {
+                      return (
+                        <video
+                          key={currentMedia.url}
+                          src={currentMedia.url}
+                          controls
+                          playsInline
+                          className="w-full h-full object-contain bg-black"
+                        />
+                      );
+                    }
+                    if (currentMedia.embedUrl) {
+                      return (
+                        <iframe
+                          key={currentMedia.embedUrl}
+                          src={currentMedia.embedUrl}
+                          title={`${activeProduct.name} - ${currentMedia.label}`}
+                          className="w-full h-full border-0 bg-black"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                        />
+                      );
+                    }
+                    return (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-gradient-to-br from-stone-900 to-black text-white">
+                        <div className="w-14 h-14 rounded-full bg-white/15 flex items-center justify-center">
+                          <Play className="w-7 h-7 fill-current text-white" />
+                        </div>
+                        <p className="text-sm font-bold">Vidéo {currentMedia.label}</p>
+                        <a
+                          href={currentMedia.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-stone-950 text-xs font-black transition shadow-lg"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Regarder sur {currentMedia.label}</span>
+                        </a>
+                      </div>
+                    );
+                  }
+                  return (
+                    <img
+                      src={currentMedia?.url || SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT}
+                      alt={activeProduct.name}
+                      className="w-full h-full object-cover"
+                    />
+                  );
+                })()}
+                {!activeMedia[activeImageIdx]?.isVideo && (
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+                )}
 
-                {activeImages.length > 1 && (
-                  <div className="absolute inset-x-0 bottom-3 px-3 flex flex-col gap-2">
+                {activeMedia.length > 1 && (
+                  <div className="absolute inset-x-0 bottom-3 px-3 flex flex-col gap-2 z-10">
                     <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
-                      {activeImages.map((img, idx) => {
+                      {activeMedia.map((media, idx) => {
                         const thumbShape = String((activeProduct as any).catalogThumbShape || 'alternate');
                         const isStar = thumbShape === 'star';
                         const isRound = thumbShape === 'round' || (thumbShape === 'alternate' && idx % 2 === 1);
@@ -453,7 +508,7 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                                   }
                                 : undefined
                             }
-                            className={`w-14 h-14 sm:w-16 sm:h-16 shrink-0 overflow-hidden bg-[#18181B] shadow-lg transition cursor-pointer ${
+                            className={`relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 overflow-hidden bg-[#18181B] shadow-lg transition cursor-pointer ${
                               isStar ? 'p-[2px] bg-white' : `border-2 ${isRound ? 'rounded-full' : 'rounded-xl'}`
                             } ${
                               isActive
@@ -465,25 +520,37 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                                   : 'border-white/50 opacity-80 hover:opacity-100'
                             }`}
                           >
-                            <img
-                              src={img}
-                              alt={`Vue ${idx + 1}`}
-                              style={
-                                isStar
-                                  ? {
-                                      clipPath:
-                                        'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
-                                    }
-                                  : undefined
-                              }
-                              className="w-full h-full object-cover"
-                            />
+                            {media.isVideo ? (
+                              <div className="relative w-full h-full flex items-center justify-center bg-stone-900">
+                                {media.thumbnailUrl && (
+                                  <img src={media.thumbnailUrl} alt={media.label} className="w-full h-full object-cover opacity-75" />
+                                )}
+                                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/35 text-white">
+                                  <Play className="w-4 h-4 fill-current" />
+                                  <span className="text-[8px] font-black leading-none mt-0.5">{media.label}</span>
+                                </div>
+                              </div>
+                            ) : (
+                              <img
+                                src={media.url}
+                                alt={`Vue ${idx + 1}`}
+                                style={
+                                  isStar
+                                    ? {
+                                        clipPath:
+                                          'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
+                                      }
+                                    : undefined
+                                }
+                                className="w-full h-full object-cover"
+                              />
+                            )}
                           </button>
                         );
                       })}
                     </div>
                     <div className="flex items-center justify-center gap-1.5">
-                      {activeImages.map((_, idx) => (
+                      {activeMedia.map((_, idx) => (
                         <span
                           key={idx}
                           className={`h-1.5 rounded-full transition-all ${
