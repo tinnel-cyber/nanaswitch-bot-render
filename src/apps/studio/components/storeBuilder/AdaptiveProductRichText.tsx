@@ -76,7 +76,9 @@ function splitRichHtmlWithStealthVideos(cleanHtml: string): RichTextSegment[] {
       segments.push({ kind: 'html', content: before });
     }
     const rawBlock = match[0];
-    const url = (match[1] || match[2] || match[3] || match[4] || '').trim();
+    const url = (match[1] || match[2] || match[3] || match[4] || '')
+      .replace(/&amp;/g, '&')
+      .trim();
     if (url) {
       const lower = url.toLowerCase();
       const initialVertical =
