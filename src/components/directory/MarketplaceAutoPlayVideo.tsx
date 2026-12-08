@@ -8,7 +8,10 @@ interface MarketplaceAutoPlayVideoProps {
   alt: string;
   interactive?: boolean;
   className?: string;
+  onOrientationDetected?: (orientation: 'portrait' | 'square' | 'landscape', ratio: number) => void;
 }
+
+const YOUTUBE_OEMBED_RATIO_CACHE = new Map<string, number>();
 
 /**
  * Détecte le ratio natif attendu d'une URL vidéo (9:16 vertical, 4:5 carré/portrait, ou 16:9 paysage).
@@ -28,12 +31,18 @@ function detectVideoNaturalRatio(url: string, platform: string): { ratio: number
   return { ratio: 16 / 9, orientation: 'landscape' };
 }
 
+function ratioToOrientation(ratio: number): 'portrait' | 'square' | 'landscape' {
+  if (ratio < 0.85) return 'portrait';
+  if (ratio > 1.2) return 'landscape';
+  return 'square';
+}
+
 /**
- * Lecteur vidéo Furtif, 100% White-Label & Auto-Adaptatif (Marketplace, QuickView & Vues Produits) :
- * - Détecte le format de la vidéo (Portrait 9:16, Carré 4:5/1:1, Paysage 16:9, ou dimensions natives MP4)
- * - Mesure en temps réel l'espace disponible & l'appareil via ResizeObserver
- * - Redimensionne automatiquement l'iframe ou la vidéo pour éviter toute déformation, bande noire excessive ou coupure
- * - YouTube via youtube-nocookie.com + recadrage optique furtif (zéro logo/titre/lien sortant)
+ * Lecteur vidéo Furtif, 100% White-Label & Auto-Adaptatif (Marketplace, QuickView, PDP & Rich Text) :
+ * - Détecte le vrai format de la vidéo (Shorts 9:16 même via youtu.be/watch via oEmbed, TikTok, Reels, 16:9, MP4 natif)
+ * - Mesure l'espace en temps réel via ResizeObserver
+ * - Recadrage optique furtif garantissant >= 140px rognés en haut et en bas sur YouTube (zéro avatar, zéro titre, zéro icône CC/Paramètres, zéro lien sortant)
+ * - Bouclier de clic total anti-sortie + contrôles natifs White-Label (Play/Pause + Son) via postMessage
  * - Lecture automatique au scroll via IntersectionObserver (seuil 55%) + pause hors écran
  */
 export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> = ({
@@ -41,7 +50,8 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
   posterUrl,
   alt,
   interactive = false,
-  className = 'w-full h-full'
+  className = 'w-full h-full',
+  onOrientationDetected
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -51,7 +61,7 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
   const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
-  const [directVideoRatio, setDirectVideoRatio] = useState<number | null>(null);
+  const [measuredRatio, setMeasuredRatio] = useState<number | null>(null);
 
   const parsed = useMemo(() => parseCatalogMediaUrl(videoUrl, 'video'), [videoUrl]);
   const ytId = parsed.platform === 'youtube' ? extractYouTubeId(videoUrl) : null;
@@ -62,8 +72,42 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
     [videoUrl, parsed.platform]
   );
 
-  // Ratio effectif de la vidéo (mesure réelle pour MP4/WebM, sinon détection URL/plateforme)
-  const videoRatio = directVideoRatio || detectedFormat.ratio;
+  // Détection réelle du format YouTube (Short 9:16 vs Paysage 16:9) même si partagé en youtu.be/ID ou watch?v=ID
+  useEffect(() => {
+    if (!ytId) {
+      setMeasuredRatio(null);
+      return;
+    }
+    const cached = YOUTUBE_OEMBED_RATIO_CACHE.get(ytId);
+    if (cached) {
+      setMeasuredRatio(cached);
+      onOrientationDetected?.(ratioToOrientation(cached), cached);
+      return;
+    }
+
+    let cancelled = false;
+    fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${ytId}`)}&format=json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const w = Number(data.width || 0);
+        const h = Number(data.height || 0);
+        if (w > 0 && h > 0) {
+          const r = w / h;
+          YOUTUBE_OEMBED_RATIO_CACHE.set(ytId, r);
+          setMeasuredRatio(r);
+          onOrientationDetected?.(ratioToOrientation(r), r);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [ytId, onOrientationDetected]);
+
+  // Ratio effectif de la vidéo (mesure réelle oEmbed / MP4, sinon détection URL/plateforme)
+  const videoRatio = measuredRatio || detectedFormat.ratio;
 
   // Mesure dynamique du conteneur (téléphone, tablette, desktop, rotation d'écran)
   useEffect(() => {
@@ -174,7 +218,8 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
     }
   };
 
-  // Calcul intelligent des dimensions de l'iframe selon l'espace du conteneur et le format de la vidéo
+  // Calcul intelligent des dimensions de l'iframe :
+  // Garantit que les barres YouTube (en-tête Avatar/Titre/CC/Paramètres + logo bas) sont TOUJOURS rognées hors cadre (>= +140px haut et bas)
   const adaptiveFrameMetrics = useMemo(() => {
     const cw = containerSize.width;
     const ch = containerSize.height;
@@ -187,7 +232,7 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
           left: '50%',
           transform: 'translate(-50%, -50%)',
           width: '100%',
-          height: ytId ? '150%' : '136%'
+          height: ytId ? 'calc(100% + 280px)' : 'calc(100% + 180px)'
         } as React.CSSProperties
       };
     }
@@ -196,26 +241,40 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
     const isVideoPortrait = videoRatio < 0.85;
     const isContainerPortrait = containerRatio < 0.95;
 
-    // En mode carte Marketplace (!interactive) OU si vidéo et conteneur ont la même orientation -> mode COVER plein cadre sans bandes noires
+    // En mode carte Marketplace (!interactive) OU si vidéo et conteneur ont la même orientation -> mode COVER plein cadre
     const useCover = !interactive || isVideoPortrait === isContainerPortrait;
 
     if (useCover) {
       let baseW = cw;
       let baseH = ch;
       if (containerRatio > videoRatio) {
-        // Conteneur plus large que la vidéo
         baseW = cw;
         baseH = cw / videoRatio;
       } else {
-        // Conteneur plus haut que la vidéo (ex: 16:9 dans une carte carrée 1:1 ou mobile portrait)
         baseH = ch;
         baseW = ch * videoRatio;
       }
-      // Marge optique furtive pour rogner totalement le logo/titre YouTube ou les barres sociales
-      const stealthFactor = ytId ? 1.24 : 1.16;
-      const finalW = Math.ceil(baseW * stealthFactor);
-      const finalH = Math.ceil(baseH * (ytId ? Math.max(stealthFactor, 1.38) : stealthFactor));
 
+      if (ytId) {
+        // Pour YouTube : la hauteur de l'iframe doit être au minimum ch + 280px (140px rognés en haut + 140px en bas)
+        // tout en maintenant la largeur suffisante pour remplir le cadre sans bandes noires
+        const finalH = Math.ceil(Math.max(baseH * 1.18, ch + 280));
+        const finalW = Math.ceil(Math.max(baseW * 1.12, cw + 40));
+        return {
+          stageStyle: { width: '100%', height: '100%' } as React.CSSProperties,
+          iframeStyle: {
+            position: 'absolute' as const,
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            width: `${finalW}px`,
+            height: `${finalH}px`
+          } as React.CSSProperties
+        };
+      }
+
+      const finalW = Math.ceil(baseW * 1.14);
+      const finalH = Math.ceil(Math.max(baseH * 1.16, ch + 180));
       return {
         stageStyle: { width: '100%', height: '100%' } as React.CSSProperties,
         iframeStyle: {
@@ -229,8 +288,8 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
       };
     }
 
-    // En mode interactif (QuickView / PDP) avec orientations opposées (ex: Short 9:16 sur PC large ou 16:9 sur mobile haut) :
-    // On adapte la scène visible au ratio exact de la vidéo (zéro coupure) tout en gardant le recadrage furtif YouTube !
+    // En mode interactif (QuickView / PDP) avec orientations opposées (ex: Short 9:16 sur PC large) :
+    // Scène visible exactement au ratio de la vidéo (zéro coupure) + rognage vertical >= +280px pour masquer 100% de l'UI YouTube
     let stageW = cw;
     let stageH = ch;
     if (containerRatio > videoRatio) {
@@ -241,6 +300,7 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
       stageH = Math.min(ch, Math.round(cw / videoRatio));
     }
 
+    const stealthIframeH = ytId ? Math.ceil(Math.max(stageH * 1.4, stageH + 280)) : Math.ceil(Math.max(stageH * 1.25, stageH + 160));
     return {
       stageStyle: {
         width: `${stageW}px`,
@@ -251,13 +311,12 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
         top: '50%',
         left: '50%',
         transform: 'translate(-50%, -50%)',
-        width: '100%',
-        height: ytId ? '146%' : '128%'
+        width: `${stageW}px`,
+        height: `${stealthIframeH}px`
       } as React.CSSProperties
     };
   }, [containerSize, videoRatio, interactive, ytId]);
 
-  // Fit adaptatif pour vidéo directe MP4/WebM : cover sur carte ou même orientation, contain si orientations opposées en mode interactif
   const directVideoFitClass = useMemo(() => {
     if (!interactive) return 'object-cover';
     if (containerSize.width <= 0 || containerSize.height <= 0) return 'object-contain';
@@ -266,14 +325,14 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
     return ratioDiff <= 0.35 ? 'object-cover' : 'object-contain';
   }, [interactive, containerSize, videoRatio]);
 
-  // URL furtive White-Label (youtube-nocookie + controls=0 + modestbranding=1 + rel=0 + iv_load_policy=3)
+  // URL furtive White-Label (youtube-nocookie + controls=0 + modestbranding=1 + rel=0 + iv_load_policy=3 + cc_load_policy=0)
   const getStealthEmbedUrl = (): string | null => {
     if (ytId) {
       const origin =
         typeof window !== 'undefined' && window.location?.origin
           ? `&origin=${encodeURIComponent(window.location.origin)}`
           : '';
-      return `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3&disablekb=1&fs=0&loop=1&playlist=${ytId}&enablejsapi=1${origin}`;
+      return `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3&cc_load_policy=0&disablekb=1&fs=0&loop=1&playlist=${ytId}&enablejsapi=1${origin}`;
     }
     if (!parsed.embedUrl) return null;
     if (parsed.platform === 'vimeo') {
@@ -306,7 +365,9 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
           onLoadedMetadata={(e) => {
             const vid = e.currentTarget;
             if (vid.videoWidth > 0 && vid.videoHeight > 0) {
-              setDirectVideoRatio(vid.videoWidth / vid.videoHeight);
+              const r = vid.videoWidth / vid.videoHeight;
+              setMeasuredRatio(r);
+              onOrientationDetected?.(ratioToOrientation(r), r);
             }
           }}
           className={`w-full h-full ${directVideoFitClass}`}
@@ -349,7 +410,7 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
         </div>
       )}
 
-      {/* Bouclier transparent anti-redirection vers les réseaux sociaux (en mode interactif : clic = Play/Pause) */}
+      {/* Bouclier transparent TOTAL anti-redirection vers YouTube / TikTok / Instagram */}
       {interactive && (
         <div
           onClick={handleTogglePlay}
