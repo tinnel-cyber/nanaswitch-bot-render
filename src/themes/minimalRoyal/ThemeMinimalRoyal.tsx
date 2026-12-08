@@ -494,6 +494,7 @@ export const ThemeMinimalRoyal: React.FC<StoreThemeProps> = ({
                         posterUrl={currentMedia.thumbnailUrl || activeProduct.image}
                         alt={activeProduct.name}
                         interactive
+                        preserveLandscape16x9
                         className="w-full h-full"
                       />
                     );

@@ -7,6 +7,7 @@ interface MarketplaceAutoPlayVideoProps {
   posterUrl?: string;
   alt: string;
   interactive?: boolean;
+  preserveLandscape16x9?: boolean;
   className?: string;
   onOrientationDetected?: (orientation: 'portrait' | 'square' | 'landscape', ratio: number) => void;
 }
@@ -50,6 +51,7 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
   posterUrl,
   alt,
   interactive = false,
+  preserveLandscape16x9 = false,
   className = 'w-full h-full',
   onOrientationDetected
 }) => {
@@ -273,6 +275,29 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
     }
 
     const containerRatio = cw / ch;
+    const isTrueLandscape = videoRatio >= 1.25;
+
+    // Si c'est une vraie vidéo 16:9 affichée dans un conteneur plus haut (ex: mobile PDP) avec preserveLandscape16x9 :
+    // On la lit en vrai format 16:9 propre pleine largeur (zéro coupure gauche/droite) + recadrage furtif >= +280px (zéro branding)
+    if (preserveLandscape16x9 && isTrueLandscape && containerRatio < 1.25) {
+      const stageW = cw;
+      const stageH = Math.min(ch, Math.round(cw / videoRatio));
+      const stealthH = ytId ? Math.ceil(stageH + 280) : Math.ceil(stageH + 160);
+      return {
+        stageStyle: {
+          width: `${stageW}px`,
+          height: `${stageH}px`
+        } as React.CSSProperties,
+        iframeStyle: {
+          position: 'absolute' as const,
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          width: `${stageW}px`,
+          height: `${stealthH}px`
+        } as React.CSSProperties
+      };
+    }
 
     // Mode COVER proportionnel au vrai ratio de la vidéo (9:16, 4:5 ou 16:9) :
     // Remplit 100% de la largeur ET de la hauteur du cadre sans bandes noires
@@ -319,10 +344,13 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
         height: `${finalH}px`
       } as React.CSSProperties
     };
-  }, [containerSize, videoRatio, ytId]);
+  }, [containerSize, videoRatio, ytId, preserveLandscape16x9]);
 
-  // Vidéo directe MP4/WebM : remplit toujours tout l'espace comme les images produit
-  const directVideoFitClass = 'object-cover';
+  // Vidéo directe MP4/WebM : 16:9 propre si paysage dans un cadre haut en mode PDP, sinon cover plein espace
+  const directVideoFitClass =
+    preserveLandscape16x9 && videoRatio >= 1.25 && containerSize.height > containerSize.width
+      ? 'object-contain'
+      : 'object-cover';
 
   // URL furtive White-Label (youtube-nocookie + controls=0 + modestbranding=1 + rel=0 + iv_load_policy=3 + cc_load_policy=0)
   const getStealthEmbedUrl = (): string | null => {
