@@ -78,6 +78,7 @@ import {
   MarketplaceProductOffer
 } from '../../services/marketDirectoryService';
 import { MarketplaceAutoPlayVideo } from './MarketplaceAutoPlayVideo';
+import { ZoomableProductImage } from '../common/ZoomableProductImage';
 
 export interface MarketDirectoryProps {
   onNavigateHome?: () => void;
@@ -2933,10 +2934,11 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                     className="w-full h-full"
                   />
                 ) : quickViewProduct.imageUrl ? (
-                  <img
+                  <ZoomableProductImage
                     src={quickViewProduct.imageUrl}
                     alt={quickViewProduct.name}
-                    className="w-full h-full object-contain"
+                    className="w-full h-full"
+                    imgClassName="w-full h-full object-contain"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-slate-600">

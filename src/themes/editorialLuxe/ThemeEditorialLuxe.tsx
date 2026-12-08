@@ -22,6 +22,7 @@ import { parseCatalogMediaUrl, ParsedCatalogMedia } from '../../utils/socialVide
 import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProductQuickBar';
 import { WhatsAppQuickOrderModal } from '../../components/common/WhatsAppQuickOrderModal';
 import { StoreTrustBar } from '../../components/common/StoreTrustBar';
+import { ZoomableProductImage } from '../../components/common/ZoomableProductImage';
 import {
   AdaptiveProductRichText,
   getSmartRichDescription,
@@ -473,10 +474,11 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                     );
                   }
                   return (
-                    <img
+                    <ZoomableProductImage
                       src={currentMedia?.url || SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT}
                       alt={activeProduct.name}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full"
+                      imgClassName="w-full h-full object-cover"
                     />
                   );
                 })()}
