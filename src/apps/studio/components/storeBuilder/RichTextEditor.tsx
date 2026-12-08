@@ -10,6 +10,7 @@ import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 import { sanitizeRichHtml } from '../../../../utils/security';
 import { generateAIMedia } from '../../../../services/aiStudioService';
 import { uploadProductImageToCloud } from '../../../../utils/cloudImageUpload';
+import { parseCatalogMediaUrl } from '../../../../utils/socialVideoEmbed';
 
 interface RichTextEditorProps {
   value: string;
@@ -543,26 +544,58 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     const rawUrl = videoUrlInput.trim();
     if (!rawUrl) return;
     playValidationBeep();
-    restoreSelection();
 
+    const parsed = parseCatalogMediaUrl(rawUrl, 'video');
     let embedHtml = '';
-    const ytMatch = rawUrl.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-    const vimeoMatch = rawUrl.match(/vimeo\.com\/(\d+)/);
 
-    if (ytMatch?.[1]) {
-      embedHtml = `<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:14px;margin:10px 0;"><iframe src="https://www.youtube.com/embed/${ytMatch[1]}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allowfullscreen></iframe></div><p><br></p>`;
-    } else if (vimeoMatch?.[1]) {
-      embedHtml = `<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:14px;margin:10px 0;"><iframe src="https://player.vimeo.com/video/${vimeoMatch[1]}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allowfullscreen></iframe></div><p><br></p>`;
-    } else if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(rawUrl)) {
-      embedHtml = `<p><video src="${rawUrl}" controls style="width:100%;max-height:380px;border-radius:14px;margin:10px 0;background:#000;"></video></p><p><br></p>`;
+    if (parsed.isDirectVideo) {
+      embedHtml = `<p><video src="${parsed.url}" controls playsinline style="width:100%;max-height:420px;border-radius:14px;margin:10px 0;background:#000;"></video></p><p><br></p>`;
+    } else if (parsed.embedUrl) {
+      const isVertical = parsed.platform === 'tiktok' || parsed.platform === 'instagram' || /youtube\.com\/shorts\//i.test(rawUrl);
+      const containerStyle = isVertical
+        ? 'position:relative;width:100%;max-width:360px;height:540px;margin:12px auto;overflow:hidden;border-radius:14px;background:#000;'
+        : 'position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:14px;margin:12px 0;background:#000;';
+      embedHtml = `<div style="${containerStyle}"><iframe src="${parsed.embedUrl}" title="Vidéo ${parsed.label}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen="true"></iframe></div><p><br></p>`;
     } else {
-      embedHtml = `<p><a href="${rawUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:12px;background:#dc2626;color:#ffffff;font-weight:800;font-size:13px;text-decoration:none;">▶️ Regarder la vidéo</a></p><p><br></p>`;
+      embedHtml = `<p><a href="${parsed.url}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:12px;background:#dc2626;color:#ffffff;font-weight:800;font-size:13px;text-decoration:none;">▶️ Regarder la vidéo (${parsed.label})</a></p><p><br></p>`;
     }
 
-    document.execCommand('insertHTML', false, embedHtml);
+    const editor = editorRef.current;
+    if (editor) {
+      editor.focus();
+      try {
+        const range = savedRangeRef.current;
+        if (range && editor.contains(range.commonAncestorContainer)) {
+          const sel = window.getSelection();
+          if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          range.deleteContents();
+          const frag = range.createContextualFragment(embedHtml);
+          const lastNode = frag.lastChild;
+          range.insertNode(frag);
+          if (lastNode && sel) {
+            const nextRange = document.createRange();
+            nextRange.setStartAfter(lastNode);
+            nextRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(nextRange);
+          }
+        } else {
+          const frag = document.createRange().createContextualFragment(embedHtml);
+          editor.appendChild(frag);
+        }
+      } catch {
+        editor.insertAdjacentHTML('beforeend', embedHtml);
+      }
+      handleInput();
+    } else {
+      onChange(`${value || ''}${embedHtml}`);
+    }
+
     setVideoUrlInput('');
     setShowVideoMenu(false);
-    handleInput();
   };
 
   const handleInsertSocialConfirm = () => {
@@ -861,24 +894,31 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             </button>
 
             {showVideoMenu && (
-              <div className="absolute top-full mt-1.5 left-0 z-40 bg-slate-950 border border-slate-700 rounded-2xl p-3 shadow-2xl w-72 space-y-2.5 animate-in fade-in-50 zoom-in-95">
+              <div className="absolute top-full mt-1.5 left-0 z-40 bg-slate-950 border border-slate-700 rounded-2xl p-3 shadow-2xl w-72 max-w-[calc(100vw-2rem)] space-y-2.5 animate-in fade-in-50 zoom-in-95">
                 <div className="text-[11px] font-black text-rose-300 uppercase tracking-wider">
-                  🎬 Coller le lien d'une vidéo
+                  🎬 Coller le lien d&apos;une vidéo
                 </div>
                 <p className="text-[10px] text-slate-400">
-                  Compatible YouTube, Vimeo ou lien direct `.mp4` / `.webm`.
+                  Compatible YouTube / Shorts, TikTok, Instagram Reels, Vimeo ou lien direct `.mp4` / `.webm`.
                 </p>
                 <input
                   type="url"
                   value={videoUrlInput}
                   onChange={(e) => setVideoUrlInput(e.target.value)}
-                  placeholder="https://youtube.com/watch?v=... ou .mp4"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleInsertVideoConfirm();
+                    }
+                  }}
+                  placeholder="https://youtu.be/... ou TikTok / Instagram / .mp4"
                   className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono focus:border-rose-500 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleInsertVideoConfirm}
-                  className="w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-black cursor-pointer"
+                  disabled={!videoUrlInput.trim()}
+                  className="w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-45 text-white text-xs font-black cursor-pointer"
                 >
                   Intégrer la vidéo
                 </button>

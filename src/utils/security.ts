@@ -10,7 +10,7 @@ const ALLOWED_TAGS = new Set([
   'a', 'b', 'blockquote', 'br', 'code', 'div', 'em', 'h1', 'h2', 'h3', 'h4',
   'h5', 'h6', 'hr', 'i', 'li', 'ol', 'p', 'pre', 's', 'span', 'strike',
   'strong', 'sub', 'sup', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'u', 'ul',
-  'img', 'small', 'mark',
+  'img', 'small', 'mark', 'video', 'source', 'iframe',
   'svg', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse', 'g',
   'defs', 'lineargradient', 'stop'
 ]);
@@ -18,10 +18,25 @@ const ALLOWED_TAGS = new Set([
 const ALLOWED_ATTRS = new Set([
   'href', 'title', 'target', 'rel', 'class', 'style', 'src', 'alt', 'width', 'height', 'align',
   'colspan', 'rowspan',
+  'controls', 'playsinline', 'poster', 'preload', 'muted', 'loop', 'type',
+  'allow', 'allowfullscreen', 'frameborder', 'referrerpolicy', 'loading',
   'viewbox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
   'd', 'cx', 'cy', 'r', 'x', 'y', 'rx', 'ry', 'x1', 'y1', 'x2', 'y2', 'points',
   'xmlns', 'offset', 'stop-color', 'stop-opacity', 'opacity'
 ]);
+
+const TRUSTED_IFRAME_EMBED_PATTERNS = [
+  /^https:\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\/[A-Za-z0-9_-]+/i,
+  /^https:\/\/player\.vimeo\.com\/video\/\d+/i,
+  /^https:\/\/(?:www\.)?tiktok\.com\/embed\/(?:v2\/)?\d+/i,
+  /^https:\/\/(?:www\.)?instagram\.com\/(?:reel|p|tv)\/[A-Za-z0-9_-]+\/embed\/?/i
+];
+
+function isTrustedVideoEmbedUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return TRUSTED_IFRAME_EMBED_PATTERNS.some((rx) => rx.test(trimmed));
+}
 
 const DANGEROUS_PROTOCOLS = ['javascript:', 'data:text/html', 'vbscript:', 'file:'];
 
@@ -88,10 +103,19 @@ export function sanitizeRichHtml(dirtyHtml: string | null | undefined): string {
         const element = node as HTMLElement;
         const tagName = element.tagName.toLowerCase();
 
+        // Enforce strict allowlist on iframe src (only trusted video embed providers)
+        if (tagName === 'iframe') {
+          const iframeSrc = element.getAttribute('src');
+          if (!isTrustedVideoEmbedUrl(iframeSrc)) {
+            element.remove();
+            return;
+          }
+        }
+
         // Remove disallowed tags completely
         if (!ALLOWED_TAGS.has(tagName)) {
           // If it's an executable/risky tag, completely eradicate it with children
-          if (['script', 'iframe', 'object', 'embed', 'style', 'base', 'meta', 'link', 'svg'].includes(tagName)) {
+          if (['script', 'object', 'embed', 'style', 'base', 'meta', 'link'].includes(tagName)) {
             element.remove();
             return;
           }
