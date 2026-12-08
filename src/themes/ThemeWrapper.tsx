@@ -128,13 +128,31 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
           setStoreData(storeDoc);
           if (!directForcedTheme) {
             const docTheme = storeDoc.activeThemeId || storeDoc.active_theme_id || props.storeConfig?.active_theme_id || props.storeConfig?.activeThemeId;
-            const finalTheme = (docTheme && isValidTheme(docTheme)) ? normalizeThemeId(docTheme) : 'theme-minimal-royal';
+            let finalTheme = (docTheme && isValidTheme(docTheme)) ? normalizeThemeId(docTheme) : 'theme-minimal-royal';
+            if (finalTheme === 'theme-blank-custom' && !props.isAdminPreview) {
+              const cust = storeDoc.themeCustomization || props.customConfig;
+              const hasCustomSections =
+                (Array.isArray(cust?.customSections) && cust.customSections.length > 0) ||
+                (Array.isArray(cust?.pageTemplates?.home) && cust.pageTemplates.home.length > 0);
+              if (!hasCustomSections) {
+                finalTheme = 'theme-minimal-royal';
+              }
+            }
             setResolvedThemeId(finalTheme);
           }
         } else {
           if (!directForcedTheme) {
             const fallback = props.storeConfig?.active_theme_id || props.storeConfig?.activeThemeId || 'theme-minimal-royal';
-            const finalTheme = (fallback && isValidTheme(fallback)) ? normalizeThemeId(fallback) : 'theme-minimal-royal';
+            let finalTheme = (fallback && isValidTheme(fallback)) ? normalizeThemeId(fallback) : 'theme-minimal-royal';
+            if (finalTheme === 'theme-blank-custom' && !props.isAdminPreview) {
+              const cust = props.customConfig;
+              const hasCustomSections =
+                (Array.isArray(cust?.customSections) && cust.customSections.length > 0) ||
+                (Array.isArray(cust?.pageTemplates?.home) && cust.pageTemplates.home.length > 0);
+              if (!hasCustomSections) {
+                finalTheme = 'theme-minimal-royal';
+              }
+            }
             setResolvedThemeId(finalTheme);
           }
         }
@@ -383,7 +401,7 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
         bannerImage: effectiveCustomConfig.heroBannerImageUrl || storeData?.bannerImage || props.storeConfig?.bannerImage,
         primaryColor: effectiveCustomConfig.primaryAccentColor || props.storeConfig?.primaryColor
       } : {}),
-      active_theme_id: resolvedThemeId || directForcedTheme || props.storeConfig?.active_theme_id || 'theme-blank-custom'
+      active_theme_id: resolvedThemeId || directForcedTheme || props.storeConfig?.active_theme_id || 'theme-minimal-royal'
     };
   }, [props.storeConfig, storeData, effectiveCustomConfig, resolvedThemeId, directForcedTheme]);
 
@@ -817,7 +835,7 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
 
       {/* Rendu exclusif du layout complet du thème résolu isolé dans son ThemeErrorBoundary dédié */}
       <ThemeErrorBoundary
-        themeId={resolvedThemeId || 'theme-blank-custom'}
+        themeId={resolvedThemeId || 'theme-minimal-royal'}
         themeName={themeDefinition.name}
         onSwitchTheme={(fallbackId) => {
           setResolvedThemeId(fallbackId);

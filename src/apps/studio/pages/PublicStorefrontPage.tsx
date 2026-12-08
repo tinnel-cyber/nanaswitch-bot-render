@@ -17,11 +17,36 @@ import { FALLBACK_STUDIO_PRODUCTS } from '../../../components/storeBuilder/theme
 import { CrossStoreDiscoveryFeed } from '../../../components/directory/CrossStoreDiscoveryFeed';
 import { SocialShareModal, SocialSharePayload } from '../../../components/common/SocialShareModal';
 import { StoreInfoModal } from '../../../components/common/StoreInfoModal';
+import { StorefrontNeutralLoader } from '../../../components/common/StorefrontNeutralLoader';
 import { BuyerLiveCallButton } from '../../../components/live/BuyerLiveCallButton';
 import {
   MarketplaceProductOffer,
   buildMarketplaceProductUrl,
 } from '../../../services/marketDirectoryService';
+
+/**
+ * Empêche un ancien thème Architect OS ('theme-blank-custom') non configuré
+ * (sans aucune section personnalisée enregistrée) d'afficher le modèle générique
+ * "Mega-Hub" dans la Marketplace ou sur la vue produit large (PDP).
+ */
+const resolveSafePublicTheme = (
+  rawTheme: string | undefined,
+  themeCustomization: any,
+  explicitPreviewTheme?: string
+): string | undefined => {
+  if (explicitPreviewTheme) return explicitPreviewTheme;
+  if (!rawTheme) return undefined;
+  const clean = String(rawTheme).trim().toLowerCase();
+  if (clean === 'theme-blank-custom' || clean === 'blank-custom' || clean === 'blank' || clean === 'architect') {
+    const hasCustomSections =
+      (Array.isArray(themeCustomization?.customSections) && themeCustomization.customSections.length > 0) ||
+      (Array.isArray(themeCustomization?.pageTemplates?.home) && themeCustomization.pageTemplates.home.length > 0);
+    if (!hasCustomSections) {
+      return 'theme-minimal-royal';
+    }
+  }
+  return rawTheme;
+};
 
 interface PublicStorefrontPageProps {
   storeId?: string | null;
@@ -727,6 +752,48 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     return `https://wa.me/${phone}?text=${text}`;
   }, [storeConfig.whatsappPhone]);
 
+  // Empêche le flash de la page d'accueil boutique pendant la résolution d'un produit cliqué depuis la Marketplace (?product=...)
+  const requestedProductSlug = useMemo(() => {
+    if (initialProductId && initialProductId.trim()) return initialProductId.trim();
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      return p.get('product') || p.get('produit') || p.get('p') || null;
+    }
+    return null;
+  }, [initialProductId, resolvedStoreSlug]);
+
+  const [initialProductWaitExpired, setInitialProductWaitExpired] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!requestedProductSlug || selectedProduct) {
+      setInitialProductWaitExpired(false);
+      return;
+    }
+    setInitialProductWaitExpired(false);
+    const timer = window.setTimeout(() => {
+      setInitialProductWaitExpired(true);
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [requestedProductSlug, selectedProduct, resolvedStoreSlug]);
+
+  const isWaitingForInitialProduct = Boolean(
+    !isSandboxMode && requestedProductSlug && !selectedProduct && !initialProductWaitExpired
+  );
+
+  const effectiveThemeCustomization = isSandboxMode && sandboxDraftConfig
+    ? sandboxDraftConfig
+    : (storeConfig as any).themeCustomization;
+
+  const safeForcedThemeId = resolveSafePublicTheme(
+    urlPreviewTheme || storeConfig.active_theme_id || storeConfig.activeThemeId || activeInitialTheme,
+    effectiveThemeCustomization,
+    urlPreviewTheme
+  );
+
+  if (isWaitingForInitialProduct) {
+    return <StorefrontNeutralLoader label="Chargement de la fiche produit..." />;
+  }
+
   return (
     <div className="min-h-screen w-full bg-white text-slate-900 font-sans select-none flex flex-col relative overflow-x-hidden">
       {/* 0. Ruban d'Avertissement Sandbox Super-Admin */}
@@ -759,8 +826,8 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
       {/* 1. Rendu Authoritaire du Thème Client Résolu (Isolation 100% sans aucun composant Dashboard) */}
       <ThemeWrapper
         storeConfig={storeConfig}
-        forcedThemeId={urlPreviewTheme || storeConfig.active_theme_id || storeConfig.activeThemeId || activeInitialTheme}
-        customConfig={isSandboxMode && sandboxDraftConfig ? sandboxDraftConfig : (storeConfig as any).themeCustomization}
+        forcedThemeId={safeForcedThemeId}
+        customConfig={effectiveThemeCustomization}
         storeTheme="light"
         whiteLabelConfig={whiteLabelConfig}
         allProducts={effectiveAllProducts}

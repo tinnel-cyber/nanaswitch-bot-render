@@ -109,6 +109,7 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
     onBuyNow,
     onOpenTunnel,
     onPreviewFunnel,
+    selectedProduct,
     onSelectProduct,
     onEditProduct,
     onSelectCustomizerSection,
@@ -139,10 +140,22 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
   const buttonRadiusClass = useMemo(() => getButtonRadiusClass(currentMood.buttonRadius), [currentMood.buttonRadius]);
 
   // État local d'ouverture de la Vue Produit Grande Largeur ("Derrière la Porte" du Module grid)
-  const [activeDoorProduct, setActiveDoorProduct] = useState<StoreProductItem | null>(null);
+  const [activeDoorProduct, setActiveDoorProduct] = useState<StoreProductItem | null>(() => selectedProduct || null);
   const [activeDoorViewType, setActiveDoorViewType] = useState<'shopify_standard' | 'glowing_cosmetics' | 'digital_square'>('shopify_standard');
   const [activeTemplate, setActiveTemplate] = useState<StoreTemplateKey>('home');
   const [activeProductTemplateId, setActiveProductTemplateId] = useState<string | null>(null);
+
+  // Synchronisation automatique avec selectedProduct transmis par deep-link (Marketplace / URL ?product=...)
+  useEffect(() => {
+    if (selectedProduct) {
+      setActiveDoorProduct((prev) => (prev?.id === selectedProduct.id ? prev : selectedProduct));
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    } else if (selectedProduct === null) {
+      setActiveDoorProduct(null);
+    }
+  }, [selectedProduct]);
   const [activeCustomPageSlug, setActiveCustomPageSlug] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     const params = new URLSearchParams(window.location.search);
@@ -457,6 +470,7 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
   const handleCloseDoor = useCallback(() => {
     playTapBeep();
     setActiveDoorProduct(null);
+    onSelectProduct?.(null);
     if (typeof window !== 'undefined') {
       const currentUrl = new URL(window.location.href);
       if (currentUrl.searchParams.has('product') || currentUrl.searchParams.has('produit') || currentUrl.searchParams.has('p')) {
@@ -467,7 +481,7 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, []);
+  }, [onSelectProduct]);
 
   const handleProductTrigger = (product: any, viewType?: 'shopify_standard' | 'glowing_cosmetics' | 'digital_square') => {
     playTapBeep();
@@ -590,8 +604,7 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
         {activeDoorProduct &&
         activeTemplate !== 'product' &&
         !matchedProductTemplate &&
-        !(customConfig?.pageTemplates?.product && customConfig.pageTemplates.product.length > 0) &&
-        activeDoorViewType !== 'shopify_standard' ? (
+        !(customConfig?.pageTemplates?.product && customConfig.pageTemplates.product.length > 0) ? (
           activeDoorViewType === 'digital_square' ? (
             /* VUE ARRIÈRE GRANDE LARGEUR PRODUITS NUMÉRIQUES & FORMATIONS 1080x1080 */
             <DigitalWideProductView
