@@ -15872,7 +15872,7 @@ Incident :
         } else {
           // 3. Balises OpenGraph dynamiques pour les Vitrines & Vues Larges Produits (Statut Facebook, WhatsApp, Telegram...)
           try {
-            const themePrefixRegex = /^(?:se|dp|et|ms|mp|eo|ep|be|lp|sl|sp|mc|gs|b\d+|[ivxlcdm]+|l{1,3})$/i;
+            const themePrefixRegex = /^(?:mr|el|ac|se|dp|et|ms|mp|eo|ep|be|lp|sl|sp|mc|gs|b\d+|[ivxlcdm]+|l{1,3})$/i;
             let storeSlugFromUrl: string | null = null;
             let productParamFromUrl: string | null =
               String(req.query?.product || req.query?.produit || req.query?.p || '').trim() || null;

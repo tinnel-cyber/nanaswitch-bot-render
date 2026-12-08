@@ -128,21 +128,21 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
           setStoreData(storeDoc);
           if (!directForcedTheme) {
             const docTheme = storeDoc.activeThemeId || storeDoc.active_theme_id || props.storeConfig?.active_theme_id || props.storeConfig?.activeThemeId;
-            const finalTheme = (docTheme && isValidTheme(docTheme)) ? normalizeThemeId(docTheme) : 'theme-blank-custom';
+            const finalTheme = (docTheme && isValidTheme(docTheme)) ? normalizeThemeId(docTheme) : 'theme-minimal-royal';
             setResolvedThemeId(finalTheme);
           }
         } else {
           if (!directForcedTheme) {
-            const fallback = props.storeConfig?.active_theme_id || props.storeConfig?.activeThemeId || 'theme-blank-custom';
-            const finalTheme = (fallback && isValidTheme(fallback)) ? normalizeThemeId(fallback) : 'theme-blank-custom';
+            const fallback = props.storeConfig?.active_theme_id || props.storeConfig?.activeThemeId || 'theme-minimal-royal';
+            const finalTheme = (fallback && isValidTheme(fallback)) ? normalizeThemeId(fallback) : 'theme-minimal-royal';
             setResolvedThemeId(finalTheme);
           }
         }
       } catch (err) {
         console.error("Erreur résolution boutique/thème storage :", err);
         if (!isCancelled && !directForcedTheme) {
-          const fallback = props.storeConfig?.active_theme_id || 'theme-blank-custom';
-          setResolvedThemeId((fallback && isValidTheme(fallback)) ? normalizeThemeId(fallback) : 'theme-blank-custom');
+          const fallback = props.storeConfig?.active_theme_id || 'theme-minimal-royal';
+          setResolvedThemeId((fallback && isValidTheme(fallback)) ? normalizeThemeId(fallback) : 'theme-minimal-royal');
         }
       } finally {
         if (!isCancelled) {
