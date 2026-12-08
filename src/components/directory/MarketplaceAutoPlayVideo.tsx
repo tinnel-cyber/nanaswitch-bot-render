@@ -150,29 +150,63 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
     } catch {}
   }, []);
 
+  // Boucle infinie garantie façon YouTube Shorts : si YouTube signale la fin (state === 0), relance immédiate à 0s
+  // Empêche l'apparition des vidéos suggérées de fin et assure une lecture continue en boucle
   useEffect(() => {
-    if (interactive) {
+    if (!ytId || !isInView) return;
+    const handleYouTubeMessage = (event: MessageEvent) => {
+      if (!iframeRef.current?.contentWindow || event.source !== iframeRef.current.contentWindow) return;
+      try {
+        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        const playerState =
+          data?.event === 'onStateChange'
+            ? data.info
+            : data?.event === 'infoDelivery' && typeof data?.info?.playerState === 'number'
+              ? data.info.playerState
+              : null;
+
+        if (playerState === 0 && isPlaying) {
+          sendYouTubeCmd('seekTo', [0, true]);
+          sendYouTubeCmd('playVideo');
+        }
+      } catch {}
+    };
+
+    window.addEventListener('message', handleYouTubeMessage);
+    return () => window.removeEventListener('message', handleYouTubeMessage);
+  }, [ytId, isInView, isPlaying, sendYouTubeCmd]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
       setIsInView(true);
       setIsPlaying(true);
       return;
     }
-    const el = containerRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
 
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         if (!entry) return;
-        const visible = entry.isIntersecting && entry.intersectionRatio >= 0.55;
+        const threshold = interactive ? 0.3 : 0.5;
+        const visible = entry.isIntersecting && entry.intersectionRatio >= threshold;
         setIsInView(visible);
         setIsPlaying(visible);
+        if (ytId) {
+          if (visible) {
+            if (isMuted) sendYouTubeCmd('mute');
+            sendYouTubeCmd('playVideo');
+          } else {
+            sendYouTubeCmd('pauseVideo');
+          }
+        }
       },
-      { threshold: [0, 0.25, 0.55, 0.8] }
+      { threshold: [0, 0.3, 0.5, 0.8] }
     );
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [interactive]);
+  }, [interactive, ytId, isMuted, sendYouTubeCmd]);
 
   // Auto-play / pause pour les vidéos directes HTML5 (MP4 / WebM / MOV)
   useEffect(() => {
@@ -385,7 +419,20 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
             onLoad={() => {
               if (ytId) {
                 try {
-                  iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
+                  const win = iframeRef.current?.contentWindow;
+                  if (win) {
+                    win.postMessage(JSON.stringify({ event: 'listening' }), '*');
+                    win.postMessage(JSON.stringify({ event: 'command', func: 'mute', args: [] }), '*');
+                    win.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
+                    setTimeout(() => {
+                      try {
+                        iframeRef.current?.contentWindow?.postMessage(
+                          JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
+                          '*'
+                        );
+                      } catch {}
+                    }, 450);
+                  }
                 } catch {}
               }
             }}
@@ -393,7 +440,6 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
             className="pointer-events-none border-0 select-none"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             tabIndex={-1}
-            loading="lazy"
           />
         </div>
       ) : effectivePoster ? (
