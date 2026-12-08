@@ -253,7 +253,8 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
   };
 
   // Calcul intelligent des dimensions de l'iframe :
-  // Garantit que les barres YouTube (en-tête Avatar/Titre/CC/Paramètres + logo bas) sont TOUJOURS rognées hors cadre (>= +140px haut et bas)
+  // Remplit TOUJOURS 100% de l'espace du conteneur (comme une image produit, sans rétrécir ni bandes noires sur les côtés)
+  // tout en adaptant les proportions au format natif (9:16 Short / 4:5 / 16:9) et en rognant >= +280px sur YouTube (zéro branding)
   const adaptiveFrameMetrics = useMemo(() => {
     const cw = containerSize.width;
     const ch = containerSize.height;
@@ -272,43 +273,26 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
     }
 
     const containerRatio = cw / ch;
-    const isVideoPortrait = videoRatio < 0.85;
-    const isContainerPortrait = containerRatio < 0.95;
 
-    // En mode carte Marketplace (!interactive) OU si vidéo et conteneur ont la même orientation -> mode COVER plein cadre
-    const useCover = !interactive || isVideoPortrait === isContainerPortrait;
+    // Mode COVER proportionnel au vrai ratio de la vidéo (9:16, 4:5 ou 16:9) :
+    // Remplit 100% de la largeur ET de la hauteur du cadre sans bandes noires
+    let baseW = cw;
+    let baseH = ch;
+    if (containerRatio > videoRatio) {
+      // Conteneur plus large que la vidéo (ex: Short 9:16 dans un cadre carré ou 4:5)
+      baseW = cw;
+      baseH = cw / videoRatio;
+    } else {
+      // Conteneur plus haut que la vidéo (ex: YouTube 16:9 dans un cadre carré ou mobile portrait)
+      baseH = ch;
+      baseW = ch * videoRatio;
+    }
 
-    if (useCover) {
-      let baseW = cw;
-      let baseH = ch;
-      if (containerRatio > videoRatio) {
-        baseW = cw;
-        baseH = cw / videoRatio;
-      } else {
-        baseH = ch;
-        baseW = ch * videoRatio;
-      }
-
-      if (ytId) {
-        // Pour YouTube : la hauteur de l'iframe doit être au minimum ch + 280px (140px rognés en haut + 140px en bas)
-        // tout en maintenant la largeur suffisante pour remplir le cadre sans bandes noires
-        const finalH = Math.ceil(Math.max(baseH * 1.18, ch + 280));
-        const finalW = Math.ceil(Math.max(baseW * 1.12, cw + 40));
-        return {
-          stageStyle: { width: '100%', height: '100%' } as React.CSSProperties,
-          iframeStyle: {
-            position: 'absolute' as const,
-            top: '50%',
-            left: '50%',
-            transform: 'translate(-50%, -50%)',
-            width: `${finalW}px`,
-            height: `${finalH}px`
-          } as React.CSSProperties
-        };
-      }
-
-      const finalW = Math.ceil(baseW * 1.14);
-      const finalH = Math.ceil(Math.max(baseH * 1.16, ch + 180));
+    if (ytId) {
+      // Pour YouTube : la largeur couvre tout le cadre et la hauteur ajoute au moins +280px (140px haut + 140px bas)
+      // pour pousser avatar, titre, CC, paramètres et logo YouTube 100% hors du cadre visible
+      const finalW = Math.ceil(Math.max(baseW, cw));
+      const finalH = Math.ceil(Math.max(baseH, ch + 280));
       return {
         stageStyle: { width: '100%', height: '100%' } as React.CSSProperties,
         iframeStyle: {
@@ -322,42 +306,23 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
       };
     }
 
-    // En mode interactif (QuickView / PDP) avec orientations opposées (ex: Short 9:16 sur PC large) :
-    // Scène visible exactement au ratio de la vidéo (zéro coupure) + rognage vertical >= +280px pour masquer 100% de l'UI YouTube
-    let stageW = cw;
-    let stageH = ch;
-    if (containerRatio > videoRatio) {
-      stageH = ch;
-      stageW = Math.min(cw, Math.round(ch * videoRatio));
-    } else {
-      stageW = cw;
-      stageH = Math.min(ch, Math.round(cw / videoRatio));
-    }
-
-    const stealthIframeH = ytId ? Math.ceil(Math.max(stageH * 1.4, stageH + 280)) : Math.ceil(Math.max(stageH * 1.25, stageH + 160));
+    const finalW = Math.ceil(Math.max(baseW, cw));
+    const finalH = Math.ceil(Math.max(baseH, ch + 160));
     return {
-      stageStyle: {
-        width: `${stageW}px`,
-        height: `${stageH}px`
-      } as React.CSSProperties,
+      stageStyle: { width: '100%', height: '100%' } as React.CSSProperties,
       iframeStyle: {
         position: 'absolute' as const,
         top: '50%',
         left: '50%',
         transform: 'translate(-50%, -50%)',
-        width: `${stageW}px`,
-        height: `${stealthIframeH}px`
+        width: `${finalW}px`,
+        height: `${finalH}px`
       } as React.CSSProperties
     };
-  }, [containerSize, videoRatio, interactive, ytId]);
+  }, [containerSize, videoRatio, ytId]);
 
-  const directVideoFitClass = useMemo(() => {
-    if (!interactive) return 'object-cover';
-    if (containerSize.width <= 0 || containerSize.height <= 0) return 'object-contain';
-    const containerRatio = containerSize.width / containerSize.height;
-    const ratioDiff = Math.abs(containerRatio - videoRatio) / Math.max(containerRatio, videoRatio);
-    return ratioDiff <= 0.35 ? 'object-cover' : 'object-contain';
-  }, [interactive, containerSize, videoRatio]);
+  // Vidéo directe MP4/WebM : remplit toujours tout l'espace comme les images produit
+  const directVideoFitClass = 'object-cover';
 
   // URL furtive White-Label (youtube-nocookie + controls=0 + modestbranding=1 + rel=0 + iv_load_policy=3 + cc_load_policy=0)
   const getStealthEmbedUrl = (): string | null => {

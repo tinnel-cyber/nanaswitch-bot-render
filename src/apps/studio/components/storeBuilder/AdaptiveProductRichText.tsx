@@ -112,9 +112,9 @@ const RichTextStealthVideoBlock: React.FC<{ url: string; initialVertical: boolea
 
   const containerClass =
     orientation === 'portrait'
-      ? 'w-full max-w-[320px] aspect-[9/16] mx-auto my-3 rounded-2xl overflow-hidden bg-black shadow-lg'
+      ? 'w-full max-w-[360px] aspect-[9/16] mx-auto my-3 rounded-2xl overflow-hidden bg-black shadow-lg'
       : orientation === 'square'
-        ? 'w-full max-w-[380px] aspect-[4/5] mx-auto my-3 rounded-2xl overflow-hidden bg-black shadow-lg'
+        ? 'w-full max-w-[400px] aspect-[4/5] mx-auto my-3 rounded-2xl overflow-hidden bg-black shadow-lg'
         : 'w-full aspect-video my-3 rounded-2xl overflow-hidden bg-black shadow-lg';
 
   return (
