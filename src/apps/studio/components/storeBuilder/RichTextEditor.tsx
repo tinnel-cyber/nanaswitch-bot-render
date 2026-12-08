@@ -549,12 +549,16 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     let embedHtml = '';
 
     if (parsed.isDirectVideo) {
-      embedHtml = `<p><video src="${parsed.url}" controls playsinline controlsList="nodownload" style="width:100%;max-height:420px;border-radius:14px;margin:10px 0;background:#000;"></video></p><p><br></p>`;
+      embedHtml = `<p><video src="${parsed.url}" controls playsinline controlsList="nodownload" style="width:100%;max-height:70vh;object-fit:contain;border-radius:14px;margin:10px auto;display:block;background:#000;"></video></p><p><br></p>`;
     } else if (parsed.embedUrl) {
-      const isVertical = parsed.platform === 'tiktok' || parsed.platform === 'instagram' || /youtube\.com\/shorts\//i.test(rawUrl);
+      const lowerUrl = rawUrl.toLowerCase();
+      const isVertical = parsed.platform === 'tiktok' || lowerUrl.includes('instagram.com/reel') || lowerUrl.includes('youtube.com/shorts/');
+      const isSquarePost = lowerUrl.includes('instagram.com/p/');
       const containerStyle = isVertical
-        ? 'position:relative;width:100%;max-width:360px;height:520px;margin:12px auto;overflow:hidden;border-radius:14px;background:#000;'
-        : 'position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:14px;margin:12px 0;background:#000;';
+        ? 'position:relative;width:100%;max-width:340px;aspect-ratio:9/16;margin:12px auto;overflow:hidden;border-radius:14px;background:#000;'
+        : isSquarePost
+          ? 'position:relative;width:100%;max-width:420px;aspect-ratio:4/5;margin:12px auto;overflow:hidden;border-radius:14px;background:#000;'
+          : 'position:relative;width:100%;aspect-ratio:16/9;margin:12px 0;overflow:hidden;border-radius:14px;background:#000;';
       const stealthSrc =
         parsed.platform === 'youtube'
           ? `${parsed.embedUrl}&autoplay=1&mute=1&loop=1`
@@ -562,10 +566,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
       const iframeStyle =
         parsed.platform === 'youtube'
           ? 'position:absolute;top:50%;left:0;transform:translateY(-50%);width:100%;height:150%;border:0;pointer-events:none;'
-          : 'position:absolute;top:50%;left:0;transform:translateY(-50%);width:100%;height:138%;border:0;pointer-events:none;';
+          : 'position:absolute;top:50%;left:0;transform:translateY(-50%);width:100%;height:136%;border:0;pointer-events:none;';
       embedHtml = `<div style="${containerStyle}"><iframe src="${stealthSrc}" title="Vidéo produit" style="${iframeStyle}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe></div><p><br></p>`;
     } else {
-      embedHtml = `<p><video src="${parsed.url}" controls playsinline controlsList="nodownload" style="width:100%;max-height:420px;border-radius:14px;margin:10px 0;background:#000;"></video></p><p><br></p>`;
+      embedHtml = `<p><video src="${parsed.url}" controls playsinline controlsList="nodownload" style="width:100%;max-height:70vh;object-fit:contain;border-radius:14px;margin:10px auto;display:block;background:#000;"></video></p><p><br></p>`;
     }
 
     const editor = editorRef.current;

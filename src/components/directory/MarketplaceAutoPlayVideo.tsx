@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { extractYouTubeId, parseCatalogMediaUrl } from '../../utils/socialVideoEmbed';
 
@@ -11,10 +11,29 @@ interface MarketplaceAutoPlayVideoProps {
 }
 
 /**
- * Lecteur vidéo Furtif & 100% White-Label (Marketplace, QuickView & Vues Produits) :
- * - Aucune redirection vers YouTube / TikTok / Instagram (bouclier anti-clic sortant + pointer-events-none)
- * - YouTube via youtube-nocookie.com + recadrage optique h-[150%] centré (masque totalement logo, titre et boutons YT)
- * - Contrôles natifs White-Label (Lecture/Pause + Son) pilotés via postMessage / HTML5
+ * Détecte le ratio natif attendu d'une URL vidéo (9:16 vertical, 4:5 carré/portrait, ou 16:9 paysage).
+ */
+function detectVideoNaturalRatio(url: string, platform: string): { ratio: number; orientation: 'portrait' | 'square' | 'landscape' } {
+  const lower = (url || '').toLowerCase();
+  if (
+    lower.includes('youtube.com/shorts/') ||
+    platform === 'tiktok' ||
+    lower.includes('instagram.com/reel')
+  ) {
+    return { ratio: 9 / 16, orientation: 'portrait' };
+  }
+  if (lower.includes('instagram.com/p/')) {
+    return { ratio: 4 / 5, orientation: 'square' };
+  }
+  return { ratio: 16 / 9, orientation: 'landscape' };
+}
+
+/**
+ * Lecteur vidéo Furtif, 100% White-Label & Auto-Adaptatif (Marketplace, QuickView & Vues Produits) :
+ * - Détecte le format de la vidéo (Portrait 9:16, Carré 4:5/1:1, Paysage 16:9, ou dimensions natives MP4)
+ * - Mesure en temps réel l'espace disponible & l'appareil via ResizeObserver
+ * - Redimensionne automatiquement l'iframe ou la vidéo pour éviter toute déformation, bande noire excessive ou coupure
+ * - YouTube via youtube-nocookie.com + recadrage optique furtif (zéro logo/titre/lien sortant)
  * - Lecture automatique au scroll via IntersectionObserver (seuil 55%) + pause hors écran
  */
 export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> = ({
@@ -31,10 +50,51 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
   const [isInView, setIsInView] = useState(interactive);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+  const [directVideoRatio, setDirectVideoRatio] = useState<number | null>(null);
 
-  const parsed = parseCatalogMediaUrl(videoUrl, 'video');
+  const parsed = useMemo(() => parseCatalogMediaUrl(videoUrl, 'video'), [videoUrl]);
   const ytId = parsed.platform === 'youtube' ? extractYouTubeId(videoUrl) : null;
   const effectivePoster = posterUrl || parsed.thumbnailUrl || '';
+
+  const detectedFormat = useMemo(
+    () => detectVideoNaturalRatio(videoUrl, parsed.platform),
+    [videoUrl, parsed.platform]
+  );
+
+  // Ratio effectif de la vidéo (mesure réelle pour MP4/WebM, sinon détection URL/plateforme)
+  const videoRatio = directVideoRatio || detectedFormat.ratio;
+
+  // Mesure dynamique du conteneur (téléphone, tablette, desktop, rotation d'écran)
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setContainerSize({ width: rect.width, height: rect.height });
+      }
+    };
+
+    updateSize();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const { width, height } = entry.contentRect;
+        if (width > 0 && height > 0) {
+          setContainerSize({ width, height });
+        }
+      });
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, []);
 
   // Envoi de commande silencieuse à l'API YouTube (White-Label sans clic sur l'iframe)
   const sendYouTubeCmd = useCallback((func: string, args: any[] = []) => {
@@ -114,6 +174,98 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
     }
   };
 
+  // Calcul intelligent des dimensions de l'iframe selon l'espace du conteneur et le format de la vidéo
+  const adaptiveFrameMetrics = useMemo(() => {
+    const cw = containerSize.width;
+    const ch = containerSize.height;
+    if (cw <= 0 || ch <= 0) {
+      return {
+        stageStyle: { width: '100%', height: '100%' } as React.CSSProperties,
+        iframeStyle: {
+          position: 'absolute' as const,
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          width: '100%',
+          height: ytId ? '150%' : '136%'
+        } as React.CSSProperties
+      };
+    }
+
+    const containerRatio = cw / ch;
+    const isVideoPortrait = videoRatio < 0.85;
+    const isContainerPortrait = containerRatio < 0.95;
+
+    // En mode carte Marketplace (!interactive) OU si vidéo et conteneur ont la même orientation -> mode COVER plein cadre sans bandes noires
+    const useCover = !interactive || isVideoPortrait === isContainerPortrait;
+
+    if (useCover) {
+      let baseW = cw;
+      let baseH = ch;
+      if (containerRatio > videoRatio) {
+        // Conteneur plus large que la vidéo
+        baseW = cw;
+        baseH = cw / videoRatio;
+      } else {
+        // Conteneur plus haut que la vidéo (ex: 16:9 dans une carte carrée 1:1 ou mobile portrait)
+        baseH = ch;
+        baseW = ch * videoRatio;
+      }
+      // Marge optique furtive pour rogner totalement le logo/titre YouTube ou les barres sociales
+      const stealthFactor = ytId ? 1.24 : 1.16;
+      const finalW = Math.ceil(baseW * stealthFactor);
+      const finalH = Math.ceil(baseH * (ytId ? Math.max(stealthFactor, 1.38) : stealthFactor));
+
+      return {
+        stageStyle: { width: '100%', height: '100%' } as React.CSSProperties,
+        iframeStyle: {
+          position: 'absolute' as const,
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          width: `${finalW}px`,
+          height: `${finalH}px`
+        } as React.CSSProperties
+      };
+    }
+
+    // En mode interactif (QuickView / PDP) avec orientations opposées (ex: Short 9:16 sur PC large ou 16:9 sur mobile haut) :
+    // On adapte la scène visible au ratio exact de la vidéo (zéro coupure) tout en gardant le recadrage furtif YouTube !
+    let stageW = cw;
+    let stageH = ch;
+    if (containerRatio > videoRatio) {
+      stageH = ch;
+      stageW = Math.min(cw, Math.round(ch * videoRatio));
+    } else {
+      stageW = cw;
+      stageH = Math.min(ch, Math.round(cw / videoRatio));
+    }
+
+    return {
+      stageStyle: {
+        width: `${stageW}px`,
+        height: `${stageH}px`
+      } as React.CSSProperties,
+      iframeStyle: {
+        position: 'absolute' as const,
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: '100%',
+        height: ytId ? '146%' : '128%'
+      } as React.CSSProperties
+    };
+  }, [containerSize, videoRatio, interactive, ytId]);
+
+  // Fit adaptatif pour vidéo directe MP4/WebM : cover sur carte ou même orientation, contain si orientations opposées en mode interactif
+  const directVideoFitClass = useMemo(() => {
+    if (!interactive) return 'object-cover';
+    if (containerSize.width <= 0 || containerSize.height <= 0) return 'object-contain';
+    const containerRatio = containerSize.width / containerSize.height;
+    const ratioDiff = Math.abs(containerRatio - videoRatio) / Math.max(containerRatio, videoRatio);
+    return ratioDiff <= 0.35 ? 'object-cover' : 'object-contain';
+  }, [interactive, containerSize, videoRatio]);
+
   // URL furtive White-Label (youtube-nocookie + controls=0 + modestbranding=1 + rel=0 + iv_load_policy=3)
   const getStealthEmbedUrl = (): string | null => {
     if (ytId) {
@@ -136,7 +288,10 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
   const stealthEmbedUrl = isInView ? getStealthEmbedUrl() : null;
 
   return (
-    <div ref={containerRef} className={`relative overflow-hidden bg-black select-none ${className}`}>
+    <div
+      ref={containerRef}
+      className={`relative overflow-hidden bg-black select-none flex items-center justify-center ${className}`}
+    >
       {parsed.isDirectVideo ? (
         <video
           ref={videoRef}
@@ -148,38 +303,38 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
           controlsList="nodownload noplaybackrate"
           disablePictureInPicture
           preload="metadata"
-          className="w-full h-full object-cover"
+          onLoadedMetadata={(e) => {
+            const vid = e.currentTarget;
+            if (vid.videoWidth > 0 && vid.videoHeight > 0) {
+              setDirectVideoRatio(vid.videoWidth / vid.videoHeight);
+            }
+          }}
+          className={`w-full h-full ${directVideoFitClass}`}
         />
       ) : isInView && stealthEmbedUrl ? (
-        ytId ? (
-          /* Hack optique Furtif White-Label : h-[150%] centré + pointer-events-none -> zéro logo, zéro titre, zéro sortie vers YouTube */
+        <div
+          style={adaptiveFrameMetrics.stageStyle}
+          className="relative overflow-hidden bg-black shrink-0"
+        >
           <iframe
-            ref={iframeRef}
+            ref={ytId ? iframeRef : undefined}
             key={stealthEmbedUrl}
             src={stealthEmbedUrl}
             title={alt}
             onLoad={() => {
-              try {
-                iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
-              } catch {}
+              if (ytId) {
+                try {
+                  iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
+                } catch {}
+              }
             }}
-            className="absolute top-1/2 left-0 -translate-y-1/2 w-full h-[150%] pointer-events-none border-0 select-none"
+            style={adaptiveFrameMetrics.iframeStyle}
+            className="pointer-events-none border-0 select-none"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             tabIndex={-1}
             loading="lazy"
           />
-        ) : (
-          /* Recadrage furtif anti-fuite pour TikTok / Instagram / Vimeo : masque les barres sociales et bloque les clics sortants */
-          <iframe
-            key={stealthEmbedUrl}
-            src={stealthEmbedUrl}
-            title={alt}
-            className="absolute top-1/2 left-0 -translate-y-1/2 w-full h-[138%] pointer-events-none border-0 select-none"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            tabIndex={-1}
-            loading="lazy"
-          />
-        )
+        </div>
       ) : effectivePoster ? (
         <img
           src={effectivePoster}
@@ -241,7 +396,7 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
         )}
       </div>
 
-      {/* Badge discret 100% White-Label (jamais de nom de réseau social) */}
+      {/* Badge discret 100% White-Label */}
       {!interactive && (
         <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/70 text-white text-[9px] font-black backdrop-blur-xs pointer-events-none">
           <Play className="w-2.5 h-2.5 fill-current text-blue-400" />
