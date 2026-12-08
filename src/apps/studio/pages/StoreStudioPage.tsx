@@ -190,11 +190,11 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
     return storeConfig.active_theme_id || storeConfig.activeThemeId || 'theme-default';
   }, [storeConfig.active_theme_id, storeConfig.activeThemeId]);
 
-  const effectiveStoreSlug = useMemo(() => {
-    return (storeConfig.slug || storeConfig.storeName || targetStoreId).replace(/^store-/, '');
-  }, [storeConfig.slug, storeConfig.storeName, targetStoreId]);
-
   const storeSlug = getSafeStoreSlug(storeConfig, currentUser as any) || storeConfig?.slug || currentUser?.storeId || currentUser?.uid || 'ma-boutique';
+
+  const effectiveStoreSlug = useMemo(() => {
+    return (storeSlug || (storeConfig.slug || targetStoreId || 'ma-boutique')).replace(/^store-/, '');
+  }, [storeSlug, storeConfig.slug, targetStoreId]);
 
   // 8. Personnalisation Thème : Saved & Draft
   const [savedThemeConfig, setSavedThemeConfig] = useState<ThemeCustomizationConfig>(() => {
