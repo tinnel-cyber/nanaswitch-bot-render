@@ -126,17 +126,35 @@ export function ensureMandatoryStoreSlug(
   userDisplayNameOrEmail: string | undefined | null,
   userId: string
 ): string {
+  const isGenericHex = (s: string) => /^(?:boutique-)?[0-9a-f]{4,10}$/i.test(s.trim());
+  const cleanUserId = (userId || '').replace(/^store-/, '').trim();
+  const hasExplicitName = Boolean(
+    storeName &&
+    storeName.trim() &&
+    !/^boutique officielle$/i.test(storeName.trim()) &&
+    !/^ma boutique/i.test(storeName.trim())
+  );
+  const hasReadableStoreId = Boolean(
+    cleanUserId &&
+    cleanUserId.length >= 3 &&
+    !isGenericHex(cleanUserId) &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(cleanUserId)
+  );
+
   if (existingSlug && existingSlug.trim().length >= 2 && existingSlug !== 'boutique-officielle' && existingSlug !== 'undefined') {
     const cleaned = slugifyText(existingSlug.replace(/^store-/, ''), 'boutique');
-    if (typeof window !== 'undefined') {
-      (window as any).storeSlug = cleaned;
+    if (!isGenericHex(cleaned) || (!hasExplicitName && !hasReadableStoreId)) {
+      if (typeof window !== 'undefined') {
+        (window as any).storeSlug = cleaned;
+      }
+      return cleaned;
     }
-    return cleaned;
   }
-  const uidSuffix = (userId || 'usr').replace(/^store-/, '').slice(0, 6).toLowerCase();
-  const hasExplicitName = Boolean(storeName && storeName.trim() && storeName !== 'Boutique Officielle');
+  const uidSuffix = (cleanUserId || 'usr').slice(0, 6).toLowerCase();
   const rawBase = hasExplicitName
     ? storeName!
+    : hasReadableStoreId
+    ? cleanUserId
     : (userDisplayNameOrEmail || '').split('@')[0] || `boutique-${uidSuffix}`;
   const resolved = slugifyText(rawBase, 'boutique');
   if (typeof window !== 'undefined') {

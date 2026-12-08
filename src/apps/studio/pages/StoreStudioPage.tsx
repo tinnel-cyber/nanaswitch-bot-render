@@ -1386,12 +1386,12 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
                 const finalSlug = ensureMandatoryStoreSlug(
                   currentSlug,
                   storeConfig.storeName,
-                  currentUser?.email || currentUser?.displayName,
-                  currentUser?.uid || targetStoreId
+                  isOwnAccountStore ? (currentUser?.email || currentUser?.displayName) : undefined,
+                  targetStoreId
                 );
                 const publicShopUrl = buildPublicShopUrl(finalSlug, { themeId: newThemeId });
                 if (typeof window !== 'undefined') {
-                  localStorage.setItem('nana_public_shop_url', publicShopUrl);
+                  localStorage.setItem(`nana_public_shop_url_${targetStoreId}`, publicShopUrl);
                 }
 
                 await ensureAndPersistTenantSlug(
@@ -1560,8 +1560,8 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
                 const finalSlug = ensureMandatoryStoreSlug(
                   storeConfig.slug || storeConfig.storeName || targetStoreId,
                   storeConfig.storeName,
-                  currentUser?.email || currentUser?.displayName,
-                  currentUser?.uid || targetStoreId
+                  isOwnAccountStore ? (currentUser?.email || currentUser?.displayName) : undefined,
+                  targetStoreId
                 );
                 const publicShopUrl = buildPublicShopUrl(finalSlug, { themeId: targetThemeId });
                 await ensureAndPersistTenantSlug(

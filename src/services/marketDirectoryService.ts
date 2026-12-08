@@ -215,18 +215,65 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
     });
 
     // C. Construire les boutiques depuis les vrais sites vitrines (`theme_config`)
+    // Détection des collisions de slug (ex: ancien bug UID ayant écrit "boutique-4d1b55" sur plusieurs boutiques distinctes)
+    const slugTenantsMap = new Map<string, Set<string>>();
+    (themeRes.data || []).forEach((row: any) => {
+      const cfg = (row.config_json as any) || {};
+      const rawStoreId = String(row.tenant_id || row.key?.replace(/^theme_config_/, '') || '').trim();
+      const canonicalKey = normalizeStoreKey(rawStoreId);
+      const declaredSlug = String(cfg.storeSlug || '').trim().toLowerCase().replace(/^store-/, '');
+      if (declaredSlug && canonicalKey) {
+        if (!slugTenantsMap.has(declaredSlug)) slugTenantsMap.set(declaredSlug, new Set());
+        slugTenantsMap.get(declaredSlug)!.add(canonicalKey);
+      }
+    });
+
+    const isGenericHexSlug = (s: string) =>
+      /^(?:boutique-)?[0-9a-f]{4,10}$/i.test(s) ||
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+
+    const formatReadableStoreName = (slugStr: string) =>
+      slugStr
+        .replace(/^(?:store|client)-/i, '')
+        .replace(/[-_]+/g, ' ')
+        .trim()
+        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
     (themeRes.data || []).forEach((row: any) => {
       const cfg = (row.config_json as any) || {};
       const custom = cfg.customConfig || {};
       const rawStoreId = String(row.tenant_id || row.key?.replace(/^theme_config_/, '') || '').trim();
-      const rawSlug = String(cfg.storeSlug || rawStoreId).trim().replace(/^store-/, '');
-      const canonicalKey = normalizeStoreKey(rawStoreId || rawSlug);
+      const cleanStoreId = rawStoreId.replace(/^store-/, '').trim();
+      const declaredSlug = String(cfg.storeSlug || '').trim().replace(/^store-/, '');
+      const canonicalKey = normalizeStoreKey(rawStoreId || declaredSlug);
       if (isExcludedSystemStore(canonicalKey) || blockedStoreKeys.has(canonicalKey)) return;
 
+      const isCollidingSlug = Boolean(
+        declaredSlug && (slugTenantsMap.get(declaredSlug.toLowerCase())?.size || 0) > 1
+      );
+      const hasReadableStoreId = Boolean(cleanStoreId && !isGenericHexSlug(cleanStoreId));
+
+      // Si le storeSlug déclaré est générique (boutique-4d1b55) ou en collision entre plusieurs boutiques,
+      // utiliser impérativement l'identifiant propre de la boutique (ex: client-aidara-telecom)
+      const rawSlug =
+        !declaredSlug || ((isCollidingSlug || isGenericHexSlug(declaredSlug)) && hasReadableStoreId)
+          ? cleanStoreId || declaredSlug
+          : isCollidingSlug
+          ? cleanStoreId || declaredSlug
+          : declaredSlug;
+
       const overlay = legacyCardOverlay.get(canonicalKey) || {};
-      const storeName = String(
-        custom.storeName || cfg.storeName || overlay.storeName || rawSlug.replace(/[-_]+/g, ' ')
-      ).trim();
+      const explicitName = String(custom.storeName || cfg.storeName || overlay.storeName || '').trim();
+      const isPlaceholderName =
+        !explicitName ||
+        /^boutique officielle$/i.test(explicitName) ||
+        /^ma boutique/i.test(explicitName) ||
+        isGenericHexSlug(explicitName.replace(/\s+/g, '-'));
+      const storeName = !isPlaceholderName
+        ? explicitName
+        : hasReadableStoreId
+        ? formatReadableStoreName(cleanStoreId)
+        : formatReadableStoreName(rawSlug);
       if (!storeName) return;
 
       const activeThemeId = String(cfg.activeThemeId || cfg.active_theme_id || 'theme-minimal-royal').trim();
@@ -256,10 +303,13 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
       const city = String(overlay.city || custom.city || cfg.city || 'En ligne');
       const phone = String(custom.whatsappNumber || custom.phone || overlay.phone || '');
       const rawShopUrl = String(cfg.publicShopUrl || overlay.shopUrl || '');
-      const shopUrl =
+      let shopUrl =
         rawShopUrl && !lowerTheme.includes('blank') && /\/i\//i.test(rawShopUrl)
           ? rawShopUrl.replace(/\/i\//i, `/${themePrefix}/`)
           : rawShopUrl;
+      if (isCollidingSlug || (declaredSlug && declaredSlug !== rawSlug)) {
+        shopUrl = `https://nsore.shop/${themePrefix}/${encodeURIComponent(rawSlug)}`;
+      }
       const updatedMs = row.updated_at ? new Date(row.updated_at).getTime() : Date.now();
       const baseTags = Array.isArray(overlay.searchTags)
         ? overlay.searchTags
