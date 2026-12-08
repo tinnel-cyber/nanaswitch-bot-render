@@ -27,6 +27,7 @@ import { StoreTrustBar } from '../../components/common/StoreTrustBar';
 import { ZoomableProductImage } from '../../components/common/ZoomableProductImage';
 import { MarketplaceAutoPlayVideo } from '../../components/directory/MarketplaceAutoPlayVideo';
 import { StoreInfoModal } from '../../components/common/StoreInfoModal';
+import { truncateProductTitleEssential } from '../../components/directory/MarketplaceProductRowCarousel';
 import {
   AdaptiveProductRichText,
   getSmartRichDescription,
@@ -323,7 +324,7 @@ export const ThemeMinimalRoyal: React.FC<StoreThemeProps> = ({
               <div
                 key={prod.id}
                 onClick={() => openDetail(prod)}
-                className="group relative h-full flex flex-col bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 overflow-hidden shadow-[0_10px_28px_-4px_rgba(15,23,42,0.18),0_4px_10px_-2px_rgba(15,23,42,0.10)] hover:shadow-[0_18px_38px_-6px_rgba(15,23,42,0.26)] transition-all duration-200 cursor-pointer hover:-translate-y-0.5 sm:hover:scale-[1.015] hover:z-10"
+                className="group relative h-full flex flex-col bg-white rounded-xl border-[1.5px] border-slate-300/90 hover:border-[#0056D2] overflow-hidden shadow-[0_8px_24px_-4px_rgba(15,23,42,0.14),0_3px_8px_-2px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_32px_-6px_rgba(15,23,42,0.22)] transition-all duration-200 cursor-pointer hover:-translate-y-0.5 sm:hover:scale-[1.015] hover:z-10"
               >
                 <AdminProductQuickBar
                   product={prod}
@@ -334,8 +335,8 @@ export const ThemeMinimalRoyal: React.FC<StoreThemeProps> = ({
                   onPreviewFunnel={onPreviewFunnel}
                 />
 
-                {/* Cadre photo foncé #121722 plein bord pour sublimer les photos téléphone */}
-                <div className="aspect-square w-full shrink-0 bg-[#121722] overflow-hidden relative">
+                {/* Grande zone photo (aspect-[4/5]) pour mettre le produit en avant */}
+                <div className="aspect-[4/5] w-full shrink-0 bg-[#121722] overflow-hidden relative">
                   <img
                     src={prod.image || SHOPIFY_PRODUCT_PLACEHOLDER_DARK}
                     alt={prod.name}
@@ -350,22 +351,18 @@ export const ThemeMinimalRoyal: React.FC<StoreThemeProps> = ({
                   )}
                 </div>
 
-                {/* Contenu propre : titre en haut, prix + bouton toujours visible en bas */}
-                <div className="flex-1 flex flex-col p-2.5 sm:p-3.5">
-                  <div className="space-y-1">
-                    {prod.category && (
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
-                        {prod.category}
-                      </span>
-                    )}
-                    <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-[#0056D2] transition-colors line-clamp-2 leading-snug">
-                      {prod.name}
-                    </h3>
-                  </div>
+                {/* Zone basse compacte : essentiel abrégé du nom + prix + bouton */}
+                <div className="flex-1 flex flex-col p-2 sm:p-2.5 border-t border-slate-100">
+                  <h3
+                    title={prod.name}
+                    className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-[#0056D2] transition-colors truncate leading-snug"
+                  >
+                    {truncateProductTitleEssential(prod.name, 26)}
+                  </h3>
 
-                  <div className="mt-auto pt-3 space-y-2">
+                  <div className="mt-auto pt-1.5 space-y-1.5">
                     <div className="flex items-baseline gap-1.5 flex-wrap">
-                      <span className="text-sm sm:text-base font-black text-[#0056D2]">
+                      <span className="text-xs sm:text-sm font-black text-[#0056D2]">
                         {formatCFA(prod.price)}
                       </span>
                       {prod.originalPrice && prod.originalPrice > prod.price && (

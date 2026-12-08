@@ -79,6 +79,7 @@ import {
 } from '../../services/marketDirectoryService';
 import { MarketplaceAutoPlayVideo } from './MarketplaceAutoPlayVideo';
 import { ZoomableProductImage } from '../common/ZoomableProductImage';
+import { MarketplaceProductRowCarousel } from './MarketplaceProductRowCarousel';
 
 export interface MarketDirectoryProps {
   onNavigateHome?: () => void;
@@ -2263,143 +2264,23 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             </div>
           ) : (
             <>
-              <div className={`grid ${mobileColsClass} pt-4 sm:pt-5`}>
-                {visibleProducts.map((prod) => {
-                  const lowerTheme = String(prod.activeThemeId || '').toLowerCase();
-                  const isServiceOffer = lowerTheme.includes('service-portfolio') || lowerTheme.includes('service');
-                  const isDigitalOffer = lowerTheme.includes('digital');
-                  const isLiveOffer = lowerTheme.includes('livestream');
-                  const isLiveNow = Boolean(prod.isLiveNow);
-                  const ctaLabel = isLiveNow
-                    ? (isEn ? 'Live Now' : 'En direct')
-                    : isServiceOffer
-                    ? (isEn ? 'Service' : 'Prestation')
-                    : isDigitalOffer
-                    ? 'Digital'
-                    : isLiveOffer
-                    ? 'Live'
-                    : (isEn ? 'Order' : 'Commander');
-                  const ctaLabelDesktop = isLiveNow
-                    ? (isEn ? 'Join Live' : 'Rejoindre le Live')
-                    : isServiceOffer
-                    ? (isEn ? 'View Service' : 'Voir la prestation')
-                    : isDigitalOffer
-                    ? (isEn ? 'View Digital Offer' : "Voir l'offre digitale")
-                    : isLiveOffer
-                    ? (isEn ? 'Watch Live' : 'Voir le Live')
-                    : (isEn ? 'View & Order' : 'Voir & Commander');
-                  return (
-                    <div
-                      key={`${prod.storeId}_${prod.id}`}
-                      onClick={() => handleVisitProduct(prod)}
-                      onMouseEnter={() => prefetchStorefrontForOffer(prod)}
-                      onTouchStart={() => prefetchStorefrontForOffer(prod)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleVisitProduct(prod);
-                        }
-                      }}
-                      className={`group relative h-full flex flex-col bg-white rounded-2xl border overflow-hidden shadow-[0_4px_16px_rgba(15,23,42,0.08)] hover:shadow-[0_12px_30px_rgba(15,23,42,0.16)] transition-all duration-200 cursor-pointer hover:-translate-y-0.5 sm:hover:scale-[1.015] hover:z-10 ${
-                        isLiveNow
-                          ? 'border-blue-500 ring-1 ring-blue-300/70'
-                          : 'border-slate-200/75 hover:border-blue-300'
-                      }`}
-                    >
-                      {/* Zone image / vidéo auto-play au scroll + fond foncé (#121722) */}
-                      <div className={`${isWidePosterMode ? 'aspect-[16/10]' : 'aspect-square'} w-full shrink-0 bg-[#121722] overflow-hidden relative`}>
-                        {prod.videoUrl ? (
-                          <MarketplaceAutoPlayVideo
-                            videoUrl={prod.videoUrl}
-                            posterUrl={prod.imageUrl}
-                            alt={prod.name}
-                            className="w-full h-full"
-                          />
-                        ) : prod.imageUrl ? (
-                          <img
-                            src={prod.imageUrl}
-                            alt={prod.name}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-slate-600">
-                            <Package className="w-6 h-6 sm:w-8 sm:h-8" />
-                          </div>
-                        )}
-                        {isLiveNow ? (
-                          <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-600 text-white text-[8.5px] sm:text-[9.5px] font-black uppercase tracking-wide shadow-md pointer-events-none">
-                            <span className="relative flex h-1.5 w-1.5">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80" />
-                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white" />
-                            </span>
-                            <span>LIVE</span>
-                          </span>
-                        ) : prod.originalPrice && prod.originalPrice > prod.price ? (
-                          <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-[#0056D2] text-white text-[10px] font-black shadow-md pointer-events-none">
-                            -{Math.round(((prod.originalPrice - prod.price) / prod.originalPrice) * 100)}%
-                          </span>
-                        ) : null}
-                        {/* Bouton Aperçu Rapide (Vue large) */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            prefetchStorefrontForOffer(prod);
-                            setQuickViewProduct(prod);
-                          }}
-                          title="Aperçu rapide"
-                          aria-label={`Aperçu rapide de ${prod.name}`}
-                          className="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full bg-white/95 hover:bg-[#0056D2] text-slate-700 hover:text-white shadow-md flex items-center justify-center transition cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      {/* Corps extensible (flex-1) : titre/boutique en haut, prix + CTA calés en bas (mt-auto) */}
-                      <div className="flex-1 flex flex-col p-2.5 sm:p-3">
-                        <div className="space-y-1">
-                          <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-[#0056D2] transition-colors line-clamp-2 leading-snug">
-                            {prod.name}
-                          </h4>
-                          <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-slate-500 truncate">
-                            <Store className="w-3 h-3 text-[#0056D2] shrink-0" />
-                            <span className="truncate font-medium">{prod.storeName}</span>
-                          </div>
-                        </div>
-
-                        <div className="mt-auto pt-2.5 space-y-2">
-                          <div className="flex items-baseline gap-1.5 flex-wrap">
-                            <span className="text-xs sm:text-sm font-black text-[#0056D2]">
-                              {prod.price.toLocaleString('fr-FR')} F
-                            </span>
-                            {prod.originalPrice && prod.originalPrice > prod.price && (
-                              <span className="text-[10px] sm:text-[11px] text-slate-400 line-through">
-                                {prod.originalPrice.toLocaleString('fr-FR')} F
-                              </span>
-                            )}
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleVisitProduct(prod);
-                            }}
-                            className="w-full py-2 rounded-xl bg-[#0056D2] hover:bg-blue-700 text-white text-[11px] sm:text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
-                          >
-                            <span className="sm:hidden truncate">{ctaLabel}</span>
-                            <span className="hidden sm:inline">{ctaLabelDesktop}</span>
-                            <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="space-y-3 sm:space-y-4 pt-2 sm:pt-3">
+                {(() => {
+                  const ROW_SIZE = 8;
+                  const rows: MarketplaceProductOffer[][] = [];
+                  for (let i = 0; i < visibleProducts.length; i += ROW_SIZE) {
+                    rows.push(visibleProducts.slice(i, i + ROW_SIZE));
+                  }
+                  return rows.map((rowItems, rowIdx) => (
+                    <MarketplaceProductRowCarousel
+                      key={`market-row-${rowIdx}`}
+                      products={rowItems}
+                      rowIndex={rowIdx}
+                      onVisitProduct={handleVisitProduct}
+                      onQuickView={(prod) => setQuickViewProduct(prod)}
+                    />
+                  ));
+                })()}
               </div>
 
               {visibleProductCount < filteredProducts.length && (
