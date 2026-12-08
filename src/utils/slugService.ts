@@ -36,29 +36,48 @@ export function slugify(text: string): string {
  * l'intégrité du premier compte.
  */
 export async function autoHealStoreSlug(storeId: string, storeData: any): Promise<string> {
-  const existingSlug = storeData?.storeSlug || storeData?.slug;
-  const ownerId = storeData?.ownerId || storeData?.userId || storeData?.uid || storeId;
+  const isGenericHex = (s: string) =>
+    /^(?:boutique-)?[0-9a-f]{4,10}$/i.test(s.trim()) ||
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s.trim());
+  const isPlaceholderName = (s: string) =>
+    !s || !s.trim() || /^boutique officielle$/i.test(s.trim()) || /^ma boutique/i.test(s.trim());
 
-  if (existingSlug && typeof existingSlug === 'string' && existingSlug.trim() && existingSlug !== 'boutique-officielle' && existingSlug !== 'undefined') {
+  const existingSlug = storeData?.storeSlug || storeData?.slug;
+  const cleanStoreId = String(storeId || '').replace(/^store-/, '').replace(/^usr-/, '').trim();
+  const hasExplicitStoreName = Boolean(storeData?.storeName && !isPlaceholderName(String(storeData.storeName)));
+  const hasReadableStoreId = Boolean(cleanStoreId && cleanStoreId.length >= 3 && !isGenericHex(cleanStoreId));
+
+  if (
+    existingSlug &&
+    typeof existingSlug === 'string' &&
+    existingSlug.trim().length >= 2 &&
+    existingSlug !== 'boutique-officielle' &&
+    existingSlug !== 'undefined'
+  ) {
     const cleanExisting = slugify(existingSlug.trim().replace(/^store-/, '')) || 'ma-boutique';
-    if (typeof window !== 'undefined') {
-      (window as any).storeSlug = cleanExisting;
+    // Ne pas conserver un ancien slug générique "boutique-xxxxxx" si la boutique a un vrai nom ou un storeId lisible
+    if (!isGenericHex(cleanExisting) || (!hasExplicitStoreName && !hasReadableStoreId)) {
+      if (typeof window !== 'undefined') {
+        (window as any).storeSlug = cleanExisting;
+      }
+      return cleanExisting;
     }
-    return cleanExisting;
   }
 
-  const cleanUid = String(ownerId || storeId || 'boutique').replace(/^store-/, '').replace(/^usr-/, '');
+  // Toujours utiliser storeName ou storeId en priorité — JAMAIS ownerId d'une agence/admin sur une autre boutique
   const baseName =
-    (storeData?.storeName && storeData.storeName !== 'Boutique Officielle' ? storeData.storeName : '') ||
-    storeData?.displayName ||
-    storeData?.name ||
+    (hasExplicitStoreName ? String(storeData.storeName).trim() : '') ||
+    (hasReadableStoreId ? cleanStoreId : '') ||
+    (storeData?.displayName && !isPlaceholderName(String(storeData.displayName)) ? String(storeData.displayName).trim() : '') ||
+    (storeData?.name && !isPlaceholderName(String(storeData.name)) ? String(storeData.name).trim() : '') ||
     (storeData?.email ? String(storeData.email).split('@')[0] : '') ||
-    `boutique-${cleanUid.slice(0, 6)}`;
-  const baseSlug = slugify(baseName) || getSafeStoreSlug(storeData, { storeId, uid: ownerId }) || 'ma-boutique';
+    `boutique-${(cleanStoreId || 'shop').slice(0, 6)}`;
+
+  const baseSlug = slugify(baseName) || getSafeStoreSlug(storeData, { storeId }) || 'ma-boutique';
   let resolvedSlug = baseSlug;
 
   try {
-    // Vérification anti-collision dans Supabase public.tenants
+    // 1. Vérification anti-collision dans Supabase public.tenants
     const { data: collisionData } = await supabase
       .from('tenants')
       .select('id, slug')
@@ -66,9 +85,26 @@ export async function autoHealStoreSlug(storeId: string, storeData: any): Promis
       .limit(1)
       .maybeSingle();
 
-    if (collisionData && collisionData.id !== storeId && collisionData.id !== ownerId) {
-      const uidSuffix = ownerId ? ownerId.slice(0, 4).toLowerCase() : '2';
-      resolvedSlug = `${baseSlug}-${uidSuffix}`;
+    const storeSuffix = (cleanStoreId || '2').replace(/[^a-z0-9]/gi, '').slice(-4).toLowerCase() || '2';
+
+    if (collisionData && collisionData.id !== storeId && collisionData.id !== cleanStoreId) {
+      resolvedSlug = `${baseSlug}-${storeSuffix}`;
+    } else {
+      // 2. Vérification anti-collision dans public.app_registry (theme_config)
+      const { data: regCollisions } = await supabase
+        .from('app_registry')
+        .select('tenant_id')
+        .eq('module_key', 'theme_config')
+        .filter('config_json->>storeSlug', 'eq', baseSlug)
+        .limit(5);
+
+      const allowedIds = new Set([storeId, cleanStoreId, `store-${cleanStoreId}`].filter(Boolean));
+      const hasOtherOwner = (regCollisions || []).some(
+        (r: any) => r?.tenant_id && !allowedIds.has(String(r.tenant_id))
+      );
+      if (hasOtherOwner) {
+        resolvedSlug = hasReadableStoreId ? slugify(cleanStoreId) : `${baseSlug}-${storeSuffix}`;
+      }
     }
   } catch (collisionErr) {
     console.warn('[SLUG ANTI-COLLISION] Notice Supabase :', collisionErr);
@@ -317,7 +353,7 @@ export async function ensureAndPersistTenantSlug(
     } catch {}
   }
 
-  activeThemeId = activeThemeId || 'theme-default';
+  activeThemeId = activeThemeId || 'theme-minimal-royal';
 
   const blankThemeIndex = options?.blankIndex || 
     storeData?.blankThemeIndex || 
@@ -331,10 +367,6 @@ export async function ensureAndPersistTenantSlug(
   });
 
   if (typeof window !== 'undefined') {
-    (window as any).storeSlug = resolvedSlug;
-    (window as any).activeThemeId = activeThemeId;
-    (window as any).activeThemePrefix = activeThemePrefix;
-    (window as any).publicShopUrl = publicShopUrl;
     try {
       localStorage.setItem(`nana_tenant_slug_${effectiveStoreId}`, resolvedSlug);
       localStorage.setItem(`nana_active_theme_id_${effectiveStoreId}`, activeThemeId);
@@ -348,6 +380,15 @@ export async function ensureAndPersistTenantSlug(
   // Persistance Supabase SQL dans public.app_registry
   try {
     const primaryTenantKey = effectiveStoreId;
+    const rawCustomConfig = storeData?.themeCustomization || storeData?.customConfig;
+    const safeStoreName =
+      (storeName && !/^boutique officielle$/i.test(storeName.trim()) ? storeName.trim() : '') ||
+      rawCustomConfig?.storeName ||
+      undefined;
+    const mergedCustomConfig = rawCustomConfig
+      ? { ...rawCustomConfig, ...(safeStoreName && !rawCustomConfig.storeName ? { storeName: safeStoreName } : {}) }
+      : (safeStoreName ? { storeName: safeStoreName } : undefined);
+
     await supabase
       .from('app_registry')
       .upsert({
@@ -362,15 +403,17 @@ export async function ensureAndPersistTenantSlug(
           themePrefix: activeThemePrefix,
           publicShopUrl,
           storeSlug: resolvedSlug,
-          customConfig: storeData?.themeCustomization || storeData?.customConfig,
+          ...(safeStoreName ? { storeName: safeStoreName } : {}),
+          customConfig: mergedCustomConfig,
           updated_at: new Date().toISOString()
         },
         updated_at: new Date().toISOString()
       }, { onConflict: 'key' });
 
-    // Enregistrement miroir sur le slug épuré si différent
+    // Enregistrement miroir UNIQUEMENT si le slug épuré est un vrai slug lisible (jamais un slug générique boutique-xxxxxx)
     const cleanSlug = resolvedSlug.replace(/^store-/, '');
-    if (cleanSlug && cleanSlug !== primaryTenantKey) {
+    const isGenericHexSlug = /^(?:boutique-)?[0-9a-f]{4,10}$/i.test(cleanSlug);
+    if (cleanSlug && cleanSlug !== primaryTenantKey && !isGenericHexSlug) {
       await supabase
         .from('app_registry')
         .upsert({
@@ -385,7 +428,8 @@ export async function ensureAndPersistTenantSlug(
             themePrefix: activeThemePrefix,
             publicShopUrl,
             storeSlug: resolvedSlug,
-            customConfig: storeData?.themeCustomization || storeData?.customConfig,
+            ...(safeStoreName ? { storeName: safeStoreName } : {}),
+            customConfig: mergedCustomConfig,
             updated_at: new Date().toISOString()
           },
           updated_at: new Date().toISOString()
