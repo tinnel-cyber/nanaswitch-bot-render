@@ -77,6 +77,7 @@ import {
   prefetchStorefrontForOffer,
   MarketplaceProductOffer
 } from '../../services/marketDirectoryService';
+import { MarketplaceAutoPlayVideo } from './MarketplaceAutoPlayVideo';
 
 export interface MarketDirectoryProps {
   onNavigateHome?: () => void;
@@ -2306,9 +2307,16 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                           : 'border-slate-200/75 hover:border-blue-300'
                       }`}
                     >
-                      {/* Zone image à ratio fixe + fond foncé (#121722) pour sublimer la qualité visuelle */}
+                      {/* Zone image / vidéo auto-play au scroll + fond foncé (#121722) */}
                       <div className={`${isWidePosterMode ? 'aspect-[16/10]' : 'aspect-square'} w-full shrink-0 bg-[#121722] overflow-hidden relative`}>
-                        {prod.imageUrl ? (
+                        {prod.videoUrl ? (
+                          <MarketplaceAutoPlayVideo
+                            videoUrl={prod.videoUrl}
+                            posterUrl={prod.imageUrl}
+                            alt={prod.name}
+                            className="w-full h-full"
+                          />
+                        ) : prod.imageUrl ? (
                           <img
                             src={prod.imageUrl}
                             alt={prod.name}
@@ -2914,9 +2922,17 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                 </div>
               </div>
 
-              {/* Zone image à fond foncé (#121722) pour sublimer la qualité */}
+              {/* Zone image / vidéo interactive à fond foncé (#121722) */}
               <div className="relative aspect-[16/10] bg-[#121722] overflow-hidden shrink-0">
-                {quickViewProduct.imageUrl ? (
+                {quickViewProduct.videoUrl ? (
+                  <MarketplaceAutoPlayVideo
+                    videoUrl={quickViewProduct.videoUrl}
+                    posterUrl={quickViewProduct.imageUrl}
+                    alt={quickViewProduct.name}
+                    interactive
+                    className="w-full h-full"
+                  />
+                ) : quickViewProduct.imageUrl ? (
                   <img
                     src={quickViewProduct.imageUrl}
                     alt={quickViewProduct.name}

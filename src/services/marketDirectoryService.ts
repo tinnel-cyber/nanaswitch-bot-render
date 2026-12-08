@@ -10,6 +10,7 @@
 import { supabase } from '../lib/supabase';
 import { MarketDirectoryStore, DirectoryMerchantType } from '../types';
 import { getThemeRoutePrefix } from '../utils/themeRoutePrefix';
+import { isSocialOrDirectVideoUrl, parseCatalogMediaUrl } from '../utils/socialVideoEmbed';
 
 // ============================================================================
 // 1. CATÉGORIES OFFICIELLES DU CENTRE COMMERCIAL DIGITAL
@@ -886,6 +887,7 @@ export interface MarketplaceProductOffer {
   price: number;
   originalPrice?: number;
   imageUrl: string;
+  videoUrl?: string;
   category?: string;
   storeId: string;
   storeName: string;
@@ -1057,6 +1059,39 @@ export async function fetchApprovedMarketplaceProducts(
         ? store.slug
         : canonicalStoreId.replace(/^store-/, '');
 
+    const extractProductVideoUrl = (prodObj: any): string | undefined => {
+      const directCandidates = [
+        prodObj?.videoUrl,
+        prodObj?.video_url,
+        prodObj?.demoVideoUrl,
+        ...(Array.isArray(prodObj?.routineVideoUrls) ? prodObj.routineVideoUrls : [])
+      ];
+      for (const c of directCandidates) {
+        if (typeof c === 'string' && c.trim() && isSocialOrDirectVideoUrl(c.trim())) {
+          return c.trim();
+        }
+      }
+      if (Array.isArray(prodObj?.mediaSlides)) {
+        for (const slide of prodObj.mediaSlides) {
+          const u = typeof slide === 'string' ? slide : (slide?.url || slide?.src || '');
+          if (typeof u === 'string' && u.trim() && (slide?.type === 'video' || isSocialOrDirectVideoUrl(u.trim()))) {
+            return u.trim();
+          }
+        }
+      }
+      const htmlSource = String(prodObj?.richDescription || prodObj?.description || '');
+      if (htmlSource) {
+        const mediaTagMatch = htmlSource.match(/<(?:iframe|video)[^>]+src=["']([^"']+)["']/i);
+        if (mediaTagMatch?.[1] && isSocialOrDirectVideoUrl(mediaTagMatch[1])) {
+          return mediaTagMatch[1].trim();
+        }
+      }
+      return undefined;
+    };
+
+    const resolvedVideoUrl = extractProductVideoUrl(p);
+    const parsedVideoThumb = resolvedVideoUrl ? parseCatalogMediaUrl(resolvedVideoUrl, 'video').thumbnailUrl : undefined;
+
     dedupMap.set(dedupKey, {
       id: prodId,
       productSlug: p.slug || p.productSlug || undefined,
@@ -1065,8 +1100,9 @@ export async function fetchApprovedMarketplaceProducts(
       price,
       originalPrice: p.originalPrice ? Number(p.originalPrice) : undefined,
       imageUrl: String(
-        p.photoUrl || p.image || p.imageUrl || p.image_url || store.logoUrl || store.bannerImage || ''
+        p.photoUrl || p.image || p.imageUrl || p.image_url || parsedVideoThumb || store.logoUrl || store.bannerImage || ''
       ),
+      videoUrl: resolvedVideoUrl,
       category: String(p.category || store.category || ''),
       storeId: canonicalStoreId,
       storeName: store.storeName,
