@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
-  Sparkles,
   Store,
   ArrowRight,
   Package,
@@ -154,7 +153,9 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
         {/* 1. EN-TÊTE COMPACT : Titre à gauche + Petit bouton "Voir le Marketplace" à droite */}
         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80">
           <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
+            <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#0056D2] text-[10px] font-extrabold uppercase tracking-wide shrink-0">
+              Sélection
+            </span>
             <h2 className="text-sm sm:text-lg font-black tracking-tight text-slate-900 truncate">
               Voir les produits d&apos;autres boutiques
             </h2>

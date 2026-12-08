@@ -6,7 +6,6 @@ import {
   Store,
   MapPin,
   ExternalLink,
-  Sparkles,
   ShieldCheck,
   Star,
   CheckCircle2,
@@ -239,7 +238,7 @@ const HERO_PROMO_SLIDES: PromoSlide[] = [
 
 const SELL_NUDGE_MESSAGES = [
   {
-    emoji: '✨',
+    emoji: 'PRO',
     text: 'Ouvre ta boutique en 1 clic et ajoute tes produits, services ou offres digitales !',
     cta: 'Ouvrir ma boutique',
   },
@@ -1623,7 +1622,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
 
                     <div>
                       <div className="flex items-center gap-2 text-xs font-black text-gray-900 pb-2 border-b border-gray-100">
-                        <Sparkles className="w-4 h-4 text-amber-500" />
+                        <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-extrabold uppercase">Sélection</span>
                         <span>Maison, Luxe & Bricolage</span>
                       </div>
                       <ul className="mt-2.5 space-y-2 text-xs text-gray-600">
@@ -1765,8 +1764,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   onlyPro ? 'text-amber-600' : 'text-gray-700 hover:text-amber-600'
                 }`}
               >
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>Membres Pro 🌟</span>
+                <span>Membres Pro Vérifiés</span>
               </button>
             </div>
 
@@ -2035,8 +2033,8 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   : 'bg-white border-gray-200 text-gray-600 hover:text-gray-900 hover:bg-gray-50'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>Sponsorisés Pro ({proCount})</span>
+              <span className="text-[10px] font-black uppercase text-amber-600">PRO</span>
+              <span>Sponsorisés ({proCount})</span>
             </button>
           </div>
         </div>
@@ -2303,8 +2301,8 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white hover:bg-blue-50/50 border border-slate-200 shadow-sm text-left transition cursor-pointer group"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-8 h-8 rounded-xl bg-[#0056D2] text-white flex items-center justify-center shrink-0">
-                      <Sparkles className="w-4 h-4" />
+                    <span className="px-2 h-8 rounded-xl bg-[#0056D2] text-white flex items-center justify-center shrink-0 text-[10px] font-black uppercase tracking-wide">
+                      Pro
                     </span>
                     <div className="min-w-0">
                       <div className="text-xs font-black text-slate-900 truncate">
@@ -2475,9 +2473,8 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                     {/* Badge Pro Sponsorisé en haut à droite */}
                     <div className="absolute top-1.5 sm:top-2.5 right-1.5 sm:right-2.5 z-10 flex items-center gap-1">
                       {isPro ? (
-                        <span className="px-1.5 sm:px-2.5 py-0.5 rounded-full text-[8px] sm:text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 text-slate-950 shadow-xs flex items-center gap-0.5 sm:gap-1">
-                          <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-slate-950" />
-                          <span className="hidden xs:inline">Pro</span>
+                        <span className="px-2 sm:px-2.5 py-0.5 rounded-full text-[8.5px] sm:text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 text-slate-950 shadow-xs flex items-center">
+                          <span>Pro</span>
                         </span>
                       ) : (
                         <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[7.5px] sm:text-[9.5px] font-bold bg-white/95 text-gray-700 shadow-2xs backdrop-blur-md">
@@ -2653,7 +2650,9 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
         <section className="w-full bg-slate-50 border-t border-gray-200 py-5 overflow-hidden">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
+              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#0056D2] text-[10px] font-extrabold uppercase tracking-wide shrink-0">
+                Découverte
+              </span>
               <h4 className="text-xs sm:text-sm font-black text-slate-900">
                 Continuez la découverte • Offres en boucle
               </h4>
@@ -2923,9 +2922,13 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                 className="pointer-events-none absolute inset-y-0 w-20 -skew-x-12 bg-gradient-to-r from-transparent via-white/15 to-transparent"
               />
 
-              {/* Icône pillule lumineuse */}
-              <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-600 flex items-center justify-center text-base sm:text-lg shrink-0 shadow-lg shadow-blue-500/35 ring-1 ring-white/25">
-                <span>{SELL_NUDGE_MESSAGES[sellNudgeIndex]?.emoji || '✨'}</span>
+              {/* Pastille lumineuse */}
+              <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-600 flex items-center justify-center shrink-0 shadow-lg shadow-blue-500/35 ring-1 ring-white/25">
+                {SELL_NUDGE_MESSAGES[sellNudgeIndex]?.emoji === 'PRO' || !SELL_NUDGE_MESSAGES[sellNudgeIndex]?.emoji ? (
+                  <span className="text-[10px] font-black uppercase tracking-wider text-white">PRO</span>
+                ) : (
+                  <span className="text-base sm:text-lg">{SELL_NUDGE_MESSAGES[sellNudgeIndex]?.emoji}</span>
+                )}
               </div>
 
               {/* Message élégant + CTA */}
