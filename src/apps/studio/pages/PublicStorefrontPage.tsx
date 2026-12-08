@@ -4,7 +4,7 @@ import { triggerOpenFunnel } from '../../../themes/themeUtils';
 import { StoreConfig, StoreProductItem } from '../../../components/storeBuilder/types';
 import { ProductDetailModal } from '../../../components/storeBuilder/ProductDetailModal';
 import { UltimateCheckout, CheckoutProductSummary } from '../../../components/payment/UltimateCheckout';
-import { ShoppingBag, CreditCard, Share2, Phone, X } from 'lucide-react';
+import { ShoppingBag, CreditCard, Share2, Phone, X, Info } from 'lucide-react';
 import { formatCFA, playTapBeep } from '../../../utils/audio';
 import { supabase } from '@/lib/supabase';
 import { ensureMandatoryProductSlug } from '../../../utils/slugEngine';
@@ -16,6 +16,7 @@ import { fetchPublicStoreBySlugOrId } from '../../../utils/slugService';
 import { FALLBACK_STUDIO_PRODUCTS } from '../../../components/storeBuilder/themeStudioConstants';
 import { CrossStoreDiscoveryFeed } from '../../../components/directory/CrossStoreDiscoveryFeed';
 import { SocialShareModal, SocialSharePayload } from '../../../components/common/SocialShareModal';
+import { StoreInfoModal } from '../../../components/common/StoreInfoModal';
 import { BuyerLiveCallButton } from '../../../components/live/BuyerLiveCallButton';
 import {
   MarketplaceProductOffer,
@@ -257,6 +258,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
   const [isCallMenuOpen, setIsCallMenuOpen] = useState<boolean>(false);
+  const [isStoreInfoOpen, setIsStoreInfoOpen] = useState<boolean>(false);
 
   const currentSharePayload = useMemo<SocialSharePayload>(() => {
     const baseHref =
@@ -929,7 +931,22 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
             )}
 
             <div className="flex items-center gap-2">
-              {/* Icône Appel flottante sur chaque boutique */}
+              {/* Petit bouton Infos Boutique (nom, date création, WhatsApp, pays, ville, carte GPS) */}
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setIsCallMenuOpen(false);
+                  setIsStoreInfoOpen(true);
+                }}
+                aria-label="Informations sur la boutique"
+                title="Infos & localisation de la boutique"
+                className="flex items-center justify-center w-10 h-10 rounded-full bg-white hover:bg-blue-50 text-[#0056D2] shadow-xl border border-blue-200 transition active:scale-95 cursor-pointer"
+              >
+                <Info className="w-4 h-4" />
+              </button>
+
+              {/* Icône Appel flottante sur chaque boutique (icône uniquement) */}
               {(cleanTel || isStoreLiveViewEnabled) && (
                 <button
                   type="button"
@@ -975,6 +992,15 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         isOpen={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
         payload={currentSharePayload}
+      />
+
+      <StoreInfoModal
+        isOpen={isStoreInfoOpen}
+        onClose={() => setIsStoreInfoOpen(false)}
+        storeId={actualStoreId || targetStoreId}
+        storeSlug={resolvedStoreSlug}
+        storeConfig={storeConfig}
+        customConfig={isSandboxMode && sandboxDraftConfig ? sandboxDraftConfig : (storeConfig as any).themeCustomization}
       />
 
       {/* 2. Barre Flottante Panier pour le Client */}

@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   Play,
   ExternalLink,
+  Info,
 } from 'lucide-react';
 import { StoreThemeProps, StoreProductItem } from '../../types/theme';
 import { formatCFA, playTapBeep } from '../../utils/audio';
@@ -24,6 +25,7 @@ import { WhatsAppQuickOrderModal } from '../../components/common/WhatsAppQuickOr
 import { StoreTrustBar } from '../../components/common/StoreTrustBar';
 import { ZoomableProductImage } from '../../components/common/ZoomableProductImage';
 import { MarketplaceAutoPlayVideo } from '../../components/directory/MarketplaceAutoPlayVideo';
+import { StoreInfoModal } from '../../components/common/StoreInfoModal';
 import {
   AdaptiveProductRichText,
   getSmartRichDescription,
@@ -64,6 +66,7 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
   const [detailQty, setDetailQty] = useState(1);
   const [showSearch, setShowSearch] = useState(false);
   const [waModalProduct, setWaModalProduct] = useState<StoreProductItem | null>(null);
+  const [isStoreInfoOpen, setIsStoreInfoOpen] = useState(false);
 
   const displayStoreName =
     customConfig?.storeName || storeConfig?.storeName || (storeConfig as any)?.name || 'Atelier';
@@ -169,14 +172,27 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
               <Search className="w-4 h-4" />
             </button>
 
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setIsStoreInfoOpen(true);
+              }}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white border border-stone-200 text-[#0056D2] hover:border-blue-400 transition cursor-pointer"
+              title="Infos & localisation de la boutique"
+              aria-label="Infos boutique"
+            >
+              <Info className="w-4 h-4" />
+            </button>
+
             {cleanPhoneDigits && (
               <a
                 href={`tel:+${cleanPhoneDigits}`}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white border border-stone-200 text-stone-800 hover:border-stone-400 text-xs font-bold transition"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white border border-stone-200 text-emerald-700 hover:border-emerald-400 transition"
                 title="Appeler la boutique"
+                aria-label="Appeler la boutique"
               >
-                <Phone className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Appeler</span>
+                <Phone className="w-4 h-4" />
               </a>
             )}
 
@@ -407,13 +423,26 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setIsStoreInfoOpen(true);
+                  }}
+                  className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer transition"
+                  aria-label="Infos boutique"
+                  title="Infos & localisation de la boutique"
+                >
+                  <Info className="w-4 h-4" />
+                </button>
                 {cleanPhoneDigits && (
                   <a
                     href={`tel:+${cleanPhoneDigits}`}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition"
+                    className="w-9 h-9 rounded-full bg-emerald-500/90 hover:bg-emerald-500 text-white flex items-center justify-center transition"
+                    aria-label="Appeler la boutique"
+                    title="Appeler la boutique"
                   >
-                    <Phone className="w-3.5 h-3.5" />
-                    <span>Appeler</span>
+                    <Phone className="w-4 h-4" />
                   </a>
                 )}
                 <button
@@ -645,6 +674,16 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
           storeId={(storeConfig as any)?.id || (storeConfig as any)?.storeId || storeSlug || ''}
         />
       )}
+
+      {/* MODALE INFOS & CARTE LOCALISATION BOUTIQUE */}
+      <StoreInfoModal
+        isOpen={isStoreInfoOpen}
+        onClose={() => setIsStoreInfoOpen(false)}
+        storeId={(storeConfig as any)?.id || (storeConfig as any)?.storeId || ''}
+        storeSlug={storeSlug || storeConfig?.slug || ''}
+        storeConfig={storeConfig}
+        customConfig={customConfig}
+      />
     </div>
   );
 };
