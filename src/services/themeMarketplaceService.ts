@@ -119,6 +119,30 @@ export function submitMarketplaceTheme(input: {
     '-' +
     Date.now().toString().slice(-4);
 
+  const sanitizedStepsData: Record<string, ExportableBlock[]> = {};
+  Object.entries(input.stepsData || {}).forEach(([pageId, blocks]) => {
+    sanitizedStepsData[pageId] = Array.isArray(blocks)
+      ? blocks.map((blk) => {
+          const cleanData: Record<string, any> = { ...((blk as any)?.data || {}) };
+          delete cleanData.productId;
+          delete cleanData.productIds;
+          delete cleanData.selectedProductIds;
+          delete cleanData.assignedProductIds;
+          delete cleanData.products;
+          delete cleanData.catalogProducts;
+          delete cleanData.featuredProducts;
+          delete cleanData.storeName;
+          delete cleanData.storeSlug;
+          delete cleanData.whatsappNumber;
+          delete cleanData.whatsappPhone;
+          return {
+            ...JSON.parse(JSON.stringify(blk)),
+            data: cleanData
+          };
+        })
+      : [];
+  });
+
   const newTheme: MarketplaceThemeItem = {
     id: cleanId,
     name: input.name.trim(),
@@ -135,7 +159,7 @@ export function submitMarketplaceTheme(input: {
     createdAt: new Date().toISOString(),
     themeMeta: input.themeMeta,
     pages: input.pages,
-    stepsData: JSON.parse(JSON.stringify(input.stepsData || {}))
+    stepsData: sanitizedStepsData
   };
 
   const existing = readStoredThemes();

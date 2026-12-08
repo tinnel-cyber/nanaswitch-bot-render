@@ -88,22 +88,14 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({
       setSuccessToast(`Le thème « ${theme.name} » est activé ! Lien public : nsore.shop/${themePrefix}/${cleanStoreSlug}`);
       setTimeout(() => setSuccessToast(null), 6000);
 
-      // 2. Persistance instantanée dans les caches locaux (pour le dashboard vendeur et le studio)
+      // 2. Persistance instantanée dans les caches locaux (strictement isolée par storeId)
       try {
-        if (typeof window !== 'undefined') {
-          (window as any).activeThemeId = theme.id;
-          (window as any).activeThemePrefix = themePrefix;
-          (window as any).publicShopUrl = publicShopUrl;
+        if (storeId) {
+          localStorage.setItem(`nana_active_theme_id_${storeId}`, theme.id);
+          localStorage.setItem(`nana_boutique_theme_id_${storeId}`, theme.id);
+          localStorage.setItem(`nana_active_theme_prefix_${storeId}`, themePrefix);
+          localStorage.setItem(`nana_public_shop_url_${storeId}`, publicShopUrl);
         }
-
-        localStorage.setItem('nana_active_theme_id', theme.id);
-        localStorage.setItem('nana_boutique_theme_id', theme.id);
-        localStorage.setItem(`nana_boutique_theme_id_${storeId}`, theme.id);
-        if (authUid) {
-          localStorage.setItem(`nana_boutique_theme_id_${authUid}`, theme.id);
-        }
-        localStorage.setItem('nana_active_theme_prefix', themePrefix);
-        localStorage.setItem('nana_public_shop_url', publicShopUrl);
 
         const updateConfigObj = (key: string) => {
           const item = localStorage.getItem(key);

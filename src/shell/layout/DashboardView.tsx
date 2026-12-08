@@ -1554,10 +1554,9 @@ const tr = (x, h) => {
               new URLSearchParams(window.location.search).get("previewTheme") ||
               new URLSearchParams(window.location.search).get("theme") ||
               new URLSearchParams(window.location.search).get("themeId") ||
-              localStorage.getItem("nana_active_theme_id") ||
-              localStorage.getItem(`nana_boutique_theme_id_${l}`) ||
-              localStorage.getItem("nana_boutique_theme_id")
-            : null) || "theme-default",
+              localStorage.getItem(`nana_active_theme_id_${l}`) ||
+              localStorage.getItem(`nana_boutique_theme_id_${l}`)
+            : null) || "theme-minimal-royal",
       }),
       i = oa(n, c) || n?.slug || c?.storeId || c?.uid || "ma-boutique";
     r.useEffect(() => {
@@ -2102,9 +2101,9 @@ const tr = (x, h) => {
                   slug: a,
                   storeSlug: a,
                   activeThemeId:
-                    (typeof window < "u" && localStorage.getItem("nana_active_theme_id")) || "theme-default",
+                    (typeof window < "u" && (localStorage.getItem(`nana_active_theme_id_${l}`) || localStorage.getItem(`nana_boutique_theme_id_${l}`))) || "theme-minimal-royal",
                   active_theme_id:
-                    (typeof window < "u" && localStorage.getItem("nana_active_theme_id")) || "theme-default",
+                    (typeof window < "u" && (localStorage.getItem(`nana_active_theme_id_${l}`) || localStorage.getItem(`nana_boutique_theme_id_${l}`))) || "theme-minimal-royal",
                   theme: "dark",
                   createdAt: ft(),
                   updatedAt: ft(),

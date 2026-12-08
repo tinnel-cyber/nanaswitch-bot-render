@@ -158,13 +158,12 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     return false;
   }, [resolvedStoreSlug]);
 
-  // Récupération instantanée du brouillon actuel (draft) de l'administrateur
+  // Récupération instantanée du brouillon Sandbox UNIQUEMENT (isolation stricte : ne jamais lire les brouillons d'autres boutiques)
   const sandboxDraftConfig = useMemo(() => {
     if (!isSandboxMode || typeof window === 'undefined') return null;
     try {
       const candidates = [
         localStorage.getItem('nanasore_studio_draft_sandbox'),
-        localStorage.getItem('nanasore_studio_draft_latest'),
         localStorage.getItem('nanasore_auto_draft_sandbox')
       ];
       for (const raw of candidates) {
@@ -174,27 +173,17 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
           if (conf && typeof conf === 'object') return conf;
         }
       }
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && (key.startsWith('nanasore_auto_draft_') || key.startsWith('nanasore_studio_draft_'))) {
-          const raw = localStorage.getItem(key);
-          if (raw) {
-            try {
-              const parsed = JSON.parse(raw);
-              const conf = parsed.config || parsed;
-              if (conf && typeof conf === 'object' && (conf.heroTitle || conf.storeName || conf.customSections)) {
-                return conf;
-              }
-            } catch {}
-          }
-        }
-      }
     } catch {}
     return null;
   }, [isSandboxMode]);
 
   // 2. Déclaration ordonnée de tous les états React (useState)
-  const [actualStoreId, setActualStoreId] = useState<string>(targetStoreId);
+  // Association stricte { slug, storeId } pour empêcher l'ID d'une boutique précédente de contaminer la suivante
+  const [resolvedTenantForSlug, setResolvedTenantForSlug] = useState<{ slug: string; storeId: string } | null>(null);
+  const actualStoreId =
+    resolvedTenantForSlug && resolvedTenantForSlug.slug === resolvedStoreSlug
+      ? resolvedTenantForSlug.storeId
+      : targetStoreId;
 
   const [storeConfig, setStoreConfig] = useState<StoreConfig>(() => {
     const initialTheme = activeInitialTheme || undefined;
@@ -311,7 +300,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     let isMounted = true;
     fetchPublicStoreBySlugOrId(resolvedStoreSlug).then((found) => {
       if (isMounted && found && found.id) {
-        setActualStoreId(found.id);
+        setResolvedTenantForSlug({ slug: resolvedStoreSlug, storeId: found.id });
         setStoreConfig((prev) => ({
           ...prev,
           ...found,
@@ -323,7 +312,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
       }
     }).catch(console.warn);
     return () => { isMounted = false; };
-  }, [resolvedStoreSlug, activeInitialTheme]);
+  }, [resolvedStoreSlug, activeInitialTheme, isSandboxMode]);
 
   // Initialisation des Pixels Publicitaires (Meta, TikTok, Google)
   useEffect(() => {
@@ -487,26 +476,14 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
       });
     };
 
-    // 1. Initialiser avec le cache local immédiat du tenant s'il existe
-    try {
-      const customKey = `nana_tenant_${storeIdToUse}_custom_store_products`;
-      const invKey = `nana_tenant_${storeIdToUse}_inventory`;
-      const rawCustom = typeof window !== 'undefined' ? localStorage.getItem(customKey) : null;
-      const rawInv = typeof window !== 'undefined' ? localStorage.getItem(invKey) : null;
-      if (rawCustom) mergeProductsFromData(JSON.parse(rawCustom));
-      if (rawInv) mergeProductsFromData(JSON.parse(rawInv));
-      if (productMap.size > 0) {
-        setProducts(Array.from(productMap.values()));
-      }
-    } catch {}
-
-    // 2. Requête prioritaire Supabase app_registry (produits synchronisés cloud)
+    // 1. Requête prioritaire Supabase app_registry (produits synchronisés cloud — strictement isolés par tenant)
     supabase
       .from('app_registry')
       .select('config_json')
       .in('tenant_id', storeLookupIds)
       .eq('module_key', 'products')
       .then(({ data: regDataList }) => {
+        if (isCancelled) return;
         if (Array.isArray(regDataList) && regDataList.length > 0) {
           regDataList.forEach(regData => {
             if (regData?.config_json?.products && Array.isArray(regData.config_json.products)) {
@@ -521,7 +498,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         }
       }, () => {});
 
-    // 3. Requête Supabase SQL table public.products (Sécurisée contre erreur 22P02 UUID)
+    // 2. Requête Supabase SQL table public.products (Sécurisée contre erreur 22P02 UUID)
     const validUuids = storeLookupIds.filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
     let prodQuery = supabase.from('products').select('*');
     if (validUuids.length > 0) {
@@ -532,6 +509,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     prodQuery
       .limit(60)
       .then(({ data: supaProds }) => {
+        if (isCancelled) return;
         if (supaProds && supaProds.length > 0) {
           mergeProductsFromData(supaProds);
           if (productMap.size > 0) {
@@ -546,18 +524,34 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
       isCancelled = true;
       supabase.removeChannel(themeChannel);
     };
-  }, [actualStoreId, targetStoreId, resolvedStoreSlug, urlPreviewTheme]);
+  }, [actualStoreId, targetStoreId, resolvedStoreSlug, urlPreviewTheme, isSandboxMode]);
 
   const effectiveAllProducts = useMemo(() => {
     return products.length > 0 ? products : FALLBACK_STUDIO_PRODUCTS;
   }, [products]);
 
-  // Réinitialisation propre lors d'une transition vers une autre boutique (boucle inter-boutiques)
+  // Réinitialisation stricte lors d'une transition vers une autre boutique (zéro mélange de produits ou de thèmes entre boutiques)
   useEffect(() => {
+    if (isSandboxMode) return;
     setSelectedProduct(null);
     setSelectedCategory('Tous les produits');
     setSearchQuery('');
-  }, [resolvedStoreSlug]);
+    const cached = readFastStoreCache(resolvedStoreSlug);
+    setProducts(cached?.products && Array.isArray(cached.products) ? cached.products : []);
+    setStoreConfig({
+      storeName: cached?.storeConfig?.storeName || 'Boutique Officielle',
+      whatsappPhone: cached?.storeConfig?.whatsappPhone || '',
+      welcomeText: cached?.storeConfig?.welcomeText || 'Bienvenue sur notre boutique en ligne',
+      logoUrl: cached?.storeConfig?.logoUrl || '',
+      bannerImage: cached?.storeConfig?.bannerImage || '',
+      currency: cached?.storeConfig?.currency || 'CFA',
+      slug: resolvedStoreSlug,
+      active_theme_id: urlPreviewTheme || cached?.storeConfig?.active_theme_id || cached?.storeConfig?.activeThemeId || activeInitialTheme,
+      activeThemeId: urlPreviewTheme || cached?.storeConfig?.activeThemeId || cached?.storeConfig?.active_theme_id || activeInitialTheme,
+      theme: 'dark',
+      themeCustomization: (cached?.storeConfig as any)?.themeCustomization
+    });
+  }, [resolvedStoreSlug, isSandboxMode, urlPreviewTheme, activeInitialTheme]);
 
   // Résolution 0ms immédiate du produit cible (via prop ou Deep-Link URL ?product= / ?produit= / #product-)
   useEffect(() => {

@@ -42,12 +42,13 @@ export function buildPublicShopUrl(
     .trim()
     .replace(/^store-/, '');
 
-  // Résolution du thème actif pour le préfixe
+  // Résolution du thème actif pour le préfixe (strictement scopée au storeSlug pour zéro fuite entre boutiques)
   let resolvedThemeId = options?.themeId || options?.previewTheme;
-  if (!resolvedThemeId && typeof window !== 'undefined') {
+  if (!resolvedThemeId && typeof window !== 'undefined' && cleanStoreSlug) {
     try {
-      resolvedThemeId = localStorage.getItem('nana_active_theme_id') || 
-        localStorage.getItem('nana_boutique_theme_id') || 
+      resolvedThemeId =
+        localStorage.getItem(`nana_active_theme_id_${cleanStoreSlug}`) ||
+        localStorage.getItem(`nana_boutique_theme_id_${cleanStoreSlug}`) ||
         undefined;
     } catch {}
   }

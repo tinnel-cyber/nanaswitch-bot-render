@@ -46,18 +46,18 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
   initialOpenThemes,
   onAddInventoryProduct
 }) => {
-  // 1. Détermination de l'ID effectif de boutique (priorité absolue à l'UID authentifié)
+  // 1. Détermination de l'ID effectif de boutique (priorité à propStoreId explicite pour isoler chaque boutique/commerçant)
   const targetStoreId = useMemo(() => {
-    if (currentUser?.uid) return currentUser.uid;
-    if (propStoreId) return propStoreId;
-    if (currentUser?.storeId) return currentUser.storeId;
+    if (propStoreId && propStoreId.trim() && propStoreId !== 'default') return propStoreId.trim();
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const qStore = params.get('store') || params.get('storeId') || params.get('shop');
-      if (qStore) return qStore;
+      if (qStore && qStore.trim()) return qStore.trim();
     }
+    if (currentUser?.storeId) return currentUser.storeId;
+    if (currentUser?.uid) return currentUser.uid;
     return 'store-konkobo-telecom';
-  }, [currentUser?.uid, propStoreId, currentUser?.storeId]);
+  }, [propStoreId, currentUser?.storeId, currentUser?.uid]);
 
   // Produits personnalisés locaux du Studio (chargés depuis le cache du tenant)
   const [studioCustomProducts, setStudioCustomProducts] = useState<InventoryProduct[]>(() => {
@@ -151,13 +151,11 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
 
   const isSuperAdmin = isSuperAdminLocally(currentUser);
 
-  // 6. Configuration de la boutique chargée depuis Firestore ou cache local
+  // 6. Configuration de la boutique chargée strictement pour targetStoreId (zéro fuite globale entre boutiques)
   const [storeConfig, setStoreConfig] = useState<StoreConfig>(() => {
     const localActiveTheme = (typeof window !== 'undefined' ? (
-      localStorage.getItem('nana_active_theme_id') ||
-      (currentUser?.uid ? localStorage.getItem(`nana_boutique_theme_id_${currentUser.uid}`) : null) ||
-      localStorage.getItem(`nana_boutique_theme_id_${targetStoreId}`) ||
-      localStorage.getItem('nana_boutique_theme_id')
+      localStorage.getItem(`nana_active_theme_id_${targetStoreId}`) ||
+      localStorage.getItem(`nana_boutique_theme_id_${targetStoreId}`)
     ) : null);
 
     try {
@@ -179,15 +177,15 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
       bannerImage: '',
       currency: 'CFA',
       slug: targetStoreId.replace(/^store-/, ''),
-      active_theme_id: localActiveTheme || 'theme-default',
-      activeThemeId: localActiveTheme || 'theme-default',
+      active_theme_id: localActiveTheme || 'theme-minimal-royal',
+      activeThemeId: localActiveTheme || 'theme-minimal-royal',
       theme: 'light'
     };
   });
 
   // 7. Thème actif & Slug effectif
   const activeThemeId = useMemo(() => {
-    return storeConfig.active_theme_id || storeConfig.activeThemeId || 'theme-default';
+    return storeConfig.active_theme_id || storeConfig.activeThemeId || 'theme-minimal-royal';
   }, [storeConfig.active_theme_id, storeConfig.activeThemeId]);
 
   const storeSlug = getSafeStoreSlug(storeConfig, currentUser as any) || storeConfig?.slug || currentUser?.storeId || currentUser?.uid || 'ma-boutique';
@@ -207,10 +205,10 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
     return getDefaultCustomConfig(currentUser?.storeName, currentUser?.phone);
   });
 
-  // Clé d'auto-sauvegarde sécurisée (multi-tenant & compte commerçant)
-  const autoDraftKey = currentUser?.uid ? `nanasore_auto_draft_${currentUser.uid}` : `nanasore_auto_draft_${targetStoreId}`;
+  // Clé d'auto-sauvegarde strictement isolée par boutique (targetStoreId)
+  const autoDraftKey = `nanasore_auto_draft_${targetStoreId}`;
 
-  // Récupération Anti-Coupure au démarrage
+  // Récupération Anti-Coupure au démarrage (strictement scopée à targetStoreId)
   const [draftThemeConfig, setDraftThemeConfig] = useState<ThemeCustomizationConfig>(() => {
     try {
       const localDraftRaw = localStorage.getItem(autoDraftKey) || localStorage.getItem('nanasore_studio_draft_' + targetStoreId);
@@ -244,20 +242,32 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
     return JSON.stringify(draftThemeConfig) !== JSON.stringify(savedThemeConfig);
   }, [draftThemeConfig, savedThemeConfig]);
 
-  // 9. Produits & Catégories (Unification Inventaire POS + Produits ajoutés dans Studio)
+  // Vérifie si la boutique ouverte dans le Studio appartient bien au compte connecté (évite tout mélange d'inventaire agence/essai <-> commerçant)
+  const isOwnAccountStore = useMemo(() => {
+    const lowerTarget = String(targetStoreId || '').toLowerCase();
+    if (lowerTarget === 'sandbox' || lowerTarget === 'sandbox-admin' || lowerTarget === 'demo-admin') {
+      return false;
+    }
+    if (!currentUser?.uid && !currentUser?.storeId) return true;
+    return targetStoreId === currentUser.uid || targetStoreId === currentUser.storeId;
+  }, [targetStoreId, currentUser?.uid, currentUser?.storeId]);
+
+  // 9. Produits & Catégories (Unification Inventaire POS + Produits ajoutés dans Studio — strictement isolés par boutique)
   const allProducts: StoreProductItem[] = useMemo(() => {
-    // Fusionner l'inventaire en prop avec les produits personnalisés du studio
+    // Fusionner l'inventaire en prop UNIQUEMENT si c'est la boutique du compte connecté
     const combinedMap = new Map<string, any>();
     
-    // 1. D'abord les produits locaux du studio
+    // 1. D'abord les produits locaux du studio (scopés à targetStoreId)
     studioCustomProducts.forEach(p => {
       if (p && p.id) combinedMap.set(p.id, p);
     });
 
-    // 2. Ensuite les produits passés par inventory prop
-    (inventory || []).forEach(p => {
-      if (p && p.id) combinedMap.set(p.id, p);
-    });
+    // 2. Ensuite les produits passés par inventory prop (uniquement si même propriétaire)
+    if (isOwnAccountStore) {
+      (inventory || []).forEach(p => {
+        if (p && p.id) combinedMap.set(p.id, p);
+      });
+    }
 
     const combinedList = Array.from(combinedMap.values());
 
@@ -573,21 +583,21 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
         timeStr,
         config: draftThemeConfig
       };
-      if (currentUser?.uid) {
-        localStorage.setItem(`nanasore_auto_draft_${currentUser.uid}`, JSON.stringify(payload));
-      }
+      // Persistance strictement isolée par boutique (targetStoreId) — zéro contamination entre essai, agence et commerçant
       localStorage.setItem(`nanasore_auto_draft_${targetStoreId}`, JSON.stringify(payload));
       localStorage.setItem('nanasore_studio_draft_' + targetStoreId, JSON.stringify(draftThemeConfig));
 
-      // Persistance du brouillon Sandbox Admin pour prévisualisation 0ms sans tenant
-      localStorage.setItem('nanasore_studio_draft_sandbox', JSON.stringify({
-        updatedAt: Date.now(),
-        themeId: activeThemeId,
-        config: draftThemeConfig
-      }));
-      localStorage.setItem('nanasore_studio_draft_latest', JSON.stringify(draftThemeConfig));
-      if (allProducts && allProducts.length > 0) {
-        localStorage.setItem('nanasore_studio_products_sandbox', JSON.stringify(allProducts));
+      const lowerTarget = String(targetStoreId || '').toLowerCase();
+      const isExplicitSandbox = lowerTarget === 'sandbox' || lowerTarget === 'sandbox-admin' || lowerTarget === 'demo-admin';
+      if (isExplicitSandbox) {
+        localStorage.setItem('nanasore_studio_draft_sandbox', JSON.stringify({
+          updatedAt: Date.now(),
+          themeId: activeThemeId,
+          config: draftThemeConfig
+        }));
+        if (allProducts && allProducts.length > 0) {
+          localStorage.setItem('nanasore_studio_products_sandbox', JSON.stringify(allProducts));
+        }
       }
 
       setLastAutoSaveTime(timeStr);
@@ -1365,18 +1375,10 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
               activeThemePrefix: prefix
             }));
             try {
-              if (typeof window !== 'undefined') {
-                (window as any).activeThemeId = newThemeId;
-                (window as any).activeThemePrefix = prefix;
-                localStorage.setItem('nana_active_theme_id', newThemeId);
-                localStorage.setItem('nana_boutique_theme_id', newThemeId);
-                if (targetStoreId) {
-                  localStorage.setItem(`nana_boutique_theme_id_${targetStoreId}`, newThemeId);
-                }
-                if (currentUser?.uid) {
-                  localStorage.setItem(`nana_boutique_theme_id_${currentUser.uid}`, newThemeId);
-                }
-                localStorage.setItem('nana_active_theme_prefix', prefix);
+              if (typeof window !== 'undefined' && targetStoreId) {
+                localStorage.setItem(`nana_active_theme_id_${targetStoreId}`, newThemeId);
+                localStorage.setItem(`nana_boutique_theme_id_${targetStoreId}`, newThemeId);
+                localStorage.setItem(`nana_active_theme_prefix_${targetStoreId}`, prefix);
               }
 
               if (targetStoreId) {
@@ -1476,6 +1478,23 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
               ? kitSteps[kitPages[0].id]
               : [];
 
+            const stripCreatorProductData = (rawData: any) => {
+              if (!rawData || typeof rawData !== 'object') return {};
+              const cleaned: Record<string, any> = { ...rawData };
+              delete cleaned.productId;
+              delete cleaned.productIds;
+              delete cleaned.selectedProductIds;
+              delete cleaned.assignedProductIds;
+              delete cleaned.products;
+              delete cleaned.catalogProducts;
+              delete cleaned.featuredProducts;
+              delete cleaned.storeName;
+              delete cleaned.storeSlug;
+              delete cleaned.whatsappNumber;
+              delete cleaned.whatsappPhone;
+              return cleaned;
+            };
+
             const mappedSections = firstPageBlocks.length > 0
               ? firstPageBlocks.map((b: any, idx: number) => ({
                   id: b.id || `mkt_sec_${Date.now()}_${idx}`,
@@ -1490,7 +1509,7 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
                   spacingTop: 'md' as const,
                   spacingBottom: 'md' as const,
                   backgroundStyle: 'default' as const,
-                  settings: { ...(b.data || {}) },
+                  settings: stripCreatorProductData(b.data),
                 }))
               : undefined;
 
@@ -1506,7 +1525,8 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
 
             setDraftThemeConfig((prev: any) => ({
               ...prev,
-              storeName: kitSettings.funnelTitle || prev.storeName,
+              // Conserver strictement le nom et l'identité de la boutique du commerçant (ne jamais écraser par le thème d'essai/agence)
+              storeName: prev.storeName || storeConfig.storeName,
               heroTitle: kitSettings.funnelTitle || prev.heroTitle,
               heroSubtitle: kitSettings.funnelSubtitle || prev.heroSubtitle,
               primaryColor: kitSettings.primaryColor || prev.primaryColor,
@@ -1531,12 +1551,10 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
             }));
 
             try {
-              if (typeof window !== 'undefined') {
-                (window as any).activeThemeId = targetThemeId;
-                (window as any).activeThemePrefix = prefix;
-                localStorage.setItem('nana_active_theme_id', targetThemeId);
-                localStorage.setItem('nana_boutique_theme_id', targetThemeId);
-                if (targetStoreId) localStorage.setItem(`nana_boutique_theme_id_${targetStoreId}`, targetThemeId);
+              if (typeof window !== 'undefined' && targetStoreId) {
+                localStorage.setItem(`nana_active_theme_id_${targetStoreId}`, targetThemeId);
+                localStorage.setItem(`nana_boutique_theme_id_${targetStoreId}`, targetThemeId);
+                localStorage.setItem(`nana_active_theme_prefix_${targetStoreId}`, prefix);
               }
               if (targetStoreId) {
                 const finalSlug = ensureMandatoryStoreSlug(
