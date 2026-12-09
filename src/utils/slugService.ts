@@ -197,14 +197,33 @@ export async function fetchPublicStoreBySlugOrId(storeSlugOrId: string): Promise
       };
     }
 
-    // B. Recherche dans app_registry par tenant_id ou storeSlug
-    const searchKeys = Array.from(new Set([cleanParam, cleanSlugOnly, `store-${cleanSlugOnly}`]));
-    const { data: regList } = await supabase
+    // B. Recherche dans app_registry par tenant_id (y compris boutiques déléguées client- / store-client-) ou par config_json->>storeSlug
+    const bareClientSlug = cleanSlugOnly.replace(/^client-/, '');
+    const searchKeys = Array.from(
+      new Set([
+        cleanParam,
+        cleanSlugOnly,
+        `store-${cleanSlugOnly}`,
+        `client-${bareClientSlug}`,
+        `store-client-${bareClientSlug}`
+      ].filter(Boolean))
+    );
+    let { data: regList } = await supabase
       .from('app_registry')
       .select('*')
       .eq('module_key', 'theme_config')
       .in('tenant_id', searchKeys)
       .limit(1);
+
+    if (!regList || regList.length === 0) {
+      const { data: slugRows } = await supabase
+        .from('app_registry')
+        .select('*')
+        .eq('module_key', 'theme_config')
+        .filter('config_json->>storeSlug', 'eq', cleanSlugOnly)
+        .limit(1);
+      regList = slugRows;
+    }
 
     if (regList && regList.length > 0) {
       const reg = regList[0];

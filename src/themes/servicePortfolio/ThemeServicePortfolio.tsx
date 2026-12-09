@@ -457,7 +457,7 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
             </div>
           </div>
 
-          {/* Onglets Affiches Services vs Réalisations Portfolio */}
+          {/* Onglets Affiches Services vs Réalisations Portfolio (cliquables directement même dans le Studio) */}
           <nav className="flex items-center gap-2 bg-slate-900/80 p-1 rounded-2xl border border-slate-800">
             <button
               type="button"
@@ -469,16 +469,7 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
               }`}
             >
               <Briefcase className="w-4 h-4" />
-              <LiveEditable
-                label="Onglet Prestations"
-                field="subBanner2Badge"
-                value={customConfig?.subBanner2Badge || 'Prestations & Affiches'}
-                targetAccordion={3}
-                isAdminPreview={isAdminPreview}
-                isInline={true}
-              >
-                <span>{customConfig?.subBanner2Badge || 'Prestations & Affiches'}</span>
-              </LiveEditable>
+              <span>{customConfig?.subBanner2Badge || 'Prestations & Affiches'}</span>
             </button>
             <button
               type="button"
@@ -490,16 +481,7 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
               }`}
             >
               <LayersIconFallback />
-              <LiveEditable
-                label="Onglet Portfolio"
-                field="subBanner2Title"
-                value={customConfig?.subBanner2Title || 'Réalisations & Portfolio'}
-                targetAccordion={3}
-                isAdminPreview={isAdminPreview}
-                isInline={true}
-              >
-                <span>{customConfig?.subBanner2Title || 'Réalisations & Portfolio'}</span>
-              </LiveEditable>
+              <span>{customConfig?.subBanner2Title || 'Réalisations & Portfolio'}</span>
             </button>
           </nav>
         </div>
@@ -598,45 +580,27 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
                   </p>
                 )}
                 <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <LiveEditable
-                    label="Bouton Principal Hero"
-                    field="heroCtaText"
-                    value={customConfig?.heroCtaText || 'Découvrir les prestations'}
-                    targetAccordion={2}
-                    isAdminPreview={isAdminPreview}
-                    isInline={true}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setActiveTab('SERVICES');
+                    }}
+                    className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-xl shadow-amber-500/20 transition cursor-pointer"
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playTapBeep();
-                        setActiveTab('SERVICES');
-                      }}
-                      className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-xl shadow-amber-500/20 transition cursor-pointer"
-                    >
-                      <span>{customConfig?.heroCtaText || 'Découvrir les prestations'}</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </LiveEditable>
-                  <LiveEditable
-                    label="Bouton Secondaire Hero"
-                    field="subBanner2CtaText"
-                    value={customConfig?.subBanner2CtaText || 'Voir le Portfolio'}
-                    targetAccordion={2}
-                    isAdminPreview={isAdminPreview}
-                    isInline={true}
+                    <span>{customConfig?.heroCtaText || 'Découvrir les prestations'}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setActiveTab('PORTFOLIO');
+                    }}
+                    className="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-xs sm:text-sm transition cursor-pointer"
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playTapBeep();
-                        setActiveTab('PORTFOLIO');
-                      }}
-                      className="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-xs sm:text-sm transition cursor-pointer"
-                    >
-                      {customConfig?.subBanner2CtaText || 'Voir le Portfolio'}
-                    </button>
-                  </LiveEditable>
+                    {customConfig?.subBanner2CtaText || 'Voir le Portfolio'}
+                  </button>
                 </div>
               </div>
             </div>

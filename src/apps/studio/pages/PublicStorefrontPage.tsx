@@ -328,10 +328,14 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     if (isSandboxMode) return; // Mode Sandbox : les données proviennent du brouillon admin local
     const storeIdToUse = actualStoreId || targetStoreId;
     if (!storeIdToUse) return;
+    const bareClientSlug = resolvedStoreSlug.replace(/^client-/, '');
     const storeLookupIds = Array.from(new Set([
       storeIdToUse,
+      storeIdToUse.replace(/^store-/, ''),
       resolvedStoreSlug,
       `store-${resolvedStoreSlug}`,
+      `client-${bareClientSlug}`,
+      `store-client-${bareClientSlug}`,
       targetStoreId,
       actualStoreId
     ].filter(Boolean) as string[]));
