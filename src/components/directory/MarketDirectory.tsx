@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { NanasorePasserelleIcon } from '../common/NanasoreLogo';
+import { MouhounLogo } from '../common/MouhounLogo';
 import {
   Search,
   Store,
@@ -1028,25 +1029,12 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               </button>
             )}
 
-            {/* Logo Officiel Mouhoun — Calligraphie manuscrite serrée & stylée (Mou Bleu Royal + houn Blanc) */}
-            <div className="flex items-center gap-1.5 sm:gap-2 cursor-pointer min-w-0" onClick={() => onNavigateHome ? onNavigateHome() : null}>
-              <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-white border border-blue-100 shadow-xs flex items-center justify-center p-0.5 shrink-0">
-                <img src="/market-icon.svg?v=market_v1" alt="Mouhoun" className="w-full h-full object-contain" />
-              </div>
-              <div className="leading-none min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    style={{ fontFamily: "'Pacifico', 'Brush Script MT', cursive", letterSpacing: '-0.03em' }}
-                    className="inline-flex items-baseline px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl bg-[#0B1120] border border-slate-800 shadow-xs text-[17px] sm:text-[22px] font-normal leading-none select-none"
-                  >
-                    <span className="text-[#2563EB]">Mou</span>
-                    <span className="text-white">houn</span>
-                  </span>
-                  <span className="hidden md:inline-block px-1.5 py-0.2 rounded text-[10px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
-                    Plateforme Unifiée
-                  </span>
-                </div>
-              </div>
+            {/* Logo Officiel Mouhoun — Signature calligraphique artistique en Bleu Royal sans fond noir */}
+            <div className="flex items-center gap-2 cursor-pointer min-w-0" onClick={() => onNavigateHome ? onNavigateHome() : null}>
+              <MouhounLogo size="md" />
+              <span className="hidden md:inline-block px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+                Plateforme Unifiée
+              </span>
             </div>
           </div>
 
@@ -1139,15 +1127,8 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between bg-[#F4F6F9]">
-              <div className="flex items-center gap-2">
-                <img src="/market-icon.svg?v=market_v1" alt="Mouhoun" className="w-7 h-7 object-contain" />
-                <span
-                  style={{ fontFamily: "'Pacifico', 'Brush Script MT', cursive", letterSpacing: '-0.03em' }}
-                  className="inline-flex items-baseline px-2.5 py-0.5 rounded-xl bg-[#0B1120] border border-slate-800 text-[18px] font-normal leading-none"
-                >
-                  <span className="text-[#2563EB]">Mou</span>
-                  <span className="text-white">houn</span>
-                </span>
+              <div className="flex items-center">
+                <MouhounLogo size="sm" />
               </div>
               <button
                 type="button"
@@ -2820,15 +2801,8 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       {/* PIED DE PAGE DISCRET DU CENTRE COMMERCIAL                           */}
       {/* ==================================================================== */}
       <footer className="mt-auto border-t border-gray-200 bg-gray-50 py-8 px-4 text-center text-xs text-gray-500 space-y-1.5">
-        <div className="flex items-center justify-center gap-2 text-gray-700 font-bold mb-1">
-          <NanasorePasserelleIcon pixelSize={24} />
-          <span
-            style={{ fontFamily: "'Pacifico', 'Brush Script MT', cursive", letterSpacing: '-0.03em' }}
-            className="inline-flex items-baseline px-2.5 py-0.5 rounded-xl bg-[#0B1120] border border-slate-800 text-[18px] font-normal leading-none"
-          >
-            <span className="text-[#2563EB]">Mou</span>
-            <span className="text-white">houn</span>
-          </span>
+        <div className="flex items-center justify-center mb-1">
+          <MouhounLogo size="sm" />
         </div>
         <p>Paiements sécurisés par Wave, Orange Money, MTN MoMo et Cartes Bancaires.</p>
         <p className="text-[11px] text-gray-400">
