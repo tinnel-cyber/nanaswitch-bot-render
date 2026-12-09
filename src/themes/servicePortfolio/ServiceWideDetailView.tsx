@@ -22,6 +22,8 @@ import { formatCFA, playTapBeep, playValidationBeep } from '../../utils/audio';
 import { sanitizeRichHtml } from '../../utils/security';
 import { BuyerLiveCallButton } from '../../components/live/BuyerLiveCallButton';
 import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
+import { ZoomableProductImage } from '../../components/common/ZoomableProductImage';
+import { MarketplaceAutoPlayVideo } from '../../components/directory/MarketplaceAutoPlayVideo';
 
 interface ServiceReview {
   id: string;
@@ -235,109 +237,109 @@ export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
         {/* COLONNE GAUCHE */}
         <div className="lg:col-span-8 space-y-6">
-          {/* 1. BLOC MÉDIA SLIDE + MINIATURES JUSTE À CÔTÉ + PRESTATAIRE COLLÉ EN BAS */}
-          <div className="rounded-3xl overflow-hidden border border-slate-800 bg-slate-950 shadow-2xl">
-            <div className="p-3 sm:p-4 bg-[#070B14] grid grid-cols-1 md:grid-cols-12 gap-3">
-              {/* Vue principale (Image ou Vidéo) */}
-              <div className="md:col-span-9 relative aspect-video rounded-2xl overflow-hidden bg-slate-900 border border-slate-800">
-                {activeSlide ? (
-                  activeSlide.type === 'video' ? (
-                    toEmbedVideoUrl(activeSlide.url) ? (
-                      <iframe
-                        src={toEmbedVideoUrl(activeSlide.url)!}
-                        title={activeSlide.title || service.name}
-                        className="w-full h-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                    ) : (
-                      <video src={activeSlide.url} controls className="w-full h-full object-contain bg-black" />
-                    )
-                  ) : (
-                    <img
-                      src={activeSlide.url}
-                      alt={activeSlide.title || service.name}
-                      className="w-full h-full object-cover"
-                    />
-                  )
+          {/* 1. BLOC MÉDIA PLEINE LARGEUR (identique à la PDP produits physiques : grand cadre, zoom tactile/survol, miniatures superposées) + PRESTATAIRE COLLÉ EN BAS */}
+          <div className="rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-800 bg-slate-950 shadow-2xl">
+            <div className="relative w-full h-[58vh] sm:h-[460px] lg:h-[520px] bg-[#121722] overflow-hidden">
+              {activeSlide ? (
+                activeSlide.type === 'video' ? (
+                  <MarketplaceAutoPlayVideo
+                    key={activeSlide.url}
+                    videoUrl={activeSlide.url}
+                    posterUrl={service.image}
+                    alt={activeSlide.title || service.name}
+                    interactive
+                    className="w-full h-full"
+                  />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-600 text-xs">
-                    Aucun média ajouté
+                  <ZoomableProductImage
+                    src={activeSlide.url}
+                    alt={activeSlide.title || service.name}
+                    className="w-full h-full"
+                    imgClassName="w-full h-full object-cover"
+                  />
+                )
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs">
+                  Aucun média ajouté
+                </div>
+              )}
+
+              {activeSlide?.type !== 'video' && slides.length > 1 && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+              )}
+
+              {/* Compteur explicite Images + Vidéos */}
+              {slides.length > 0 && (
+                <div className="absolute top-3 left-3 z-20 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-[11px] font-black text-white flex items-center gap-2 pointer-events-none">
+                  <span>
+                    {activeSlideIndex + 1} / {slides.length}
+                  </span>
+                  <span className="text-amber-300">
+                    • {imageCount} image{imageCount > 1 ? 's' : ''}
+                    {videoCount > 0 ? ` • ${videoCount} vidéo${videoCount > 1 ? 's' : ''}` : ''}
+                  </span>
+                </div>
+              )}
+
+              {slides.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setActiveSlideIndex((prev) => (prev - 1 + slides.length) % slides.length);
+                    }}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-black/65 hover:bg-black text-white border border-white/15 cursor-pointer transition"
+                    aria-label="Média précédent"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setActiveSlideIndex((prev) => (prev + 1) % slides.length);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-black/65 hover:bg-black text-white border border-white/15 cursor-pointer transition"
+                    aria-label="Média suivant"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+
+                  {/* Miniatures superposées en bas de l'image (comme les produits physiques) */}
+                  <div className="absolute inset-x-0 bottom-3 px-3 z-20">
+                    <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
+                      {slides.map((slide, idx) => {
+                        const isActive = idx === activeSlideIndex;
+                        return (
+                          <button
+                            key={slide.id}
+                            type="button"
+                            onClick={() => {
+                              playTapBeep();
+                              setActiveSlideIndex(idx);
+                            }}
+                            className={`relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-xl overflow-hidden bg-[#121722] border-2 shadow-lg transition cursor-pointer ${
+                              isActive
+                                ? 'border-amber-400 ring-2 ring-amber-400/50 scale-105 opacity-100'
+                                : 'border-white/50 opacity-80 hover:opacity-100'
+                            }`}
+                          >
+                            {slide.type === 'video' ? (
+                              <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center text-amber-300 gap-0.5">
+                                <Play className="w-4 h-4 fill-amber-400 text-amber-400" />
+                                <span className="text-[9px] font-black uppercase">Vidéo</span>
+                              </div>
+                            ) : (
+                              <img src={slide.url} alt={slide.title || `Vue ${idx + 1}`} className="w-full h-full object-cover" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                )}
-
-                {/* Compteur explicite Images + Vidéos */}
-                {slides.length > 0 && (
-                  <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-[11px] font-black text-white flex items-center gap-2">
-                    <span>
-                      {activeSlideIndex + 1} / {slides.length}
-                    </span>
-                    <span className="text-amber-300">
-                      • {imageCount} image{imageCount > 1 ? 's' : ''}
-                      {videoCount > 0 ? ` • ${videoCount} vidéo${videoCount > 1 ? 's' : ''}` : ''}
-                    </span>
-                  </div>
-                )}
-
-                {slides.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveSlideIndex((prev) => (prev - 1 + slides.length) % slides.length)
-                      }
-                      className="absolute left-2.5 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/65 hover:bg-black text-white border border-white/15 cursor-pointer"
-                      aria-label="Média précédent"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveSlideIndex((prev) => (prev + 1) % slides.length)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/65 hover:bg-black text-white border border-white/15 cursor-pointer"
-                      aria-label="Média suivant"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </>
-                )}
-              </div>
-
-              {/* Bande verticale de vignettes juste à côté */}
-              <div className="md:col-span-3 flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto md:max-h-[340px] pr-0.5">
-                {slides.map((slide, idx) => {
-                  const isActive = idx === activeSlideIndex;
-                  return (
-                    <button
-                      key={slide.id}
-                      type="button"
-                      onClick={() => {
-                        playTapBeep();
-                        setActiveSlideIndex(idx);
-                      }}
-                      className={`relative shrink-0 w-28 md:w-full h-16 md:h-20 rounded-xl overflow-hidden border-2 transition cursor-pointer ${
-                        isActive
-                          ? 'border-amber-400 ring-2 ring-amber-400/30'
-                          : 'border-slate-800 opacity-75 hover:opacity-100'
-                      }`}
-                    >
-                      {slide.type === 'video' ? (
-                        <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center text-amber-300 gap-1">
-                          <Play className="w-5 h-5 fill-amber-400 text-amber-400" />
-                          <span className="text-[10px] font-bold truncate max-w-[90%]">
-                            {slide.title || `Vidéo #${idx + 1}`}
-                          </span>
-                        </div>
-                      ) : (
-                        <img src={slide.url} alt={slide.title || `Vue ${idx + 1}`} className="w-full h-full object-cover" />
-                      )}
-                      <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-black text-white">
-                        {idx + 1}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                </>
+              )}
             </div>
 
             {/* BARRE PRESTATAIRE DIRECTEMENT COLLÉE À L'IMAGE */}
