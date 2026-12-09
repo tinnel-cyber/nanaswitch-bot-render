@@ -278,7 +278,8 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   const [marketViewMode, setMarketViewMode] = useState<'STORES' | 'PRODUCTS'>('PRODUCTS');
   const [marketProducts, setMarketProducts] = useState<MarketplaceProductOffer[]>(() => getCachedMarketplaceProducts());
   const [isProductsLoading, setIsProductsLoading] = useState<boolean>(() => getCachedMarketplaceProducts().length === 0);
-  const [visibleProductCount, setVisibleProductCount] = useState<number>(24);
+  const [visibleProductCount, setVisibleProductCount] = useState<number>(18);
+  const [isLoadingMoreStores, setIsLoadingMoreStores] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'TRENDING' | 'PROMO' | 'PRICE_ASC' | 'PRICE_DESC'>('TRENDING');
   const [offerTypeFilter, setOfferTypeFilter] = useState<'ALL' | 'PHYSICAL' | 'SERVICE' | 'DIGITAL' | 'LIVE'>('ALL');
   const [quickViewProduct, setQuickViewProduct] = useState<MarketplaceProductOffer | null>(null);
@@ -645,29 +646,39 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
     return filtered;
   }, [marketProducts, debouncedSearchQuery, selectedCategory, selectedCountry, selectedCity, onlyPro, sortBy, offerTypeFilter, clientGeo]);
 
-  // Réinitialiser la pagination produits lors d'un changement de filtre
+  // Réinitialiser la pagination produits lors d'un changement de filtre (1 section de 3 couches = 18 produits)
   useEffect(() => {
-    setVisibleProductCount(24);
+    setVisibleProductCount(18);
+    setIsLoadingMoreStores(false);
   }, [debouncedSearchQuery, selectedCategory, selectedCountry, selectedCity, onlyPro, sortBy, offerTypeFilter]);
 
-  // Infinite scroll automatique en boucle sur la grille produits de la Marketplace (sans arrêt ni clic requis)
+  // Rechargement par section au niveau du bandeau "Voir d'autres boutiques" (sensation d'arrivée de nouveaux produits sans ralentir le site)
   useEffect(() => {
     if (marketViewMode !== 'PRODUCTS') return;
     if (filteredProducts.length === 0) return;
-    if (visibleProductCount >= 480) return;
+    if (visibleProductCount >= 216) return;
     const node = productsSentinelRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') return;
 
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setVisibleProductCount((prev) => Math.min(prev + 24, 480));
+        if (entries[0]?.isIntersecting && !timer) {
+          setIsLoadingMoreStores(true);
+          timer = setTimeout(() => {
+            setVisibleProductCount((prev) => Math.min(prev + 18, 216));
+            setIsLoadingMoreStores(false);
+            timer = null;
+          }, 320);
         }
       },
-      { rootMargin: '450px 0px' }
+      { rootMargin: '120px 0px' }
     );
     observer.observe(node);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (timer) clearTimeout(timer);
+    };
   }, [marketViewMode, visibleProductCount, filteredProducts.length]);
 
   const visibleProducts = useMemo(() => {
@@ -2278,32 +2289,98 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             </div>
           ) : (
             <>
-              <div className="space-y-3 sm:space-y-4 pt-2 sm:pt-3">
+              <div className="space-y-6 sm:space-y-7 pt-2 sm:pt-3">
                 {(() => {
-                  const ROW_SIZE = 8;
-                  const rows: MarketplaceProductOffer[][] = [];
+                  const SECTION_THEMES = [
+                    { title: 'Vente Flash', subtitle: 'Offres limitées du moment', badge: 'FLASH', accent: 'bg-rose-50 text-rose-600 border-rose-200' },
+                    { title: 'En Vedette', subtitle: 'Les meilleures offres des boutiques', badge: 'VEDETTE', accent: 'bg-blue-50 text-[#0056D2] border-blue-200' },
+                    { title: 'En Vrac & Grossistes', subtitle: 'Prix avantageux en quantité', badge: 'VRAC', accent: 'bg-amber-50 text-amber-700 border-amber-200' },
+                    { title: 'Voir les Nouveautés', subtitle: 'Derniers arrivages publiés', badge: 'NOUVEAU', accent: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                    { title: 'Sélection Tendance', subtitle: 'Les articles les plus consultés', badge: 'TOP', accent: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+                    { title: 'Bonnes Affaires', subtitle: 'Découvertes à prix doux', badge: 'PROMO', accent: 'bg-slate-100 text-slate-700 border-slate-300' },
+                  ];
+                  const ROW_SIZE = 6;
+                  const ROWS_PER_SECTION = 3;
+                  const allRows: MarketplaceProductOffer[][] = [];
                   for (let i = 0; i < visibleProducts.length; i += ROW_SIZE) {
-                    rows.push(visibleProducts.slice(i, i + ROW_SIZE));
+                    allRows.push(visibleProducts.slice(i, i + ROW_SIZE));
                   }
-                  return rows.map((rowItems, rowIdx) => (
-                    <MarketplaceProductRowCarousel
-                      key={`market-row-${rowIdx}`}
-                      products={rowItems}
-                      rowIndex={rowIdx}
-                      onVisitProduct={handleVisitProduct}
-                      onQuickView={(prod) => setQuickViewProduct(prod)}
-                    />
-                  ));
+                  const sections: MarketplaceProductOffer[][][] = [];
+                  for (let s = 0; s < allRows.length; s += ROWS_PER_SECTION) {
+                    sections.push(allRows.slice(s, s + ROWS_PER_SECTION));
+                  }
+
+                  return sections.map((sectionRows, secIdx) => {
+                    const meta = SECTION_THEMES[secIdx % SECTION_THEMES.length];
+                    return (
+                      <section key={`market-sec-${secIdx}`} className="space-y-2.5 sm:space-y-3">
+                        {/* En-tête de section (3 couches par section : ligne 1 défilante, lignes 2 & 3 manuelles) */}
+                        <div className="flex items-center justify-between gap-2 px-0.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className={`px-2 py-0.5 rounded-full border text-[9.5px] font-black uppercase tracking-wider shrink-0 ${meta.accent}`}>
+                              {meta.badge}
+                            </span>
+                            <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+                              {meta.title}
+                            </h3>
+                          </div>
+                          <span className="text-[10px] sm:text-xs font-medium text-slate-500 truncate">
+                            {meta.subtitle}
+                          </span>
+                        </div>
+
+                        <div className="space-y-2.5 sm:space-y-3">
+                          {sectionRows.map((rowItems, rowInSecIdx) => (
+                            <MarketplaceProductRowCarousel
+                              key={`market-row-${secIdx}-${rowInSecIdx}`}
+                              products={rowItems}
+                              rowIndex={secIdx * ROWS_PER_SECTION + rowInSecIdx}
+                              autoScroll={rowInSecIdx === 0}
+                              onVisitProduct={handleVisitProduct}
+                              onQuickView={(prod) => setQuickViewProduct(prod)}
+                            />
+                          ))}
+                        </div>
+                      </section>
+                    );
+                  });
                 })()}
               </div>
 
-              {filteredProducts.length > 0 && visibleProductCount < 480 && (
+              {/* Bandeau "Voir d'autres boutiques" — déclenche le rechargement automatique de la section suivante */}
+              {filteredProducts.length > 0 && visibleProductCount < 216 && (
                 <div
                   ref={productsSentinelRef}
-                  aria-label="Chargement automatique des produits suivants"
-                  className="pt-5 pb-2 flex items-center justify-center"
+                  aria-label="Voir d'autres boutiques et charger les produits suivants"
+                  className="mt-6 py-4 px-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-between gap-3"
                 >
-                  <span className="inline-block w-5 h-5 rounded-full border-2 border-[#0056D2]/20 border-t-[#0056D2] animate-spin" />
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`inline-block w-4 h-4 rounded-full border-2 border-[#0056D2]/20 border-t-[#0056D2] shrink-0 ${
+                        isLoadingMoreStores ? 'animate-spin' : ''
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-slate-900 truncate">
+                        {isLoadingMoreStores
+                          ? "Arrivée de produits d'autres boutiques..."
+                          : "Voir d'autres boutiques"}
+                      </p>
+                      <p className="text-[10.5px] text-slate-500 truncate">
+                        Défilez pour découvrir de nouvelles offres marchandes
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMarketViewMode('STORES');
+                      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="shrink-0 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0056D2] text-[11px] font-extrabold transition cursor-pointer"
+                  >
+                    Boutiques →
+                  </button>
                 </div>
               )}
 

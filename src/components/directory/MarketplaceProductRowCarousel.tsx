@@ -21,6 +21,7 @@ export function truncateProductTitleEssential(rawName: string, maxChars: number 
 interface MarketplaceProductRowCarouselProps {
   products: MarketplaceProductOffer[];
   rowIndex: number;
+  autoScroll?: boolean;
   onVisitProduct: (prod: MarketplaceProductOffer) => void;
   onQuickView: (prod: MarketplaceProductOffer) => void;
 }
@@ -28,29 +29,31 @@ interface MarketplaceProductRowCarouselProps {
 /**
  * Rangée horizontale Marketplace :
  * - Affiche 3 produits côte à côte sur mobile (et 4-5 sur PC)
- * - Défile automatiquement en continu de gauche à droite à l'infini dès que le scroll atteint ce niveau
- * - Se met en pause instantanément au toucher / survol pour un clic fluide
+ * - Si autoScroll=true (1ère ligne de chaque section de 3 couches) : défile automatiquement en boucle dès l'arrivée au viewport
+ * - Si autoScroll=false (2ème & 3ème lignes) : en arrêt (zéro RAF, performances maximales), défilement manuel au doigt/souris
  * - Image toujours prioritaire (chargement ultra-rapide même en mauvaise connexion ; la vidéo ne se lance qu'en vue PDP / QuickView)
  * - Proportions asymétriques : grande zone image (aspect-[4/5]) + petit bloc nom/prix compact + fine bordure élégante
  */
 export const MarketplaceProductRowCarousel: React.FC<MarketplaceProductRowCarouselProps> = ({
   products,
   rowIndex,
+  autoScroll = false,
   onVisitProduct,
   onQuickView
 }) => {
   const rowContainerRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const [isRowInView, setIsRowInView] = useState(rowIndex === 0);
+  const [isRowInView, setIsRowInView] = useState(autoScroll && rowIndex === 0);
   const isUserInteractingRef = useRef(false);
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const canInfiniteScroll = products.length >= 4;
-  // Duplique la liste uniquement quand la rangée a assez d'éléments pour une boucle infinie fluide
+  const canInfiniteScroll = autoScroll && products.length >= 4;
+  // Duplique la liste uniquement pour les rangées en auto-défilement (économie mémoire & DOM sur les lignes manuelles)
   const renderItems = canInfiniteScroll ? [...products, ...products] : products;
 
-  // Détecte quand le scroll vertical arrive à ce niveau de rangée
+  // Détecte quand le scroll vertical arrive à ce niveau de rangée (uniquement si autoScroll activé)
   useEffect(() => {
+    if (!canInfiniteScroll) return;
     const el = rowContainerRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') {
       setIsRowInView(true);
@@ -68,9 +71,9 @@ export const MarketplaceProductRowCarousel: React.FC<MarketplaceProductRowCarous
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [canInfiniteScroll]);
 
-  // Défilement horizontal automatique fluide gauche -> droite (boucle infinie) lorsque le niveau est visible
+  // Défilement horizontal automatique fluide gauche -> droite (boucle infinie) uniquement sur la 1ère ligne de section
   useEffect(() => {
     if (!canInfiniteScroll || !isRowInView) return;
     const track = trackRef.current;
