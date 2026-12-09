@@ -1052,7 +1052,7 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
               </button>
             )}
 
-            {/* Bouton BOOKING PROFESSIONNEL LIVE COACHING 1-TO-1 (Formation ou Causerie avec l'artiste) */}
+            {/* Bouton BOOKING PROFESSIONNEL LIVE COACHING 1-TO-1 (Formation ou Rencontre Privée) */}
             <button
               type="button"
               onClick={() => {
@@ -1065,7 +1065,7 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
               <span>Prendre Rendez-vous (Live 1-to-1)</span>
             </button>
 
-            {/* Bouton OUVRIR UN LIVE 1-TO-1 DIRECT (Formation ou Causerie Vidéo avec l'artiste) */}
+            {/* Bouton OUVRIR UN LIVE 1-TO-1 DIRECT (Formation ou Rencontre Privée Vidéo) */}
             <BuyerLiveCallButton
               productId={product.id}
               productName={product.name}
@@ -1074,7 +1074,7 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
               storeName={brandName}
               whatsappPhone={whatsappPhone}
               sellerId={storeSlug}
-              buttonText="Ouvrir un Live 1-to-1 (Formation / Causerie)"
+              buttonText="Ouvrir un Live 1-to-1 (Formation / Rencontre Privée)"
               className="w-full py-3 px-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 cursor-pointer transition"
             />
 

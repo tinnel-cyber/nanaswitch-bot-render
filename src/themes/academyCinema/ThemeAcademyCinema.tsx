@@ -183,7 +183,7 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
 
     const kindLabel =
       bookingSessionKind === 'causerie'
-        ? "Causerie / Rencontre Live avec l'artiste"
+        ? "Rencontre Privée VIP avec l'artiste"
         : 'Live de Formation 1-to-1';
 
     try {
@@ -637,7 +637,7 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
                   {bookingProduct.name}
                 </h3>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Réservez un créneau officiel pour ouvrir un Live de formation ou une causerie avec {displayStoreName}.
+                  Réservez un créneau officiel pour ouvrir un Live de formation ou une Rencontre Privée avec {displayStoreName}.
                 </p>
               </div>
               <button
@@ -651,9 +651,21 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
             </div>
 
             {bookingConfirmedMsg ? (
-              <div className="p-5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-center space-y-2.5">
+              <div className="p-5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-center space-y-3">
                 <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
                 <p className="text-sm font-bold text-emerald-200 leading-relaxed">{bookingConfirmedMsg}</p>
+                {cleanPhoneDigits && (
+                  <a
+                    href={`https://wa.me/${cleanPhoneDigits}?text=${encodeURIComponent(
+                      `Bonjour ${displayStoreName}, je viens de réserver une session (${bookingSessionKind === 'causerie' ? 'Rencontre Privée VIP' : 'Live de Formation 1-to-1'}) pour "${bookingProduct.name}".\nNom : ${bookingName}\nTéléphone : ${bookingPhone}\nDate : ${bookingDate} à ${bookingTime}\nNote : ${bookingNote || 'Merci de confirmer le créneau.'}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-lg transition"
+                  >
+                    <span>Envoyer aussi sur WhatsApp</span>
+                  </a>
+                )}
               </div>
             ) : (
               <form onSubmit={handleSubmitBooking} className="space-y-3.5">
@@ -684,8 +696,8 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
                           : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
                       }`}
                     >
-                      <div className="text-xs font-black">Causerie Artiste</div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">Échange direct, projet ou featuring</div>
+                      <div className="text-xs font-black">Rencontre Privée</div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">Session VIP, projet ou featuring</div>
                     </button>
                   </div>
                 </div>
