@@ -650,29 +650,45 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
     setVisibleProductCount(24);
   }, [debouncedSearchQuery, selectedCategory, selectedCountry, selectedCity, onlyPro, sortBy, offerTypeFilter]);
 
-  // Infinite scroll sur la grille produits de la Marketplace
+  // Infinite scroll automatique en boucle sur la grille produits de la Marketplace (sans arrêt ni clic requis)
   useEffect(() => {
     if (marketViewMode !== 'PRODUCTS') return;
-    if (visibleProductCount >= filteredProducts.length) return;
+    if (filteredProducts.length === 0) return;
+    if (visibleProductCount >= 480) return;
     const node = productsSentinelRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') return;
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          setVisibleProductCount((prev) => prev + 24);
+          setVisibleProductCount((prev) => Math.min(prev + 24, 480));
         }
       },
-      { rootMargin: '240px 0px' }
+      { rootMargin: '450px 0px' }
     );
     observer.observe(node);
     return () => observer.disconnect();
   }, [marketViewMode, visibleProductCount, filteredProducts.length]);
 
-  const visibleProducts = useMemo(
-    () => filteredProducts.slice(0, visibleProductCount),
-    [filteredProducts, visibleProductCount]
-  );
+  const visibleProducts = useMemo(() => {
+    const total = filteredProducts.length;
+    if (total === 0) return [];
+    if (visibleProductCount <= total) {
+      return filteredProducts.slice(0, visibleProductCount);
+    }
+    // Boucle infinie fluide : quand l'utilisateur arrive en bas, réinjecte automatiquement les produits avec rotation d'ordre
+    const looped: MarketplaceProductOffer[] = [...filteredProducts];
+    let cycle = 1;
+    while (looped.length < visibleProductCount) {
+      const shift = (cycle * 3) % total;
+      const rotated = [...filteredProducts.slice(shift), ...filteredProducts.slice(0, shift)];
+      for (let i = 0; i < rotated.length && looped.length < visibleProductCount; i++) {
+        looped.push(rotated[i]);
+      }
+      cycle += 1;
+    }
+    return looped;
+  }, [filteredProducts, visibleProductCount]);
 
   // Dépliants Mega-Menu
   const [isProductsMenuOpen, setIsProductsMenuOpen] = useState<boolean>(false);
@@ -2281,15 +2297,13 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                 })()}
               </div>
 
-              {visibleProductCount < filteredProducts.length && (
-                <div ref={productsSentinelRef} className="pt-6 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => setVisibleProductCount((prev) => prev + 24)}
-                    className="px-5 py-2.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-400 text-slate-800 hover:text-[#0056D2] text-xs font-bold shadow-sm transition cursor-pointer"
-                  >
-                    Charger plus de produits ({filteredProducts.length - visibleProductCount} restants)
-                  </button>
+              {filteredProducts.length > 0 && visibleProductCount < 480 && (
+                <div
+                  ref={productsSentinelRef}
+                  aria-label="Chargement automatique des produits suivants"
+                  className="pt-5 pb-2 flex items-center justify-center"
+                >
+                  <span className="inline-block w-5 h-5 rounded-full border-2 border-[#0056D2]/20 border-t-[#0056D2] animate-spin" />
                 </div>
               )}
 
