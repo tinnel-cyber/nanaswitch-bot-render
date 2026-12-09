@@ -227,7 +227,7 @@ const HERO_PROMO_SLIDES: PromoSlide[] = [
   {
     id: 'pro-merchant-call',
     badge: '🌟 OPPORTUNITÉ MARCHANDS & CRÉATEURS',
-    title: 'Vendez vos produits ou formations sur NaNa Market',
+    title: 'Vendez vos produits ou formations sur Mouhoun',
     subtitle: 'Bénéficiez d\'une visibilité prioritaire B2C, des paiements instantanés Wave & OM et de votre boutique clé en main.',
     ctaText: 'Inscrire ma boutique gratuitement',
     bgGradient: 'from-amber-600 via-orange-600 to-rose-600',
@@ -254,7 +254,7 @@ const SELL_NUDGE_MESSAGES = [
   },
   {
     emoji: '🛍️',
-    text: 'Rejoins les marchands sur NaNa Market : ton 1er article en ligne en moins d\'1 minute !',
+    text: 'Rejoins les marchands sur Mouhoun : ton 1er article en ligne en moins d\'1 minute !',
     cta: 'Vendre maintenant',
   },
   {
@@ -327,10 +327,10 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nanasore.com';
     setSharePayload({
       url: `${origin}/market`,
-      title: 'NaNa Market — Boutiques, Produits & Prestations',
+      title: 'Mouhoun — Boutiques, Produits & Prestations',
       description: 'Découvrez les meilleures boutiques, produits, services et offres digitales avec paiement Mobile Money.',
       imageUrl: `${origin}/market-icon-512.png`,
-      storeName: 'NaNa Market',
+      storeName: 'Mouhoun',
       isProduct: false,
     });
   }, []);
@@ -956,7 +956,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
     const isDigital = store.merchantType === 'digital_creator';
     const isEvent = store.merchantType === 'event_host';
     const contextTerm = isEvent ? 'votre webinaire / live' : isDigital ? 'vos formations' : 'vos produits';
-    const msg = encodeURIComponent(`Bonjour *${store.storeName}*, je vous ai découvert sur la marketplace *NaNa Market* et souhaite des informations sur ${contextTerm} !`);
+    const msg = encodeURIComponent(`Bonjour *${store.storeName}*, je vous ai découvert sur la marketplace *Mouhoun* et souhaite des informations sur ${contextTerm} !`);
     window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
   };
 
@@ -1028,14 +1028,17 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               </button>
             )}
 
-            {/* Logo Officiel Nanamarket (M Bleu Royal 3D) */}
+            {/* Logo Officiel Mouhoun (Mou en Bleu Royal + houn en Blanc) */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 cursor-pointer min-w-0" onClick={() => onNavigateHome ? onNavigateHome() : null}>
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border border-blue-100 shadow-xs flex items-center justify-center p-1 shrink-0">
-                <img src="/market-icon.svg?v=market_v1" alt="Nanamarket" className="w-full h-full object-contain" />
+                <img src="/market-icon.svg?v=market_v1" alt="Mouhoun" className="w-full h-full object-contain" />
               </div>
               <div className="leading-tight min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-base sm:text-xl font-black tracking-tight text-slate-900 truncate">Nana<span className="text-blue-600">market</span></span>
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-[#0B1120] border border-slate-800 shadow-xs text-sm sm:text-lg font-black tracking-tight leading-none">
+                    <span className="text-[#2563EB]">Mou</span>
+                    <span className="text-white">houn</span>
+                  </span>
                   <span className="hidden md:inline-block px-1.5 py-0.2 rounded text-[10px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
                     Plateforme Unifiée
                   </span>
@@ -1056,7 +1059,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                 type="button"
                 onClick={handleInstallMarketPwa}
                 className="flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg sm:rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-extrabold text-[10px] sm:text-xs transition cursor-pointer shrink-0"
-                title="Installer Nanamarket sur votre écran d'accueil"
+                title="Installer Mouhoun sur votre écran d'accueil"
               >
                 <Download className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-blue-600 shrink-0" />
                 <span className="hidden xs:inline">{isEn ? 'Install' : 'Installer'}</span>
@@ -1091,8 +1094,8 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               type="button"
               onClick={openMarketplaceShare}
               className="p-1.5 sm:p-2 rounded-lg text-gray-600 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer shrink-0"
-              title={isEn ? 'Share NaNa Market' : 'Partager NaNa Market'}
-              aria-label={isEn ? 'Share NaNa Market' : 'Partager NaNa Market'}
+              title={isEn ? 'Share Mouhoun' : 'Partager Mouhoun'}
+              aria-label={isEn ? 'Share Mouhoun' : 'Partager Mouhoun'}
             >
               <Share2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
@@ -1112,7 +1115,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               type="button"
               onClick={handleTriggerMerchantSignup}
               className="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-[#0056D2] hover:bg-blue-700 text-white font-black text-[10.5px] sm:text-xs shadow-sm shadow-blue-600/25 cursor-pointer shrink-0 transition active:scale-95"
-              title={isEn ? 'Open your store in 1 click on NaNa Market' : 'Créer votre boutique en 30s sur NaNa Market'}
+              title={isEn ? 'Open your store in 1 click on Mouhoun' : 'Créer votre boutique en 30s sur Mouhoun'}
             >
               <Store className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
               <span className="sm:hidden">{isEn ? 'Sell' : 'Vendre'}</span>
@@ -1134,8 +1137,11 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
           >
             <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between bg-[#F4F6F9]">
               <div className="flex items-center gap-2">
-                <img src="/market-icon.svg?v=market_v1" alt="Nanamarket" className="w-7 h-7 object-contain" />
-                <span className="text-base font-black text-slate-900">Nana<span className="text-[#0056D2]">market</span></span>
+                <img src="/market-icon.svg?v=market_v1" alt="Mouhoun" className="w-7 h-7 object-contain" />
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#0B1120] border border-slate-800 text-sm font-black tracking-tight">
+                  <span className="text-[#2563EB]">Mou</span>
+                  <span className="text-white">houn</span>
+                </span>
               </div>
               <button
                 type="button"
@@ -2138,7 +2144,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                       </span>
                       <div>
                         <h4 className="text-xs sm:text-sm font-black text-slate-900">
-                          {promoOffers.length >= 2 ? 'Ventes Flash & Promos en cours' : 'Sélection en Direct • NaNa Market'}
+                          {promoOffers.length >= 2 ? 'Ventes Flash & Promos en cours' : 'Sélection en Direct • Mouhoun'}
                         </h4>
                         <p className="text-[10px] sm:text-[11px] text-slate-500">
                           Défilement continu • touchez une offre pour ouvrir sa boutique
@@ -2267,7 +2273,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               <Package className="w-10 h-10 text-gray-400 mx-auto" />
               <h3 className="text-base font-black text-gray-900">Aucun produit trouvé</h3>
               <p className="text-xs text-gray-500">
-                Les produits des boutiques actives sur NaNa Market apparaissent ici automatiquement en temps réel.
+                Les produits des boutiques actives sur Mouhoun apparaissent ici automatiquement en temps réel.
               </p>
               {(offerTypeFilter !== 'ALL' || sortBy !== 'TRENDING' || searchQuery || selectedCategory !== 'Toutes les Catégories' || selectedCountry !== 'Tous les pays' || selectedCity !== 'Toutes les Villes') && (
                 <button
@@ -2443,7 +2449,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               <Store className="w-6 h-6" />
             </div>
             <p className="text-sm font-bold text-gray-700">
-              Chargement des boutiques et univers NaNa Market...
+              Chargement des boutiques et univers Mouhoun...
             </p>
           </div>
             );
@@ -2810,11 +2816,14 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       <footer className="mt-auto border-t border-gray-200 bg-gray-50 py-8 px-4 text-center text-xs text-gray-500 space-y-1.5">
         <div className="flex items-center justify-center gap-2 text-gray-700 font-bold mb-1">
           <NanasorePasserelleIcon pixelSize={24} />
-          <span className="text-slate-900 font-black">Nana<span className="text-sky-600">sore</span> Market</span>
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#0B1120] border border-slate-800 text-sm font-black tracking-tight">
+            <span className="text-[#2563EB]">Mou</span>
+            <span className="text-white">houn</span>
+          </span>
         </div>
         <p>Paiements sécurisés par Wave, Orange Money, MTN MoMo et Cartes Bancaires.</p>
         <p className="text-[11px] text-gray-400">
-          © {new Date().getFullYear()} Nanasore. Tous droits réservés.
+          © {new Date().getFullYear()} Mouhoun. Tous droits réservés.
         </p>
       </footer>
 
@@ -3001,7 +3010,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             transition={{ duration: 0.5, ease: 'easeOut' }}
             onMouseEnter={() => setIsNudgeHovered(true)}
             onMouseLeave={() => setIsNudgeHovered(false)}
-            aria-label="Ouvrir votre boutique sur NaNa Market"
+            aria-label="Ouvrir votre boutique sur Mouhoun"
             className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[60] w-[calc(100%-32px)] max-w-md pointer-events-auto"
           >
             <div className="relative overflow-hidden rounded-2xl bg-slate-950/95 backdrop-blur-xl text-white border border-blue-400/50 ring-1 ring-white/10 shadow-[0_24px_60px_-10px_rgba(0,86,210,0.55)] px-4 py-3.5 flex items-center gap-3">

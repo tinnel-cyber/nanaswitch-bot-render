@@ -146,7 +146,7 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
 
   return (
     <section
-      aria-label="Voir les produits d'autres boutiques sur NaNa Market"
+      aria-label="Voir les produits d'autres boutiques sur Mouhoun"
       className="w-full bg-slate-50 border-t border-slate-200/90 mt-8 py-7 sm:py-10 px-3 sm:px-6 font-sans text-slate-900 overflow-x-hidden"
     >
       <div className="max-w-7xl mx-auto space-y-5">
@@ -298,7 +298,7 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
                     Créer votre boutique ou service
                   </div>
                   <div className="text-[10.5px] sm:text-xs text-blue-200/85 truncate">
-                    Ouvrez votre espace en 1 clic et vendez sur NaNa Market
+                    Ouvrez votre espace en 1 clic et vendez sur Mouhoun
                   </div>
                 </div>
               </div>

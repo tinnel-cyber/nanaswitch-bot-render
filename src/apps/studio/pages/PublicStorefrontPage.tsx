@@ -281,7 +281,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     return {
       url: storeUrl,
       title: storeConfig.storeName || 'Boutique Officielle',
-      description: storeConfig.welcomeText || `Découvrez la boutique ${storeConfig.storeName} sur NaNa Market.`,
+      description: storeConfig.welcomeText || `Découvrez la boutique ${storeConfig.storeName} sur Mouhoun.`,
       imageUrl: storeConfig.bannerImage || storeConfig.logoUrl,
       storeName: storeConfig.storeName,
       isProduct: false,
@@ -862,7 +862,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         onScrollBanner={() => {}}
       />
 
-      {/* 1-bis. Boucle de Découverte Inter-Boutiques NaNa Market (effet Amazon à l'infini) */}
+      {/* 1-bis. Boucle de Découverte Inter-Boutiques Mouhoun (effet Amazon à l'infini) */}
       {!isSandboxMode && (
         <CrossStoreDiscoveryFeed
           currentStoreId={actualStoreId || targetStoreId}
