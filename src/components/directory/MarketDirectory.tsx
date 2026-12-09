@@ -1028,14 +1028,17 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               </button>
             )}
 
-            {/* Logo Officiel Mouhoun (Mou en Bleu Royal + houn en Blanc) */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 cursor-pointer min-w-0" onClick={() => onNavigateHome ? onNavigateHome() : null}>
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border border-blue-100 shadow-xs flex items-center justify-center p-1 shrink-0">
+            {/* Logo Officiel Mouhoun — Calligraphie manuscrite serrée & stylée (Mou Bleu Royal + houn Blanc) */}
+            <div className="flex items-center gap-1.5 sm:gap-2 cursor-pointer min-w-0" onClick={() => onNavigateHome ? onNavigateHome() : null}>
+              <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-white border border-blue-100 shadow-xs flex items-center justify-center p-0.5 shrink-0">
                 <img src="/market-icon.svg?v=market_v1" alt="Mouhoun" className="w-full h-full object-contain" />
               </div>
-              <div className="leading-tight min-w-0">
+              <div className="leading-none min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-[#0B1120] border border-slate-800 shadow-xs text-sm sm:text-lg font-black tracking-tight leading-none">
+                  <span
+                    style={{ fontFamily: "'Pacifico', 'Brush Script MT', cursive", letterSpacing: '-0.03em' }}
+                    className="inline-flex items-baseline px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl bg-[#0B1120] border border-slate-800 shadow-xs text-[17px] sm:text-[22px] font-normal leading-none select-none"
+                  >
                     <span className="text-[#2563EB]">Mou</span>
                     <span className="text-white">houn</span>
                   </span>
@@ -1138,7 +1141,10 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between bg-[#F4F6F9]">
               <div className="flex items-center gap-2">
                 <img src="/market-icon.svg?v=market_v1" alt="Mouhoun" className="w-7 h-7 object-contain" />
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#0B1120] border border-slate-800 text-sm font-black tracking-tight">
+                <span
+                  style={{ fontFamily: "'Pacifico', 'Brush Script MT', cursive", letterSpacing: '-0.03em' }}
+                  className="inline-flex items-baseline px-2.5 py-0.5 rounded-xl bg-[#0B1120] border border-slate-800 text-[18px] font-normal leading-none"
+                >
                   <span className="text-[#2563EB]">Mou</span>
                   <span className="text-white">houn</span>
                 </span>
@@ -2816,7 +2822,10 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       <footer className="mt-auto border-t border-gray-200 bg-gray-50 py-8 px-4 text-center text-xs text-gray-500 space-y-1.5">
         <div className="flex items-center justify-center gap-2 text-gray-700 font-bold mb-1">
           <NanasorePasserelleIcon pixelSize={24} />
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#0B1120] border border-slate-800 text-sm font-black tracking-tight">
+          <span
+            style={{ fontFamily: "'Pacifico', 'Brush Script MT', cursive", letterSpacing: '-0.03em' }}
+            className="inline-flex items-baseline px-2.5 py-0.5 rounded-xl bg-[#0B1120] border border-slate-800 text-[18px] font-normal leading-none"
+          >
             <span className="text-[#2563EB]">Mou</span>
             <span className="text-white">houn</span>
           </span>
