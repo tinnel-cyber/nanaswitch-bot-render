@@ -626,7 +626,7 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
                 <MerchantOtherProductsMarquee
                   currentProductId={activeProduct.id}
                   allProducts={allProducts}
-                  storeName={brandName}
+                  storeName={displayStoreName}
                   onSelectProduct={(nextProd) => {
                     setActiveProduct(nextProd);
                     setActiveImageIdx(0);
