@@ -10,6 +10,9 @@ import { LiveEditable } from '../../components/storeBuilder/LiveEditable';
 import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProductQuickBar';
 import { openStoreLegalModal } from '../../components/storeBuilder/StoreLegalAndTrackingModals';
 import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
+import { MarketplaceAutoPlayVideo } from '../../components/directory/MarketplaceAutoPlayVideo';
+import { ZoomableProductImage } from '../../components/common/ZoomableProductImage';
+import { parseCatalogMediaUrl } from '../../utils/socialVideoEmbed';
 import { supabase } from '@/lib/supabase';
 import {
   Calendar,
@@ -1025,28 +1028,34 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {portfolioItems.map((item) => {
-                const videoInfo = item.kind === 'video' ? getEmbedVideoUrl(item.url) : null;
+                const parsedVideo = item.kind === 'video' ? parseCatalogMediaUrl(item.url) : null;
+                const isVerticalVideo = Boolean(parsedVideo?.isVertical);
                 const slides = item.slideshowUrls || [];
                 const activeSlideImg = slides.length > 0 ? slides[slideTick % slides.length] : '';
+
+                const mediaHeightClass =
+                  item.kind === 'video'
+                    ? isVerticalVideo
+                      ? 'h-[62vh] sm:h-[520px]'
+                      : 'h-[46vh] sm:h-[420px]'
+                    : item.kind === 'web'
+                      ? 'h-[320px] sm:h-[360px]'
+                      : 'h-[52vh] sm:h-[440px] lg:h-[480px]';
 
                 return (
                   <div
                     key={item.id}
-                    className="rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-amber-400/40 overflow-hidden shadow-xl flex flex-col justify-between"
+                    className="rounded-2xl sm:rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-amber-400/40 overflow-hidden shadow-2xl flex flex-col justify-between"
                   >
-                    <div className="aspect-video bg-slate-950 relative overflow-hidden">
-                      {item.kind === 'video' && videoInfo && (
-                        videoInfo.type === 'iframe' ? (
-                          <iframe src={videoInfo.src} className="w-full h-full border-0" allowFullScreen title={item.title} />
-                        ) : videoInfo.type === 'video' ? (
-                          <video src={videoInfo.src} controls className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <a href={videoInfo.src} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-black flex items-center gap-2">
-                              <Film className="w-4 h-4" /> Ouvrir la vidéo
-                            </a>
-                          </div>
-                        )
+                    <div className={`w-full ${mediaHeightClass} bg-[#121722] relative overflow-hidden`}>
+                      {item.kind === 'video' && item.url && (
+                        <MarketplaceAutoPlayVideo
+                          key={item.url}
+                          videoUrl={item.url}
+                          alt={item.title}
+                          interactive
+                          className="w-full h-full"
+                        />
                       )}
 
                       {item.kind === 'figma' && (
@@ -1059,10 +1068,11 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
                       )}
 
                       {item.kind === 'slideshow' && activeSlideImg && (
-                        <img
+                        <ZoomableProductImage
                           src={activeSlideImg}
                           alt={item.title}
-                          className="w-full h-full object-cover transition-opacity duration-500"
+                          className="w-full h-full"
+                          imgClassName="w-full h-full object-cover transition-opacity duration-500"
                         />
                       )}
 
@@ -1086,7 +1096,7 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
                         <button
                           type="button"
                           onClick={() => handleDeletePortfolioItem(item.id)}
-                          className="absolute top-3 right-3 p-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white cursor-pointer shadow-lg"
+                          className="absolute top-3 right-3 z-30 p-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white cursor-pointer shadow-lg"
                           title="Supprimer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
