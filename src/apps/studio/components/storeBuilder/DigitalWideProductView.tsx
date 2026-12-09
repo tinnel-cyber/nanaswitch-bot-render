@@ -29,6 +29,7 @@ import {
   getSmartRichDescription, 
   AdaptiveProductRichText 
 } from './AdaptiveProductRichText';
+import { MerchantOtherProductsMarquee } from '../../../../components/common/MerchantOtherProductsMarquee';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 import { triggerOpenFunnel, hasExplicitProductFunnel } from '../../../../themes/themeUtils';
 import { addToSmartCart } from './SmartSlideOutCartDrawer';
@@ -972,6 +973,14 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
                 <AdaptiveProductRichText
                   html={getSmartRichDescription(product)}
                   themeVariant="digital"
+                />
+                <MerchantOtherProductsMarquee
+                  currentProductId={product.id}
+                  allProducts={allProducts}
+                  storeName={storeName}
+                  onSelectProduct={(nextProd) => {
+                    onSelectProduct?.(nextProd);
+                  }}
                 />
               </div>
             ) : (

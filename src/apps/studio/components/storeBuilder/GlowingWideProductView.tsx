@@ -26,6 +26,7 @@ import {
   getSmartRichDescription, 
   AdaptiveProductRichText 
 } from './AdaptiveProductRichText';
+import { MerchantOtherProductsMarquee } from '../../../../components/common/MerchantOtherProductsMarquee';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 import { triggerOpenFunnel, hasExplicitProductFunnel } from '../../../../themes/themeUtils';
 import { addToSmartCart } from './SmartSlideOutCartDrawer';
@@ -972,6 +973,14 @@ export const GlowingWideProductView: React.FC<GlowingWideProductViewProps> = ({
             <AdaptiveProductRichText 
               html={getSmartRichDescription(currentProduct)} 
               themeVariant="emerald" 
+            />
+            <MerchantOtherProductsMarquee
+              currentProductId={currentProduct.id}
+              allProducts={allProducts}
+              storeName={storeName}
+              onSelectProduct={(nextProd) => {
+                onSelectProduct?.(nextProd);
+              }}
             />
 
             {/* Bénéfices & Actifs Clés avec puces • */}

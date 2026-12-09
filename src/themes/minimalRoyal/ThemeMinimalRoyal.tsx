@@ -27,6 +27,7 @@ import { StoreTrustBar } from '../../components/common/StoreTrustBar';
 import { ZoomableProductImage } from '../../components/common/ZoomableProductImage';
 import { MarketplaceAutoPlayVideo } from '../../components/directory/MarketplaceAutoPlayVideo';
 import { StoreInfoModal } from '../../components/common/StoreInfoModal';
+import { MerchantOtherProductsMarquee } from '../../components/common/MerchantOtherProductsMarquee';
 import { truncateProductTitleEssential } from '../../components/directory/MarketplaceProductRowCarousel';
 import {
   AdaptiveProductRichText,
@@ -645,6 +646,19 @@ export const ThemeMinimalRoyal: React.FC<StoreThemeProps> = ({
                     />
                   </div>
                 )}
+
+                {/* Autres produits du même marchand (1 ligne défilante, ou 2 lignes 5x5 si >= 10) */}
+                <MerchantOtherProductsMarquee
+                  currentProductId={activeProduct.id}
+                  allProducts={allProducts}
+                  storeName={brandName}
+                  onSelectProduct={(nextProd) => {
+                    setActiveProduct(nextProd);
+                    setActiveImageIdx(0);
+                    setDetailQty(1);
+                    onSelectProduct?.(nextProd);
+                  }}
+                />
               </div>
             </div>
 

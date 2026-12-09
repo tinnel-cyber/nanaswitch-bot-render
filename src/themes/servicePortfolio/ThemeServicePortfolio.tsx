@@ -649,6 +649,7 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
                 ...detailService,
                 salesCount: getServiceSalesCount(detailService),
               }}
+              allProducts={allProducts}
               storeConfig={storeConfig}
               brandTitle={brandTitle}
               storeSlug={storeSlug}
@@ -656,6 +657,13 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
               onBack={() => {
                 setDetailService(null);
                 onSelectProduct?.(null as any);
+              }}
+              onSelectService={(nextSvc) => {
+                setDetailService(nextSvc);
+                onSelectProduct?.(nextSvc);
+                if (typeof window !== 'undefined') {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
               }}
               onBookCoaching={(svc) => setBookingService(svc)}
               onBuyNow={onBuyNow}

@@ -24,6 +24,7 @@ import { BuyerLiveCallButton } from '../../components/live/BuyerLiveCallButton';
 import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
 import { ZoomableProductImage } from '../../components/common/ZoomableProductImage';
 import { MarketplaceAutoPlayVideo } from '../../components/directory/MarketplaceAutoPlayVideo';
+import { MerchantOtherProductsMarquee } from '../../components/common/MerchantOtherProductsMarquee';
 
 interface ServiceReview {
   id: string;
@@ -43,11 +44,13 @@ interface MediaSlideItem {
 
 interface ServiceWideDetailViewProps {
   service: StoreProductItem;
+  allProducts?: StoreProductItem[];
   storeConfig?: StoreConfig;
   brandTitle: string;
   storeSlug: string;
   whatsappSupport?: string;
   onBack: () => void;
+  onSelectService?: (service: StoreProductItem) => void;
   onBookCoaching: (service: StoreProductItem) => void;
   onBuyNow: (service: StoreProductItem, qty: number) => void;
 }
@@ -77,11 +80,13 @@ function toEmbedVideoUrl(rawUrl: string): string | null {
 
 export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
   service,
+  allProducts = [],
   storeConfig,
   brandTitle,
   storeSlug,
   whatsappSupport,
   onBack,
+  onSelectService,
   onBookCoaching,
   onBuyNow,
 }) => {
@@ -387,6 +392,21 @@ export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
               <p className="text-sm text-slate-200 leading-relaxed">
                 Prestation professionnelle réalisée sur mesure selon vos objectifs.
               </p>
+            )}
+
+            {/* Autres prestations du même prestataire (1 ligne défilante, ou 2 lignes 5x5 si >= 10) */}
+            {onSelectService && allProducts.length > 1 && (
+              <MerchantOtherProductsMarquee
+                currentProductId={service.id}
+                allProducts={allProducts}
+                storeName={brandTitle}
+                isService={true}
+                darkMode={true}
+                onSelectProduct={(nextSvc) => {
+                  setActiveSlideIndex(0);
+                  onSelectService(nextSvc);
+                }}
+              />
             )}
           </section>
 

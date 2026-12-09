@@ -41,6 +41,7 @@ import {
   getSmartRichDescription, 
   AdaptiveProductRichText 
 } from './AdaptiveProductRichText';
+import { MerchantOtherProductsMarquee } from '../../../../components/common/MerchantOtherProductsMarquee';
 
 export interface ShopifyWideProductViewProps {
   product: StoreProductItem;
@@ -1461,6 +1462,14 @@ export const ShopifyWideProductView: React.FC<ShopifyWideProductViewProps> = ({
                 <AdaptiveProductRichText 
                   html={getSmartRichDescription(currentProduct)} 
                   themeVariant="shopify"
+                />
+                <MerchantOtherProductsMarquee
+                  currentProductId={currentProduct.id}
+                  allProducts={allProducts}
+                  storeName={storeName}
+                  onSelectProduct={(nextProd) => {
+                    onSelectProduct?.(nextProd);
+                  }}
                 />
               </div>
             )}
