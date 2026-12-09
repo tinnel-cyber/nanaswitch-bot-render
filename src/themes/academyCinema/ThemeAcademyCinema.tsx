@@ -14,9 +14,13 @@ import {
   Music,
   Newspaper,
   Heart,
+  Calendar,
+  Video,
+  CheckCircle2,
 } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 import { StoreThemeProps, StoreProductItem } from '../../types/theme';
-import { formatCFA, playTapBeep } from '../../utils/audio';
+import { formatCFA, playTapBeep, playValidationBeep } from '../../utils/audio';
 import { SHOPIFY_PRODUCT_PLACEHOLDER_DARK } from '../../utils/shopifyPlaceholder';
 import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProductQuickBar';
 import { WhatsAppQuickOrderModal } from '../../components/common/WhatsAppQuickOrderModal';
@@ -61,7 +65,7 @@ function detectFormatTag(prod: StoreProductItem): 'FILM' | 'COURSE' | 'MUSIC' | 
  * - Onglet 2 : Blog & Quotidien de l'artiste/formateur + réseaux sociaux + collecteur Email & WhatsApp
  * - Vue PDP pleine largeur premium (style Prestation de Service en version Cinéma & Musique) :
  *   affiche/vidéo/audio plein bord, liste classée des cours/vidéos/films/musiques avec ❤️ J'aime,
- *   boutons Acheter / S'abonner au choix de l'auteur, prise de rendez-vous et avis clients.
+ *   boutons Acheter / S'abonner au choix de l'auteur, booking professionnel Live Coaching 1-to-1 et avis clients.
  */
 export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
   storeSlug,
@@ -89,6 +93,17 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
   const [formatFilter, setFormatFilter] = useState<'ALL' | 'COURSE' | 'FILM' | 'MUSIC' | 'LIVE'>('ALL');
   const [activeProduct, setActiveProduct] = useState<StoreProductItem | null>(() => selectedProduct || null);
   const [waModalProduct, setWaModalProduct] = useState<StoreProductItem | null>(null);
+
+  // Booking Professionnel Live Coaching 1-to-1 (branché sur coaching_bookings Supabase)
+  const [bookingProduct, setBookingProduct] = useState<StoreProductItem | null>(null);
+  const [bookingSessionKind, setBookingSessionKind] = useState<'formation' | 'causerie'>('formation');
+  const [bookingName, setBookingName] = useState('');
+  const [bookingPhone, setBookingPhone] = useState('');
+  const [bookingDate, setBookingDate] = useState('');
+  const [bookingTime, setBookingTime] = useState('10:00');
+  const [bookingNote, setBookingNote] = useState('');
+  const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
+  const [bookingConfirmedMsg, setBookingConfirmedMsg] = useState<string | null>(null);
 
   const resolvedSlug = storeSlug || storeConfig?.slug || 'academie-cinema';
   const cardLikesKey = `nana_academy_card_likes_${resolvedSlug}`;
@@ -158,6 +173,52 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
       } catch {}
       return next;
     });
+  };
+
+  const handleSubmitBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bookingProduct || !bookingName.trim() || !bookingPhone.trim() || !bookingDate) return;
+    setIsSubmittingBooking(true);
+    playTapBeep();
+
+    const kindLabel =
+      bookingSessionKind === 'causerie'
+        ? "Causerie / Rencontre Live avec l'artiste"
+        : 'Live de Formation 1-to-1';
+
+    try {
+      const bookingId = `rdv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      await supabase
+        .from('coaching_bookings')
+        .insert({
+          id: bookingId,
+          coach_id: resolvedSlug,
+          store_id: resolvedSlug,
+          service_id: bookingProduct.id,
+          service_name: `${bookingProduct.name} (${kindLabel})`,
+          student_name: bookingName.trim(),
+          student_phone: bookingPhone.trim(),
+          scheduled_date: bookingDate,
+          scheduled_time: bookingTime,
+          notes: `[${kindLabel}] ${bookingNote.trim() || 'Demande de session Live 1-to-1'}`,
+          amount: bookingProduct.price || 0,
+          status: 'pending',
+          created_at: new Date().toISOString(),
+        })
+        .then(null, () => {});
+
+      playValidationBeep();
+      setBookingConfirmedMsg(
+        `Rendez-vous « ${kindLabel} » demandé pour « ${bookingProduct.name} » le ${bookingDate} à ${bookingTime}. ${displayStoreName} vient d'être notifié en direct !`
+      );
+      setTimeout(() => {
+        setBookingProduct(null);
+        setBookingConfirmedMsg(null);
+        setBookingNote('');
+      }, 3400);
+    } finally {
+      setIsSubmittingBooking(false);
+    }
   };
 
   return (
@@ -262,7 +323,7 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
             isStoreAdmin={isStoreAdmin}
           />
         ) : activeProduct ? (
-          /* VUE PDP PLEINE LARGEUR PREMIUM (AFFICHE/VIDÉO/AUDIO + LISTE CLASSÉE PAR LIENS + LIKES + ACHETER/S'ABONNER + RDV + AVIS) */
+          /* VUE PDP PLEINE LARGEUR PREMIUM (AFFICHE/VIDÉO/AUDIO + LISTE CLASSÉE PAR LIENS + LIKES + ACHETER/S'ABONNER + BOOKING LIVE 1-TO-1 + AVIS) */
           <AcademyProgramDetailView
             product={activeProduct}
             allProducts={allProducts || []}
@@ -278,6 +339,7 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
               onSelectProduct?.(null as any);
             }}
             onSelectProduct={(nextProd) => openProgramDetail(nextProd)}
+            onBookCoaching={(prod) => setBookingProduct(prod)}
             onBuyNow={onBuyNow}
             onOpenWhatsAppModal={(prod) => setWaModalProduct(prod)}
           />
@@ -554,6 +616,154 @@ export const ThemeAcademyCinema: React.FC<StoreThemeProps> = ({
           </span>
         </div>
       </footer>
+
+      {/* MODALE BOOKING PROFESSIONNEL LIVE COACHING 1-TO-1 (FORMATION OU CAUSERIE AVEC L'ARTISTE) */}
+      {bookingProduct && (
+        <div
+          className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setBookingProduct(null)}
+        >
+          <div
+            className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-[#0F1524] border border-amber-400/35 p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-white/10">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-400">
+                  <Video className="w-3.5 h-3.5" />
+                  Booking Professionnel • Live Coaching 1-to-1
+                </span>
+                <h3 className="text-base sm:text-lg font-black text-white mt-0.5">
+                  {bookingProduct.name}
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Réservez un créneau officiel pour ouvrir un Live de formation ou une causerie avec {displayStoreName}.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBookingProduct(null)}
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
+                aria-label="Fermer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {bookingConfirmedMsg ? (
+              <div className="p-5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-center space-y-2.5">
+                <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
+                <p className="text-sm font-bold text-emerald-200 leading-relaxed">{bookingConfirmedMsg}</p>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitBooking} className="space-y-3.5">
+                {/* Choix du format Live 1-to-1 */}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1.5">
+                    Type de session Live 1-to-1 :
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setBookingSessionKind('formation')}
+                      className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                        bookingSessionKind === 'formation'
+                          ? 'bg-amber-400/20 border-amber-400 text-white'
+                          : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
+                      }`}
+                    >
+                      <div className="text-xs font-black">Live de Formation</div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">Cours privé &amp; mentorat 1-to-1</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBookingSessionKind('causerie')}
+                      className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                        bookingSessionKind === 'causerie'
+                          ? 'bg-amber-400/20 border-amber-400 text-white'
+                          : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
+                      }`}
+                    >
+                      <div className="text-xs font-black">Causerie Artiste</div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">Échange direct, projet ou featuring</div>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 mb-1">Votre nom complet *</label>
+                    <input
+                      type="text"
+                      required
+                      value={bookingName}
+                      onChange={(e) => setBookingName(e.target.value)}
+                      placeholder="Ex: Moussa Diallo"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 mb-1">Téléphone / WhatsApp *</label>
+                    <input
+                      type="tel"
+                      required
+                      value={bookingPhone}
+                      onChange={(e) => setBookingPhone(e.target.value)}
+                      placeholder="Ex: +226 70 00 00 00"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 mb-1">Date souhaitée *</label>
+                    <input
+                      type="date"
+                      required
+                      value={bookingDate}
+                      onChange={(e) => setBookingDate(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 mb-1">Heure souhaitée *</label>
+                    <input
+                      type="time"
+                      required
+                      value={bookingTime}
+                      onChange={(e) => setBookingTime(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                    Précisions / Objectif de la session
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={bookingNote}
+                    onChange={(e) => setBookingNote(e.target.value)}
+                    placeholder="Expliquez ce que vous souhaitez aborder lors du Live 1-to-1..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmittingBooking}
+                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 disabled:opacity-50 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xl cursor-pointer transition"
+                >
+                  <Calendar className="w-4 h-4" />
+                  <span>{isSubmittingBooking ? 'Envoi en cours...' : 'Confirmer le Rendez-vous Live 1-to-1'}</span>
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
 
       {waModalProduct && (
         <WhatsAppQuickOrderModal

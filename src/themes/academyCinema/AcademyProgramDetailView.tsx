@@ -29,6 +29,7 @@ import { SHOPIFY_PRODUCT_PLACEHOLDER_DARK } from '../../utils/shopifyPlaceholder
 import { MarketplaceAutoPlayVideo } from '../../components/directory/MarketplaceAutoPlayVideo';
 import { ZoomableProductImage } from '../../components/common/ZoomableProductImage';
 import { MerchantOtherProductsMarquee } from '../../components/common/MerchantOtherProductsMarquee';
+import { BuyerLiveCallButton } from '../../components/live/BuyerLiveCallButton';
 import {
   AdaptiveProductRichText,
   getSmartRichDescription,
@@ -66,6 +67,7 @@ interface AcademyProgramDetailViewProps {
   isStoreAdmin?: boolean;
   onBack: () => void;
   onSelectProduct: (prod: StoreProductItem) => void;
+  onBookCoaching: (prod: StoreProductItem) => void;
   onBuyNow: (prod: StoreProductItem, qty: number) => void;
   onOpenWhatsAppModal: (prod: StoreProductItem) => void;
 }
@@ -132,6 +134,7 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
   isStoreAdmin = false,
   onBack,
   onSelectProduct,
+  onBookCoaching,
   onBuyNow,
   onOpenWhatsAppModal,
 }) => {
@@ -1049,60 +1052,31 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
               </button>
             )}
 
-            {/* Bouton PRISE DE RENDEZ-VOUS */}
+            {/* Bouton BOOKING PROFESSIONNEL LIVE COACHING 1-TO-1 (Formation ou Causerie avec l'artiste) */}
             <button
               type="button"
               onClick={() => {
                 playTapBeep();
-                setShowBookingForm((prev) => !prev);
+                onBookCoaching(product);
               }}
-              className="w-full py-3 px-4 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full py-3 px-4 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-amber-400/35 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer"
             >
               <Calendar className="w-4 h-4 text-amber-400" />
-              <span>Prendre rendez-vous</span>
+              <span>Prendre Rendez-vous (Live 1-to-1)</span>
             </button>
 
-            {/* Formulaire Prise de rendez-vous */}
-            {showBookingForm && (
-              <form
-                onSubmit={handleSubmitBooking}
-                className="p-3.5 rounded-2xl bg-[#0B0F19] border border-amber-400/35 space-y-2.5"
-              >
-                <input
-                  type="text"
-                  required
-                  value={bookingName}
-                  onChange={(e) => setBookingName(e.target.value)}
-                  placeholder="Votre nom complet"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-400"
-                />
-                <input
-                  type="date"
-                  value={bookingDate}
-                  onChange={(e) => setBookingDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white outline-none focus:border-amber-400"
-                />
-                <textarea
-                  rows={2}
-                  value={bookingNote}
-                  onChange={(e) => setBookingNote(e.target.value)}
-                  placeholder="Objet du rendez-vous (coaching, projet, tournage, featuring...)"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-400"
-                />
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Confirmer le rendez-vous</span>
-                </button>
-                {bookingConfirmed && (
-                  <p className="text-[11px] font-bold text-emerald-400 text-center">
-                    Demande de rendez-vous envoyée à {brandName} !
-                  </p>
-                )}
-              </form>
-            )}
+            {/* Bouton OUVRIR UN LIVE 1-TO-1 DIRECT (Formation ou Causerie Vidéo avec l'artiste) */}
+            <BuyerLiveCallButton
+              productId={product.id}
+              productName={product.name}
+              productPrice={product.price}
+              productImage={product.image}
+              storeName={brandName}
+              whatsappPhone={whatsappPhone}
+              sellerId={storeSlug}
+              buttonText="Ouvrir un Live 1-to-1 (Formation / Causerie)"
+              className="w-full py-3 px-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 cursor-pointer transition"
+            />
 
             {/* Bouton WhatsApp direct */}
             {whatsappPhone && (
