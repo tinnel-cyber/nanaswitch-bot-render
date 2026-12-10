@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { ImageLightboxModal } from '../../../components/ImageLightboxModal';
 import { SyscohadaAccountingModal } from './SyscohadaAccountingModal';
+import { PosColorTheme } from '../theme';
 
 interface DesktopPosRegisterProps {
   cart: CartItem[];
@@ -64,6 +65,7 @@ interface DesktopPosRegisterProps {
   onAddRecognizedItems?: (items: CartItem[]) => void;
   casierSession?: CasierSession;
   onOpenMarketingAi?: (product?: any) => void;
+  posColorTheme?: PosColorTheme;
 }
 
 export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
@@ -92,7 +94,9 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
   onOpenPrintReceipt,
   onDownloadPdfReceipt,
   onOpenSellerSwitch,
+  posColorTheme = 'royal-white',
 }) => {
+  const isRoyal = posColorTheme === 'royal-white';
   const [selectedCategory, setSelectedCategory] = useState<string>('TOUS');
   const [lightboxImage, setLightboxImage] = useState<{ url: string; alt?: string; title?: string } | null>(null);
   const [isSyscohadaOpen, setIsSyscohadaOpen] = useState<boolean>(false);
@@ -144,33 +148,53 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
   };
 
   return (
-    <div className="w-full h-full flex flex-row overflow-hidden select-none bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors">
+    <div
+      className={`w-full h-full flex flex-row overflow-hidden select-none transition-colors ${
+        isRoyal
+          ? 'bg-[#EFF6FF] text-[#17347A]'
+          : 'bg-[#0F2147] text-[#F0F7FF]'
+      }`}
+    >
       {/* ========================================================= */}
       {/* VOLET GAUCHE : CATALOGUE & RECHERCHE (65% DE LA SURFACE) */}
       {/* ========================================================= */}
-      <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden bg-slate-100/60 dark:bg-slate-900/40 border-r border-slate-200 dark:border-slate-800/80 transition-colors">
+      <div
+        className={`flex-1 min-w-0 flex flex-col h-full overflow-hidden border-r transition-colors ${
+          isRoyal
+            ? 'bg-[#EFF6FF] border-blue-200'
+            : 'bg-[#10244C] border-blue-500/30'
+        }`}
+      >
         {/* 1. Barre supérieure de recherche & scanner USB */}
-        <div className="shrink-0 bg-white/95 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800/90 p-2 sm:p-3 space-y-2">
+        <div
+          className={`shrink-0 border-b p-2 sm:p-3 space-y-2 transition-colors ${
+            isRoyal
+              ? 'bg-white border-blue-200'
+              : 'bg-[#132A57] border-blue-500/30'
+          }`}
+        >
           <PosSearchBar
             inventory={inventory}
             onSelectProduct={onSelectProduct}
             onOpenSelfieScanner={onOpenSelfieScanner}
             isSelfieScannerOpen={isSelfieScannerOpen}
+            posColorTheme={posColorTheme}
           />
 
           {/* Raccourcis clients réguliers (Crédit express) */}
-          <div className="pt-1 border-t border-slate-100 dark:border-slate-800/60">
+          <div className={`pt-1 border-t ${isRoyal ? 'border-blue-100' : 'border-blue-500/25'}`}>
             <QuickCustomerDebtRow
               customers={customers}
               cartTotal={total}
               cartItemCount={itemCount}
               onQuickAssignDebt={onQuickAssignDebt}
+              posColorTheme={posColorTheme}
             />
           </div>
 
           {/* Raccourcis montants directs / coupures */}
           <div>
-            <FastSaleGrid onSelectPresetAmount={onSelectPresetAmount} />
+            <FastSaleGrid onSelectPresetAmount={onSelectPresetAmount} posColorTheme={posColorTheme} />
           </div>
 
           {/* Filtres de catégories horizontaux défilants */}
@@ -180,8 +204,10 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
               onClick={() => setSelectedCategory('TOUS')}
               className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                 selectedCategory === 'TOUS'
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700/60'
+                  ? 'bg-[#1D4ED8] text-white shadow-md shadow-blue-600/25'
+                  : isRoyal
+                  ? 'bg-[#EFF6FF] hover:bg-blue-100 text-[#1D4ED8] border border-blue-200'
+                  : 'bg-[#19366E] hover:bg-[#21458A] text-blue-100 border border-blue-400/40'
               }`}
             >
               Tous ({productCatalog.length})
@@ -193,8 +219,10 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   selectedCategory.toLowerCase() === cat.toLowerCase()
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700/60'
+                    ? 'bg-[#1D4ED8] text-white shadow-md shadow-blue-600/25'
+                    : isRoyal
+                    ? 'bg-[#EFF6FF] hover:bg-blue-100 text-[#1D4ED8] border border-blue-200'
+                    : 'bg-[#19366E] hover:bg-[#21458A] text-blue-100 border border-blue-400/40'
                 }`}
               >
                 {cat}
@@ -203,10 +231,14 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
 
             {casierSession && (
               <span 
-                className="ml-auto px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 dark:bg-emerald-950/80 dark:border-emerald-500/40 dark:text-emerald-300 text-[10px] font-mono font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 shadow-xs"
+                className={`ml-auto px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 shadow-xs ${
+                  isRoyal
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                    : 'bg-emerald-900/60 border-emerald-400/40 text-emerald-200'
+                }`}
                 title={`Session active : ${casierSession.sessionId} • ${casierSession.deviceName || 'Terminal'}`}
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 <span>{casierSession.casierNumber}</span>
               </span>
             )}
@@ -216,13 +248,17 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
         {/* 2. Grille de produits scrollable indépendamment (65%) */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-4 custom-scrollbar" style={{ overscrollBehaviorY: 'contain' }}>
           {filteredProducts.length === 0 ? (
-            <div className="h-64 flex flex-col items-center justify-center text-slate-400 text-center">
-              <Package className="w-10 h-10 text-slate-600 mb-2" />
-              <p className="font-semibold text-slate-300 text-sm">Aucun produit ne correspond à ce filtre</p>
+            <div className={`h-64 flex flex-col items-center justify-center text-center ${isRoyal ? 'text-[#3B62B8]' : 'text-blue-200/80'}`}>
+              <Package className={`w-10 h-10 mb-2 ${isRoyal ? 'text-blue-400' : 'text-blue-300/60'}`} />
+              <p className={`font-semibold text-sm ${isRoyal ? 'text-[#17347A]' : 'text-blue-100'}`}>Aucun produit ne correspond à ce filtre</p>
               <button
                 type="button"
                 onClick={() => setSelectedCategory('TOUS')}
-                className="mt-3 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-300 text-xs font-semibold border border-slate-700 cursor-pointer"
+                className={`mt-3 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                  isRoyal
+                    ? 'bg-white hover:bg-blue-50 text-[#1D4ED8] border-blue-300'
+                    : 'bg-[#19366E] hover:bg-[#21458A] text-blue-100 border-blue-400/40'
+                }`}
               >
                 Réinitialiser les filtres
               </button>
@@ -245,18 +281,30 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                         handleCardProductAdd(prod);
                       }
                     }}
-                    className={`bg-white hover:bg-slate-50 border rounded-2xl p-2.5 flex flex-col justify-between transition-all active:scale-[0.97] cursor-pointer shadow-xs group select-none relative dark:bg-slate-800/80 dark:hover:bg-slate-800 ${
+                    className={`border rounded-2xl p-2.5 flex flex-col justify-between transition-all active:scale-[0.97] cursor-pointer shadow-xs group select-none relative ${
+                      isRoyal
+                        ? 'bg-white hover:bg-[#F8FBFF]'
+                        : 'bg-[#19366E] hover:bg-[#21458A]'
+                    } ${
                       isOutOfStock
-                        ? 'border-rose-300 dark:border-rose-500/30 opacity-75'
+                        ? 'border-rose-300 opacity-75'
                         : isLowStock
-                        ? 'border-amber-300 dark:border-amber-500/40 hover:border-amber-500 dark:hover:border-amber-400'
-                        : 'border-slate-200 dark:border-slate-700/70 hover:border-blue-500/50 hover:shadow-blue-500/10'
+                        ? 'border-amber-300 hover:border-amber-400'
+                        : isRoyal
+                        ? 'border-blue-200 hover:border-[#2563EB] hover:shadow-blue-500/15'
+                        : 'border-blue-400/35 hover:border-blue-300 hover:shadow-blue-500/20'
                     }`}
                     style={{ touchAction: 'manipulation' }}
                     title={`Ajouter 1 ${prod.name} (${formatCFA(prod.sellingPrice)})`}
                   >
                     {/* Vignette ou Photo */}
-                    <div className="w-full h-24 sm:h-28 rounded-xl bg-slate-100 dark:bg-slate-900 object-cover flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700/60 relative mb-2 group-hover:border-blue-400/40 transition-colors">
+                    <div
+                      className={`w-full h-24 sm:h-28 rounded-xl object-cover flex items-center justify-center overflow-hidden border relative mb-2 transition-colors ${
+                        isRoyal
+                          ? 'bg-[#EFF6FF] border-blue-100 group-hover:border-blue-300'
+                          : 'bg-[#132A57] border-blue-400/30 group-hover:border-blue-300/60'
+                      }`}
+                    >
                       {(() => {
                         const productImg = prod.photoUrl || (prod as any).imageUrl || (prod as any).image;
                         return productImg ? (
@@ -289,7 +337,11 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                                   title: `${prod.name} • ${formatCFA(prod.sellingPrice)}`,
                                 });
                               }}
-                              className="absolute bottom-1.5 left-1.5 p-1 rounded-lg bg-white/90 hover:bg-blue-600 text-slate-700 hover:text-white border border-slate-200 backdrop-blur-xs transition-all shadow-xs z-10 cursor-pointer active:scale-90 dark:bg-slate-900/85 dark:text-slate-300 dark:hover:text-white dark:border-slate-700/80"
+                              className={`absolute bottom-1.5 left-1.5 p-1 rounded-lg border backdrop-blur-xs transition-all shadow-xs z-10 cursor-pointer active:scale-90 ${
+                                isRoyal
+                                  ? 'bg-white/95 hover:bg-[#1D4ED8] text-[#1D4ED8] hover:text-white border-blue-200'
+                                  : 'bg-[#132A57]/90 hover:bg-[#2563EB] text-blue-100 hover:text-white border-blue-400/40'
+                              }`}
                               title="Agrandir et inspecter l'image"
                               aria-label="Inspecter l'image"
                             >
@@ -297,7 +349,7 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                             </button>
                           </>
                         ) : (
-                          <div className="text-2xl font-black text-blue-600/80 dark:text-blue-400/80">
+                          <div className={`text-2xl font-black ${isRoyal ? 'text-[#1D4ED8]/80' : 'text-blue-300/80'}`}>
                             {(prod?.name || '?').charAt(0).toUpperCase()}
                           </div>
                         );
@@ -322,11 +374,15 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                             window.dispatchEvent(new CustomEvent('nana_open_marketing_ai', { detail: productPayload }));
                           }
                         }}
-                        className={`absolute bottom-1.5 ${prod.photoUrl ? 'left-8' : 'left-1.5'} p-1 rounded-lg bg-white/90 hover:bg-violet-600 text-violet-700 hover:text-white border border-violet-200 backdrop-blur-xs transition-all shadow-xs z-10 cursor-pointer active:scale-90 dark:bg-slate-900/85 dark:text-violet-300 dark:hover:text-white dark:border-slate-700/80 flex items-center gap-0.5`}
+                        className={`absolute bottom-1.5 ${prod.photoUrl ? 'left-8' : 'left-1.5'} p-1 rounded-lg border backdrop-blur-xs transition-all shadow-xs z-10 cursor-pointer active:scale-90 flex items-center gap-0.5 ${
+                          isRoyal
+                            ? 'bg-white/95 hover:bg-violet-600 text-violet-700 hover:text-white border-violet-200'
+                            : 'bg-[#132A57]/90 hover:bg-violet-600 text-violet-200 hover:text-white border-blue-400/40'
+                        }`}
                         title={`Créer une Image ou Vidéo Pub IA pour ${prod.name} dans le Studio IA interne`}
                         aria-label="Créer Image/Vidéo Pub Studio IA"
                       >
-                        <ImageIcon className="w-3 h-3 text-fuchsia-500 dark:text-fuchsia-400" />
+                        <ImageIcon className="w-3 h-3 text-fuchsia-500" />
                         <Video className="w-3 h-3" />
                       </button>
 
@@ -334,10 +390,16 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                       <span
                         className={`absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[9px] font-extrabold border ${
                           isOutOfStock
-                            ? 'bg-rose-100 text-rose-700 border-rose-300 dark:bg-rose-950/90 dark:text-rose-300 dark:border-rose-500/50'
+                            ? isRoyal
+                              ? 'bg-rose-100 text-rose-700 border-rose-300'
+                              : 'bg-rose-900/90 text-rose-200 border-rose-400/50'
                             : isLowStock
-                            ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/90 dark:text-amber-300 dark:border-amber-500/50'
-                            : 'bg-white text-emerald-700 border-emerald-300 dark:bg-slate-900/90 dark:text-emerald-300 dark:border-emerald-500/40 shadow-xs'
+                            ? isRoyal
+                              ? 'bg-amber-100 text-amber-800 border-amber-300'
+                              : 'bg-amber-900/90 text-amber-200 border-amber-400/50'
+                            : isRoyal
+                            ? 'bg-white text-emerald-700 border-emerald-300 shadow-xs'
+                            : 'bg-[#10244C]/90 text-emerald-300 border-emerald-400/40 shadow-xs'
                         }`}
                       >
                         {isOutOfStock ? 'Épuisé' : isLowStock ? `Bas (${prod.stock})` : `${prod.stock} dispo`}
@@ -347,21 +409,33 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                     {/* Titre & Prix */}
                     <div className="flex-1 min-w-0 flex flex-col justify-between">
                       <div>
-                        <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm line-clamp-2 leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-200 transition-colors">
+                        <h4
+                          className={`font-bold text-xs sm:text-sm line-clamp-2 leading-tight transition-colors ${
+                            isRoyal
+                              ? 'text-[#17347A] group-hover:text-[#1D4ED8]'
+                              : 'text-white group-hover:text-blue-200'
+                          }`}
+                        >
                           {prod.name}
                         </h4>
                         {prod.category && (
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate block mt-0.5">
+                          <span className={`text-[10px] truncate block mt-0.5 ${isRoyal ? 'text-[#3B62B8]' : 'text-blue-200/80'}`}>
                             {prod.category}
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between mt-2 pt-1 border-t border-slate-100 dark:border-slate-700/50">
-                        <span className="text-sm sm:text-base font-black text-amber-700 dark:text-amber-300 font-mono tracking-tight">
+                      <div className={`flex items-center justify-between mt-2 pt-1 border-t ${isRoyal ? 'border-blue-100' : 'border-blue-400/25'}`}>
+                        <span className={`text-sm sm:text-base font-black font-mono tracking-tight ${isRoyal ? 'text-[#1D4ED8]' : 'text-amber-300'}`}>
                           {formatCFA(prod.sellingPrice)}
                         </span>
-                        <div className="w-6 h-6 rounded-lg bg-blue-600/15 group-hover:bg-blue-600 text-blue-600 group-hover:text-white dark:bg-blue-600/30 dark:text-blue-300 flex items-center justify-center transition-all">
+                        <div
+                          className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all ${
+                            isRoyal
+                              ? 'bg-blue-100 group-hover:bg-[#1D4ED8] text-[#1D4ED8] group-hover:text-white'
+                              : 'bg-[#2563EB]/40 group-hover:bg-[#2563EB] text-blue-100 group-hover:text-white'
+                          }`}
+                        >
                           <Plus className="w-3.5 h-3.5" />
                         </div>
                       </div>
@@ -387,17 +461,25 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
               onOpenAiAdvisor();
             }
           }}
-          className="shrink-0 bg-gradient-to-r from-indigo-950/90 via-slate-900 to-indigo-950/90 hover:from-indigo-900 hover:to-indigo-900/90 border-t border-indigo-500/30 px-3 py-1.5 flex items-center justify-between text-xs text-indigo-200 cursor-pointer"
+          className={`shrink-0 border-t px-3 py-1.5 flex items-center justify-between text-xs cursor-pointer transition-colors ${
+            isRoyal
+              ? 'bg-gradient-to-r from-[#1E40AF] via-[#2563EB] to-[#1D4ED8] hover:brightness-105 border-blue-300/60 text-white'
+              : 'bg-gradient-to-r from-[#132A57] via-[#19366E] to-[#132A57] hover:from-[#19366E] hover:to-[#21458A] border-blue-400/35 text-blue-100'
+          }`}
           title="Ouvrir les conseils et alertes de stock"
         >
           <div className="flex items-center gap-2 truncate">
             <Bot className="w-4 h-4 text-amber-300 shrink-0" />
             <span className="font-extrabold text-amber-300 shrink-0">Conseils & Alertes :</span>
-            <span className="truncate text-slate-300 text-[11px]">
+            <span className="truncate text-blue-100 text-[11px]">
               Conseils proactifs, gestion des ruptures et prédictions de vente en temps réel.
             </span>
           </div>
-          <span className="text-[10px] font-bold text-indigo-300 bg-indigo-900/80 px-2 py-0.5 rounded border border-indigo-400/30 flex items-center gap-1 shrink-0">
+          <span className={`text-[10px] font-bold px-2 py-0.5 rounded border flex items-center gap-1 shrink-0 ${
+            isRoyal
+              ? 'text-[#1D4ED8] bg-white border-white'
+              : 'text-blue-100 bg-[#1D4ED8]/70 border-blue-300/40'
+          }`}>
             Conseils &gt;
           </span>
         </div>
@@ -406,9 +488,21 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
       {/* ========================================================= */}
       {/* VOLET DROIT : TICKET DE CAISSE STICKY & ENCAISSEMENT (35%) */}
       {/* ========================================================= */}
-      <div className="w-[360px] lg:w-[420px] xl:w-[460px] shrink-0 flex flex-col h-full bg-white dark:bg-slate-950/95 border-l border-slate-200 dark:border-slate-800/80 shadow-2xl transition-colors">
+      <div
+        className={`w-[360px] lg:w-[420px] xl:w-[460px] shrink-0 flex flex-col h-full border-l shadow-2xl transition-colors ${
+          isRoyal
+            ? 'bg-white border-blue-200 text-[#17347A]'
+            : 'bg-[#132A57] border-blue-500/35 text-[#F0F7FF]'
+        }`}
+      >
         {/* 1. Header du Ticket */}
-        <div className="p-3 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/90 dark:bg-slate-900/90 flex items-center justify-between gap-2">
+        <div
+          className={`p-3 border-b flex items-center justify-between gap-2 transition-colors ${
+            isRoyal
+              ? 'bg-gradient-to-r from-[#1E40AF] to-[#2563EB] border-blue-300/50 text-white'
+              : 'bg-[#0F2147] border-blue-500/35 text-white'
+          }`}
+        >
           <div
             onClick={() => {
               if (onOpenSellerSwitch) {
@@ -421,21 +515,21 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
             }`}
             title="Cliquer pour changer de caissier ou déverrouiller par code PIN"
           >
-            <div className="w-7 h-7 rounded-lg bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-white/20 border border-white/40 flex items-center justify-center text-white shrink-0">
               <Receipt className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-black text-slate-900 dark:text-white truncate flex items-center gap-1.5">
+              <h3 className="text-sm font-black text-white truncate flex items-center gap-1.5">
                 <span>Ticket de Caisse</span>
                 {itemCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-400/30 text-[10px] font-mono">
+                  <span className="px-1.5 py-0.2 rounded-full bg-white text-[#1D4ED8] text-[10px] font-mono font-black">
                     {itemCount}
                   </span>
                 )}
               </h3>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1">
+              <div className="text-[10px] text-blue-100 truncate flex items-center gap-1">
                 <span>{activeSeller ? `Caissier : ${activeSeller.name}` : currentUser?.storeName || 'Caisse Principale'}</span>
-                {onOpenSellerSwitch && <span className="text-[9px] text-blue-600 dark:text-blue-400 font-bold underline">PIN</span>}
+                {onOpenSellerSwitch && <span className="text-[9px] text-amber-300 font-bold underline">PIN</span>}
               </div>
             </div>
           </div>
@@ -449,13 +543,13 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                 playCancelSound();
                 onCancelCart();
               }}
-              className="px-2 py-1 rounded-lg text-rose-600 dark:text-rose-400 hover:text-white hover:bg-rose-600 dark:hover:bg-rose-950/80 border border-rose-300 dark:border-rose-500/30 text-xs font-semibold flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
+              className="px-2 py-1 rounded-lg bg-white/15 hover:bg-rose-600 text-white border border-white/35 text-xs font-semibold flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
               title="Vider tous les articles du ticket"
             >
               <Trash2 className="w-3 h-3" />
               <span>Vider</span>
               {(isCashierMode || activeSeller?.role === 'CAISSIER') && (
-                <Lock className="w-2.5 h-2.5 text-amber-500 dark:text-amber-400 shrink-0" />
+                <Lock className="w-2.5 h-2.5 text-amber-300 shrink-0" />
               )}
             </button>
           )}
@@ -464,12 +558,18 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
         {/* 2. Liste Déroulante des Articles du Ticket */}
         <div className="flex-1 overflow-y-auto p-3 space-y-2 custom-scrollbar" style={{ overscrollBehaviorY: 'contain' }}>
           {cart.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 text-center py-8">
-              <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-600 mb-3">
+            <div className={`h-full flex flex-col items-center justify-center text-center py-8 ${isRoyal ? 'text-[#3B62B8]' : 'text-blue-200/80'}`}>
+              <div
+                className={`w-14 h-14 rounded-2xl border flex items-center justify-center mb-3 ${
+                  isRoyal
+                    ? 'bg-[#EFF6FF] border-blue-200 text-[#2563EB]'
+                    : 'bg-[#19366E] border-blue-400/35 text-blue-300'
+                }`}
+              >
                 <ShoppingBag className="w-7 h-7" />
               </div>
-              <p className="font-bold text-slate-700 dark:text-slate-300 text-sm">Ticket en attente</p>
-              <p className="text-xs text-slate-400 dark:text-slate-500 max-w-[240px] mt-1">
+              <p className={`font-bold text-sm ${isRoyal ? 'text-[#1D4ED8]' : 'text-white'}`}>Ticket en attente</p>
+              <p className={`text-xs max-w-[240px] mt-1 ${isRoyal ? 'text-[#3B62B8]' : 'text-blue-200/75'}`}>
                 Scannez un code-barres avec la douchette ou cliquez sur un article dans le catalogue à gauche.
               </p>
             </div>
@@ -479,34 +579,50 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
               return (
                 <div
                   key={item.id}
-                  className="relative z-10 overflow-visible flex items-center justify-between bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/90 dark:hover:bg-slate-850 rounded-xl p-2.5 border border-slate-200 dark:border-slate-800/80 shadow-xs dark:shadow-sm transition-all gap-2"
+                  className={`relative z-10 overflow-visible flex items-center justify-between rounded-xl p-2.5 border shadow-xs transition-all gap-2 ${
+                    isRoyal
+                      ? 'bg-[#F8FBFF] hover:bg-[#EFF6FF] border-blue-200'
+                      : 'bg-[#19366E] hover:bg-[#21458A] border-blue-400/35'
+                  }`}
                 >
                   {/* Photo & Nom */}
                   <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <div className="w-9 h-9 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shrink-0 overflow-hidden flex items-center justify-center">
+                    <div
+                      className={`w-9 h-9 rounded-lg border shrink-0 overflow-hidden flex items-center justify-center ${
+                        isRoyal
+                          ? 'bg-white border-blue-200'
+                          : 'bg-[#10244C] border-blue-400/35'
+                      }`}
+                    >
                       {(() => {
                         const itemImg = item.photoUrl || (item as any).imageUrl || (item as any).image;
                         return itemImg ? (
                           <img src={itemImg} alt={item.name} className="w-full h-full object-cover" crossOrigin="anonymous" />
                         ) : (
-                          <span className="text-xs font-black text-blue-600 dark:text-blue-300">
+                          <span className={`text-xs font-black ${isRoyal ? 'text-[#1D4ED8]' : 'text-blue-200'}`}>
                             {(item?.name || '?').charAt(0).toUpperCase()}
                           </span>
                         );
                       })()}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-slate-900 dark:text-white text-xs truncate">{item.name}</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                      <div className={`font-bold text-xs truncate ${isRoyal ? 'text-[#17347A]' : 'text-white'}`}>{item.name}</div>
+                      <div className={`text-[11px] font-mono ${isRoyal ? 'text-[#3B62B8]' : 'text-blue-200/80'}`}>
                         {formatCFA(item.price)}
-                        <span className="text-slate-400 dark:text-slate-500">/u</span>
+                        <span className="opacity-70">/u</span>
                       </div>
                     </div>
                   </div>
 
                   {/* Boutons Tactiles Quantité (44x44px conformité tactile foregrounded) */}
                   <div className="flex items-center gap-2 shrink-0 relative z-20 overflow-visible">
-                    <div className="flex items-center bg-white dark:bg-slate-950 rounded-xl border-2 border-slate-300 dark:border-slate-700 p-0.5 shadow-xs dark:shadow-md relative z-20 overflow-visible">
+                    <div
+                      className={`flex items-center rounded-xl border-2 p-0.5 shadow-xs relative z-20 overflow-visible ${
+                        isRoyal
+                          ? 'bg-white border-blue-300'
+                          : 'bg-[#10244C] border-blue-400/45'
+                      }`}
+                    >
                       {/* Bouton [-] */}
                       <button
                         type="button"
@@ -521,21 +637,23 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                         }}
                         className={`min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center rounded-lg active:scale-90 transition-all cursor-pointer select-none relative z-30 ${
                           item.quantity <= 1
-                            ? 'bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 dark:bg-rose-950/90 dark:hover:bg-rose-900 dark:text-rose-300 dark:border-rose-500/60 shadow-xs'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-white dark:border-slate-600'
+                            ? 'bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 shadow-xs'
+                            : isRoyal
+                            ? 'bg-[#EFF6FF] hover:bg-blue-100 text-[#1D4ED8] border border-blue-200'
+                            : 'bg-[#19366E] hover:bg-[#21458A] text-white border border-blue-400/40'
                         }`}
                         style={{ touchAction: 'manipulation' }}
                         title={item.quantity <= 1 ? 'Supprimer cet article' : 'Diminuer (-1)'}
                       >
                         {item.quantity <= 1 ? (
-                          <Trash2 className="w-4 h-4 text-rose-500 dark:text-rose-400" />
+                          <Trash2 className="w-4 h-4 text-rose-500" />
                         ) : (
                           <Minus className="w-4 h-4 stroke-[2.5]" />
                         )}
                       </button>
 
                       {/* Quantité centrale */}
-                      <span className="min-w-[32px] text-center font-black text-sm text-amber-700 dark:text-amber-300 font-mono select-none px-1 relative z-20">
+                      <span className={`min-w-[32px] text-center font-black text-sm font-mono select-none px-1 relative z-20 ${isRoyal ? 'text-[#1D4ED8]' : 'text-amber-300'}`}>
                         {item.quantity}
                       </span>
 
@@ -547,7 +665,7 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                           playTapBeep();
                           onUpdateQuantity(item.id, 1);
                         }}
-                        className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-black active:scale-90 transition-all cursor-pointer border border-blue-400/50 shadow-md shadow-blue-500/30 select-none relative z-30"
+                        className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center rounded-lg bg-[#1D4ED8] hover:bg-[#2563EB] text-white font-black active:scale-90 transition-all cursor-pointer border border-blue-400/50 shadow-md shadow-blue-500/30 select-none relative z-30"
                         style={{ touchAction: 'manipulation' }}
                         title="Augmenter (+1)"
                       >
@@ -556,7 +674,7 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                     </div>
 
                     {/* Total Ligne */}
-                    <div className="min-w-[70px] text-right font-black text-xs sm:text-sm text-emerald-600 dark:text-emerald-300 font-mono">
+                    <div className={`min-w-[70px] text-right font-black text-xs sm:text-sm font-mono ${isRoyal ? 'text-emerald-700' : 'text-emerald-300'}`}>
                       {formatCFA(lineTotal)}
                     </div>
 
@@ -568,7 +686,11 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                         playTapBeep();
                         onRemoveItem(item.id);
                       }}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 active:scale-90 transition-all cursor-pointer relative z-20"
+                      className={`p-1.5 rounded-lg active:scale-90 transition-all cursor-pointer relative z-20 ${
+                        isRoyal
+                          ? 'text-[#3B62B8] hover:text-rose-600 hover:bg-rose-50'
+                          : 'text-blue-200 hover:text-rose-300 hover:bg-rose-900/40'
+                      }`}
                       title="Retirer l'article"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -581,16 +703,26 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
         </div>
 
         {/* 3. Footer d'Encaissement Sticky (Fixé en bas de l'écran) */}
-        <div className="shrink-0 p-3 sm:p-4 bg-slate-50 border-t border-slate-200 dark:bg-slate-900/95 dark:border-slate-800/90 space-y-3 transition-colors">
+        <div
+          className={`shrink-0 p-3 sm:p-4 border-t space-y-3 transition-colors ${
+            isRoyal
+              ? 'bg-[#EFF6FF] border-blue-200'
+              : 'bg-[#0F2147] border-blue-500/35'
+          }`}
+        >
           {/* Ligne Récapitulative */}
           <div className="flex items-baseline justify-between">
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium uppercase tracking-wider flex items-center gap-1.5">
+            <div className={`text-xs font-medium uppercase tracking-wider flex items-center gap-1.5 ${isRoyal ? 'text-[#3B62B8]' : 'text-blue-200'}`}>
               <span>Total à Payer</span>
-              {itemCount > 0 && <span className="text-blue-600 dark:text-blue-400 font-bold">({itemCount} art.)</span>}
+              {itemCount > 0 && <span className={`font-bold ${isRoyal ? 'text-[#1D4ED8]' : 'text-blue-300'}`}>({itemCount} art.)</span>}
             </div>
             <div
               id="desktop-ticket-grand-total"
-              className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-mono tracking-tight drop-shadow-xs dark:drop-shadow-[0_2px_10px_rgba(37,99,235,0.3)]"
+              className={`text-3xl sm:text-4xl font-black font-mono tracking-tight ${
+                isRoyal
+                  ? 'text-[#1D4ED8]'
+                  : 'text-white drop-shadow-[0_2px_10px_rgba(37,99,235,0.3)]'
+              }`}
             >
               {formatCFA(total)}
             </div>
@@ -604,8 +736,10 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
             onClick={onOpenCashPayment}
             className={`w-full py-3.5 px-4 rounded-2xl font-black text-base sm:text-lg flex items-center justify-center gap-2.5 transition-all shadow-xl cursor-pointer ${
               cart.length > 0
-                ? 'bg-gradient-to-r from-emerald-600 via-emerald-500 to-green-600 hover:from-emerald-500 hover:to-green-500 active:scale-[0.98] text-white shadow-emerald-950/60 border border-emerald-400/40'
-                : 'bg-slate-200 text-slate-400 border border-slate-300 dark:bg-slate-800 dark:text-slate-500 dark:border-slate-700/50 cursor-not-allowed opacity-50'
+                ? 'bg-gradient-to-r from-emerald-600 via-emerald-500 to-green-600 hover:from-emerald-500 hover:to-green-500 active:scale-[0.98] text-white shadow-emerald-900/40 border border-emerald-400/40'
+                : isRoyal
+                ? 'bg-white text-[#6084D4] border border-blue-200 cursor-not-allowed opacity-70'
+                : 'bg-[#19366E] text-blue-300/60 border border-blue-500/30 cursor-not-allowed opacity-60'
             }`}
             style={{ touchAction: 'manipulation' }}
             title="Encaisser en espèces / Calculer la monnaie"
@@ -625,12 +759,16 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
               onClick={onQuickCashCheckout}
               className={`py-2 px-1.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 border transition-all cursor-pointer ${
                 cart.length > 0
-                  ? 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200 active:scale-95 dark:bg-blue-950/80 dark:hover:bg-blue-900 dark:text-blue-300 dark:border-blue-500/40'
-                  : 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-850 dark:text-slate-600 dark:border-slate-800 cursor-not-allowed opacity-50'
+                  ? isRoyal
+                    ? 'bg-white hover:bg-blue-50 text-[#1D4ED8] border-blue-300 active:scale-95'
+                    : 'bg-[#19366E] hover:bg-[#21458A] text-blue-100 border-blue-400/40 active:scale-95'
+                  : isRoyal
+                  ? 'bg-white/70 text-[#6084D4] border-blue-200 cursor-not-allowed opacity-65'
+                  : 'bg-[#163166]/60 text-blue-300/60 border-blue-500/25 cursor-not-allowed opacity-60'
               }`}
               title="Valider la vente directe sans calcul de monnaie"
             >
-              <Zap className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
+              <Zap className={`w-3.5 h-3.5 ${isRoyal ? 'text-[#2563EB]' : 'text-blue-300'}`} />
               <span className="truncate">1-Clic</span>
             </button>
 
@@ -639,10 +777,14 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
               id="btn-desktop-credit-client"
               type="button"
               onClick={onOpenCreditModal}
-              className="py-2 px-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/80 dark:hover:bg-rose-900 dark:text-rose-300 dark:border-rose-500/40 text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer"
+              className={`py-2 px-1.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer ${
+                isRoyal
+                  ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+                  : 'bg-rose-900/50 hover:bg-rose-800/70 text-rose-200 border-rose-400/40'
+              }`}
               title="Noter au Cahier de Dettes"
             >
-              <UserCheck className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
+              <UserCheck className={`w-3.5 h-3.5 ${isRoyal ? 'text-rose-600' : 'text-rose-300'}`} />
               <span className="truncate">Dette</span>
             </button>
 
@@ -655,12 +797,16 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                 onClick={onOpenPrintReceipt}
                 className={`py-2 px-1.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 border transition-all cursor-pointer ${
                   cart.length > 0
-                    ? 'bg-slate-100 hover:bg-slate-200 text-emerald-700 border-emerald-500/40 dark:bg-slate-800 dark:hover:bg-slate-750 dark:text-emerald-300 dark:border-emerald-500/40 active:scale-95'
-                    : 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-850 dark:text-slate-600 dark:border-slate-800 cursor-not-allowed opacity-50'
+                    ? isRoyal
+                      ? 'bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-300 active:scale-95'
+                      : 'bg-[#19366E] hover:bg-[#21458A] text-emerald-300 border-emerald-400/40 active:scale-95'
+                    : isRoyal
+                    ? 'bg-white/70 text-[#6084D4] border-blue-200 cursor-not-allowed opacity-65'
+                    : 'bg-[#163166]/60 text-blue-300/60 border-blue-500/25 cursor-not-allowed opacity-60'
                 }`}
                 title="Imprimer le ticket sur imprimante thermique 58/80mm"
               >
-                <Printer className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
+                <Printer className={`w-3.5 h-3.5 ${isRoyal ? 'text-emerald-600' : 'text-emerald-300'}`} />
                 <span className="truncate">Ticket</span>
               </button>
             )}
@@ -674,12 +820,16 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                 onClick={onDownloadPdfReceipt}
                 className={`py-2 px-1.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 border transition-all cursor-pointer ${
                   cart.length > 0
-                    ? 'bg-slate-100 hover:bg-slate-200 text-indigo-700 border-indigo-500/40 dark:bg-slate-800 dark:hover:bg-slate-750 dark:text-indigo-300 dark:border-indigo-500/40 active:scale-95'
-                    : 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-850 dark:text-slate-600 dark:border-slate-800 cursor-not-allowed opacity-50'
+                    ? isRoyal
+                      ? 'bg-white hover:bg-blue-50 text-[#1D4ED8] border-blue-300 active:scale-95'
+                      : 'bg-[#19366E] hover:bg-[#21458A] text-blue-200 border-blue-400/40 active:scale-95'
+                    : isRoyal
+                    ? 'bg-white/70 text-[#6084D4] border-blue-200 cursor-not-allowed opacity-65'
+                    : 'bg-[#163166]/60 text-blue-300/60 border-blue-500/25 cursor-not-allowed opacity-60'
                 }`}
                 title="Télécharger la facture PDF"
               >
-                <FileDown className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
+                <FileDown className={`w-3.5 h-3.5 ${isRoyal ? 'text-[#2563EB]' : 'text-blue-300'}`} />
                 <span className="truncate">PDF</span>
               </button>
             )}
@@ -692,11 +842,15 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                 playTapBeep();
                 setIsSyscohadaOpen(true);
               }}
-              className="py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 border bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-500/40 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 dark:text-emerald-300 dark:border-emerald-500/40 active:scale-95 transition-all cursor-pointer"
+              className={`py-2 px-1.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 border active:scale-95 transition-all cursor-pointer ${
+                isRoyal
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300'
+                  : 'bg-emerald-900/50 hover:bg-emerald-800/70 text-emerald-200 border-emerald-400/40'
+              }`}
               title="Ouvrir le journal comptable SYSCOHADA & Clôture de Caisse Z"
             >
-              <BookOpen className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
-              <span className="truncate">SYSCOHADA</span>
+              <BookOpen className={`w-3.5 h-3.5 shrink-0 ${isRoyal ? 'text-emerald-600' : 'text-emerald-300'}`} />
+              <span className="truncate">Compta Z</span>
             </button>
           </div>
         </div>

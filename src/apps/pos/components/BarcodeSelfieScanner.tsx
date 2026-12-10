@@ -305,8 +305,8 @@ export const BarcodeSelfieScanner: React.FC<BarcodeSelfieScannerProps> = ({
       }
       className={
         isPopoutMode
-          ? 'fixed inset-0 z-50 bg-slate-900 flex flex-col overflow-hidden'
-          : `fixed z-50 w-[calc(100vw-24px)] sm:w-96 bg-slate-900/95 border-2 border-blue-500/80 rounded-2xl shadow-2xl backdrop-blur-xl overflow-hidden ${
+          ? 'fixed inset-0 z-50 bg-[#132A57] flex flex-col overflow-hidden'
+          : `fixed z-50 w-[calc(100vw-24px)] sm:w-96 bg-[#132A57]/95 border-2 border-blue-500/80 rounded-2xl shadow-2xl backdrop-blur-xl overflow-hidden ${
               position ? '' : 'inset-x-3 top-16 sm:right-6 sm:left-auto sm:top-20'
             } ${isDragging ? 'ring-4 ring-blue-400/50 select-none' : ''}`
       }
@@ -412,7 +412,7 @@ export const BarcodeSelfieScanner: React.FC<BarcodeSelfieScannerProps> = ({
 
       {/* Video Stream Container (ou état décroché) */}
       {isPoppedOut ? (
-        <div className="p-6 bg-slate-950 text-center space-y-3">
+        <div className="p-6 bg-[#10244C] text-center space-y-3">
           <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/40 text-blue-300 flex items-center justify-center mx-auto">
             <ExternalLink className="w-5 h-5" />
           </div>
@@ -429,7 +429,7 @@ export const BarcodeSelfieScanner: React.FC<BarcodeSelfieScannerProps> = ({
           </button>
         </div>
       ) : (
-        <div className={`relative bg-black w-full ${isPopoutMode ? 'flex-1' : 'min-h-[190px]'} flex items-center justify-center overflow-hidden`}>
+        <div className={`relative bg-[#0F2147] w-full ${isPopoutMode ? 'flex-1' : 'min-h-[190px]'} flex items-center justify-center overflow-hidden`}>
           <div id={containerId} className="w-full h-full" />
 
           {/* Reticle / Framing Overlay */}
@@ -438,7 +438,7 @@ export const BarcodeSelfieScanner: React.FC<BarcodeSelfieScannerProps> = ({
               className={`w-64 h-32 rounded-xl border-2 transition-all duration-200 relative flex items-center justify-center ${
                 flashActive
                   ? 'border-emerald-400 bg-emerald-500/30 scale-105 ring-4 ring-emerald-400/60'
-                  : 'border-blue-400/80 bg-black/10'
+                  : 'border-blue-400/80 bg-[#1D4ED8]/10'
               }`}
             >
               {/* Corner Markers */}
@@ -450,7 +450,7 @@ export const BarcodeSelfieScanner: React.FC<BarcodeSelfieScannerProps> = ({
               {/* Scanning Laser Line */}
               <div className="absolute inset-x-2 h-0.5 bg-gradient-to-r from-transparent via-red-500 to-transparent animate-[pulse_1s_ease-in-out_infinite]" />
 
-              <span className="text-[10px] font-bold text-blue-100 bg-black/70 px-2 py-0.5 rounded-full border border-blue-400/40">
+              <span className="text-[10px] font-bold text-blue-100 bg-[#0F2147]/75 px-2 py-0.5 rounded-full border border-blue-400/40">
                 Alignez le Code-barres ou QR
               </span>
             </div>
@@ -458,7 +458,7 @@ export const BarcodeSelfieScanner: React.FC<BarcodeSelfieScannerProps> = ({
 
           {/* Error message */}
           {errorMessage && (
-            <div className="absolute inset-4 bg-slate-900/95 border border-rose-500/60 rounded-xl p-3 flex flex-col items-center justify-center text-center gap-2">
+            <div className="absolute inset-4 bg-[#132A57]/95 border border-rose-500/60 rounded-xl p-3 flex flex-col items-center justify-center text-center gap-2">
               <span className="text-xs font-bold text-rose-300">{errorMessage}</span>
               <button
                 type="button"
@@ -473,7 +473,7 @@ export const BarcodeSelfieScanner: React.FC<BarcodeSelfieScannerProps> = ({
       )}
 
       {/* Footer Status Bar + Bouton vers le Studio Création Code-Barres & QR */}
-      <div className="px-3 py-2 bg-slate-950 border-t border-slate-800 space-y-2 text-[11px]">
+      <div className="px-3 py-2 bg-[#10244C] border-t border-slate-800 space-y-2 text-[11px]">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 truncate">
             {lastScannedCode ? (

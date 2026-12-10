@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   Zap
 } from 'lucide-react';
+import { PosColorTheme } from '../theme';
 
 interface PosSearchBarProps {
   inventory: InventoryProduct[];
@@ -20,6 +21,7 @@ interface PosSearchBarProps {
   onOpenSelfieScanner: () => void;
   isSelfieScannerOpen: boolean;
   isPhysicalScannerListening?: boolean;
+  posColorTheme?: PosColorTheme;
 }
 
 export const PosSearchBar: React.FC<PosSearchBarProps> = ({
@@ -28,7 +30,9 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
   onOpenSelfieScanner,
   isSelfieScannerOpen,
   isPhysicalScannerListening = true,
+  posColorTheme = 'royal-white',
 }) => {
+  const isRoyal = posColorTheme === 'royal-white';
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -87,12 +91,19 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
   };
 
   return (
-    <div ref={containerRef} className="relative w-full z-30 px-3 py-1.5 bg-[#0d1527] border-b border-slate-800">
+    <div
+      ref={containerRef}
+      className={`relative w-full z-30 px-3 py-1.5 border-b transition-colors ${
+        isRoyal
+          ? 'bg-[#EFF6FF] border-blue-200'
+          : 'bg-[#10244C] border-blue-500/30'
+      }`}
+    >
       <div className="flex items-center gap-2">
         {/* Input Bar */}
         <div className="relative flex-1 flex items-center">
-          <div className="absolute left-3 text-slate-400 pointer-events-none flex items-center">
-            <Search className="w-4 h-4 text-amber-400" />
+          <div className="absolute left-3 pointer-events-none flex items-center">
+            <Search className={`w-4 h-4 ${isRoyal ? 'text-[#1D4ED8]' : 'text-amber-400'}`} />
           </div>
 
           <input
@@ -125,7 +136,11 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
               }
             }}
             placeholder="🔍 Rechercher un article (Nom, Code-barres, ID)..."
-            className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 focus:bg-slate-850 text-white placeholder-slate-400 border border-slate-700/80 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-xs sm:text-sm font-medium outline-none transition-all"
+            className={`w-full pl-9 pr-8 py-2 rounded-xl border text-xs sm:text-sm font-medium outline-none transition-all ${
+              isRoyal
+                ? 'bg-white text-[#17347A] placeholder-[#6084D4] border-blue-300 focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-500/20'
+                : 'bg-[#19366E] hover:bg-[#1E3F7F] focus:bg-[#21458A] text-white placeholder-blue-200/70 border-blue-400/40 focus:border-blue-300 focus:ring-2 focus:ring-blue-400/25'
+            }`}
           />
 
           {query && (
@@ -133,7 +148,11 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
               id="btn-clear-pos-search"
               type="button"
               onClick={handleClear}
-              className="absolute right-2.5 p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-700/80 transition-colors cursor-pointer"
+              className={`absolute right-2.5 p-1 rounded-full transition-colors cursor-pointer ${
+                isRoyal
+                  ? 'text-[#3B62B8] hover:text-[#1D4ED8] hover:bg-blue-100'
+                  : 'text-blue-200 hover:text-white hover:bg-blue-800/80'
+              }`}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -150,22 +169,28 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
           }}
           className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl font-bold text-xs border shadow-xs transition-all cursor-pointer active:scale-95 shrink-0 ${
             isSelfieScannerOpen
-              ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-amber-500/20 animate-pulse ring-2 ring-amber-400/40'
-              : 'bg-gradient-to-r from-amber-950/80 via-slate-900 to-slate-800 hover:from-amber-900/90 hover:to-slate-700 text-amber-300 border-amber-500/40'
+              ? 'bg-amber-500 text-[#10244C] border-amber-400 shadow-amber-500/20 animate-pulse ring-2 ring-amber-400/40'
+              : isRoyal
+              ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-[#1D4ED8] shadow-sm'
+              : 'bg-gradient-to-r from-[#1D4ED8] to-[#19366E] hover:from-[#2563EB] hover:to-[#1E40AF] text-amber-200 border-amber-400/40'
           }`}
           title="Ouvrir la caméra selfie continue pour scanner les articles à la volée"
         >
-          <Camera className="w-4 h-4 text-amber-400 shrink-0" />
+          <Camera className={`w-4 h-4 shrink-0 ${isSelfieScannerOpen ? 'text-[#10244C]' : isRoyal ? 'text-white' : 'text-amber-300'}`} />
           <span className="hidden xs:inline">Scan Selfie</span>
         </button>
 
         {/* Badge Douchette USB / Bluetooth Listening */}
         <div
-          className="hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-[10px] text-slate-300 shrink-0"
+          className={`hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-xl border text-[10px] shrink-0 ${
+            isRoyal
+              ? 'bg-white border-blue-200 text-[#1D4ED8]'
+              : 'bg-[#19366E] border-blue-400/40 text-blue-100'
+          }`}
           title="Lecteur de code-barres USB ou Bluetooth actif : scannez directement avec la douchette"
         >
-          <Barcode className="w-3.5 h-3.5 text-emerald-400" />
-          <span className="font-mono text-emerald-400 font-bold">Douchette OK</span>
+          <Barcode className={`w-3.5 h-3.5 ${isRoyal ? 'text-emerald-600' : 'text-emerald-400'}`} />
+          <span className={`font-mono font-bold ${isRoyal ? 'text-emerald-700' : 'text-emerald-300'}`}>Douchette OK</span>
         </div>
       </div>
 
@@ -173,12 +198,16 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
       {isOpen && query.trim().length > 0 && (
         <div
           id="dropdown-pos-search-results"
-          className="absolute left-3 right-3 top-full mt-1.5 bg-[#0d1527] border border-slate-700/90 text-slate-100 rounded-2xl shadow-2xl backdrop-blur-xl max-h-72 overflow-y-auto divide-y divide-slate-800 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+          className={`absolute left-3 right-3 top-full mt-1.5 border rounded-2xl shadow-2xl backdrop-blur-xl max-h-72 overflow-y-auto divide-y z-50 animate-in fade-in slide-in-from-top-2 duration-150 ${
+            isRoyal
+              ? 'bg-white border-blue-200 text-[#17347A] divide-blue-100'
+              : 'bg-[#132A57] border-blue-400/40 text-[#F0F7FF] divide-blue-500/25'
+          }`}
         >
           {matches.length === 0 ? (
             <div className="p-4 text-center">
-              <p className="text-xs text-slate-400">Aucun article trouvé pour « {query} »</p>
-              <p className="text-[11px] text-amber-400 mt-1">
+              <p className={`text-xs ${isRoyal ? 'text-[#3B62B8]' : 'text-blue-200'}`}>Aucun article trouvé pour « {query} »</p>
+              <p className={`text-[11px] mt-1 ${isRoyal ? 'text-[#1D4ED8]' : 'text-amber-300'}`}>
                 Scannez son code-barres ou créez-le dans la section Stock
               </p>
             </div>
@@ -189,11 +218,19 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
                 id={`btn-search-item-${item.id}`}
                 type="button"
                 onClick={() => handleItemClick(item)}
-                className="w-full p-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-800/90 active:bg-blue-900/30 transition-colors group cursor-pointer"
+                className={`w-full p-2.5 flex items-center justify-between gap-3 text-left transition-colors group cursor-pointer ${
+                  isRoyal
+                    ? 'hover:bg-[#EFF6FF] active:bg-blue-100'
+                    : 'hover:bg-[#19366E] active:bg-[#21458A]'
+                }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   {/* Photo or Initials */}
-                  <div className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 shrink-0 overflow-hidden flex items-center justify-center">
+                  <div
+                    className={`w-10 h-10 rounded-xl border shrink-0 overflow-hidden flex items-center justify-center ${
+                      isRoyal ? 'bg-[#EFF6FF] border-blue-200' : 'bg-[#19366E] border-blue-400/40'
+                    }`}
+                  >
                     {(() => {
                       const itemImg = item.photoUrl || (item as any).imageUrl || (item as any).image;
                       return itemImg ? (
@@ -206,26 +243,26 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         />
                       ) : (
-                        <Package className="w-5 h-5 text-blue-400" />
+                        <Package className="w-5 h-5 text-blue-500" />
                       );
                     })()}
                   </div>
 
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 truncate">
-                      <span className="font-bold text-white text-xs sm:text-sm truncate group-hover:text-amber-300 transition-colors">
+                      <span className={`font-bold text-xs sm:text-sm truncate transition-colors ${isRoyal ? 'text-[#17347A] group-hover:text-[#1D4ED8]' : 'text-white group-hover:text-amber-300'}`}>
                         {item.name}
                       </span>
                       {item.category && (
-                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 font-medium shrink-0">
+                        <span className={`text-[9px] px-1.5 py-0.2 rounded font-medium shrink-0 ${isRoyal ? 'bg-blue-100 text-[#1D4ED8]' : 'bg-[#10244C] text-blue-200'}`}>
                           {item.category}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
+                    <div className={`flex items-center gap-2 text-[10px] mt-0.5 font-mono ${isRoyal ? 'text-[#3B62B8]' : 'text-blue-200/80'}`}>
                       <span>ID: {item.id}</span>
                       {item.barcode && (
-                        <span className="flex items-center gap-0.5 text-amber-600 dark:text-amber-300/80">
+                        <span className={`flex items-center gap-0.5 ${isRoyal ? 'text-amber-600' : 'text-amber-300'}`}>
                           <Barcode className="w-2.5 h-2.5" />
                           {item.barcode}
                         </span>
@@ -237,19 +274,19 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
                 {/* Price, Stock and Quick Add Button */}
                 <div className="flex items-center gap-2.5 shrink-0">
                   <div className="text-right">
-                    <div className="font-black text-xs sm:text-sm text-blue-600 dark:text-blue-300 font-mono">
+                    <div className={`font-black text-xs sm:text-sm font-mono ${isRoyal ? 'text-[#1D4ED8]' : 'text-blue-200'}`}>
                       {formatCFA(item.sellingPrice)}
                     </div>
                     <div
                       className={`text-[10px] font-bold ${
-                        item.stock < 5 ? 'text-rose-500 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+                        item.stock < 5 ? 'text-rose-500' : isRoyal ? 'text-emerald-600' : 'text-emerald-300'
                       }`}
                     >
                       {item.stock} en stock
                     </div>
                   </div>
 
-                  <div className="w-7 h-7 rounded-lg bg-blue-600/20 group-hover:bg-blue-600 text-blue-600 group-hover:text-white border border-blue-500/40 dark:bg-blue-600/30 dark:text-blue-300 flex items-center justify-center transition-colors">
+                  <div className="w-7 h-7 rounded-lg bg-blue-600/20 group-hover:bg-blue-600 text-blue-600 group-hover:text-white border border-blue-500/40 flex items-center justify-center transition-colors">
                     <Plus className="w-4 h-4" />
                   </div>
                 </div>
