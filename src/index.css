@@ -71,25 +71,25 @@ body.theme-blue {
    2) dark-blue   : Bleu Sombre Saphir (#0F2147 / #132A57) sans aucune trace de noir
    ============================================================================= */
 [data-pos-theme="royal-white"] {
-  --bg-primary: #1d4ed8;
-  --bg-secondary: #1e40af;
-  --bg-card: #ffffff;
-  --bg-card-hover: #eff6ff;
-  --bg-input: #ffffff;
-  --text-body: #17347a;
-  --text-muted: #3b62b8;
-  --border-color: rgba(147, 197, 253, 0.65);
-  --border-subtle: rgba(191, 219, 254, 0.55);
-  --brand-primary: #1d4ed8;
-  --brand-hover: #1e40af;
-  --accent-badge: rgba(255, 255, 255, 0.2);
-  --pos-shell-bg: linear-gradient(160deg, #1e40af 0%, #2563eb 52%, #1d4ed8 100%);
-  --pos-surface: #ffffff;
-  --pos-surface-soft: #eff6ff;
-  --pos-bar-bg: linear-gradient(90deg, #1e40af 0%, #2563eb 50%, #1d4ed8 100%);
-  --pos-bar-text: #ffffff;
-  --pos-bar-muted: #dbeafe;
-  --pos-backdrop: rgba(23, 52, 122, 0.72);
+  --bg-primary: #faf8f4;
+  --bg-secondary: #f4f1ea;
+  --bg-card: #fdfcfa;
+  --bg-card-hover: #f2eee6;
+  --bg-input: #fdfcfa;
+  --text-body: #132a57;
+  --text-muted: #52678e;
+  --border-color: #e4dfd3;
+  --border-subtle: #ede8de;
+  --brand-primary: #2353c6;
+  --brand-hover: #1c44a8;
+  --accent-badge: #f2eee6;
+  --pos-shell-bg: #f4f1ea;
+  --pos-surface: #faf8f4;
+  --pos-surface-soft: #f4f1ea;
+  --pos-bar-bg: #faf8f4;
+  --pos-bar-text: #132a57;
+  --pos-bar-muted: #52678e;
+  --pos-backdrop: rgba(19, 42, 87, 0.65);
   color-scheme: light;
 }
 

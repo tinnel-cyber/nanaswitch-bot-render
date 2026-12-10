@@ -27,7 +27,7 @@ export const QuickCustomerDebtRow: React.FC<QuickCustomerDebtRowProps> = ({
     <div
       className={`w-full border-b px-3 py-1.5 select-none transition-colors ${
         isRoyal
-          ? 'bg-white border-blue-200'
+          ? 'bg-[#FAF8F4] border-[#E4DFD3]'
           : 'bg-[#132A57] border-blue-500/30'
       }`}
     >
@@ -66,8 +66,8 @@ export const QuickCustomerDebtRow: React.FC<QuickCustomerDebtRowProps> = ({
               className={`relative flex flex-col items-center justify-center p-1 rounded-xl border transition-all cursor-pointer group active:scale-95 ${
                 isRoyal
                   ? cartTotal > 0
-                    ? 'bg-[#EFF6FF] border-[#2563EB] hover:border-[#1D4ED8] hover:bg-blue-100 shadow-sm shadow-blue-900/10'
-                    : 'bg-[#F8FBFF] border-blue-200 hover:bg-[#EFF6FF] hover:border-blue-300'
+                    ? 'bg-[#F4F1EA] border-[#2563EB] hover:border-[#1D4ED8] hover:bg-blue-100 shadow-sm shadow-blue-900/10'
+                    : 'bg-[#FDFCFA] border-[#E4DFD3] hover:bg-[#F4F1EA] hover:border-blue-300'
                   : cartTotal > 0
                   ? 'bg-[#19366E] border-blue-400/60 hover:border-amber-400 hover:bg-[#21458A] shadow-md shadow-blue-950/30'
                   : 'bg-[#163166] border-blue-500/35 hover:bg-[#1D3E7D]'

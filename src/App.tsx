@@ -7132,7 +7132,7 @@ export default function App() {
                 data-pos-theme={posColorTheme}
                 className={`w-full flex-col flex flex-1 h-full min-h-0 relative transition-colors duration-200 ${
                   posColorTheme === 'royal-white'
-                    ? 'bg-gradient-to-b from-[#1E40AF] via-[#EFF6FF] to-[#1D4ED8] text-[#17347A]'
+                    ? 'bg-[#F4F1EA] text-[#132A57]'
                     : 'bg-[#0F2147] text-[#F0F7FF]'
                 }`}
               >
@@ -7264,31 +7264,31 @@ export default function App() {
                     }}
                     className={`border-t px-3 py-1 flex items-center justify-between text-[11px] cursor-pointer active:scale-[0.99] transition-all ${
                       posColorTheme === 'royal-white'
-                        ? 'bg-gradient-to-r from-[#1E40AF] via-[#2563EB] to-[#1D4ED8] border-blue-300/60 text-white'
+                        ? 'bg-[#F4F1EA] border-[#E4DFD3] text-[#132A57]'
                         : 'bg-gradient-to-r from-[#132A57] via-[#19366E] to-[#132A57] border-blue-400/35 text-blue-100'
                     }`}
                     title="Ouvrir les conseils et alertes de stock"
                   >
                     <div className="flex items-center gap-1.5 truncate">
-                      <Bot className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                      <span className="font-extrabold text-amber-300 shrink-0">Conseils & Alertes :</span>
-                      <span className="truncate text-blue-100">
+                      <Bot className={`w-3.5 h-3.5 shrink-0 ${posColorTheme === 'royal-white' ? 'text-[#2353C6]' : 'text-amber-300'}`} />
+                      <span className={`font-extrabold shrink-0 ${posColorTheme === 'royal-white' ? 'text-[#2353C6]' : 'text-amber-300'}`}>Conseils & Alertes :</span>
+                      <span className={`truncate ${posColorTheme === 'royal-white' ? 'text-[#4E699E]' : 'text-blue-100'}`}>
                         Rupture Sucre dans 2j • Mamadou plafond dépassé (+15k F)
                       </span>
                     </div>
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 border flex items-center gap-0.5 ${
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg shrink-0 border flex items-center gap-0.5 ${
                       posColorTheme === 'royal-white'
-                        ? 'text-[#1D4ED8] bg-white border-white'
+                        ? 'text-white bg-[#2353C6] border-[#2353C6]'
                         : 'text-blue-100 bg-[#1D4ED8]/70 border-blue-300/40'
                     }`}>
                       Conseils &gt;
-                      {isCashierMode && <Lock className="w-2.5 h-2.5 text-amber-400 shrink-0" />}
+                      {isCashierMode && <Lock className="w-2.5 h-2.5 text-amber-300 shrink-0" />}
                     </span>
                   </div>
                 </div>
 
                 {/* Coupures & Montants Rapides (1-clic direct) */}
-                <div className={`shrink-0 border-b ${posColorTheme === 'royal-white' ? 'bg-[#EFF6FF] border-blue-200' : 'bg-[#132A57] border-blue-500/30'}`}>
+                <div className={`shrink-0 border-b ${posColorTheme === 'royal-white' ? 'bg-[#FAF8F4] border-[#E4DFD3]' : 'bg-[#132A57] border-blue-500/30'}`}>
                   <FastSaleGrid
                     onSelectPresetAmount={handleSelectPresetAmount}
                     posColorTheme={posColorTheme}
