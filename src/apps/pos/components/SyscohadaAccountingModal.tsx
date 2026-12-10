@@ -149,10 +149,10 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div className="fixed inset-0 z-[9999] bg-[#0F2147]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
       <div className="w-full max-w-6xl bg-[#0d1527] border border-emerald-500/40 rounded-3xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden text-slate-100">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-800 bg-slate-900/90 flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-slate-800 bg-[#132A57]/90 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-emerald-600/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
               <BookOpen className="w-5 h-5 text-emerald-400" />
@@ -197,27 +197,27 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
 
           {/* KPI Comptes SYSCOHADA */}
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
-            <div className="p-3 rounded-2xl bg-slate-900 border border-slate-800">
+            <div className="p-3 rounded-2xl bg-[#132A57] border border-slate-800">
               <div className="text-[10px] font-bold text-slate-400">571 • Caisse</div>
               <div className="text-sm font-black text-emerald-300 mt-1">{formatCFA(summary.cash571)}</div>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-900 border border-slate-800">
+            <div className="p-3 rounded-2xl bg-[#132A57] border border-slate-800">
               <div className="text-[10px] font-bold text-slate-400">521 • Mobile Money</div>
               <div className="text-sm font-black text-blue-300 mt-1">{formatCFA(summary.bank521)}</div>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-900 border border-slate-800">
+            <div className="p-3 rounded-2xl bg-[#132A57] border border-slate-800">
               <div className="text-[10px] font-bold text-slate-400">701 • Produits (Cl.7)</div>
               <div className="text-sm font-black text-white mt-1">{formatCFA(summary.totalProduits7)}</div>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-900 border border-slate-800">
+            <div className="p-3 rounded-2xl bg-[#132A57] border border-slate-800">
               <div className="text-[10px] font-bold text-slate-400">6xx • Charges (Cl.6)</div>
               <div className="text-sm font-black text-rose-300 mt-1">{formatCFA(summary.totalCharges6)}</div>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-900 border border-slate-800">
+            <div className="p-3 rounded-2xl bg-[#132A57] border border-slate-800">
               <div className="text-[10px] font-bold text-slate-400">4431 • TVA Collectée</div>
               <div className="text-sm font-black text-purple-300 mt-1">{formatCFA(summary.tva4431)}</div>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-900 border border-emerald-500/30">
+            <div className="p-3 rounded-2xl bg-[#132A57] border border-emerald-500/30">
               <div className="text-[10px] font-bold text-slate-400">131 • Résultat Net</div>
               <div className={`text-sm font-black mt-1 ${summary.netResult >= 0 ? 'text-emerald-300' : 'text-rose-400'}`}>
                 {formatCFA(summary.netResult)}
@@ -227,7 +227,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
 
           {/* Onglets Sage 100 */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center flex-wrap bg-slate-900 rounded-xl p-0.5 border border-slate-800 gap-0.5">
+            <div className="flex items-center flex-wrap bg-[#132A57] rounded-xl p-0.5 border border-slate-800 gap-0.5">
               {[
                 { id: 'JOURNAL', label: `Journaux (${ledger.length})`, icon: BookOpen },
                 { id: 'BALANCE', label: 'Balance Générale', icon: Scale },
@@ -285,14 +285,14 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
               {/* Saisie d'écriture manuelle façon Sage 100 */}
               <form
                 onSubmit={handleManualEntry}
-                className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs"
+                className="p-3 rounded-2xl bg-[#132A57]/90 border border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs"
               >
                 <div className="sm:col-span-2">
                   <label className="block text-[10px] text-slate-400 mb-1">Journal</label>
                   <select
                     value={manualJournal}
                     onChange={(e) => setManualJournal(e.target.value as SyscohadaJournalCode)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold"
+                    className="w-full bg-[#10244C] border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold"
                   >
                     {Object.entries(SYSCOHADA_JOURNAL_LABELS).map(([code, lbl]) => (
                       <option key={code} value={code}>
@@ -306,7 +306,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
                   <select
                     value={manualDebit}
                     onChange={(e) => setManualDebit(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white"
+                    className="w-full bg-[#10244C] border border-slate-700 rounded-lg px-2 py-1.5 text-white"
                   >
                     {plan.map((a) => (
                       <option key={a.code} value={a.code}>
@@ -320,7 +320,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
                   <select
                     value={manualCredit}
                     onChange={(e) => setManualCredit(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white"
+                    className="w-full bg-[#10244C] border border-slate-700 rounded-lg px-2 py-1.5 text-white"
                   >
                     {plan.map((a) => (
                       <option key={a.code} value={a.code}>
@@ -336,7 +336,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
                     value={manualLabel}
                     onChange={(e) => setManualLabel(e.target.value)}
                     placeholder="Ex: Achat stock / Loyer"
-                    className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"
+                    className="w-full bg-[#10244C] border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"
                   />
                 </div>
                 <div className="sm:col-span-2 flex items-center gap-1.5">
@@ -348,7 +348,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
                       value={manualAmount}
                       onChange={(e) => setManualAmount(e.target.value)}
                       placeholder="15000"
-                      className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono"
+                      className="w-full bg-[#10244C] border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono"
                     />
                   </div>
                   <button
@@ -371,7 +371,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
                       journalFilter === j
                         ? 'bg-blue-600/30 border-blue-500 text-blue-200'
-                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                        : 'bg-[#132A57] border-slate-800 text-slate-400 hover:text-white'
                     }`}
                   >
                     {j === 'ALL' ? 'Tous les journaux' : j}
@@ -380,13 +380,13 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
               </div>
 
               {filteredLedger.length === 0 ? (
-                <div className="py-10 text-center text-xs text-slate-400 bg-slate-900/50 rounded-2xl border border-slate-800">
+                <div className="py-10 text-center text-xs text-slate-400 bg-[#132A57]/50 rounded-2xl border border-slate-800">
                   Aucune écriture dans ce journal. Les ventes POS ou vos saisies ci-dessus apparaissent ici automatiquement.
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/80">
+                <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-[#10244C]/90">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-900 text-slate-400 uppercase text-[10px]">
+                    <thead className="bg-[#132A57] text-slate-400 uppercase text-[10px]">
                       <tr>
                         <th className="px-3 py-2.5">Journal</th>
                         <th className="px-3 py-2.5">Date</th>
@@ -398,7 +398,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
                     </thead>
                     <tbody className="divide-y divide-slate-800/70">
                       {filteredLedger.slice(0, 150).map((row) => (
-                        <tr key={row.id} className="hover:bg-slate-900/60">
+                        <tr key={row.id} className="hover:bg-[#132A57]/60">
                           <td className="px-3 py-2 font-mono font-bold text-blue-300">{row.journalCode || 'VE'}</td>
                           <td className="px-3 py-2 text-slate-400 font-mono text-[11px]">
                             {row.dateIso.slice(0, 16).replace('T', ' ')}
@@ -423,9 +423,9 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
           )}
 
           {tab === 'BALANCE' && (
-            <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/80">
+            <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-[#10244C]/90">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900 text-slate-400 uppercase text-[10px]">
+                <thead className="bg-[#132A57] text-slate-400 uppercase text-[10px]">
                   <tr>
                     <th className="px-3 py-2.5">Compte</th>
                     <th className="px-3 py-2.5">Intitulé</th>
@@ -444,7 +444,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
                     </tr>
                   ) : (
                     balanceRows.map((b) => (
-                      <tr key={b.accountCode} className="hover:bg-slate-900/60">
+                      <tr key={b.accountCode} className="hover:bg-[#132A57]/60">
                         <td className="px-3 py-2 font-mono font-bold text-emerald-300">{b.accountCode}</td>
                         <td className="px-3 py-2 text-slate-200">{b.accountLabel}</td>
                         <td className="px-3 py-2 text-right font-mono">{formatCFA(b.totalDebit)}</td>
@@ -465,7 +465,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
 
           {tab === 'RESULTAT' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 rounded-2xl bg-slate-900 border border-rose-500/30 space-y-2">
+              <div className="p-4 rounded-2xl bg-[#132A57] border border-rose-500/30 space-y-2">
                 <div className="text-xs font-black uppercase text-rose-300">Charges (Classe 6)</div>
                 {balanceRows.filter((b) => b.accountClass === 6).length === 0 ? (
                   <p className="text-xs text-slate-500">Aucune charge saisie (ex: achats 601, loyers 622, pub 627).</p>
@@ -485,7 +485,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-900 border border-emerald-500/30 space-y-2">
+              <div className="p-4 rounded-2xl bg-[#132A57] border border-emerald-500/30 space-y-2">
                 <div className="text-xs font-black uppercase text-emerald-300">Produits (Classe 7)</div>
                 {balanceRows.filter((b) => b.accountClass === 7).length === 0 ? (
                   <p className="text-xs text-slate-500">Aucun produit enregistré.</p>
@@ -515,13 +515,13 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
 
           {tab === 'PLAN' && (
             <div className="space-y-3">
-              <form onSubmit={handleAddPlanAccount} className="p-3 rounded-2xl bg-slate-900 border border-slate-800 flex flex-wrap items-end gap-2 text-xs">
+              <form onSubmit={handleAddPlanAccount} className="p-3 rounded-2xl bg-[#132A57] border border-slate-800 flex flex-wrap items-end gap-2 text-xs">
                 <div>
                   <label className="block text-[10px] text-slate-400 mb-1">Classe</label>
                   <select
                     value={newAccClass}
                     onChange={(e) => setNewAccClass(Number(e.target.value) as any)}
-                    className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white"
+                    className="bg-[#10244C] border border-slate-700 rounded-lg px-2 py-1.5 text-white"
                   >
                     {[1, 2, 3, 4, 5, 6, 7, 8].map((c) => (
                       <option key={c} value={c}>Classe {c}</option>
@@ -535,7 +535,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
                     value={newAccCode}
                     onChange={(e) => setNewAccCode(e.target.value)}
                     placeholder="ex: 6011"
-                    className="w-28 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono"
+                    className="w-28 bg-[#10244C] border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono"
                   />
                 </div>
                 <div className="flex-1 min-w-[200px]">
@@ -545,7 +545,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
                     value={newAccLabel}
                     onChange={(e) => setNewAccLabel(e.target.value)}
                     placeholder="ex: Achats marchandises importées"
-                    className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"
+                    className="w-full bg-[#10244C] border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"
                   />
                 </div>
                 <button
@@ -559,7 +559,7 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[340px] overflow-y-auto">
                 {plan.map((acc) => (
-                  <div key={acc.code} className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs flex items-center justify-between gap-2">
+                  <div key={acc.code} className="p-2.5 rounded-xl bg-[#132A57]/90 border border-slate-800 text-xs flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <span className="font-mono font-black text-emerald-300 mr-2">{acc.code}</span>
                       <span className="text-slate-200 truncate">{acc.label}</span>
@@ -575,13 +575,13 @@ export const SyscohadaAccountingModal: React.FC<SyscohadaAccountingModalProps> =
 
           {tab === 'Z_REPORTS' && (
             zReports.length === 0 ? (
-              <div className="py-12 text-center text-xs text-slate-400 bg-slate-900/50 rounded-2xl border border-slate-800">
+              <div className="py-12 text-center text-xs text-slate-400 bg-[#132A57]/50 rounded-2xl border border-slate-800">
                 Aucune clôture Z effectuée. Cliquez sur « Clôture Z » en fin de journée.
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {zReports.map((z) => (
-                  <div key={z.zNumber} className="p-4 rounded-2xl bg-slate-900 border border-emerald-500/30 space-y-2">
+                  <div key={z.zNumber} className="p-4 rounded-2xl bg-[#132A57] border border-emerald-500/30 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-black text-white">{z.zNumber}</span>
                       <span className="text-[10px] font-mono text-slate-400">

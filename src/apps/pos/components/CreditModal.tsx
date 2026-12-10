@@ -42,8 +42,8 @@ export const CreditModal: React.FC<CreditModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-3 select-none">
-      <div className="w-full max-w-sm bg-slate-900 border border-slate-700/80 rounded-3xl p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 bg-[#0F2147]/78 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-3 select-none">
+      <div className="w-full max-w-sm bg-[#132A57] border border-slate-700/80 rounded-3xl p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="flex items-center justify-between pb-2 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -67,7 +67,7 @@ export const CreditModal: React.FC<CreditModalProps> = ({
 
         {/* Montant & Panier */}
         <div className="py-3 space-y-3">
-          <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between items-center">
+          <div className="bg-[#10244C] p-2.5 rounded-xl border border-slate-800 flex justify-between items-center">
             <div>
               <span className="text-[10px] text-slate-400 uppercase font-semibold">
                 Montant à inscrire

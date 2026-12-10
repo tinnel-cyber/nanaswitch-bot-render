@@ -42,6 +42,7 @@ import { DesktopPosRegister } from './components/DesktopPosRegister';
 import { QuickCustomerDebtRow } from './components/QuickCustomerDebtRow';
 import { FastSaleGrid } from './components/FastSaleGrid';
 import { BottomControls } from './components/BottomControls';
+import { PosColorTheme, getSavedPosColorTheme, savePosColorTheme } from './apps/pos/theme';
 import { CashPaymentModal } from './components/CashPaymentModal';
 import { CreditModal } from './components/CreditModal';
 import { SellerSwitchModal } from './components/SellerSwitchModal';
@@ -3178,6 +3179,14 @@ export default function App() {
 
   // Modals
   const [isCashModalOpen, setIsCashModalOpen] = useState(false);
+  const [posColorTheme, setPosColorTheme] = useState<PosColorTheme>(() => getSavedPosColorTheme());
+  const handleTogglePosColorTheme = useCallback(() => {
+    setPosColorTheme((prev) => {
+      const next: PosColorTheme = prev === 'royal-white' ? 'dark-blue' : 'royal-white';
+      savePosColorTheme(next);
+      return next;
+    });
+  }, []);
   const [isCreditModalOpen, setIsCreditModalOpen] = useState(false);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [isSellerSwitchModalOpen, setIsSellerSwitchModalOpen] = useState(false);
@@ -7119,20 +7128,27 @@ export default function App() {
           {currentView === 'POS' && (
             /* Main POS Screen (Caisse Ultra-Rapide Adaptative Mobile / Desktop) */
             <ModuleErrorBoundary moduleName="POS - Encaissement & Ventes">
-              <div className="w-full flex-col flex flex-1 h-full min-h-0 relative">
+              <div
+                data-pos-theme={posColorTheme}
+                className={`w-full flex-col flex flex-1 h-full min-h-0 relative transition-colors duration-200 ${
+                  posColorTheme === 'royal-white'
+                    ? 'bg-gradient-to-b from-[#1E40AF] via-[#EFF6FF] to-[#1D4ED8] text-[#17347A]'
+                    : 'bg-[#0F2147] text-[#F0F7FF]'
+                }`}
+              >
               {/* Overlay Verrouillage si la Boutique est Fermée */}
               {!isStoreOpen && (
-                <div className="absolute inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-fade-in select-none">
-                  <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mb-4 shadow-xl shadow-amber-500/10">
-                    <Lock className="w-8 h-8 text-amber-400" />
+                <div className="absolute inset-0 z-50 bg-[#0F2147]/92 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-fade-in select-none">
+                  <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center mb-4 shadow-xl shadow-blue-950/30">
+                    <Lock className="w-8 h-8 text-amber-300" />
                   </div>
-                  <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30 mb-2">
+                  <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-500/20 text-amber-200 border border-amber-400/40 mb-2">
                     Boutique Fermée
                   </span>
                   <h3 className="text-xl md:text-2xl font-black text-white mb-2">
                     La Caisse POS est Verrouillée
                   </h3>
-                  <p className="text-sm text-slate-300 max-w-md mb-6 leading-relaxed">
+                  <p className="text-sm text-blue-100 max-w-md mb-6 leading-relaxed">
                     La boutique est actuellement configurée comme <strong>Fermée</strong> dans les paramètres. Les encaissements et opérations de vente sont temporairement bloqués. Réouvrez la boutique pour réactiver la caisse immédiatement.
                   </p>
                   <div className="flex flex-col sm:flex-row items-center gap-3 w-full max-w-sm">
@@ -7150,7 +7166,7 @@ export default function App() {
                         setCurrentView('NANA_SWITCH_APP');
                         if (typeof window !== 'undefined') window.history.pushState({}, '', '/dashboard');
                       }}
-                      className="w-full py-3 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-slate-700 transition-all cursor-pointer"
+                      className="w-full py-3 px-5 rounded-xl bg-[#19366E] hover:bg-[#21458A] text-blue-100 font-semibold text-sm border border-blue-400/40 transition-all cursor-pointer"
                     >
                       Retour au Tableau de Bord
                     </button>
@@ -7160,7 +7176,7 @@ export default function App() {
               {/* --- MODE MOBILE (< md) : Pile verticale fluide smartphone --- */}
               <div className="flex md:hidden flex-col w-full h-full overflow-y-auto overflow-x-hidden pb-20" style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
                 {/* Zone du Haut : Ticket en temps réel, Total en TRES GROS caractères, Bouton Paiement Cash + Raccourcis 1-Clic sous le ticket */}
-                <div className="shrink-0 flex flex-col border-b border-blue-900/30 relative z-30 w-full max-w-full">
+                <div className={`shrink-0 flex flex-col border-b relative z-30 w-full max-w-full ${posColorTheme === 'royal-white' ? 'border-blue-200' : 'border-blue-500/30'}`}>
                   <HeaderReceipt
                     onBackToHome={handleBackToHome}
                     onQuickCashCheckout={handleQuickCashCheckout}
@@ -7210,6 +7226,8 @@ export default function App() {
                     hideTicketOnDesktop={false}
                     isCashierMode={isCashierMode}
                     onRequireManagerAuth={requireManagerAuth}
+                    posColorTheme={posColorTheme}
+                    onTogglePosColorTheme={handleTogglePosColorTheme}
                   />
                   {/* Raccourcis 1-Clic lors d'une vente : rangée horizontale avec 4 clients réguliers (Mamadou, Fatou, Ibrahim, Oumar) */}
                   <QuickCustomerDebtRow
@@ -7217,6 +7235,7 @@ export default function App() {
                     cartTotal={total}
                     cartItemCount={itemCount}
                     onQuickAssignDebt={handleQuickAssignToCustomer}
+                    posColorTheme={posColorTheme}
                   />
 
                   {/* Barre de Recherche Instantanée & Bouton Scanner Selfie / Caméra */}
@@ -7225,6 +7244,7 @@ export default function App() {
                     onSelectProduct={handleSelectInventoryProduct}
                     onOpenSelfieScanner={() => setIsPosCameraScannerOpen(true)}
                     isSelfieScannerOpen={isPosCameraScannerOpen}
+                    posColorTheme={posColorTheme}
                   />
 
                   {/* Mini-Bandeau Proactif Conseils & Alertes directes en 1-clic */}
@@ -7242,27 +7262,36 @@ export default function App() {
                         requireManagerAuth(() => setCurrentView('AI_ADVISOR'), 'Conseils Vendeur', 'Conseils');
                       }
                     }}
-                    className="bg-gradient-to-r from-indigo-950/90 via-slate-900 to-indigo-950/90 hover:from-indigo-900 hover:to-indigo-900/90 border-t border-indigo-500/30 px-3 py-1 flex items-center justify-between text-[11px] text-indigo-200 cursor-pointer active:scale-[0.99] transition-all"
+                    className={`border-t px-3 py-1 flex items-center justify-between text-[11px] cursor-pointer active:scale-[0.99] transition-all ${
+                      posColorTheme === 'royal-white'
+                        ? 'bg-gradient-to-r from-[#1E40AF] via-[#2563EB] to-[#1D4ED8] border-blue-300/60 text-white'
+                        : 'bg-gradient-to-r from-[#132A57] via-[#19366E] to-[#132A57] border-blue-400/35 text-blue-100'
+                    }`}
                     title="Ouvrir les conseils et alertes de stock"
                   >
                     <div className="flex items-center gap-1.5 truncate">
                       <Bot className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                       <span className="font-extrabold text-amber-300 shrink-0">Conseils & Alertes :</span>
-                      <span className="truncate text-slate-300">
+                      <span className="truncate text-blue-100">
                         Rupture Sucre dans 2j • Mamadou plafond dépassé (+15k F)
                       </span>
                     </div>
-                    <span className="text-[10px] font-bold text-indigo-300 bg-indigo-900/80 px-1.5 py-0.5 rounded shrink-0 border border-indigo-400/30 flex items-center gap-0.5">
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 border flex items-center gap-0.5 ${
+                      posColorTheme === 'royal-white'
+                        ? 'text-[#1D4ED8] bg-white border-white'
+                        : 'text-blue-100 bg-[#1D4ED8]/70 border-blue-300/40'
+                    }`}>
                       Conseils &gt;
-                      {isCashierMode && <Lock className="w-2.5 h-2.5 text-amber-300 shrink-0" />}
+                      {isCashierMode && <Lock className="w-2.5 h-2.5 text-amber-400 shrink-0" />}
                     </span>
                   </div>
                 </div>
 
                 {/* Coupures & Montants Rapides (1-clic direct) */}
-                <div className="shrink-0 bg-slate-900/50 border-b border-slate-800/60">
+                <div className={`shrink-0 border-b ${posColorTheme === 'royal-white' ? 'bg-[#EFF6FF] border-blue-200' : 'bg-[#132A57] border-blue-500/30'}`}>
                   <FastSaleGrid
                     onSelectPresetAmount={handleSelectPresetAmount}
+                    posColorTheme={posColorTheme}
                   />
                 </div>
 
@@ -7286,6 +7315,7 @@ export default function App() {
                     cartTotal={total}
                     cartItemCount={itemCount}
                     isCashierMode={isCashierMode}
+                    posColorTheme={posColorTheme}
                   />
                 </div>
               </div>
@@ -7346,6 +7376,8 @@ export default function App() {
                   hideTicketOnDesktop={true}
                   isCashierMode={isCashierMode}
                   onRequireManagerAuth={requireManagerAuth}
+                  posColorTheme={posColorTheme}
+                  onTogglePosColorTheme={handleTogglePosColorTheme}
                 />
 
                 {/* Composant Caisse Desktop SaaS : Volet Gauche (65%) Catalogue & Volet Droit (35%) Ticket Sticky */}
@@ -7385,6 +7417,7 @@ export default function App() {
                     onOpenSellerSwitch={() => setIsSellerSwitchModalOpen(true)}
                     onAddVoiceItems={handleAddVoiceItems}
                     onAddRecognizedItems={handleAddToCartFromVoice}
+                    posColorTheme={posColorTheme}
                   />
                 </div>
               </div>

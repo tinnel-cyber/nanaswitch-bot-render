@@ -2,12 +2,14 @@ import React from 'react';
 import { DebtCustomer, CartItem } from '../../../types';
 import { formatCFA } from '../../../utils/audio';
 import { Zap, AlertCircle } from 'lucide-react';
+import { PosColorTheme } from '../../../apps/pos/theme';
 
 interface QuickCustomerDebtRowProps {
   customers: DebtCustomer[];
   cartTotal: number;
   cartItemCount: number;
   onQuickAssignDebt: (customer: DebtCustomer) => void;
+  posColorTheme?: PosColorTheme;
 }
 
 export const QuickCustomerDebtRow: React.FC<QuickCustomerDebtRowProps> = ({
@@ -15,24 +17,36 @@ export const QuickCustomerDebtRow: React.FC<QuickCustomerDebtRowProps> = ({
   cartTotal,
   cartItemCount,
   onQuickAssignDebt,
+  posColorTheme = 'royal-white',
 }) => {
   // Grab the 4 regular customers (Mamadou, Fatou, Ibrahim, Oumar)
   const regularCustomers = customers.slice(0, 4);
+  const isRoyal = posColorTheme === 'royal-white';
 
   return (
-    <div className="w-full bg-slate-900/95 border-b border-blue-900/30 px-3 py-1.5 select-none">
+    <div
+      className={`w-full border-b px-3 py-1.5 select-none transition-colors ${
+        isRoyal
+          ? 'bg-white border-blue-200'
+          : 'bg-[#132A57] border-blue-500/30'
+      }`}
+    >
       {/* Label and visual cue */}
       <div className="flex items-center justify-between mb-1">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-300 uppercase tracking-wider">
-          <Zap className={`w-3 h-3 ${cartTotal > 0 ? 'text-amber-400 fill-amber-400 animate-pulse' : 'text-slate-500'}`} />
+        <div
+          className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${
+            isRoyal ? 'text-[#1D4ED8]' : 'text-blue-100'
+          }`}
+        >
+          <Zap className={`w-3 h-3 ${cartTotal > 0 ? 'text-amber-500 fill-amber-400 animate-pulse' : isRoyal ? 'text-[#2563EB]' : 'text-blue-300'}`} />
           <span>Crédit 1-Clic (Clients Réguliers)</span>
         </div>
         {cartTotal > 0 ? (
-          <span className="text-[10px] text-amber-300 font-semibold animate-pulse">
+          <span className={`text-[10px] font-semibold animate-pulse ${isRoyal ? 'text-[#1D4ED8]' : 'text-amber-300'}`}>
             Touchez pour imputer {formatCFA(cartTotal)}
           </span>
         ) : (
-          <span className="text-[10px] text-slate-500">
+          <span className={`text-[10px] ${isRoyal ? 'text-[#3B62B8]' : 'text-blue-200/75'}`}>
             Ardoises directes
           </span>
         )}
@@ -50,9 +64,13 @@ export const QuickCustomerDebtRow: React.FC<QuickCustomerDebtRowProps> = ({
               type="button"
               onClick={() => onQuickAssignDebt(customer)}
               className={`relative flex flex-col items-center justify-center p-1 rounded-xl border transition-all cursor-pointer group active:scale-95 ${
-                cartTotal > 0
-                  ? 'bg-slate-800/90 border-blue-500/50 hover:border-amber-400 hover:bg-slate-800 shadow-md shadow-black/30'
-                  : 'bg-slate-800/50 border-slate-700/60 hover:bg-slate-800/80'
+                isRoyal
+                  ? cartTotal > 0
+                    ? 'bg-[#EFF6FF] border-[#2563EB] hover:border-[#1D4ED8] hover:bg-blue-100 shadow-sm shadow-blue-900/10'
+                    : 'bg-[#F8FBFF] border-blue-200 hover:bg-[#EFF6FF] hover:border-blue-300'
+                  : cartTotal > 0
+                  ? 'bg-[#19366E] border-blue-400/60 hover:border-amber-400 hover:bg-[#21458A] shadow-md shadow-blue-950/30'
+                  : 'bg-[#163166] border-blue-500/35 hover:bg-[#1D3E7D]'
               }`}
               title={
                 cartTotal > 0
@@ -88,7 +106,9 @@ export const QuickCustomerDebtRow: React.FC<QuickCustomerDebtRowProps> = ({
 
                 {/* Overdue/Recent dot indicator */}
                 <span
-                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-slate-900 ${
+                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 ${
+                    isRoyal ? 'border-white' : 'border-[#132A57]'
+                  } ${
                     isOverdue ? 'bg-red-500 animate-pulse' : 'bg-emerald-400'
                   }`}
                   title={isOverdue ? 'Retard de paiement' : 'Dette récente'}
@@ -96,7 +116,7 @@ export const QuickCustomerDebtRow: React.FC<QuickCustomerDebtRowProps> = ({
               </div>
 
               {/* Customer Short Name */}
-              <span className="text-[11px] sm:text-xs font-bold text-white truncate max-w-full leading-tight">
+              <span className={`text-[11px] sm:text-xs font-bold truncate max-w-full leading-tight ${isRoyal ? 'text-[#17347A]' : 'text-white'}`}>
                 {customer.shortName}
               </span>
 
@@ -105,9 +125,15 @@ export const QuickCustomerDebtRow: React.FC<QuickCustomerDebtRowProps> = ({
                 className={`text-[9px] font-mono font-bold px-1 rounded mt-0.5 leading-tight truncate max-w-full ${
                   customer.totalDebt > 0
                     ? isOverdue
-                      ? 'text-red-300 bg-red-950/60'
-                      : 'text-emerald-300 bg-emerald-950/60'
-                    : 'text-slate-400 bg-slate-900'
+                      ? isRoyal
+                        ? 'text-red-700 bg-red-100'
+                        : 'text-red-200 bg-red-900/70'
+                      : isRoyal
+                      ? 'text-emerald-700 bg-emerald-100'
+                      : 'text-emerald-200 bg-emerald-900/70'
+                    : isRoyal
+                    ? 'text-[#3B62B8] bg-blue-100'
+                    : 'text-blue-200 bg-[#10244C]'
                 }`}
               >
                 {Math.round(customer.totalDebt / 1000)}k F
