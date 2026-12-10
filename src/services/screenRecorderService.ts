@@ -630,41 +630,44 @@ export class ProScreenRecorderSession {
     }
   }
 
-  private startAppScreenCaptureLoop(): void {
-    const captureOnce = async () => {
-      if (this.stopped || this.appScreenCapturing) return;
-      this.appScreenCapturing = true;
-      try {
-        const mod = await import('modern-screenshot');
-        const domToCanvas = mod?.domToCanvas;
-        if (typeof domToCanvas === 'function' && typeof document !== 'undefined') {
-          const target = document.documentElement || document.body;
-          const captured = await domToCanvas(target, {
-            scale: 0.75,
+  private async captureAppScreenOnce(): Promise<void> {
+    if (this.stopped || this.appScreenCapturing) return;
+    this.appScreenCapturing = true;
+    try {
+      const mod = await import('modern-screenshot');
+      const domToCanvas = mod?.domToCanvas;
+      if (typeof domToCanvas === 'function' && typeof document !== 'undefined') {
+        const target = document.body || document.documentElement;
+        const captured = await Promise.race([
+          domToCanvas(target, {
+            scale: 0.5,
             width: window.innerWidth,
             height: window.innerHeight,
+            skipFonts: true,
             filter: (node: Node) => {
               if (node instanceof HTMLElement) {
-                return node.getAttribute('data-nana-recorder-ignore') !== 'true';
+                if (node.getAttribute('data-nana-recorder-ignore') === 'true') return false;
               }
               return true;
             }
-          });
-          if (!this.stopped && captured) {
-            this.appScreenCanvas = captured;
-          }
+          } as any),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200))
+        ]);
+        if (!this.stopped && captured) {
+          this.appScreenCanvas = captured;
         }
-      } catch {
-        // Fallback silencieux : le canvas continue d'enregistrer le fond + pinceau + touchés
-      } finally {
-        this.appScreenCapturing = false;
       }
-    };
+    } catch {
+      // Fallback silencieux : le canvas continue d'enregistrer le fond + pinceau + touchés
+    } finally {
+      this.appScreenCapturing = false;
+    }
+  }
 
-    captureOnce();
+  private startAppScreenCaptureLoop(): void {
     this.appScreenTimerId = window.setInterval(() => {
-      captureOnce();
-    }, 150);
+      this.captureAppScreenOnce();
+    }, 180);
   }
 
   public async start(options: Pick<ScreenRecorderOptions, 'includeMic' | 'includeSystemAudio' | 'facingMode'>): Promise<void> {
@@ -714,6 +717,10 @@ export class ProScreenRecorderSession {
       if (this.bubbleConfig.enabled) {
         await this.startCameraBubble(options.facingMode || 'user');
       }
+      await Promise.race([
+        this.captureAppScreenOnce(),
+        new Promise<void>((resolve) => setTimeout(resolve, 600))
+      ]);
       this.startAppScreenCaptureLoop();
     } else {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -738,7 +745,9 @@ export class ProScreenRecorderSession {
       camMain.srcObject = this.screenStream;
       camMain.muted = true;
       camMain.playsInline = true;
+      camMain.autoplay = true;
       await camMain.play().catch(() => {});
+      await this.waitVideoReady(camMain);
       this.screenVideo = camMain;
     }
 
@@ -800,26 +809,37 @@ export class ProScreenRecorderSession {
       ...audioTracks
     ]);
 
-    const mp4Candidates = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4'];
-    const webmCandidates = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const hasAudio = audioTracks.length > 0;
+    const webmCandidates = hasAudio
+      ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+      : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    const mp4Candidates = hasAudio
+      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4']
+      : ['video/mp4;codecs=avc1.42E01E', 'video/mp4'];
+
     const mimeCandidates =
-      this.outputFormat === 'webm'
-        ? [...webmCandidates, ...mp4Candidates]
-        : [...mp4Candidates, ...webmCandidates];
+      this.outputFormat === 'mp4'
+        ? [...mp4Candidates, ...webmCandidates]
+        : [...webmCandidates, ...mp4Candidates];
 
     const mimeType =
       mimeCandidates.find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) ||
-      'video/webm';
+      '';
 
     this.chunks = [];
     this.startedAtMs = Date.now();
     this.pausedAccumMs = 0;
     this.pausedSinceMs = null;
 
-    const rec = new MediaRecorder(composedStream, {
-      mimeType,
-      videoBitsPerSecond: Math.max(this.canvas.width, this.canvas.height) >= 1920 ? 5_200_000 : 3_200_000
-    });
+    const bitrate = Math.max(this.canvas.width, this.canvas.height) >= 1920 ? 5_200_000 : 3_200_000;
+    let rec: MediaRecorder;
+    try {
+      rec = mimeType
+        ? new MediaRecorder(composedStream, { mimeType, videoBitsPerSecond: bitrate })
+        : new MediaRecorder(composedStream, { videoBitsPerSecond: bitrate });
+    } catch {
+      rec = new MediaRecorder(composedStream);
+    }
     this.recorder = rec;
 
     rec.ondataavailable = (e) => {
@@ -834,9 +854,17 @@ export class ProScreenRecorderSession {
         Date.now() - this.startedAtMs - this.pausedAccumMs - (this.pausedSinceMs ? Date.now() - this.pausedSinceMs : 0)
       );
       const durationSec = Number((totalMs / 1000).toFixed(1));
-      const cleanMime = mimeType.includes('mp4') ? 'video/mp4' : 'video/webm';
+      const actualMime = rec.mimeType || mimeType || 'video/webm';
+      const cleanMime = actualMime.includes('mp4') ? 'video/mp4' : 'video/webm';
       const ext = cleanMime === 'video/mp4' ? 'mp4' : 'webm';
       const blob = new Blob(this.chunks, { type: cleanMime });
+
+      if (blob.size === 0) {
+        this.cleanup();
+        this.onErrorCb?.('Enregistrement vide (0 octet). Vérifiez les autorisations ou essayez un autre format.');
+        return;
+      }
+
       const filename = `nana-enregistrement-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${ext}`;
       const file = new File([blob], filename, { type: cleanMime });
       const url = URL.createObjectURL(blob);
@@ -861,7 +889,7 @@ export class ProScreenRecorderSession {
       this.stop();
     };
 
-    rec.start(500);
+    rec.start(250);
   }
 
   private drawFrame(): void {
@@ -1080,6 +1108,11 @@ export class ProScreenRecorderSession {
     }
     if (this.recorder && this.recorder.state !== 'inactive') {
       try {
+        if (this.recorder.state === 'recording') {
+          try {
+            this.recorder.requestData();
+          } catch {}
+        }
         this.recorder.stop();
       } catch {
         this.cleanup();

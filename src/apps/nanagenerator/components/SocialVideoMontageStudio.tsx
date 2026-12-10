@@ -1140,7 +1140,8 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
     studioSettings.touchTrackingEnabled !== false
   );
   const [brushStrokeCount, setBrushStrokeCount] = useState<number>(0);
-  const [isFullScreenDrawOverlayOpen, setIsFullScreenDrawOverlayOpen] = useState<boolean>(false);
+  const [isSemiCircleMenuOpen, setIsSemiCircleMenuOpen] = useState<boolean>(false);
+  const [isDrawingActiveOnScreen, setIsDrawingActiveOnScreen] = useState<boolean>(false);
   const brushStrokesRef = useRef<BrushStroke[]>([]);
   const activeStrokeIdRef = useRef<string | null>(null);
   const rainbowHueRef = useRef<number>(0);
@@ -1310,7 +1311,8 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
         onStop: (result) => {
           setIsScreenRecording(false);
           setIsScreenRecPaused(false);
-          setIsFullScreenDrawOverlayOpen(false);
+          setIsSemiCircleMenuOpen(false);
+          setIsDrawingActiveOnScreen(false);
           setLastRecordedMedia(result);
           recorderSessionRef.current = null;
           playValidationBeep();
@@ -1336,7 +1338,8 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
           setRecErrorMsg(msg);
           setIsScreenRecording(false);
           setIsScreenRecPaused(false);
-          setIsFullScreenDrawOverlayOpen(false);
+          setIsSemiCircleMenuOpen(false);
+          setIsDrawingActiveOnScreen(false);
           recorderSessionRef.current = null;
         }
       });
@@ -1349,16 +1352,17 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
       setRecElapsedSec(0);
       setIsScreenRecording(true);
       setIsScreenRecPaused(false);
-      if (recorderMode === 'app_screen') {
-        setIsFullScreenDrawOverlayOpen(true);
-      }
+      setIsSemiCircleMenuOpen(false);
+      setIsDrawingActiveOnScreen(false);
       setRecStatusMsg(
-        `🔴 Enregistrement ${studioSettings.recorderAspectRatio} (${recorderQuality} • ${studioSettings.recorderFps}fps) en cours...`
+        `🔴 Enregistrement ${studioSettings.recorderAspectRatio} (${recorderQuality} • ${studioSettings.recorderFps}fps) en cours... Glissez le doigt vers le bord gauche pour ouvrir le demi-cercle pinceau.`
       );
     } catch (err: any) {
       recorderSessionRef.current?.stop();
       recorderSessionRef.current = null;
       setIsScreenRecording(false);
+      setIsSemiCircleMenuOpen(false);
+      setIsDrawingActiveOnScreen(false);
       setRecCountdownValue(null);
       setRecErrorMsg(err?.message || 'Partage d\'écran annulé ou autorisation caméra/micro refusée.');
       playCancelSound();
@@ -1372,9 +1376,74 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [touchTrackingEnabled]);
 
+  // Détection du glisser du doigt vers/depuis l'extrémité gauche de l'écran pendant l'enregistrement + suivi passif des touchés
+  useEffect(() => {
+    if (!isScreenRecording) return;
+    let swipeStartX: number | null = null;
+    let swipeStartY: number | null = null;
+    let swipeTriggered = false;
+
+    const getNorm = (clientX: number, clientY: number) => ({
+      nx: Math.max(0, Math.min(1, clientX / Math.max(1, window.innerWidth))),
+      ny: Math.max(0, Math.min(1, clientY / Math.max(1, window.innerHeight)))
+    });
+
+    const onPointerDown = (e: PointerEvent) => {
+      swipeStartX = e.clientX;
+      swipeStartY = e.clientY;
+      swipeTriggered = false;
+      if (touchTrackingEnabled && !isDrawingActiveOnScreen) {
+        const { nx, ny } = getNorm(e.clientX, e.clientY);
+        recorderSessionRef.current?.pushTouchEvent('start', e.pointerId, nx, ny);
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (touchTrackingEnabled && !isDrawingActiveOnScreen && (e.buttons > 0 || e.pointerType === 'touch')) {
+        const { nx, ny } = getNorm(e.clientX, e.clientY);
+        recorderSessionRef.current?.pushTouchEvent('move', e.pointerId, nx, ny);
+      }
+      if (swipeStartX === null || swipeStartY === null || swipeTriggered) return;
+      const dx = e.clientX - swipeStartX;
+      const dy = Math.abs(e.clientY - swipeStartY);
+      if (dy > 90) return;
+
+      // Ouverture du demi-cercle : glisser vers l'extrémité gauche OU depuis le bord gauche vers la droite
+      const swipedTowardLeftEdge = dx <= -45 && e.clientX <= 120;
+      const swipedFromLeftEdge = swipeStartX <= 48 && dx >= 28;
+      if (swipedTowardLeftEdge || swipedFromLeftEdge) {
+        swipeTriggered = true;
+        playTapBeep();
+        setIsSemiCircleMenuOpen(true);
+      }
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (touchTrackingEnabled && !isDrawingActiveOnScreen) {
+        const { nx, ny } = getNorm(e.clientX, e.clientY);
+        recorderSessionRef.current?.pushTouchEvent('end', e.pointerId, nx, ny);
+      }
+      swipeStartX = null;
+      swipeStartY = null;
+      swipeTriggered = false;
+    };
+
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    window.addEventListener('pointercancel', onPointerUp, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+  }, [isScreenRecording, touchTrackingEnabled, isDrawingActiveOnScreen]);
+
   // Boucle d'aperçu temps réel pour le Pinceau Multicolore & Suivi du Doigt (avant enregistrement + overlay plein écran)
   useEffect(() => {
-    if (activePanel !== 'RECORD' && !isFullScreenDrawOverlayOpen) return;
+    const needsFullScreenCanvas = isScreenRecording && (isDrawingActiveOnScreen || brushStrokeCount > 0 || touchTrackingEnabled);
+    if (activePanel !== 'RECORD' && !needsFullScreenCanvas) return;
     let rafId = 0;
     const renderOverlay = () => {
       const now = Date.now();
@@ -1400,8 +1469,8 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
         }
       }
 
-      // Dessin sur l'overlay plein écran transparent si ouvert
-      if (isFullScreenDrawOverlayOpen && fullScreenDrawCanvasRef.current) {
+      // Dessin sur le canvas plein écran transparent pendant l'enregistrement
+      if (isScreenRecording && fullScreenDrawCanvasRef.current) {
         const fc = fullScreenDrawCanvasRef.current;
         if (fc.width !== window.innerWidth || fc.height !== window.innerHeight) {
           fc.width = window.innerWidth;
@@ -1421,7 +1490,7 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
     };
     rafId = requestAnimationFrame(renderOverlay);
     return () => cancelAnimationFrame(rafId);
-  }, [activePanel, isScreenRecording, isFullScreenDrawOverlayOpen, touchTrackingEnabled]);
+  }, [activePanel, isScreenRecording, isDrawingActiveOnScreen, brushStrokeCount, touchTrackingEnabled]);
 
   const pushPreviewTouch = (type: 'start' | 'move' | 'end', pointerId: number, normX: number, normY: number) => {
     recorderSessionRef.current?.pushTouchEvent(type, pointerId, normX, normY);
@@ -3762,165 +3831,157 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
                       />
                     </>
                   )}
-                  {isScreenRecording && (recorderMode === 'screen' || recorderMode === 'app_screen') && (
-                    <button
-                      type="button"
-                      onClick={() => setIsFullScreenDrawOverlayOpen(true)}
-                      className="absolute bottom-2.5 right-2.5 z-20 px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-amber-300 border border-amber-400/50 text-[10.5px] font-black flex items-center gap-1 cursor-pointer shadow-lg"
-                    >
-                      <Maximize2 className="w-3 h-3" />
-                      <span>Dessiner Plein Écran</span>
-                    </button>
-                  )}
                 </div>
 
-                {/* Barre Pinceau Multicolore & Suivi des Touchés du Doigt */}
-                <div className="p-3.5 rounded-2xl bg-slate-950 border border-indigo-500/30 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playTapBeep();
-                          setBrushEnabled((v) => !v);
-                        }}
-                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-black flex items-center gap-1.5 cursor-pointer ${
-                          brushEnabled
-                            ? 'bg-gradient-to-r from-pink-600/30 via-amber-500/30 to-cyan-500/30 border-pink-400 text-white'
-                            : 'bg-slate-900 border-slate-800 text-slate-400'
-                        }`}
-                      >
-                        <Paintbrush className="w-3.5 h-3.5 text-pink-300" />
-                        <span>Pinceau {brushEnabled ? 'ON' : 'OFF'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playTapBeep();
-                          setTouchTrackingEnabled((v) => !v);
-                        }}
-                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-black flex items-center gap-1.5 cursor-pointer ${
-                          touchTrackingEnabled
-                            ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
-                            : 'bg-slate-900 border-slate-800 text-slate-400'
-                        }`}
-                      >
-                        <MousePointerClick className="w-3.5 h-3.5" />
-                        <span>Touchés du doigt {touchTrackingEnabled ? 'ON' : 'OFF'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playTapBeep();
-                          setBrushLaserFade((v) => {
-                            const next = !v;
-                            updateStudioSetting('brushLaserFade', next);
-                            return next;
-                          });
-                        }}
-                        className={`px-2.5 py-1.5 rounded-lg border text-[10.5px] font-bold cursor-pointer ${
-                          brushLaserFade
-                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                            : 'bg-slate-900 border-slate-800 text-slate-400'
-                        }`}
-                        title="Les traits disparaissent automatiquement après 2.5 secondes comme un pointeur laser"
-                      >
-                        ✨ Laser {brushLaserFade ? 'ON' : 'OFF'}
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={brushStrokeCount === 0}
-                        onClick={handleUndoBrush}
-                        className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                      >
-                        <Undo2 className="w-3 h-3" />
-                        <span>Annuler</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={brushStrokeCount === 0}
-                        onClick={handleClearBrush}
-                        className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-rose-950/60 border border-slate-700 text-rose-300 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                      >
-                        <Eraser className="w-3 h-3" />
-                        <span>Effacer</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {brushEnabled && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-800/80">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                {/* Barre Pinceau Multicolore & Suivi des Touchés du Doigt (masquée pendant l'enregistrement — accessible par glisser bord gauche) */}
+                {!isScreenRecording && (
+                  <div className="p-3.5 rounded-2xl bg-slate-950 border border-indigo-500/30 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => {
-                            setBrushColor('rainbow');
-                            updateStudioSetting('brushDefaultColor', 'rainbow');
+                            playTapBeep();
+                            setBrushEnabled((v) => !v);
                           }}
-                          className={`px-2 py-1 rounded-full text-[10.5px] font-black border cursor-pointer ${
-                            brushColor === 'rainbow'
-                              ? 'border-white bg-gradient-to-r from-rose-500 via-amber-400 via-emerald-400 to-cyan-400 text-slate-950 shadow'
-                              : 'border-slate-700 bg-slate-900 text-slate-300'
+                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-black flex items-center gap-1.5 cursor-pointer ${
+                            brushEnabled
+                              ? 'bg-gradient-to-r from-pink-600/30 via-amber-500/30 to-cyan-500/30 border-pink-400 text-white'
+                              : 'bg-slate-900 border-slate-800 text-slate-400'
                           }`}
                         >
-                          🌈 Multicolore
+                          <Paintbrush className="w-3.5 h-3.5 text-pink-300" />
+                          <span>Pinceau {brushEnabled ? 'ON' : 'OFF'}</span>
                         </button>
-                        {[
-                          { hex: '#EF4444', label: 'Rouge' },
-                          { hex: '#FACC15', label: 'Jaune' },
-                          { hex: '#22C55E', label: 'Vert' },
-                          { hex: '#06B6D4', label: 'Cyan' },
-                          { hex: '#EC4899', label: 'Rose' },
-                          { hex: '#A855F7', label: 'Violet' },
-                          { hex: '#FFFFFF', label: 'Blanc' }
-                        ].map((c) => (
-                          <button
-                            key={c.hex}
-                            type="button"
-                            title={c.label}
-                            onClick={() => {
-                              setBrushColor(c.hex);
-                              updateStudioSetting('brushDefaultColor', c.hex);
-                            }}
-                            style={{ backgroundColor: c.hex }}
-                            className={`w-6 h-6 rounded-full border-2 cursor-pointer transition ${
-                              brushColor === c.hex ? 'border-white scale-110 ring-2 ring-indigo-400' : 'border-slate-700 opacity-85 hover:opacity-100'
-                            }`}
-                          />
-                        ))}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playTapBeep();
+                            setTouchTrackingEnabled((v) => !v);
+                          }}
+                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-black flex items-center gap-1.5 cursor-pointer ${
+                            touchTrackingEnabled
+                              ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                              : 'bg-slate-900 border-slate-800 text-slate-400'
+                          }`}
+                        >
+                          <MousePointerClick className="w-3.5 h-3.5" />
+                          <span>Touchés du doigt {touchTrackingEnabled ? 'ON' : 'OFF'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playTapBeep();
+                            setBrushLaserFade((v) => {
+                              const next = !v;
+                              updateStudioSetting('brushLaserFade', next);
+                              return next;
+                            });
+                          }}
+                          className={`px-2.5 py-1.5 rounded-lg border text-[10.5px] font-bold cursor-pointer ${
+                            brushLaserFade
+                              ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                              : 'bg-slate-900 border-slate-800 text-slate-400'
+                          }`}
+                          title="Les traits disparaissent automatiquement après 2.5 secondes comme un pointeur laser"
+                        >
+                          ✨ Laser {brushLaserFade ? 'ON' : 'OFF'}
+                        </button>
                       </div>
 
-                      <div className="flex items-center gap-1">
-                        {[
-                          { size: 4, label: 'Fin' },
-                          { size: 8, label: 'Moyen' },
-                          { size: 16, label: 'Épais' }
-                        ].map((sz) => (
-                          <button
-                            key={sz.size}
-                            type="button"
-                            onClick={() => {
-                              setBrushSize(sz.size);
-                              updateStudioSetting('brushDefaultSize', sz.size);
-                            }}
-                            className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
-                              brushSize === sz.size
-                                ? 'bg-indigo-600/30 border-indigo-400 text-white'
-                                : 'bg-slate-900 border-slate-800 text-slate-400'
-                            }`}
-                          >
-                            {sz.label}
-                          </button>
-                        ))}
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={brushStrokeCount === 0}
+                          onClick={handleUndoBrush}
+                          className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                        >
+                          <Undo2 className="w-3 h-3" />
+                          <span>Annuler</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={brushStrokeCount === 0}
+                          onClick={handleClearBrush}
+                          className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-rose-950/60 border border-slate-700 text-rose-300 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                        >
+                          <Eraser className="w-3 h-3" />
+                          <span>Effacer</span>
+                        </button>
                       </div>
                     </div>
-                  )}
-                </div>
+
+                    {brushEnabled && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-800/80">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBrushColor('rainbow');
+                              updateStudioSetting('brushDefaultColor', 'rainbow');
+                            }}
+                            className={`px-2 py-1 rounded-full text-[10.5px] font-black border cursor-pointer ${
+                              brushColor === 'rainbow'
+                                ? 'border-white bg-gradient-to-r from-rose-500 via-amber-400 via-emerald-400 to-cyan-400 text-slate-950 shadow'
+                                : 'border-slate-700 bg-slate-900 text-slate-300'
+                            }`}
+                          >
+                            🌈 Multicolore
+                          </button>
+                          {[
+                            { hex: '#EF4444', label: 'Rouge' },
+                            { hex: '#FACC15', label: 'Jaune' },
+                            { hex: '#22C55E', label: 'Vert' },
+                            { hex: '#06B6D4', label: 'Cyan' },
+                            { hex: '#EC4899', label: 'Rose' },
+                            { hex: '#A855F7', label: 'Violet' },
+                            { hex: '#FFFFFF', label: 'Blanc' }
+                          ].map((c) => (
+                            <button
+                              key={c.hex}
+                              type="button"
+                              title={c.label}
+                              onClick={() => {
+                                setBrushColor(c.hex);
+                                updateStudioSetting('brushDefaultColor', c.hex);
+                              }}
+                              style={{ backgroundColor: c.hex }}
+                              className={`w-6 h-6 rounded-full border-2 cursor-pointer transition ${
+                                brushColor === c.hex ? 'border-white scale-110 ring-2 ring-indigo-400' : 'border-slate-700 opacity-85 hover:opacity-100'
+                              }`}
+                            />
+                          ))}
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          {[
+                            { size: 4, label: 'Fin' },
+                            { size: 8, label: 'Moyen' },
+                            { size: 16, label: 'Épais' }
+                          ].map((sz) => (
+                            <button
+                              key={sz.size}
+                              type="button"
+                              onClick={() => {
+                                setBrushSize(sz.size);
+                                updateStudioSetting('brushDefaultSize', sz.size);
+                              }}
+                              className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                                brushSize === sz.size
+                                  ? 'bg-indigo-600/30 border-indigo-400 text-white'
+                                  : 'bg-slate-900 border-slate-800 text-slate-400'
+                              }`}
+                            >
+                              {sz.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Boutons principaux : Démarrer / Pause / Stop / Enregistreur Natif Téléphone / Capture Image PNG */}
                 <div className="flex flex-wrap items-center gap-2">
@@ -6193,106 +6254,176 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
         </div>
       </div>
 
-      {/* OVERLAY PLEIN ÉCRAN TRANSPARENT : PINCEAU MULTICOLORE + SUIVI DES TOUCHÉS DU DOIGT PENDANT L'ENREGISTREMENT */}
-      {isFullScreenDrawOverlayOpen && isScreenRecording && (
-        <div className="fixed inset-0 z-[120] pointer-events-auto">
+      {/* CANVAS PLEIN ÉCRAN TRANSPARENT PENDANT L'ENREGISTREMENT (non-bloquant sauf si mode dessin activé) */}
+      {isScreenRecording && (isDrawingActiveOnScreen || brushStrokeCount > 0 || touchTrackingEnabled) && (
+        <div
+          className={`fixed inset-0 z-[120] ${
+            isDrawingActiveOnScreen ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+        >
           <canvas
             ref={fullScreenDrawCanvasRef}
-            onPointerDown={handleDrawPointerDown}
-            onPointerMove={handleDrawPointerMove}
-            onPointerUp={handleDrawPointerUp}
-            onPointerCancel={handleDrawPointerUp}
-            className="w-full h-full touch-none cursor-crosshair block"
+            onPointerDown={isDrawingActiveOnScreen ? handleDrawPointerDown : undefined}
+            onPointerMove={isDrawingActiveOnScreen ? handleDrawPointerMove : undefined}
+            onPointerUp={isDrawingActiveOnScreen ? handleDrawPointerUp : undefined}
+            onPointerCancel={isDrawingActiveOnScreen ? handleDrawPointerUp : undefined}
+            className={`w-full h-full block ${isDrawingActiveOnScreen ? 'touch-none cursor-crosshair' : ''}`}
           />
+        </div>
+      )}
 
-          {/* Barre flottante compacte (ignorée par la capture app_screen via data-nana-recorder-ignore) */}
-          <div
-            data-nana-recorder-ignore="true"
-            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[130] flex flex-wrap items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-slate-950/90 backdrop-blur-md border border-white/20 shadow-2xl max-w-[95vw]"
+      {/* CONTENEUR DEMI-CERCLE SUR LE BORD GAUCHE (INVISIBLE PAR DÉFAUT — S'OUVRE AU GLISSER DU DOIGT VERS LE BORD GAUCHE) */}
+      {isScreenRecording && isSemiCircleMenuOpen && (
+        <div
+          data-nana-recorder-ignore="true"
+          className="fixed left-0 top-1/2 -translate-y-1/2 z-[140] w-[184px] h-[348px] rounded-r-full bg-slate-950/92 backdrop-blur-xl border-y-2 border-r-2 border-indigo-400/55 shadow-[0_0_45px_rgba(2,6,23,0.9)] flex flex-col justify-between py-5 pl-2.5 pr-6 text-white select-none"
+        >
+          {/* Bouton CROIX (✕) pour décrocher / fermer le conteneur des fonctionnalités */}
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setIsSemiCircleMenuOpen(false);
+            }}
+            title="Décrocher / Fermer le panneau"
+            className="absolute right-2 top-5 w-8 h-8 rounded-full bg-rose-600 hover:bg-rose-500 text-white border border-white/40 flex items-center justify-center shadow-lg cursor-pointer"
           >
-            <span className="px-2 py-1 rounded-full bg-rose-600 text-white text-[10.5px] font-mono font-black flex items-center gap-1 animate-pulse">
+            <X className="w-4 h-4" />
+          </button>
+
+          {/* Haut du demi-cercle : Chronomètre REC + Mode Dessin / Navigation */}
+          <div className="space-y-1.5 pr-4">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600/90 text-white text-[10px] font-mono font-black animate-pulse">
               <span className="w-1.5 h-1.5 rounded-full bg-white" />
-              {formatRecTimer(recElapsedSec)}
+              {isScreenRecPaused ? 'PAUSE' : 'REC'} {formatRecTimer(recElapsedSec)}
             </span>
 
             <button
               type="button"
-              onClick={() => setBrushEnabled((v) => !v)}
-              className={`px-2 py-1 rounded-lg text-[10.5px] font-black border cursor-pointer ${
-                brushEnabled ? 'bg-pink-600/30 border-pink-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-400'
+              onClick={() => {
+                playTapBeep();
+                setBrushEnabled(true);
+                setIsDrawingActiveOnScreen((v) => !v);
+              }}
+              className={`w-full py-1.5 px-2.5 rounded-r-full rounded-l-lg border text-[11px] font-black flex items-center gap-1.5 cursor-pointer transition ${
+                isDrawingActiveOnScreen
+                  ? 'bg-gradient-to-r from-pink-600 via-amber-500 to-cyan-500 text-slate-950 border-white shadow-md'
+                  : 'bg-slate-900/90 border-indigo-400/40 text-white hover:bg-slate-800'
               }`}
             >
-              🖌️ {brushEnabled ? 'ON' : 'OFF'}
+              <Paintbrush className="w-3.5 h-3.5 shrink-0" />
+              <span>{isDrawingActiveOnScreen ? 'Dessin ACTIF' : 'Pinceau'}</span>
             </button>
+          </div>
 
-            <button
-              type="button"
-              onClick={() => setTouchTrackingEnabled((v) => !v)}
-              className={`px-2 py-1 rounded-lg text-[10.5px] font-black border cursor-pointer ${
-                touchTrackingEnabled ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200' : 'bg-slate-900 border-slate-700 text-slate-400'
-              }`}
-            >
-              👆 {touchTrackingEnabled ? 'ON' : 'OFF'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setBrushColor('rainbow')}
-              className={`px-2 py-1 rounded-full text-[10px] font-black border cursor-pointer ${
-                brushColor === 'rainbow'
-                  ? 'border-white bg-gradient-to-r from-rose-500 via-amber-400 to-cyan-400 text-slate-950'
-                  : 'border-slate-700 bg-slate-900 text-slate-300'
-              }`}
-            >
-              🌈
-            </button>
-
-            {['#EF4444', '#FACC15', '#22C55E', '#06B6D4', '#FFFFFF'].map((hex) => (
+          {/* Milieu du demi-cercle : Couleurs Multicolores + Laser + Touchés */}
+          <div className="space-y-2 pr-1">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
-                key={hex}
                 type="button"
-                onClick={() => setBrushColor(hex)}
-                style={{ backgroundColor: hex }}
-                className={`w-5 h-5 rounded-full border-2 cursor-pointer ${
-                  brushColor === hex ? 'border-white scale-110' : 'border-slate-700'
+                title="Pinceau Multicolore"
+                onClick={() => {
+                  playTapBeep();
+                  setBrushColor('rainbow');
+                  setBrushEnabled(true);
+                  setIsDrawingActiveOnScreen(true);
+                }}
+                className={`w-6 h-6 rounded-full text-[11px] flex items-center justify-center border-2 cursor-pointer ${
+                  brushColor === 'rainbow'
+                    ? 'border-white bg-gradient-to-tr from-rose-500 via-amber-400 to-cyan-400 scale-110'
+                    : 'border-slate-600 bg-slate-800'
                 }`}
-              />
-            ))}
+              >
+                🌈
+              </button>
+              {['#EF4444', '#FACC15', '#22C55E', '#06B6D4', '#FFFFFF'].map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setBrushColor(hex);
+                    setBrushEnabled(true);
+                    setIsDrawingActiveOnScreen(true);
+                  }}
+                  style={{ backgroundColor: hex }}
+                  className={`w-5 h-5 rounded-full border-2 cursor-pointer transition ${
+                    brushColor === hex && isDrawingActiveOnScreen ? 'border-white scale-115 ring-2 ring-indigo-400' : 'border-slate-700'
+                  }`}
+                />
+              ))}
+            </div>
 
-            <button
-              type="button"
-              onClick={handleUndoBrush}
-              className="px-2 py-1 rounded-lg bg-slate-800 text-slate-200 text-[10.5px] font-bold cursor-pointer"
-              title="Annuler le dernier trait"
-            >
-              ↩
-            </button>
-            <button
-              type="button"
-              onClick={handleClearBrush}
-              className="px-2 py-1 rounded-lg bg-slate-800 text-rose-300 text-[10.5px] font-bold cursor-pointer"
-              title="Tout effacer"
-            >
-              🧹
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setBrushLaserFade((v) => !v);
+                }}
+                className={`px-2 py-1 rounded-full border text-[10px] font-bold cursor-pointer ${
+                  brushLaserFade ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-900 border-slate-700 text-slate-300'
+                }`}
+                title="Pointeur Laser (disparaît après 2.5s)"
+              >
+                ✨ Laser
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setTouchTrackingEnabled((v) => !v);
+                }}
+                className={`px-2 py-1 rounded-full border text-[10px] font-bold cursor-pointer ${
+                  touchTrackingEnabled ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200' : 'bg-slate-900 border-slate-700 text-slate-300'
+                }`}
+                title="Afficher les touchés du doigt"
+              >
+                👆 Doigt
+              </button>
+            </div>
+          </div>
 
-            <button
-              type="button"
-              onClick={() => setIsFullScreenDrawOverlayOpen(false)}
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer"
-            >
-              <Minimize2 className="w-3 h-3" />
-              <span>Réduire</span>
-            </button>
+          {/* Bas du demi-cercle : Annuler / Effacer + Pause / Stop */}
+          <div className="space-y-1.5 pr-4">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleUndoBrush}
+                className="flex-1 py-1 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10.5px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                title="Annuler le dernier trait"
+              >
+                <Undo2 className="w-3 h-3" />
+                <span>↩</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleClearBrush}
+                className="flex-1 py-1 px-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-200 text-[10.5px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                title="Effacer les tracés"
+              >
+                <Eraser className="w-3 h-3" />
+                <span>Effacer</span>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={handleStopScreenRecording}
-              className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10.5px] font-black flex items-center gap-1 cursor-pointer"
-            >
-              <Square className="w-3 h-3 fill-current" />
-              <span>Stop</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handlePauseResumeScreenRecording}
+                className="flex-1 py-1.5 px-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10.5px] font-black flex items-center justify-center gap-1 cursor-pointer"
+              >
+                {isScreenRecPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+              </button>
+              <button
+                type="button"
+                onClick={handleStopScreenRecording}
+                className="flex-1 py-1.5 px-2 rounded-r-full rounded-l-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10.5px] font-black flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Square className="w-3 h-3 fill-current" />
+                <span>Stop</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
