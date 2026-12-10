@@ -266,103 +266,238 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
     }, 3500);
   };
 
-  const handleStartRecording = (e: React.SyntheticEvent) => {
-    e.preventDefault();
-    if (isPressingRef.current || isProcessing) return;
-    isPressingRef.current = true;
-    pressStartTimeRef.current = Date.now();
-    setVoiceNotification(null);
-    transcriptRef.current = '';
+  // Toujours utiliser les dernières props/state dans les callbacks asynchrones de reconnaissance
+  const executeRef = useRef(executeVoiceMatchAndInjection);
+  executeRef.current = executeVoiceMatchAndInjection;
+  const inventoryRef = useRef(inventory);
+  inventoryRef.current = inventory;
 
-    const SpeechRec =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  const sessionRef = useRef<{ transcript: string; stopRequested: boolean; ended: boolean } | null>(null);
+  const watchdogRef = useRef<number | null>(null);
+  const toggleModeRef = useRef<boolean>(false);
+  const fallbackActiveRef = useRef<boolean>(false);
 
+  const clearWatchdog = () => {
+    if (watchdogRef.current) {
+      clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
+  };
+
+  const resetVoiceState = () => {
+    clearWatchdog();
+    toggleModeRef.current = false;
+    isListeningRef.current = false;
+    isPressingRef.current = false;
+    setIsRecording(false);
+    setIsProcessing(false);
+  };
+
+  const showToast = (msg: string, ms = 3500) => {
+    setVoiceNotification(msg);
+    if (recordingTimerRef.current) clearTimeout(recordingTimerRef.current);
+    recordingTimerRef.current = window.setTimeout(() => setVoiceNotification(null), ms);
+  };
+
+  // Moteur de secours (Gemini en ligne / Whisper WASM) quand Web Speech API n'existe pas (Firefox, WebView, etc.)
+  const startFallbackRecording = async () => {
+    try {
+      await startAudioRecording();
+      fallbackActiveRef.current = true;
+      setIsRecording(true);
+      setVoiceNotification("🎙️ À l'écoute... (Dites par ex: 2 savons)");
+    } catch {
+      resetVoiceState();
+      showToast('Autorisez le microphone dans les réglages du navigateur.');
+    }
+  };
+
+  const stopFallbackRecording = async () => {
+    if (!fallbackActiveRef.current) return;
+    fallbackActiveRef.current = false;
+    setIsRecording(false);
+    setIsProcessing(true);
+    try {
+      const blob = await stopAudioRecording();
+      if (!blob) {
+        resetVoiceState();
+        showToast('Aucun son capté. Réessayez.');
+        return;
+      }
+      const result = await processVoiceCommand(blob, inventoryRef.current, (status) => setProcessingStatus(status));
+      setIsProcessing(false);
+      setProcessingStatus('');
+      if (result.rawText) executeRef.current(result.rawText);
+      else showToast('Aucune parole détectée. Réessayez.');
+    } catch {
+      resetVoiceState();
+      showToast("Erreur de traitement vocal. Réessayez.");
+    }
+  };
+
+  const startListening = () => {
+    if (recognitionRef.current || fallbackActiveRef.current || isProcessing) return;
+
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
-      console.warn('[Web Speech API] Non supporté sur ce navigateur.');
-      setVoiceNotification('Reconnaissance vocale non supportée sur ce navigateur.');
+      startFallbackRecording();
       return;
     }
 
-    try {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {}
-        recognitionRef.current = null;
-      }
+    const isTouch = typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0;
+    const session = { transcript: '', stopRequested: false, ended: false };
+    sessionRef.current = session;
 
+    try {
       const recognition = new SpeechRec();
       recognition.lang = 'fr-FR';
-      recognition.continuous = true;
+      // Android Chrome duplique les mots en mode continu : on utilise le mode phrase sur mobile
+      recognition.continuous = !isTouch;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
       recognition.onstart = () => {
-        setIsRecording(true);
         isListeningRef.current = true;
+        setIsRecording(true);
         setVoiceNotification("🎙️ À l'écoute... (Dites par ex: 2 savons)");
+        if (session.stopRequested) {
+          try { recognition.stop(); } catch {}
+        }
       };
 
       recognition.onresult = (event: any) => {
-        let fullTranscript = '';
-        for (let i = 0; i < event.results.length; i++) {
-          fullTranscript += event.results[i][0].transcript + ' ';
+        let text = '';
+        if (isTouch) {
+          const last = event.results[event.results.length - 1];
+          text = last && last[0] ? last[0].transcript : '';
+        } else {
+          for (let i = 0; i < event.results.length; i++) text += event.results[i][0].transcript + ' ';
         }
-        const clean = fullTranscript.trim();
+        const clean = text.trim();
         if (clean) {
-          transcriptRef.current = clean;
+          session.transcript = clean;
           setVoiceNotification(`Entendu : « ${clean} »`);
         }
       };
 
       recognition.onerror = (errEvent: any) => {
-        console.warn('[Web Speech API] Erreur :', errEvent.error);
-        isListeningRef.current = false;
-        setIsRecording(false);
-        setIsProcessing(false);
-        if (errEvent.error !== 'no-speech' && errEvent.error !== 'aborted') {
-          setVoiceNotification('Microphone indisponible ou erreur d\'écoute.');
+        const code = errEvent?.error;
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          showToast('Autorisez le microphone (cadenas du navigateur → Microphone).', 5000);
+        } else if (code === 'audio-capture') {
+          showToast('Aucun microphone détecté.');
+        } else if (code === 'network') {
+          showToast('Connexion instable : réessayez.');
+        } else if (code === 'no-speech') {
+          showToast("Je n'ai rien entendu. Parlez juste après avoir appuyé.");
         }
       };
 
       recognition.onend = () => {
-        isListeningRef.current = false;
-        setIsRecording(false);
-        const finalSpoken = transcriptRef.current;
-        if (finalSpoken) {
-          executeVoiceMatchAndInjection(finalSpoken);
+        if (session.ended) return;
+        session.ended = true;
+        if (recognitionRef.current === recognition) recognitionRef.current = null;
+        if (sessionRef.current === session) sessionRef.current = null;
+        resetVoiceState();
+        if (session.transcript) {
+          executeRef.current(session.transcript);
         }
       };
 
       recognitionRef.current = recognition;
       recognition.start();
+
+      // Sécurité : jamais plus de 20 s d'écoute
+      clearWatchdog();
+      watchdogRef.current = window.setTimeout(() => forceStop(), 20000);
     } catch (err) {
       console.warn('Erreur démarrage SpeechRecognition :', err);
-      setIsRecording(false);
-      isListeningRef.current = false;
+      recognitionRef.current = null;
+      sessionRef.current = null;
+      resetVoiceState();
+      showToast('Micro indisponible. Réessayez.');
     }
   };
 
-  const handleStopRecording = (e: React.SyntheticEvent) => {
+  // Arrêt forcé : garantit que le bouton ne reste jamais bloqué
+  const forceStop = () => {
+    const rec = recognitionRef.current;
+    const session = sessionRef.current;
+    if (rec) {
+      try { rec.abort(); } catch {}
+    }
+    if (session && !session.ended) {
+      session.ended = true;
+      const text = session.transcript;
+      recognitionRef.current = null;
+      sessionRef.current = null;
+      resetVoiceState();
+      if (text) executeRef.current(text);
+    } else {
+      recognitionRef.current = null;
+      resetVoiceState();
+    }
+  };
+
+  const requestStop = () => {
+    if (fallbackActiveRef.current) {
+      stopFallbackRecording();
+      return;
+    }
+    const rec = recognitionRef.current;
+    const session = sessionRef.current;
+    if (!rec || !session) {
+      resetVoiceState();
+      return;
+    }
+    session.stopRequested = true;
+    toggleModeRef.current = false;
+    if (isListeningRef.current) {
+      setIsProcessing(true);
+      try { rec.stop(); } catch { forceStop(); return; }
+    }
+    // Si onend n'arrive pas sous 2,5 s, on débloque le bouton
+    clearWatchdog();
+    watchdogRef.current = window.setTimeout(() => forceStop(), 2500);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
+    if (isProcessing) return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+
+    // Mode "toucher pour parler" actif : un nouvel appui valide la commande
+    if (toggleModeRef.current && (recognitionRef.current || fallbackActiveRef.current)) {
+      requestStop();
+      return;
+    }
+    if (isPressingRef.current) return;
+    isPressingRef.current = true;
+    pressStartTimeRef.current = Date.now();
+    setVoiceNotification(null);
+    startListening();
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
     if (!isPressingRef.current) return;
     isPressingRef.current = false;
 
-    if (recognitionRef.current && isListeningRef.current) {
-      setIsProcessing(true);
-      try {
-        recognitionRef.current.stop();
-      } catch (err) {
-        setIsProcessing(false);
-        setIsRecording(false);
-      }
-    } else {
-      setIsRecording(false);
-      const text = transcriptRef.current;
-      if (text) {
-        executeVoiceMatchAndInjection(text);
-      }
+    const held = Date.now() - pressStartTimeRef.current;
+    if (held < 350) {
+      // Simple toucher : on reste à l'écoute jusqu'au prochain toucher (ou fin de phrase)
+      toggleModeRef.current = true;
+      setVoiceNotification("🎙️ À l'écoute... touchez à nouveau pour valider");
+      return;
     }
+    requestStop();
+  };
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!isPressingRef.current) return;
+    isPressingRef.current = false;
+    if (!toggleModeRef.current) requestStop();
   };
 
   return (
@@ -450,16 +585,11 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           <button
             id="btn-push-to-talk"
             type="button"
-            onMouseDown={handleStartRecording}
-            onMouseUp={handleStopRecording}
-            onMouseLeave={(e) => {
-              if (isPressingRef.current) handleStopRecording(e);
-            }}
-            onTouchStart={handleStartRecording}
-            onTouchEnd={handleStopRecording}
-            onTouchCancel={(e) => {
-              if (isPressingRef.current) handleStopRecording(e);
-            }}
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
+            onContextMenu={(e) => e.preventDefault()}
+            style={{ touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' } as React.CSSProperties}
             disabled={isProcessing}
             className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full flex flex-col items-center justify-center relative z-10 cursor-pointer shadow-xl transition-all duration-150 select-none ${
               isProcessing
