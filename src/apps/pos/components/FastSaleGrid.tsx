@@ -26,7 +26,7 @@ export const FastSaleGrid: React.FC<FastSaleGridProps> = ({
     <div
       className={`w-full px-3 py-2 select-none shrink-0 border-b transition-colors ${
         isRoyal
-          ? 'bg-[#EFF6FF] border-blue-200'
+          ? 'bg-white border-[#DCE6F8]'
           : 'bg-[#132A57] border-blue-500/30'
       }`}
     >
@@ -34,13 +34,13 @@ export const FastSaleGrid: React.FC<FastSaleGridProps> = ({
       <div className="flex items-center justify-between mb-1.5 px-0.5">
         <div
           className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${
-            isRoyal ? 'text-[#1D4ED8]' : 'text-blue-100'
+            isRoyal ? 'text-[#132A57]' : 'text-blue-100'
           }`}
         >
-          <Coins className={`w-3.5 h-3.5 ${isRoyal ? 'text-[#2563EB]' : 'text-amber-400'}`} />
+          <Coins className={`w-3.5 h-3.5 ${isRoyal ? 'text-[#2353C6]' : 'text-amber-400'}`} />
           <span>Coupures &amp; Montants Rapides</span>
         </div>
-        <span className={`text-[10px] font-medium ${isRoyal ? 'text-[#3B62B8]' : 'text-blue-200/80'}`}>
+        <span className={`text-[10px] font-medium ${isRoyal ? 'text-[#4E699E]' : 'text-blue-200/80'}`}>
           1-clic direct
         </span>
       </div>
@@ -58,10 +58,10 @@ export const FastSaleGrid: React.FC<FastSaleGridProps> = ({
                 handleAmountClick(amt);
               }
             }}
-            className={`shrink-0 px-2.5 py-1.5 rounded-lg border text-xs font-mono font-bold transition-all active:scale-95 cursor-pointer shadow-sm ${
+            className={`shrink-0 px-2.5 py-1.5 rounded-lg border text-xs font-mono font-bold transition-all active:scale-95 cursor-pointer shadow-xs ${
               isRoyal
-                ? 'bg-white hover:bg-[#1D4ED8] text-[#1D4ED8] hover:text-white border-blue-300 hover:border-[#1D4ED8]'
-                : 'bg-[#19366E] hover:bg-[#2563EB] text-blue-50 hover:text-white border-blue-400/40 hover:border-blue-300'
+                ? 'bg-[#2353C6] hover:bg-[#1C44A8] text-white border-[#2353C6]'
+                : 'bg-[#19366E] hover:bg-[#2353C6] text-blue-50 hover:text-white border-blue-400/40 hover:border-blue-300'
             }`}
           >
             +{formatCFA(amt)}

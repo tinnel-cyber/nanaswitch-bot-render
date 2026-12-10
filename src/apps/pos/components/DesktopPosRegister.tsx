@@ -463,21 +463,21 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
           }}
           className={`shrink-0 border-t px-3 py-1.5 flex items-center justify-between text-xs cursor-pointer transition-colors ${
             isRoyal
-              ? 'bg-gradient-to-r from-[#1E40AF] via-[#2563EB] to-[#1D4ED8] hover:brightness-105 border-blue-300/60 text-white'
+              ? 'bg-white hover:bg-[#F7F9FC] border-[#DCE6F8] text-[#132A57]'
               : 'bg-gradient-to-r from-[#132A57] via-[#19366E] to-[#132A57] hover:from-[#19366E] hover:to-[#21458A] border-blue-400/35 text-blue-100'
           }`}
           title="Ouvrir les conseils et alertes de stock"
         >
           <div className="flex items-center gap-2 truncate">
-            <Bot className="w-4 h-4 text-amber-300 shrink-0" />
-            <span className="font-extrabold text-amber-300 shrink-0">Conseils & Alertes :</span>
-            <span className="truncate text-blue-100 text-[11px]">
+            <Bot className={`w-4 h-4 shrink-0 ${isRoyal ? 'text-[#2353C6]' : 'text-amber-300'}`} />
+            <span className={`font-extrabold shrink-0 ${isRoyal ? 'text-[#2353C6]' : 'text-amber-300'}`}>Conseils & Alertes :</span>
+            <span className={`truncate text-[11px] ${isRoyal ? 'text-[#4E699E]' : 'text-blue-100'}`}>
               Conseils proactifs, gestion des ruptures et prédictions de vente en temps réel.
             </span>
           </div>
-          <span className={`text-[10px] font-bold px-2 py-0.5 rounded border flex items-center gap-1 shrink-0 ${
+          <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-lg border flex items-center gap-1 shrink-0 ${
             isRoyal
-              ? 'text-[#1D4ED8] bg-white border-white'
+              ? 'text-white bg-[#2353C6] border-[#2353C6]'
               : 'text-blue-100 bg-[#1D4ED8]/70 border-blue-300/40'
           }`}>
             Conseils &gt;
@@ -489,9 +489,9 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
       {/* VOLET DROIT : TICKET DE CAISSE STICKY & ENCAISSEMENT (35%) */}
       {/* ========================================================= */}
       <div
-        className={`w-[360px] lg:w-[420px] xl:w-[460px] shrink-0 flex flex-col h-full border-l shadow-2xl transition-colors ${
+        className={`w-[360px] lg:w-[420px] xl:w-[460px] shrink-0 flex flex-col h-full border-l shadow-xl transition-colors ${
           isRoyal
-            ? 'bg-white border-blue-200 text-[#17347A]'
+            ? 'bg-white border-[#DCE6F8] text-[#132A57]'
             : 'bg-[#132A57] border-blue-500/35 text-[#F0F7FF]'
         }`}
       >
@@ -499,7 +499,7 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
         <div
           className={`p-3 border-b flex items-center justify-between gap-2 transition-colors ${
             isRoyal
-              ? 'bg-gradient-to-r from-[#1E40AF] to-[#2563EB] border-blue-300/50 text-white'
+              ? 'bg-white border-[#DCE6F8] text-[#132A57]'
               : 'bg-[#0F2147] border-blue-500/35 text-white'
           }`}
         >
@@ -515,21 +515,27 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
             }`}
             title="Cliquer pour changer de caissier ou déverrouiller par code PIN"
           >
-            <div className="w-7 h-7 rounded-lg bg-white/20 border border-white/40 flex items-center justify-center text-white shrink-0">
+            <div className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${
+              isRoyal
+                ? 'bg-[#2353C6] border-[#2353C6] text-white'
+                : 'bg-white/20 border-white/40 text-white'
+            }`}>
               <Receipt className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-black text-white truncate flex items-center gap-1.5">
+              <h3 className={`text-sm font-black truncate flex items-center gap-1.5 ${isRoyal ? 'text-[#132A57]' : 'text-white'}`}>
                 <span>Ticket de Caisse</span>
                 {itemCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-white text-[#1D4ED8] text-[10px] font-mono font-black">
+                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-black ${
+                    isRoyal ? 'bg-[#2353C6] text-white' : 'bg-white text-[#1D4ED8]'
+                  }`}>
                     {itemCount}
                   </span>
                 )}
               </h3>
-              <div className="text-[10px] text-blue-100 truncate flex items-center gap-1">
+              <div className={`text-[10px] truncate flex items-center gap-1 ${isRoyal ? 'text-[#4E699E]' : 'text-blue-100'}`}>
                 <span>{activeSeller ? `Caissier : ${activeSeller.name}` : currentUser?.storeName || 'Caisse Principale'}</span>
-                {onOpenSellerSwitch && <span className="text-[9px] text-amber-300 font-bold underline">PIN</span>}
+                {onOpenSellerSwitch && <span className={`text-[9px] font-bold underline ${isRoyal ? 'text-[#2353C6]' : 'text-amber-300'}`}>PIN</span>}
               </div>
             </div>
           </div>
@@ -543,13 +549,17 @@ export const DesktopPosRegister: React.FC<DesktopPosRegisterProps> = ({
                 playCancelSound();
                 onCancelCart();
               }}
-              className="px-2 py-1 rounded-lg bg-white/15 hover:bg-rose-600 text-white border border-white/35 text-xs font-semibold flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
+              className={`px-2 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1 active:scale-95 transition-all cursor-pointer ${
+                isRoyal
+                  ? 'bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border-rose-200'
+                  : 'bg-white/15 hover:bg-rose-600 text-white border-white/35'
+              }`}
               title="Vider tous les articles du ticket"
             >
               <Trash2 className="w-3 h-3" />
               <span>Vider</span>
               {(isCashierMode || activeSeller?.role === 'CAISSIER') && (
-                <Lock className="w-2.5 h-2.5 text-amber-300 shrink-0" />
+                <Lock className="w-2.5 h-2.5 text-amber-500 shrink-0" />
               )}
             </button>
           )}

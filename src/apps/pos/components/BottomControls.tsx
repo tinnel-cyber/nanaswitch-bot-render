@@ -523,43 +523,43 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
     <div
       className={`h-full flex flex-col justify-between px-3 py-2 border-t relative z-20 select-none overflow-y-auto custom-scrollbar transition-colors ${
         isRoyal
-          ? 'bg-gradient-to-b from-[#1E40AF] via-[#2563EB] to-[#1D4ED8] border-blue-300/60 text-white'
+          ? 'bg-white border-[#DCE6F8] text-[#132A57]'
           : 'bg-gradient-to-b from-[#0F2147] via-[#132A57] to-[#163166] border-blue-500/35 text-[#F0F7FF]'
       }`}
     >
       {/* Voice speech recognition feedback banner (Toast) */}
       <div className="min-h-6 flex items-center justify-center">
         {voiceNotification ? (
-          <div className={`flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-xs font-semibold animate-bounce shadow-md ${
+          <div className={`flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-xs font-semibold animate-bounce shadow-sm ${
             isRoyal
-              ? 'bg-white text-[#1D4ED8] border-white'
+              ? 'bg-[#EEF3FB] text-[#2353C6] border-[#C6D6F2]'
               : 'bg-blue-500/20 text-blue-200 border-blue-400/40'
           }`}>
-            <Volume2 className={`w-3.5 h-3.5 animate-pulse ${isRoyal ? 'text-[#2563EB]' : 'text-blue-300'}`} />
+            <Volume2 className={`w-3.5 h-3.5 animate-pulse ${isRoyal ? 'text-[#2353C6]' : 'text-blue-300'}`} />
             <span className="truncate max-w-[280px] sm:max-w-md">{voiceNotification}</span>
           </div>
         ) : isProcessing ? (
-          <div className={`flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-xs font-bold shadow-md animate-pulse ${
+          <div className={`flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-xs font-bold shadow-sm animate-pulse ${
             isRoyal
-              ? 'bg-white text-[#1D4ED8] border-white'
+              ? 'bg-[#EEF3FB] text-[#2353C6] border-[#C6D6F2]'
               : 'bg-[#19366E] text-cyan-200 border-cyan-400/50'
           }`}>
-            <Loader2 className={`w-3.5 h-3.5 animate-spin ${isRoyal ? 'text-[#2563EB]' : 'text-cyan-300'}`} />
+            <Loader2 className={`w-3.5 h-3.5 animate-spin ${isRoyal ? 'text-[#2353C6]' : 'text-cyan-300'}`} />
             <span>{processingStatus || '🎙️ Traitement audio local (Hors-ligne)'}</span>
           </div>
         ) : isRecording ? (
-          <div className="flex items-center gap-2 text-white text-xs font-bold tracking-wide animate-pulse">
-            <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+          <div className={`flex items-center gap-2 text-xs font-bold tracking-wide animate-pulse ${isRoyal ? 'text-[#2353C6]' : 'text-white'}`}>
+            <span className={`w-2 h-2 rounded-full animate-ping ${isRoyal ? 'bg-[#2353C6]' : 'bg-white'}`} />
             <span>Écoute en cours... Relâchez pour valider</span>
           </div>
         ) : (
-          <div className={`flex items-center gap-2 text-[11px] font-medium ${isRoyal ? 'text-blue-100' : 'text-blue-200/85'}`}>
+          <div className={`flex items-center gap-2 text-[11px] font-medium ${isRoyal ? 'text-[#4E699E]' : 'text-blue-200/85'}`}>
             <span>Maintenez le gros bouton micro pour dicter la commande</span>
             <span className="opacity-60">•</span>
             {isOnline ? (
               <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${
                 isRoyal
-                  ? 'text-emerald-700 bg-white border-white/80'
+                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
                   : 'text-emerald-300 bg-emerald-900/50 border-emerald-500/40'
               }`}>
                 <Wifi className="w-2.5 h-2.5" /> En ligne
@@ -567,7 +567,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
             ) : (
               <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${
                 isRoyal
-                  ? 'text-amber-700 bg-white border-white/80'
+                  ? 'text-amber-700 bg-amber-50 border-amber-200'
                   : 'text-amber-200 bg-amber-900/50 border-amber-500/40'
               }`}>
                 <WifiOff className="w-2.5 h-2.5" /> 100% Hors-ligne (WASM)
@@ -576,7 +576,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
             {whisperStatus === 'DOWNLOADING' && (
               <span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${
                 isRoyal
-                  ? 'text-[#1D4ED8] bg-white border-white/80'
+                  ? 'text-[#2353C6] bg-[#EEF3FB] border-[#C6D6F2]'
                   : 'text-blue-200 bg-[#19366E] border-blue-400/40'
               }`}>
                 <Cpu className="w-2.5 h-2.5 animate-spin" /> Whisper {whisperProgress}%
@@ -593,7 +593,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           id="btn-credit-client"
           type="button"
           onClick={onOpenCreditModal}
-          className="flex-1 max-w-[100px] sm:max-w-[120px] h-16 sm:h-20 flex flex-col items-center justify-center p-1.5 rounded-2xl bg-gradient-to-b from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 active:scale-95 text-white border border-red-300/60 shadow-lg shadow-red-900/30 cursor-pointer transition-transform"
+          className="flex-1 max-w-[100px] sm:max-w-[120px] h-16 sm:h-20 flex flex-col items-center justify-center p-1.5 rounded-2xl bg-gradient-to-b from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 active:scale-95 text-white border border-red-300/60 shadow-md shadow-red-900/20 cursor-pointer transition-transform"
           title="Enregistrer cette vente au Cahier de Dettes"
         >
           <UserCheck className="w-5 h-5 sm:w-6 sm:h-6 mb-1 text-white shrink-0" />
@@ -607,22 +607,22 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           )}
         </button>
 
-        {/* BOUTON MICRO GÉANT CENTRAL (Push-to-Talk) */}
+        {/* BOUTON MICRO GÉANT CENTRAL (Appuyer pour parler) */}
         <div className="flex-1 flex flex-col items-center justify-center relative">
           {/* Animated soundwaves background when recording */}
           {isRecording && (
             <div className="absolute -inset-4 flex items-center justify-center pointer-events-none">
               {/* Pulsing rings */}
-              <div className="absolute w-24 h-24 rounded-full bg-white/25 animate-ping" />
-              <div className="absolute w-28 h-28 rounded-full border-2 border-white/60 animate-pulse" />
+              <div className={`absolute w-24 h-24 rounded-full animate-ping ${isRoyal ? 'bg-[#2353C6]/20' : 'bg-white/25'}`} />
+              <div className={`absolute w-28 h-28 rounded-full border-2 animate-pulse ${isRoyal ? 'border-[#2353C6]/45' : 'border-white/60'}`} />
 
               {/* Sound wave bars */}
               <div className="absolute flex items-center gap-1.5 z-0">
-                <span className="w-1.5 bg-cyan-300 rounded-full animate-[pulse_0.4s_ease-in-out_infinite] h-8" />
-                <span className="w-1.5 bg-white rounded-full animate-[pulse_0.6s_ease-in-out_infinite] h-12" />
-                <span className="w-1.5 bg-cyan-200 rounded-full animate-[pulse_0.3s_ease-in-out_infinite] h-16" />
-                <span className="w-1.5 bg-white rounded-full animate-[pulse_0.5s_ease-in-out_infinite] h-14" />
-                <span className="w-1.5 bg-cyan-300 rounded-full animate-[pulse_0.4s_ease-in-out_infinite] h-10" />
+                <span className="w-1.5 bg-[#2353C6] rounded-full animate-[pulse_0.4s_ease-in-out_infinite] h-8" />
+                <span className="w-1.5 bg-[#3B6CE7] rounded-full animate-[pulse_0.6s_ease-in-out_infinite] h-12" />
+                <span className="w-1.5 bg-[#2353C6] rounded-full animate-[pulse_0.3s_ease-in-out_infinite] h-16" />
+                <span className="w-1.5 bg-[#3B6CE7] rounded-full animate-[pulse_0.5s_ease-in-out_infinite] h-14" />
+                <span className="w-1.5 bg-[#2353C6] rounded-full animate-[pulse_0.4s_ease-in-out_infinite] h-10" />
               </div>
             </div>
           )}
@@ -636,14 +636,12 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
             onContextMenu={(e) => e.preventDefault()}
             style={{ touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' } as React.CSSProperties}
             disabled={isProcessing}
-            className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full flex flex-col items-center justify-center relative z-10 cursor-pointer shadow-xl transition-all duration-150 select-none ${
+            className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full flex flex-col items-center justify-center relative z-10 cursor-pointer shadow-lg transition-all duration-150 select-none ${
               isProcessing
-                ? 'bg-gradient-to-tr from-cyan-500 via-sky-500 to-blue-600 text-white ring-4 ring-white/70 shadow-blue-900/30'
+                ? 'bg-[#2353C6] text-white ring-4 ring-[#DCE6F8] shadow-blue-900/20'
                 : isRecording
-                ? 'bg-gradient-to-tr from-cyan-400 via-blue-500 to-indigo-500 text-white scale-110 ring-4 ring-white shadow-blue-900/40'
-                : isRoyal
-                ? 'bg-white text-[#1D4ED8] hover:bg-blue-50 active:scale-95 ring-4 ring-white/50 shadow-blue-900/30'
-                : 'bg-gradient-to-tr from-[#1D4ED8] via-[#2563EB] to-[#3B82F6] text-white hover:brightness-110 active:scale-95 ring-2 ring-blue-300/60 shadow-blue-900/40'
+                ? 'bg-[#1C44A8] text-white scale-110 ring-4 ring-[#BFD3F8] shadow-blue-900/25'
+                : 'bg-[#2353C6] hover:bg-[#1C44A8] text-white active:scale-95 ring-4 ring-[#EEF3FB] shadow-blue-900/20'
             }`}
           >
             {isProcessing ? (
@@ -655,7 +653,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
               </>
             ) : (
               <>
-                <Mic className={`w-8 h-8 sm:w-10 sm:h-10 ${isRecording ? 'animate-bounce text-white' : isRoyal ? 'text-[#1D4ED8]' : 'text-white'}`} />
+                <Mic className={`w-8 h-8 sm:w-10 sm:h-10 ${isRecording ? 'animate-bounce text-white' : 'text-white'}`} />
                 <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-center mt-0.5 leading-none px-1">
                   {isRecording ? 'Relâcher' : 'Maintenir'}
                 </span>
@@ -665,11 +663,11 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
 
           {/* Indicateur visuel sous le bouton */}
           {isProcessing ? (
-            <span className="text-[10px] text-white font-bold mt-1 tracking-tight flex items-center gap-1 animate-pulse">
+            <span className={`text-[10px] font-bold mt-1 tracking-tight flex items-center gap-1 animate-pulse ${isRoyal ? 'text-[#2353C6]' : 'text-white'}`}>
               🎙️ Traitement audio local (Hors-ligne)
             </span>
           ) : (
-            <span className={`text-[10px] font-semibold mt-1 tracking-tight ${isRoyal ? 'text-blue-100' : 'text-blue-200/85'}`}>
+            <span className={`text-[10px] font-semibold mt-1 tracking-tight ${isRoyal ? 'text-[#4E699E]' : 'text-blue-200/85'}`}>
               Appuyer pour parler
             </span>
           )}
@@ -687,24 +685,24 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           className={`flex-1 max-w-[100px] sm:max-w-[120px] h-16 sm:h-20 flex flex-col items-center justify-center p-1.5 rounded-2xl border transition-all cursor-pointer ${
             cartTotal > 0 || cartItemCount > 0
               ? isRoyal
-                ? 'bg-white hover:bg-blue-50 active:scale-95 text-[#1D4ED8] border-white shadow-md'
+                ? 'bg-[#EEF3FB] hover:bg-[#DCE6F8] active:scale-95 text-[#2353C6] border-[#C6D6F2] shadow-xs'
                 : 'bg-[#19366E] hover:bg-[#21458A] active:scale-95 text-blue-50 border-blue-400/50 shadow-md'
               : isRoyal
-              ? 'bg-white/20 text-blue-100 border-white/30 cursor-not-allowed opacity-65'
+              ? 'bg-[#F7F9FC] text-[#8DA3CC] border-[#E3ECFA] cursor-not-allowed opacity-75'
               : 'bg-[#163166]/60 text-blue-300/60 border-blue-500/25 cursor-not-allowed opacity-60'
           }`}
           title="Vider le ticket en cours"
         >
           <XCircle className={`w-5 h-5 sm:w-6 sm:h-6 mb-1 shrink-0 ${
             cartTotal > 0 || cartItemCount > 0
-              ? isRoyal ? 'text-[#1D4ED8]' : 'text-blue-200'
-              : isRoyal ? 'text-blue-100' : 'text-blue-300/60'
+              ? isRoyal ? 'text-[#2353C6]' : 'text-blue-200'
+              : isRoyal ? 'text-[#8DA3CC]' : 'text-blue-300/60'
           }`} />
           <span className="font-extrabold text-[11px] sm:text-xs tracking-tight text-center leading-tight flex items-center gap-1">
             Annuler
-            {isCashierMode && <Lock className="w-2.5 h-2.5 text-amber-400 shrink-0" />}
+            {isCashierMode && <Lock className="w-2.5 h-2.5 text-amber-500 shrink-0" />}
           </span>
-          <span className={`text-[9px] ${isRoyal ? (cartTotal > 0 || cartItemCount > 0 ? 'text-[#3B62B8]' : 'text-blue-100') : 'text-blue-200/75'}`}>
+          <span className={`text-[9px] ${isRoyal ? 'text-[#6A83B5]' : 'text-blue-200/75'}`}>
             Vider
           </span>
         </button>
@@ -719,11 +717,11 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
             onClick={onOpenInventory}
             className={`flex-1 py-1.5 px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
               isRoyal
-                ? 'bg-white hover:bg-blue-50 border-white text-[#1D4ED8] shadow-xs'
+                ? 'bg-[#2353C6] hover:bg-[#1C44A8] border-[#2353C6] text-white shadow-xs'
                 : 'bg-[#19366E] hover:bg-[#21458A] border-blue-400/40 text-blue-100 hover:text-white'
             }`}
           >
-            <Boxes className={`w-3.5 h-3.5 ${isRoyal ? 'text-[#2563EB]' : 'text-blue-300'}`} />
+            <Boxes className={`w-3.5 h-3.5 ${isRoyal ? 'text-white' : 'text-blue-300'}`} />
             <span>Stock</span>
           </button>
         )}
@@ -734,11 +732,11 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           onClick={onOpenDebtBook}
           className={`flex-1 py-1.5 px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
             isRoyal
-              ? 'bg-white hover:bg-blue-50 border-white text-[#1D4ED8] shadow-xs'
+              ? 'bg-[#2353C6] hover:bg-[#1C44A8] border-[#2353C6] text-white shadow-xs'
               : 'bg-[#19366E] hover:bg-[#21458A] border-blue-400/40 text-amber-200 hover:text-white'
           }`}
         >
-          <BookOpen className={`w-3.5 h-3.5 ${isRoyal ? 'text-amber-500' : 'text-amber-300'}`} />
+          <BookOpen className={`w-3.5 h-3.5 ${isRoyal ? 'text-white' : 'text-amber-300'}`} />
           <span>Cahier Dettes</span>
         </button>
       </div>

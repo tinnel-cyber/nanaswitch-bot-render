@@ -95,7 +95,7 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
       ref={containerRef}
       className={`relative w-full z-30 px-3 py-1.5 border-b transition-colors ${
         isRoyal
-          ? 'bg-[#EFF6FF] border-blue-200'
+          ? 'bg-white border-[#DCE6F8]'
           : 'bg-[#10244C] border-blue-500/30'
       }`}
     >
@@ -103,7 +103,7 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
         {/* Input Bar */}
         <div className="relative flex-1 flex items-center">
           <div className="absolute left-3 pointer-events-none flex items-center">
-            <Search className={`w-4 h-4 ${isRoyal ? 'text-[#1D4ED8]' : 'text-amber-400'}`} />
+            <Search className={`w-4 h-4 ${isRoyal ? 'text-[#2353C6]' : 'text-amber-400'}`} />
           </div>
 
           <input
@@ -138,7 +138,7 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
             placeholder="🔍 Rechercher un article (Nom, Code-barres, ID)..."
             className={`w-full pl-9 pr-8 py-2 rounded-xl border text-xs sm:text-sm font-medium outline-none transition-all ${
               isRoyal
-                ? 'bg-white text-[#17347A] placeholder-[#6084D4] border-blue-300 focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-500/20'
+                ? 'bg-[#F7F9FC] focus:bg-white text-[#132A57] placeholder-[#6A83B5] border-[#D6E2F7] focus:border-[#2353C6] focus:ring-2 focus:ring-blue-500/15'
                 : 'bg-[#19366E] hover:bg-[#1E3F7F] focus:bg-[#21458A] text-white placeholder-blue-200/70 border-blue-400/40 focus:border-blue-300 focus:ring-2 focus:ring-blue-400/25'
             }`}
           />
@@ -150,7 +150,7 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
               onClick={handleClear}
               className={`absolute right-2.5 p-1 rounded-full transition-colors cursor-pointer ${
                 isRoyal
-                  ? 'text-[#3B62B8] hover:text-[#1D4ED8] hover:bg-blue-100'
+                  ? 'text-[#4E699E] hover:text-[#2353C6] hover:bg-[#EEF3FB]'
                   : 'text-blue-200 hover:text-white hover:bg-blue-800/80'
               }`}
             >
@@ -171,7 +171,7 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
             isSelfieScannerOpen
               ? 'bg-amber-500 text-[#10244C] border-amber-400 shadow-amber-500/20 animate-pulse ring-2 ring-amber-400/40'
               : isRoyal
-              ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-[#1D4ED8] shadow-sm'
+              ? 'bg-[#2353C6] hover:bg-[#1C44A8] text-white border-[#2353C6] shadow-xs'
               : 'bg-gradient-to-r from-[#1D4ED8] to-[#19366E] hover:from-[#2563EB] hover:to-[#1E40AF] text-amber-200 border-amber-400/40'
           }`}
           title="Ouvrir la caméra selfie continue pour scanner les articles à la volée"
