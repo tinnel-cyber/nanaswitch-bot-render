@@ -45,7 +45,11 @@ import {
   Globe,
   Store,
   LayoutTemplate,
-  Headphones
+  Headphones,
+  ShoppingBag,
+  Wrench,
+  Laptop,
+  Tv
 } from 'lucide-react';
 import { TurnstileWidget } from '../../components/auth/TurnstileWidget';
 
@@ -1425,8 +1429,8 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
             {step === 'REGISTER' && (
               <div className="space-y-4 animate-in fade-in duration-200">
                 <div>
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-black uppercase tracking-wide mb-2">
-                    <LayoutTemplate className="w-3 h-3" />
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-blue-200 text-[#1D4ED8] text-[10px] font-black uppercase tracking-wide mb-2">
+                    <LayoutTemplate className="w-3 h-3 text-[#2563EB]" />
                     <span>Vrais thèmes pro façon Shopify • Prête en 30s</span>
                   </div>
                   <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
@@ -1444,49 +1448,57 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
                       <span>1. Choisissez votre univers (vrai thème activé auto) :</span>
-                      <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                        {onboardingTrack === 'agency_pro' ? 'Mode Pro' : '⚡ Express 30s'}
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black text-[#1D4ED8] bg-[#EFF6FF] border border-blue-200 px-2 py-0.5 rounded-full">
+                        {onboardingTrack === 'agency_pro' ? (
+                          'Mode Pro'
+                        ) : (
+                          <>
+                            <Zap className="w-3 h-3 text-[#2563EB]" />
+                            <span>Express 30s</span>
+                          </>
+                        )}
                       </span>
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       {[
                         {
                           id: 'ecommerce',
-                          emoji: '🛍️',
+                          icon: ShoppingBag,
                           title: 'Commerçant / E-shop',
                           sub: 'Vrai thème Shopify physique',
                           badge: 'Express',
                         },
                         {
                           id: 'service',
-                          emoji: '🛠️',
+                          icon: Wrench,
                           title: 'Prestation de service',
                           sub: 'Portfolio, slides & WhatsApp',
                           badge: 'Express',
                         },
                         {
                           id: 'digital',
-                          emoji: '💻',
+                          icon: Laptop,
                           title: 'Produits digitaux',
                           sub: 'Ebooks, packs & formations',
                           badge: 'Express',
                         },
                         {
                           id: 'livestream',
-                          emoji: '📺',
+                          icon: Tv,
                           title: 'Live Shopping / Stream',
                           sub: 'Vente en direct & Drops Live',
                           badge: 'Express',
                         },
                         {
                           id: 'agency_pro',
-                          emoji: '🏢',
+                          icon: Building2,
                           title: 'Autres (agences, campus, etc.)',
                           sub: 'Multi-clients, Ambassadeur & Académie',
                           badge: 'Complet',
                         },
                       ].map((opt) => {
                         const active = onboardingTrack === opt.id;
+                        const IconComp = opt.icon;
                         return (
                           <button
                             key={opt.id}
@@ -1499,28 +1511,34 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                               opt.id === 'agency_pro' ? 'col-span-2' : ''
                             } ${
                               active
-                                ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-100 shadow-2xs'
-                                : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
+                                ? 'border-[#1D4ED8] bg-[#EFF6FF] ring-2 ring-blue-200 shadow-sm'
+                                : 'border-blue-100 bg-white hover:border-blue-300 hover:bg-[#F8FBFF]'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-1">
-                              <span className="text-sm">{opt.emoji}</span>
+                              <span
+                                className={`w-7 h-7 rounded-lg flex items-center justify-center border transition-colors ${
+                                  active
+                                    ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs'
+                                    : 'bg-[#EFF6FF] text-[#2563EB] border-blue-200'
+                                }`}
+                              >
+                                <IconComp className="w-3.5 h-3.5" />
+                              </span>
                               <span
                                 className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full ${
-                                  opt.id === 'agency_pro'
-                                    ? 'bg-slate-200 text-slate-700'
-                                    : opt.id === 'livestream'
-                                    ? 'bg-rose-100 text-rose-700'
-                                    : 'bg-emerald-100 text-emerald-700'
+                                  active
+                                    ? 'bg-[#1D4ED8] text-white'
+                                    : 'bg-[#DBEAFE] text-[#1D4ED8]'
                                 }`}
                               >
                                 {opt.badge}
                               </span>
                             </div>
-                            <div className="text-[11px] font-black text-slate-900 mt-1 leading-tight">
+                            <div className={`text-[11px] font-black mt-1.5 leading-tight ${active ? 'text-[#1E3A8A]' : 'text-[#17347A]'}`}>
                               {opt.title}
                             </div>
-                            <div className="text-[10px] text-slate-500 leading-tight mt-0.5">
+                            <div className="text-[10px] text-[#3B62B8] leading-tight mt-0.5">
                               {opt.sub}
                             </div>
                           </button>
@@ -1533,7 +1551,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                   {onboardingTrack !== 'agency_pro' && (
                     <div className="space-y-1.5">
                       <label className="block text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                        <Store className="w-3.5 h-3.5 text-emerald-600" />
+                        <Store className="w-3.5 h-3.5 text-[#1D4ED8]" />
                         {onboardingTrack === 'service'
                           ? '2. Nom de votre studio / activité :'
                           : onboardingTrack === 'digital'
@@ -1556,7 +1574,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                             ? 'Ex: Amina Live Shopping, Drops Dakar TV...'
                             : 'Ex: Boutique Amina Mode, Tech Dakar...'
                         }
-                        className="w-full bg-slate-50 border border-slate-300 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 placeholder-slate-400 outline-none transition"
+                        className="w-full bg-slate-50 border border-slate-300 focus:border-[#1D4ED8] focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 placeholder-slate-400 outline-none transition"
                       />
                       {expressStoreName.trim().length >= 2 && (() => {
                         const slugPreview = expressStoreName
@@ -1575,11 +1593,11 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                             ? { prefix: 'lp', label: 'Thème Live Shopping Pro' }
                             : { prefix: 'eo', label: 'Thème Electro Pro' };
                         return (
-                          <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-[11px]">
-                            <span className="font-mono font-bold text-emerald-800 truncate">
+                          <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[#EFF6FF] border border-blue-200 text-[11px]">
+                            <span className="font-mono font-bold text-[#1E40AF] truncate">
                               ✓ nanasore.com/{themeMeta.prefix}/{slugPreview}
                             </span>
-                            <span className="px-2 py-0.5 rounded-full bg-white text-emerald-700 border border-emerald-200 text-[9px] font-black shrink-0">
+                            <span className="px-2 py-0.5 rounded-full bg-white text-[#1D4ED8] border border-blue-200 text-[9px] font-black shrink-0">
                               {themeMeta.label}
                             </span>
                           </div>
@@ -1592,7 +1610,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                   {onboardingTrack === 'agency_pro' && (
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                        <User className="w-3.5 h-3.5 text-blue-600" />
+                        <User className="w-3.5 h-3.5 text-[#1D4ED8]" />
                         Nom et Prénom :
                       </label>
                       <input
@@ -1601,7 +1619,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Ex: Ibrahim Konkobo"
-                        className="w-full bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
+                        className="w-full bg-slate-50 border border-slate-300 focus:border-[#1D4ED8] focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
                       />
                     </div>
                   )}
@@ -1609,7 +1627,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                   {/* Numéro WhatsApp avec préfixe pays */}
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                      <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                      <Phone className="w-3.5 h-3.5 text-[#1D4ED8]" />
                       {onboardingTrack === 'agency_pro'
                         ? 'Numéro WhatsApp (Notifications & Paiements) :'
                         : '3. Votre numéro WhatsApp (pour recevoir vos commandes) :'}
@@ -1683,7 +1701,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-blue-600 to-indigo-600 hover:from-emerald-500 hover:to-indigo-500 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
+                    className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-[#1E40AF] via-[#2563EB] to-[#1D4ED8] hover:brightness-110 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
                   >
                     {isLoading ? (
                       <RefreshCw className="w-4 h-4 animate-spin" />
