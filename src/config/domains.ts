@@ -14,6 +14,7 @@ export { getThemeRoutePrefix, resolveThemeFromPrefix, toRomanNumeral, fromRomanN
 
 export const SAAS_ADMIN_ORIGIN = (import.meta.env?.VITE_ADMIN_ORIGIN as string) || 'https://nanasore.com';
 export const PUBLIC_SHOP_ORIGIN = (import.meta.env?.VITE_SHOP_ORIGIN as string) || 'https://nsore.shop';
+export const MARKETPLACE_ORIGIN = PUBLIC_SHOP_ORIGIN;
 
 export interface BuildPublicShopUrlOptions {
   themeId?: string;

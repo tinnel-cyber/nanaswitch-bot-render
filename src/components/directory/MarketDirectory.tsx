@@ -325,12 +325,11 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   const [sharePayload, setSharePayload] = useState<SocialSharePayload | null>(null);
 
   const openMarketplaceShare = useCallback(() => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nanasore.com';
     setSharePayload({
-      url: `${origin}/market`,
+      url: 'https://nsore.shop',
       title: 'Mouhoun — Boutiques, Produits & Prestations',
       description: 'Découvrez les meilleures boutiques, produits, services et offres digitales avec paiement Mobile Money.',
-      imageUrl: `${origin}/market-icon-512.png`,
+      imageUrl: 'https://nsore.shop/market-icon-512.png',
       storeName: 'Mouhoun',
       isProduct: false,
     });
@@ -338,8 +337,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
 
   const openProductShare = useCallback((prod: MarketplaceProductOffer) => {
     const rawTarget = buildMarketplaceProductUrl(prod);
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nanasore.com';
-    const fullUrl = /^https?:\/\//i.test(rawTarget) ? rawTarget : `${origin}${rawTarget}`;
+    const fullUrl = /^https?:\/\//i.test(rawTarget) ? rawTarget : `https://nsore.shop${rawTarget}`;
     setSharePayload({
       url: fullUrl,
       title: prod.name,

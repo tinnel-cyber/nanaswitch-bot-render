@@ -436,11 +436,29 @@ export default function App() {
         return { isBoutique: false, targetStoreId: null, targetProductId: null };
       }
       const params = urlParams;
-      const isCustomHost = !isNativeDomain(window.location.hostname);
+      const hostLower = window.location.hostname.toLowerCase();
+      const isCustomHost = !isNativeDomain(hostLower);
+      const isNsoreRoot = hostLower === 'nsore.shop' || hostLower === 'www.nsore.shop';
+      const nsoreSubdomain =
+        hostLower.endsWith('.nsore.shop') && !isNsoreRoot
+          ? hostLower.slice(0, -'.nsore.shop'.length)
+          : null;
+
+      // Les routes explicites du Marketplace Mouhoun ne doivent jamais être capturées par isBoutique
+      if (
+        pathname === '/market' ||
+        pathname === '/market-directory' ||
+        pathname === '/directory' ||
+        pathname === '/annuaire' ||
+        pathname.startsWith('/market/') ||
+        pathname.startsWith('/directory/') ||
+        pathname.startsWith('/annuaire/')
+      ) {
+        return { isBoutique: false, targetStoreId: null, targetProductId: null };
+      }
 
       let storeIdFromPath: string | null = null;
       let productIdFromPath: string | null = null;
-      const isShopDomain = window.location.hostname.includes('nsore.shop');
 
       // Détection des URL propres (préfixes de thèmes, /s/:store, /boutique/:store, fiches produits, etc.)
       const routeParams = extractPublicStoreRouteParams(pathname);
@@ -479,8 +497,16 @@ export default function App() {
         params.get('vitrine');
       const productId = productIdFromPath || params.get('produit') || params.get('product') || params.get('id');
 
-      const isBoutique = isShopDomain || isCustomHost || isBoutiquePath || isBoutiqueQuery || !!storeIdFromQuery || !!productId;
-      const targetStoreId = storeIdFromPath || storeIdFromQuery || null;
+      // Sur nsore.shop (racine "/"), on affiche le Marketplace Mouhoun ;
+      // sur un sous-domaine ({boutique}.nsore.shop) ou un chemin boutique, on ouvre la vitrine du marchand.
+      const isBoutique =
+        Boolean(nsoreSubdomain) ||
+        isCustomHost ||
+        isBoutiquePath ||
+        isBoutiqueQuery ||
+        !!storeIdFromQuery ||
+        !!productId;
+      const targetStoreId = storeIdFromPath || storeIdFromQuery || nsoreSubdomain || null;
 
       if (isBoutique) {
         return {
@@ -830,7 +856,11 @@ export default function App() {
       ) {
         return 'COURSE_CREATE';
       }
+      const hostLowerForMarket = window.location.hostname.toLowerCase();
+      const isNsoreRootForMarket =
+        hostLowerForMarket === 'nsore.shop' || hostLowerForMarket === 'www.nsore.shop';
       if (
+        (isNsoreRootForMarket && (pathname === '/' || pathname === '')) ||
         pathname === '/market' ||
         pathname === '/market-directory' ||
         pathname === '/directory' ||
@@ -2263,8 +2293,11 @@ export default function App() {
         return;
       }
 
-      // Annuaire B2B2C NaNa Market
+      // Annuaire B2B2C Mouhoun (nsore.shop ou /market)
+      const popHostLower = window.location.hostname.toLowerCase();
+      const isPopNsoreRoot = popHostLower === 'nsore.shop' || popHostLower === 'www.nsore.shop';
       if (
+        (isPopNsoreRoot && (pathname === '/' || pathname === '')) ||
         pathname === '/market' ||
         pathname === '/market-directory' ||
         pathname === '/directory' ||
@@ -2279,6 +2312,7 @@ export default function App() {
         params.get('page') === 'market' ||
         params.get('page') === 'annuaire'
       ) {
+        setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
         setCurrentView('MARKET_DIRECTORY');
         setShowWelcomeShowcase(false);
       }
@@ -6454,8 +6488,11 @@ export default function App() {
           }}
           onBackToMarketplace={() => {
             if (typeof window !== 'undefined') {
-              window.history.pushState({}, '', '/market');
+              const h = window.location.hostname.toLowerCase();
+              const isNsore = h === 'nsore.shop' || h === 'www.nsore.shop';
+              window.history.pushState({}, '', isNsore ? '/' : '/market');
             }
+            setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
             setCurrentView('MARKET_DIRECTORY');
           }}
         />
@@ -6463,10 +6500,10 @@ export default function App() {
     );
   }
 
-  // 0.053 NaNa Market : Annuaire B2B2C des Boutiques (/market, /directory, /annuaire)
+  // 0.053 Mouhoun Marketplace : Annuaire B2B2C des Boutiques (https://nsore.shop, /market, /directory, /annuaire)
   if ((currentView === 'MARKET_DIRECTORY' || currentView === 'market_directory') && !publicBoutiqueParams.isBoutique) {
     return (
-      <React.Suspense fallback={<LazyModuleFallback label="Chargement de NaNa Market..." />}>
+      <React.Suspense fallback={<LazyModuleFallback label="Chargement de Mouhoun..." />}>
         <MarketDirectory
           onNavigateHome={() => {
             setCurrentView('NANA_SWITCH_APP');
@@ -6556,7 +6593,9 @@ export default function App() {
             setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
             setCurrentView('MARKET_DIRECTORY');
             if (typeof window !== 'undefined') {
-              window.history.pushState({}, '', '/market');
+              const h = window.location.hostname.toLowerCase();
+              const isNsore = h === 'nsore.shop' || h === 'www.nsore.shop';
+              window.history.pushState({}, '', isNsore ? '/' : '/market');
             }
           }}
           onBack={() => {
