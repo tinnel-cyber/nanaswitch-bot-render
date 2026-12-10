@@ -670,7 +670,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
             </span>
           ) : (
             <span className={`text-[10px] font-semibold mt-1 tracking-tight ${isRoyal ? 'text-blue-100' : 'text-blue-200/85'}`}>
-              Push-to-Talk {isOnline ? '(Gemini)' : '(Whisper WASM)'}
+              Appuyer pour parler
             </span>
           )}
         </div>
