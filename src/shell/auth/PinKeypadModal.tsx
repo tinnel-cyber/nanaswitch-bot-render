@@ -126,7 +126,7 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-gradient-to-b from-white via-[#F7F9FC] to-[#EEF3FB] backdrop-blur-md flex flex-col items-center justify-between p-3 sm:p-4 pb-0 select-none animate-in fade-in duration-200 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-gradient-to-b from-[#FAF8F4] via-[#F5F2EB] to-[#EEEAE0] backdrop-blur-md flex flex-col items-center justify-between p-3 sm:p-4 pb-0 select-none animate-in fade-in duration-200 overflow-y-auto">
       {/* Spacer pour centrage vertical élégant */}
       <div className="hidden sm:block shrink-0 h-2" />
 
@@ -158,7 +158,7 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
           className={`flex items-center justify-center gap-4 py-3.5 px-6 rounded-2xl border transition-all duration-200 mb-3 ${
             isShaking
               ? 'border-rose-300 bg-rose-50 animate-shake'
-              : 'bg-white border-[#D6E2F7] shadow-sm'
+              : 'bg-[#FDFCFA] border-[#E4DFD3] shadow-sm'
           }`}
         >
           {[0, 1, 2, 3].map((idx) => {
@@ -168,8 +168,8 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
                 key={idx}
                 className={`w-4 h-4 rounded-full transition-all duration-200 ${
                   isFilled
-                    ? 'bg-[#2353C6] scale-125 shadow-sm shadow-blue-900/20 ring-2 ring-[#DCE6F8]'
-                    : 'bg-[#EEF3FB] border border-[#C6D6F2]'
+                    ? 'bg-[#2353C6] scale-125 shadow-sm shadow-blue-900/20 ring-2 ring-[#E4DFD3]'
+                    : 'bg-[#F2EFE8] border border-[#DFD9CB]'
                 }`}
               />
             );
@@ -202,7 +202,7 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
           <button
             type="button"
             onClick={handleClear}
-            className="h-14 rounded-2xl bg-white hover:bg-[#EEF3FB] text-[#2353C6] border border-[#C6D6F2] text-xs font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-xs"
+            className="h-14 rounded-2xl bg-[#FDFCFA] hover:bg-[#F2EFE8] text-[#2353C6] border border-[#DFD9CB] text-xs font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-xs"
           >
             Vider
           </button>
@@ -218,7 +218,7 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
           <button
             type="button"
             onClick={handleDelete}
-            className="h-14 rounded-2xl bg-white hover:bg-[#EEF3FB] text-[#2353C6] border border-[#C6D6F2] flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-xs"
+            className="h-14 rounded-2xl bg-[#FDFCFA] hover:bg-[#F2EFE8] text-[#2353C6] border border-[#DFD9CB] flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-xs"
             title="Effacer"
           >
             <Delete className="w-5 h-5 text-[#2353C6]" />

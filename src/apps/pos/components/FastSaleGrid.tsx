@@ -26,7 +26,7 @@ export const FastSaleGrid: React.FC<FastSaleGridProps> = ({
     <div
       className={`w-full px-3 py-2 select-none shrink-0 border-b transition-colors ${
         isRoyal
-          ? 'bg-white border-[#DCE6F8]'
+          ? 'bg-[#FAF8F4] border-[#E4DFD3]'
           : 'bg-[#132A57] border-blue-500/30'
       }`}
     >

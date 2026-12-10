@@ -523,7 +523,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
     <div
       className={`h-full flex flex-col justify-between px-3 py-2 border-t relative z-20 select-none overflow-y-auto custom-scrollbar transition-colors ${
         isRoyal
-          ? 'bg-white border-[#DCE6F8] text-[#132A57]'
+          ? 'bg-[#FAF8F4] border-[#E4DFD3] text-[#132A57]'
           : 'bg-gradient-to-b from-[#0F2147] via-[#132A57] to-[#163166] border-blue-500/35 text-[#F0F7FF]'
       }`}
     >
@@ -532,7 +532,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
         {voiceNotification ? (
           <div className={`flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-xs font-semibold animate-bounce shadow-sm ${
             isRoyal
-              ? 'bg-[#EEF3FB] text-[#2353C6] border-[#C6D6F2]'
+              ? 'bg-[#EFECE4] text-[#2353C6] border-[#DFD9CB]'
               : 'bg-blue-500/20 text-blue-200 border-blue-400/40'
           }`}>
             <Volume2 className={`w-3.5 h-3.5 animate-pulse ${isRoyal ? 'text-[#2353C6]' : 'text-blue-300'}`} />
@@ -541,7 +541,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
         ) : isProcessing ? (
           <div className={`flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-xs font-bold shadow-sm animate-pulse ${
             isRoyal
-              ? 'bg-[#EEF3FB] text-[#2353C6] border-[#C6D6F2]'
+              ? 'bg-[#EFECE4] text-[#2353C6] border-[#DFD9CB]'
               : 'bg-[#19366E] text-cyan-200 border-cyan-400/50'
           }`}>
             <Loader2 className={`w-3.5 h-3.5 animate-spin ${isRoyal ? 'text-[#2353C6]' : 'text-cyan-300'}`} />
@@ -576,7 +576,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
             {whisperStatus === 'DOWNLOADING' && (
               <span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${
                 isRoyal
-                  ? 'text-[#2353C6] bg-[#EEF3FB] border-[#C6D6F2]'
+                  ? 'text-[#2353C6] bg-[#EFECE4] border-[#DFD9CB]'
                   : 'text-blue-200 bg-[#19366E] border-blue-400/40'
               }`}>
                 <Cpu className="w-2.5 h-2.5 animate-spin" /> Whisper {whisperProgress}%
@@ -638,10 +638,10 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
             disabled={isProcessing}
             className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full flex flex-col items-center justify-center relative z-10 cursor-pointer shadow-lg transition-all duration-150 select-none ${
               isProcessing
-                ? 'bg-[#2353C6] text-white ring-4 ring-[#DCE6F8] shadow-blue-900/20'
+                ? 'bg-[#2353C6] text-white ring-4 ring-[#E4DFD3] shadow-blue-900/20'
                 : isRecording
                 ? 'bg-[#1C44A8] text-white scale-110 ring-4 ring-[#BFD3F8] shadow-blue-900/25'
-                : 'bg-[#2353C6] hover:bg-[#1C44A8] text-white active:scale-95 ring-4 ring-[#EEF3FB] shadow-blue-900/20'
+                : 'bg-[#2353C6] hover:bg-[#1C44A8] text-white active:scale-95 ring-4 ring-[#EAE5D9] shadow-blue-900/20'
             }`}
           >
             {isProcessing ? (
@@ -685,10 +685,10 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           className={`flex-1 max-w-[100px] sm:max-w-[120px] h-16 sm:h-20 flex flex-col items-center justify-center p-1.5 rounded-2xl border transition-all cursor-pointer ${
             cartTotal > 0 || cartItemCount > 0
               ? isRoyal
-                ? 'bg-[#EEF3FB] hover:bg-[#DCE6F8] active:scale-95 text-[#2353C6] border-[#C6D6F2] shadow-xs'
+                ? 'bg-[#EFECE4] hover:bg-[#E7E2D6] active:scale-95 text-[#2353C6] border-[#DFD9CB] shadow-xs'
                 : 'bg-[#19366E] hover:bg-[#21458A] active:scale-95 text-blue-50 border-blue-400/50 shadow-md'
               : isRoyal
-              ? 'bg-[#F7F9FC] text-[#8DA3CC] border-[#E3ECFA] cursor-not-allowed opacity-75'
+              ? 'bg-[#F4F1EA] text-[#8DA3CC] border-[#E3ECFA] cursor-not-allowed opacity-75'
               : 'bg-[#163166]/60 text-blue-300/60 border-blue-500/25 cursor-not-allowed opacity-60'
           }`}
           title="Vider le ticket en cours"

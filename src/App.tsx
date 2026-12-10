@@ -7132,7 +7132,7 @@ export default function App() {
                 data-pos-theme={posColorTheme}
                 className={`w-full flex-col flex flex-1 h-full min-h-0 relative transition-colors duration-200 ${
                   posColorTheme === 'royal-white'
-                    ? 'bg-[#F7F9FC] text-[#132A57]'
+                    ? 'bg-[#F4F1EA] text-[#132A57]'
                     : 'bg-[#0F2147] text-[#F0F7FF]'
                 }`}
               >
@@ -7264,7 +7264,7 @@ export default function App() {
                     }}
                     className={`border-t px-3 py-1 flex items-center justify-between text-[11px] cursor-pointer active:scale-[0.99] transition-all ${
                       posColorTheme === 'royal-white'
-                        ? 'bg-[#F7F9FC] border-[#DCE6F8] text-[#132A57]'
+                        ? 'bg-[#F4F1EA] border-[#E4DFD3] text-[#132A57]'
                         : 'bg-gradient-to-r from-[#132A57] via-[#19366E] to-[#132A57] border-blue-400/35 text-blue-100'
                     }`}
                     title="Ouvrir les conseils et alertes de stock"
@@ -7288,7 +7288,7 @@ export default function App() {
                 </div>
 
                 {/* Coupures & Montants Rapides (1-clic direct) */}
-                <div className={`shrink-0 border-b ${posColorTheme === 'royal-white' ? 'bg-white border-[#DCE6F8]' : 'bg-[#132A57] border-blue-500/30'}`}>
+                <div className={`shrink-0 border-b ${posColorTheme === 'royal-white' ? 'bg-[#FAF8F4] border-[#E4DFD3]' : 'bg-[#132A57] border-blue-500/30'}`}>
                   <FastSaleGrid
                     onSelectPresetAmount={handleSelectPresetAmount}
                     posColorTheme={posColorTheme}

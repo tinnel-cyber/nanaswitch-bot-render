@@ -95,7 +95,7 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
       ref={containerRef}
       className={`relative w-full z-30 px-3 py-1.5 border-b transition-colors ${
         isRoyal
-          ? 'bg-white border-[#DCE6F8]'
+          ? 'bg-[#FAF8F4] border-[#E4DFD3]'
           : 'bg-[#10244C] border-blue-500/30'
       }`}
     >
@@ -138,7 +138,7 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
             placeholder="🔍 Rechercher un article (Nom, Code-barres, ID)..."
             className={`w-full pl-9 pr-8 py-2 rounded-xl border text-xs sm:text-sm font-medium outline-none transition-all ${
               isRoyal
-                ? 'bg-[#F7F9FC] focus:bg-white text-[#132A57] placeholder-[#6A83B5] border-[#D6E2F7] focus:border-[#2353C6] focus:ring-2 focus:ring-blue-500/15'
+                ? 'bg-[#FDFCFA] focus:bg-[#FFFFFF] text-[#132A57] placeholder-[#6A83B5] border-[#DFD9CB] focus:border-[#2353C6] focus:ring-2 focus:ring-blue-500/15'
                 : 'bg-[#19366E] hover:bg-[#1E3F7F] focus:bg-[#21458A] text-white placeholder-blue-200/70 border-blue-400/40 focus:border-blue-300 focus:ring-2 focus:ring-blue-400/25'
             }`}
           />
@@ -150,7 +150,7 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
               onClick={handleClear}
               className={`absolute right-2.5 p-1 rounded-full transition-colors cursor-pointer ${
                 isRoyal
-                  ? 'text-[#4E699E] hover:text-[#2353C6] hover:bg-[#EEF3FB]'
+                  ? 'text-[#4E699E] hover:text-[#2353C6] hover:bg-[#EFECE4]'
                   : 'text-blue-200 hover:text-white hover:bg-blue-800/80'
               }`}
             >
@@ -220,7 +220,7 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
                 onClick={() => handleItemClick(item)}
                 className={`w-full p-2.5 flex items-center justify-between gap-3 text-left transition-colors group cursor-pointer ${
                   isRoyal
-                    ? 'hover:bg-[#EFF6FF] active:bg-blue-100'
+                    ? 'hover:bg-[#F4F1EA] active:bg-blue-100'
                     : 'hover:bg-[#19366E] active:bg-[#21458A]'
                 }`}
               >
@@ -228,7 +228,7 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
                   {/* Photo or Initials */}
                   <div
                     className={`w-10 h-10 rounded-xl border shrink-0 overflow-hidden flex items-center justify-center ${
-                      isRoyal ? 'bg-[#EFF6FF] border-blue-200' : 'bg-[#19366E] border-blue-400/40'
+                      isRoyal ? 'bg-[#F4F1EA] border-blue-200' : 'bg-[#19366E] border-blue-400/40'
                     }`}
                   >
                     {(() => {

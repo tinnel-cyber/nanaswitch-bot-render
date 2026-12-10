@@ -530,7 +530,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
     <div
       className={`${hideTicketOnDesktop ? 'min-h-[190px] max-h-[42vh] sm:max-h-[260px] md:min-h-0 md:max-h-none md:h-auto' : 'min-h-[190px] max-h-[42vh] sm:max-h-[260px]'} shrink-0 flex flex-col border-b transition-colors duration-200 backdrop-blur-md relative ${isToolsDropdownOpen ? 'z-[9999]' : 'z-20'} px-2 sm:px-3 py-1.5 sm:py-2 select-none w-full max-w-full overflow-x-hidden ${
         isRoyalTheme
-          ? 'bg-white border-[#DCE6F8] text-[#132A57]'
+          ? 'bg-[#FAF8F4] border-[#E4DFD3] text-[#132A57]'
           : 'bg-gradient-to-b from-[#0F2147] via-[#132A57] to-[#163166] border-blue-500/35 text-[#F0F7FF]'
       }`}
     >
@@ -571,9 +571,9 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
           {(showPersonalAvatar || customAvatarUrl) && (
             <div 
               className={`flex items-center gap-2 pl-2 border-l shrink-0 ${
-                isRoyalTheme ? 'border-[#DCE6F8]' : 'border-blue-300/40'
+                isRoyalTheme ? 'border-[#E4DFD3]' : 'border-blue-300/40'
               } ${
-                headerVariant === 'creator' ? 'bg-[#EEF3FB] px-2 py-0.5 rounded-full border border-[#C6D6F2]' : ''
+                headerVariant === 'creator' ? 'bg-[#EFECE4] px-2 py-0.5 rounded-full border border-[#DFD9CB]' : ''
               }`}
               title="Visage du créateur / profil personnalisé"
             >
@@ -620,7 +620,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
               onClick={onOpenAdmin}
               className={`flex items-center gap-1 sm:gap-1.5 p-1 sm:px-2 sm:py-0.5 rounded-full border text-left transition-all active:scale-95 cursor-pointer max-w-[40px] sm:max-w-[170px] shrink-0 ${
                 isRoyalTheme
-                  ? 'bg-[#EEF3FB] hover:bg-[#DCE6F8] border-[#C6D6F2] text-[#2353C6]'
+                  ? 'bg-[#EFECE4] hover:bg-[#E7E2D6] border-[#DFD9CB] text-[#2353C6]'
                   : 'bg-[#19366E] hover:bg-[#21458A] border-blue-400/40 text-amber-200'
               }`}
               title={`Boutique : ${currentUser.storeName} • ID Tenant : ${currentUser.storeId} (Cliquer pour gérer)`}
@@ -726,7 +726,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
             }}
             className={`hidden sm:flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-xl border active:scale-95 transition-all text-xs font-bold cursor-pointer shrink-0 shadow-xs ${
               isRoyalTheme
-                ? 'bg-[#EEF3FB] hover:bg-[#DCE6F8] text-[#2353C6] border-[#C6D6F2]'
+                ? 'bg-[#EFECE4] hover:bg-[#E7E2D6] text-[#2353C6] border-[#DFD9CB]'
                 : 'bg-blue-900/40 hover:bg-blue-800/60 text-blue-100 hover:text-white border-blue-300/40'
             }`}
             title="Ouvrir le Hub Central Omnibar (Ctrl+K)"
@@ -735,7 +735,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
             <span className="hidden md:inline">Hub Central</span>
             <kbd className={`hidden lg:inline-block px-1.5 py-0.2 text-[9px] font-mono rounded border ${
               isRoyalTheme
-                ? 'text-[#2353C6] bg-white border-[#C6D6F2]'
+                ? 'text-[#2353C6] bg-white border-[#DFD9CB]'
                 : 'text-blue-100 bg-blue-950/60 border-blue-400/40'
             }`}>
               Ctrl K
@@ -1037,7 +1037,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
         ref={scrollRef}
         className={`flex-1 overflow-y-auto min-h-0 py-1.5 space-y-2 px-1.5 mt-1 rounded-xl relative z-10 ${
           isRoyalTheme
-            ? 'bg-[#F7F9FC] text-[#132A57] border border-[#DCE6F8]'
+            ? 'bg-[#F4F1EA] text-[#132A57] border border-[#E4DFD3]'
             : 'bg-[#10244C]/80 text-[#F0F7FF] border border-blue-500/25'
         } ${hideTicketOnDesktop ? 'md:hidden' : ''}`}
         style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
@@ -1182,7 +1182,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
       </div>
 
       {/* Bottom of Receipt: Total en TRES GROS CARACTERES + Bouton Paiement Cash */}
-      <div className={`pt-1.5 mt-auto border-t flex items-center justify-between gap-3 ${isRoyalTheme ? 'border-[#DCE6F8]' : 'border-blue-500/30'} ${hideTicketOnDesktop ? 'md:hidden' : ''}`}>
+      <div className={`pt-1.5 mt-auto border-t flex items-center justify-between gap-3 ${isRoyalTheme ? 'border-[#E4DFD3]' : 'border-blue-500/30'} ${hideTicketOnDesktop ? 'md:hidden' : ''}`}>
         <div>
           <div className={`text-[11px] font-medium uppercase tracking-wider flex items-center gap-1 ${isRoyalTheme ? 'text-[#4E699E]' : 'text-blue-200'}`}>
             <span>Total Ticket</span>
@@ -1236,7 +1236,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
                 total > 0
                   ? 'bg-gradient-to-br from-emerald-500 to-teal-600 hover:brightness-110 text-white border border-emerald-400/30'
                   : isRoyalTheme
-                  ? 'bg-[#EEF3FB] text-[#6A83B5] border border-[#DCE6F8] cursor-not-allowed'
+                  ? 'bg-[#EFECE4] text-[#6A83B5] border border-[#E4DFD3] cursor-not-allowed'
                   : 'bg-[#19366E] text-blue-300/70 border border-blue-500/30 cursor-not-allowed opacity-65'
               }`}
               title="Validation Rapide Cash (1-clic direct dans Firestore)"
@@ -1257,7 +1257,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
                 total > 0
                   ? 'bg-[#2353C6] hover:bg-[#1C44A8] text-white shadow-blue-900/20 border border-[#2353C6] animate-pulse'
                   : isRoyalTheme
-                  ? 'bg-[#EEF3FB] text-[#6A83B5] border border-[#DCE6F8] cursor-not-allowed'
+                  ? 'bg-[#EFECE4] text-[#6A83B5] border border-[#E4DFD3] cursor-not-allowed'
                   : 'bg-[#19366E] text-blue-300/70 border border-blue-500/30 cursor-not-allowed opacity-65'
               }`}
             >
