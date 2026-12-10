@@ -139,10 +139,22 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
   onOpenWhatsAppModal,
 }) => {
   const canManage = Boolean(isAdminPreview || isStoreAdmin);
-  const episodesStorageKey = `nana_academy_episodes_${storeSlug}_${product.id}`;
-  const metaStorageKey = `nana_academy_meta_${storeSlug}_${product.id}`;
-  const likesStorageKey = `nana_academy_ep_likes_${storeSlug}_${product.id}`;
-  const reviewsStorageKey = `nana_academy_reviews_${storeSlug}_${product.id}`;
+  const canonicalSlug = storeSlug.replace(/^(?:store-)?(?:client-)?/, '').trim() || storeSlug;
+  const slugVariants = Array.from(
+    new Set(
+      [
+        storeSlug,
+        canonicalSlug,
+        `client-${canonicalSlug}`,
+        `store-${canonicalSlug}`,
+        `store-client-${canonicalSlug}`,
+      ].filter(Boolean)
+    )
+  );
+  const episodesStorageKey = `nana_academy_episodes_${canonicalSlug}_${product.id}`;
+  const metaStorageKey = `nana_academy_meta_${canonicalSlug}_${product.id}`;
+  const likesStorageKey = `nana_academy_ep_likes_${canonicalSlug}_${product.id}`;
+  const reviewsStorageKey = `nana_academy_reviews_${canonicalSlug}_${product.id}`;
 
   // 1. Épisodes / Vidéos / Musiques (uniquement par liens — aucun upload direct)
   const [episodes, setEpisodes] = useState<AcademyMediaEpisode[]>(() => {
@@ -227,6 +239,7 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
   const [newEpUrl, setNewEpUrl] = useState('');
   const [newEpDuration, setNewEpDuration] = useState('05:00');
   const [newEpFree, setNewEpFree] = useState(true);
+  const [epSaveNotice, setEpSaveNotice] = useState<string | null>(null);
 
   // Prise de rendez-vous (Coaching / Session privée avec l'artiste ou formateur)
   const [showBookingForm, setShowBookingForm] = useState(false);
@@ -267,48 +280,55 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
     }
   }, [product.id]);
 
-  // Synchronisation Supabase cloud (épisodes, mode achat/abonnement, avis)
+  // Synchronisation Supabase cloud (épisodes, mode achat/abonnement, avis) sur toutes les variantes du slug (Studio client-* & site public)
   useEffect(() => {
     let cancelled = false;
-    const keys = [
-      `academy_ep_${storeSlug}_${product.id}`,
-      `academy_meta_${storeSlug}_${product.id}`,
-      `academy_rev_${storeSlug}_${product.id}`,
-    ];
+    const epKeys = slugVariants.map((s) => `academy_ep_${s}_${product.id}`);
+    const metaKeys = slugVariants.map((s) => `academy_meta_${s}_${product.id}`);
+    const revKeys = slugVariants.map((s) => `academy_rev_${s}_${product.id}`);
+    const allKeys = [...epKeys, ...metaKeys, ...revKeys];
     supabase
       .from('app_registry')
-      .select('key, config_json')
-      .in('key', keys)
+      .select('key, config_json, updated_at')
+      .in('key', allKeys)
+      .order('updated_at', { ascending: false })
       .then(({ data }) => {
         if (cancelled || !Array.isArray(data)) return;
-        data.forEach((row: any) => {
-          if (row.key === keys[0] && Array.isArray(row.config_json?.episodes)) {
-            setEpisodes(row.config_json.episodes);
-            try {
-              localStorage.setItem(episodesStorageKey, JSON.stringify(row.config_json.episodes));
-            } catch {}
+        const latestEp = data.find(
+          (row: any) => epKeys.includes(row.key) && Array.isArray(row.config_json?.episodes)
+        );
+        if (latestEp) {
+          setEpisodes(latestEp.config_json.episodes);
+          try {
+            localStorage.setItem(episodesStorageKey, JSON.stringify(latestEp.config_json.episodes));
+          } catch {}
+        }
+        const latestMeta = data.find(
+          (row: any) => metaKeys.includes(row.key) && row.config_json?.purchaseMode
+        );
+        if (latestMeta) {
+          setPurchaseMode(latestMeta.config_json.purchaseMode);
+          if (latestMeta.config_json.subscriptionPrice) {
+            setSubscriptionPrice(Number(latestMeta.config_json.subscriptionPrice));
           }
-          if (row.key === keys[1] && row.config_json?.purchaseMode) {
-            setPurchaseMode(row.config_json.purchaseMode);
-            if (row.config_json.subscriptionPrice) {
-              setSubscriptionPrice(Number(row.config_json.subscriptionPrice));
-            }
-            try {
-              localStorage.setItem(metaStorageKey, JSON.stringify(row.config_json));
-            } catch {}
-          }
-          if (row.key === keys[2] && Array.isArray(row.config_json?.reviews)) {
-            setReviews(row.config_json.reviews);
-            try {
-              localStorage.setItem(reviewsStorageKey, JSON.stringify(row.config_json.reviews));
-            } catch {}
-          }
-        });
+          try {
+            localStorage.setItem(metaStorageKey, JSON.stringify(latestMeta.config_json));
+          } catch {}
+        }
+        const latestRev = data.find(
+          (row: any) => revKeys.includes(row.key) && Array.isArray(row.config_json?.reviews)
+        );
+        if (latestRev) {
+          setReviews(latestRev.config_json.reviews);
+          try {
+            localStorage.setItem(reviewsStorageKey, JSON.stringify(latestRev.config_json.reviews));
+          } catch {}
+        }
       }, () => {});
     return () => {
       cancelled = true;
     };
-  }, [storeSlug, product.id, episodesStorageKey, metaStorageKey, reviewsStorageKey]);
+  }, [canonicalSlug, product.id, episodesStorageKey, metaStorageKey, reviewsStorageKey]);
 
   const persistEpisodes = async (next: AcademyMediaEpisode[]) => {
     setEpisodes(next);
@@ -316,9 +336,9 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
       localStorage.setItem(episodesStorageKey, JSON.stringify(next));
       await supabase.from('app_registry').upsert(
         {
-          key: `academy_ep_${storeSlug}_${product.id}`,
+          key: `academy_ep_${canonicalSlug}_${product.id}`,
           name: 'academy_episodes',
-          tenant_id: storeSlug,
+          tenant_id: canonicalSlug,
           module_key: 'academy_episodes',
           config_json: { productId: product.id, episodes: next, updated_at: new Date().toISOString() },
           updated_at: new Date().toISOString(),
@@ -336,9 +356,9 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
       localStorage.setItem(metaStorageKey, JSON.stringify(payload));
       await supabase.from('app_registry').upsert(
         {
-          key: `academy_meta_${storeSlug}_${product.id}`,
+          key: `academy_meta_${canonicalSlug}_${product.id}`,
           name: 'academy_program_meta',
-          tenant_id: storeSlug,
+          tenant_id: canonicalSlug,
           module_key: 'academy_program_meta',
           config_json: payload,
           updated_at: new Date().toISOString(),
@@ -362,10 +382,13 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
       likes: 0,
     };
     await persistEpisodes([...episodes, ep]);
+    setActiveEpisodeId(ep.id);
     setNewEpTitle('');
     setNewEpUrl('');
     setNewEpDuration('05:00');
     setShowAddLinkForm(false);
+    setEpSaveNotice(`Lien « ${ep.title} » enregistré et synchronisé !`);
+    setTimeout(() => setEpSaveNotice(null), 4500);
   };
 
   const handleDeleteEpisode = async (id: string) => {
@@ -406,9 +429,9 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
       localStorage.setItem(reviewsStorageKey, JSON.stringify(next));
       await supabase.from('app_registry').upsert(
         {
-          key: `academy_rev_${storeSlug}_${product.id}`,
+          key: `academy_rev_${canonicalSlug}_${product.id}`,
           name: 'academy_reviews',
-          tenant_id: storeSlug,
+          tenant_id: canonicalSlug,
           module_key: 'academy_reviews',
           config_json: { productId: product.id, reviews: next, updated_at: new Date().toISOString() },
           updated_at: new Date().toISOString(),
@@ -669,6 +692,13 @@ export const AcademyProgramDetailView: React.FC<AcademyProgramDetailViewProps> =
                 </button>
               )}
             </div>
+
+            {epSaveNotice && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+                <span>{epSaveNotice}</span>
+              </div>
+            )}
 
             {/* Formulaire d'ajout par LIEN uniquement (pas d'upload direct) */}
             {canManage && showAddLinkForm && (

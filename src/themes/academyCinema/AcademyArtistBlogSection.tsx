@@ -67,9 +67,21 @@ export const AcademyArtistBlogSection: React.FC<AcademyArtistBlogSectionProps> =
   isStoreAdmin = false,
 }) => {
   const canManage = Boolean(isAdminPreview || isStoreAdmin);
-  const postsKey = `nana_academy_blog_posts_${storeSlug}`;
-  const likesKey = `nana_academy_blog_liked_${storeSlug}`;
-  const subsKey = `nana_academy_blog_subs_${storeSlug}`;
+  const canonicalSlug = storeSlug.replace(/^(?:store-)?(?:client-)?/, '').trim() || storeSlug;
+  const slugVariants = Array.from(
+    new Set(
+      [
+        storeSlug,
+        canonicalSlug,
+        `client-${canonicalSlug}`,
+        `store-${canonicalSlug}`,
+        `store-client-${canonicalSlug}`,
+      ].filter(Boolean)
+    )
+  );
+  const postsKey = `nana_academy_blog_posts_${canonicalSlug}`;
+  const likesKey = `nana_academy_blog_liked_${canonicalSlug}`;
+  const subsKey = `nana_academy_blog_subs_${canonicalSlug}`;
 
   const [posts, setPosts] = useState<ArtistBlogPost[]>(() => {
     if (typeof window === 'undefined') return [];
@@ -116,35 +128,40 @@ export const AcademyArtistBlogSection: React.FC<AcademyArtistBlogSectionProps> =
   const [subWhatsapp, setSubWhatsapp] = useState('');
   const [subSuccess, setSubSuccess] = useState(false);
 
-  // Chargement cloud Supabase (posts + abonnés)
+  // Chargement cloud Supabase (posts + abonnés) sur toutes les variantes du slug (Studio client-* & public)
   useEffect(() => {
     let cancelled = false;
     supabase
       .from('app_registry')
-      .select('module_key, config_json')
-      .eq('tenant_id', storeSlug)
+      .select('module_key, config_json, updated_at')
+      .in('tenant_id', slugVariants)
       .in('module_key', ['academy_blog', 'academy_blog_subscribers'])
+      .order('updated_at', { ascending: false })
       .then(({ data }) => {
         if (cancelled || !Array.isArray(data)) return;
-        data.forEach((row: any) => {
-          if (row.module_key === 'academy_blog' && Array.isArray(row.config_json?.posts)) {
-            setPosts(row.config_json.posts);
-            try {
-              localStorage.setItem(postsKey, JSON.stringify(row.config_json.posts));
-            } catch {}
-          }
-          if (row.module_key === 'academy_blog_subscribers' && Array.isArray(row.config_json?.subscribers)) {
-            setSubscribers(row.config_json.subscribers);
-            try {
-              localStorage.setItem(subsKey, JSON.stringify(row.config_json.subscribers));
-            } catch {}
-          }
-        });
+        const latestBlog = data.find(
+          (row: any) => row.module_key === 'academy_blog' && Array.isArray(row.config_json?.posts)
+        );
+        if (latestBlog) {
+          setPosts(latestBlog.config_json.posts);
+          try {
+            localStorage.setItem(postsKey, JSON.stringify(latestBlog.config_json.posts));
+          } catch {}
+        }
+        const latestSubs = data.find(
+          (row: any) => row.module_key === 'academy_blog_subscribers' && Array.isArray(row.config_json?.subscribers)
+        );
+        if (latestSubs) {
+          setSubscribers(latestSubs.config_json.subscribers);
+          try {
+            localStorage.setItem(subsKey, JSON.stringify(latestSubs.config_json.subscribers));
+          } catch {}
+        }
       }, () => {});
     return () => {
       cancelled = true;
     };
-  }, [storeSlug, postsKey, subsKey]);
+  }, [canonicalSlug, postsKey, subsKey]);
 
   const persistPosts = async (nextPosts: ArtistBlogPost[]) => {
     setPosts(nextPosts);
@@ -152,9 +169,9 @@ export const AcademyArtistBlogSection: React.FC<AcademyArtistBlogSectionProps> =
       localStorage.setItem(postsKey, JSON.stringify(nextPosts));
       await supabase.from('app_registry').upsert(
         {
-          key: `academy_blog_${storeSlug}`,
+          key: `academy_blog_${canonicalSlug}`,
           name: 'academy_blog',
-          tenant_id: storeSlug,
+          tenant_id: canonicalSlug,
           module_key: 'academy_blog',
           config_json: { posts: nextPosts, updated_at: new Date().toISOString() },
           updated_at: new Date().toISOString(),
@@ -221,9 +238,9 @@ export const AcademyArtistBlogSection: React.FC<AcademyArtistBlogSectionProps> =
       localStorage.setItem(subsKey, JSON.stringify(next));
       await supabase.from('app_registry').upsert(
         {
-          key: `academy_blog_subs_${storeSlug}`,
+          key: `academy_blog_subs_${canonicalSlug}`,
           name: 'academy_blog_subscribers',
-          tenant_id: storeSlug,
+          tenant_id: canonicalSlug,
           module_key: 'academy_blog_subscribers',
           config_json: { subscribers: next, updated_at: new Date().toISOString() },
           updated_at: new Date().toISOString(),
