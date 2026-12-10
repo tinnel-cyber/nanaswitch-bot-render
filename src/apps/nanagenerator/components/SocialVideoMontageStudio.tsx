@@ -40,7 +40,13 @@ import {
   Camera,
   Circle,
   Settings,
-  RefreshCw
+  RefreshCw,
+  Paintbrush,
+  Eraser,
+  MousePointerClick,
+  Maximize2,
+  Minimize2,
+  FolderInput
 } from 'lucide-react';
 import { encodeVideo, formatBytes, VideoEncodeResult } from '../../../services/videoEncoderService';
 import {
@@ -86,11 +92,22 @@ import {
   isScreenCaptureSupported,
   listAvailableMediaDevices,
   triggerDirectDownload,
+  drawBrushStrokesOnCanvas,
+  drawTouchTrackingOnCanvas,
   type RecorderMode,
   type RecorderQuality,
   type CamBubbleConfig,
-  type RecordedMediaResult
+  type RecordedMediaResult,
+  type BrushStroke,
+  type TouchIndicator
 } from '../../../services/screenRecorderService';
+import {
+  isNativePhoneRecorderReady,
+  startNativePhoneScreenRecording,
+  stopNativePhoneScreenRecording,
+  detectMobileOs,
+  isMobileViewportOrTouch
+} from '../../../services/nativeScreenRecorderBridge';
 import {
   loadVideoStudioSettings,
   saveVideoStudioSettings,
@@ -1075,9 +1092,12 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
   // ENREGISTREUR D'ÉCRAN & CAPTURE IMAGE PRO (BULLE CAMÉRA ROND/CARRÉ, 0 CLOUD)
   // =========================================================================
   const screenCaptureAvailable = useMemo(() => isScreenCaptureSupported(), []);
-  const [recorderMode, setRecorderMode] = useState<RecorderMode>(() =>
-    !isScreenCaptureSupported() ? 'camera' : studioSettings.defaultRecorderMode
-  );
+  const mobileOs = useMemo(() => detectMobileOs(), []);
+  const isMobileDevice = useMemo(() => isMobileViewportOrTouch(), []);
+  const [recorderMode, setRecorderMode] = useState<RecorderMode>(() => {
+    if (isScreenCaptureSupported()) return studioSettings.defaultRecorderMode;
+    return studioSettings.defaultRecorderMode === 'camera' ? 'camera' : 'app_screen';
+  });
   const [recorderQuality, setRecorderQuality] = useState<RecorderQuality>(() => studioSettings.recorderQuality);
   const [recIncludeMic, setRecIncludeMic] = useState<boolean>(() => studioSettings.includeMic);
   const [recIncludeSystemAudio, setRecIncludeSystemAudio] = useState<boolean>(() => studioSettings.includeSystemAudio);
@@ -1103,6 +1123,34 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
   const [lastScreenshot, setLastScreenshot] = useState<{ filename: string; dataUrl: string } | null>(null);
   const recorderSessionRef = useRef<ProScreenRecorderSession | null>(null);
   const recorderPreviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Enregistreur Natif du Téléphone (Capacitor Android MediaProjection + Fallback Mobile Web)
+  const [nativePhoneRecAvailable, setNativePhoneRecAvailable] = useState<boolean>(false);
+  const [isNativePhoneRecording, setIsNativePhoneRecording] = useState<boolean>(false);
+  const [showPhoneNativeHelper, setShowPhoneNativeHelper] = useState<boolean>(false);
+  const nativeVideoInputRef = useRef<HTMLInputElement | null>(null);
+  const nativeCameraCaptureRef = useRef<HTMLInputElement | null>(null);
+
+  // Pinceau Multicolore & Suivi des Touchés du Doigt
+  const [brushEnabled, setBrushEnabled] = useState<boolean>(true);
+  const [brushColor, setBrushColor] = useState<string>(() => studioSettings.brushDefaultColor || 'rainbow');
+  const [brushSize, setBrushSize] = useState<number>(() => studioSettings.brushDefaultSize || 8);
+  const [brushLaserFade, setBrushLaserFade] = useState<boolean>(() => Boolean(studioSettings.brushLaserFade));
+  const [touchTrackingEnabled, setTouchTrackingEnabled] = useState<boolean>(() =>
+    studioSettings.touchTrackingEnabled !== false
+  );
+  const [brushStrokeCount, setBrushStrokeCount] = useState<number>(0);
+  const [isFullScreenDrawOverlayOpen, setIsFullScreenDrawOverlayOpen] = useState<boolean>(false);
+  const brushStrokesRef = useRef<BrushStroke[]>([]);
+  const activeStrokeIdRef = useRef<string | null>(null);
+  const rainbowHueRef = useRef<number>(0);
+  const previewTouchIndicatorsRef = useRef<TouchIndicator[]>([]);
+  const previewOverlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fullScreenDrawCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    isNativePhoneRecorderReady().then((ready) => setNativePhoneRecAvailable(ready));
+  }, []);
 
   const updateStudioSetting = <K extends keyof VideoStudioSettings>(key: K, value: VideoStudioSettings[K]) => {
     setStudioSettings((prev) => {
@@ -1132,7 +1180,7 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
     playTapBeep();
     const fresh = resetVideoStudioSettings();
     setStudioSettings(fresh);
-    setRecorderMode(isScreenCaptureSupported() ? fresh.defaultRecorderMode : 'camera');
+    setRecorderMode(isScreenCaptureSupported() ? fresh.defaultRecorderMode : 'app_screen');
     setRecorderQuality(fresh.recorderQuality);
     setRecIncludeMic(fresh.includeMic);
     setRecIncludeSystemAudio(fresh.includeSystemAudio);
@@ -1256,10 +1304,13 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
           color: studioSettings.watermarkColor,
           sizePct: studioSettings.watermarkSizePct
         },
+        touchTrackingEnabled,
+        initialBrushStrokes: brushStrokesRef.current,
         previewCanvas: recorderPreviewCanvasRef.current,
         onStop: (result) => {
           setIsScreenRecording(false);
           setIsScreenRecPaused(false);
+          setIsFullScreenDrawOverlayOpen(false);
           setLastRecordedMedia(result);
           recorderSessionRef.current = null;
           playValidationBeep();
@@ -1285,6 +1336,7 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
           setRecErrorMsg(msg);
           setIsScreenRecording(false);
           setIsScreenRecPaused(false);
+          setIsFullScreenDrawOverlayOpen(false);
           recorderSessionRef.current = null;
         }
       });
@@ -1297,6 +1349,9 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
       setRecElapsedSec(0);
       setIsScreenRecording(true);
       setIsScreenRecPaused(false);
+      if (recorderMode === 'app_screen') {
+        setIsFullScreenDrawOverlayOpen(true);
+      }
       setRecStatusMsg(
         `🔴 Enregistrement ${studioSettings.recorderAspectRatio} (${recorderQuality} • ${studioSettings.recorderFps}fps) en cours...`
       );
@@ -1308,6 +1363,231 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
       setRecErrorMsg(err?.message || 'Partage d\'écran annulé ou autorisation caméra/micro refusée.');
       playCancelSound();
     }
+  };
+
+  // Synchronisation live du suivi des touchés du doigt
+  useEffect(() => {
+    recorderSessionRef.current?.setTouchTrackingEnabled(touchTrackingEnabled);
+    updateStudioSetting('touchTrackingEnabled', touchTrackingEnabled);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [touchTrackingEnabled]);
+
+  // Boucle d'aperçu temps réel pour le Pinceau Multicolore & Suivi du Doigt (avant enregistrement + overlay plein écran)
+  useEffect(() => {
+    if (activePanel !== 'RECORD' && !isFullScreenDrawOverlayOpen) return;
+    let rafId = 0;
+    const renderOverlay = () => {
+      const now = Date.now();
+      // Nettoyer les tracés laser expirés & anciens touchés
+      if (brushStrokesRef.current.some((s) => s.laserFade && now - s.createdAt > 2650)) {
+        brushStrokesRef.current = brushStrokesRef.current.filter((s) => !s.laserFade || now - s.createdAt <= 2650);
+        setBrushStrokeCount(brushStrokesRef.current.length);
+      }
+      previewTouchIndicatorsRef.current = previewTouchIndicatorsRef.current.filter(
+        (t) => t.active || now - t.lastMovedAt < 650
+      );
+
+      // Dessin sur l'overlay de prévisualisation quand pas d'enregistrement en cours
+      if (!isScreenRecording && previewOverlayCanvasRef.current) {
+        const c = previewOverlayCanvasRef.current;
+        const ctx = c.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, c.width, c.height);
+          drawBrushStrokesOnCanvas(ctx, c.width, c.height, brushStrokesRef.current, now);
+          if (touchTrackingEnabled) {
+            drawTouchTrackingOnCanvas(ctx, c.width, c.height, previewTouchIndicatorsRef.current, now);
+          }
+        }
+      }
+
+      // Dessin sur l'overlay plein écran transparent si ouvert
+      if (isFullScreenDrawOverlayOpen && fullScreenDrawCanvasRef.current) {
+        const fc = fullScreenDrawCanvasRef.current;
+        if (fc.width !== window.innerWidth || fc.height !== window.innerHeight) {
+          fc.width = window.innerWidth;
+          fc.height = window.innerHeight;
+        }
+        const fctx = fc.getContext('2d');
+        if (fctx) {
+          fctx.clearRect(0, 0, fc.width, fc.height);
+          drawBrushStrokesOnCanvas(fctx, fc.width, fc.height, brushStrokesRef.current, now);
+          if (touchTrackingEnabled) {
+            drawTouchTrackingOnCanvas(fctx, fc.width, fc.height, previewTouchIndicatorsRef.current, now);
+          }
+        }
+      }
+
+      rafId = requestAnimationFrame(renderOverlay);
+    };
+    rafId = requestAnimationFrame(renderOverlay);
+    return () => cancelAnimationFrame(rafId);
+  }, [activePanel, isScreenRecording, isFullScreenDrawOverlayOpen, touchTrackingEnabled]);
+
+  const pushPreviewTouch = (type: 'start' | 'move' | 'end', pointerId: number, normX: number, normY: number) => {
+    recorderSessionRef.current?.pushTouchEvent(type, pointerId, normX, normY);
+    if (!touchTrackingEnabled) return;
+    const now = Date.now();
+    const x = Math.max(0, Math.min(1, normX));
+    const y = Math.max(0, Math.min(1, normY));
+    const list = previewTouchIndicatorsRef.current;
+    if (type === 'start') {
+      const ex = list.find((t) => t.id === pointerId);
+      if (ex) {
+        ex.x = x; ex.y = y; ex.startedAt = now; ex.lastMovedAt = now; ex.active = true; ex.trail = [{ x, y, t: now }];
+      } else {
+        list.push({ id: pointerId, x, y, startedAt: now, lastMovedAt: now, active: true, trail: [{ x, y, t: now }] });
+      }
+    } else if (type === 'move') {
+      const ex = list.find((t) => t.id === pointerId);
+      if (ex) {
+        ex.x = x; ex.y = y; ex.lastMovedAt = now;
+        ex.trail.push({ x, y, t: now });
+        if (ex.trail.length > 24) ex.trail = ex.trail.slice(-24);
+      }
+    } else if (type === 'end') {
+      const ex = list.find((t) => t.id === pointerId);
+      if (ex) {
+        ex.x = x; ex.y = y; ex.lastMovedAt = now; ex.active = false;
+      }
+    }
+  };
+
+  const getNormalizedCanvasPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
+    return { x, y };
+  };
+
+  const handleDrawPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const { x, y } = getNormalizedCanvasPos(e);
+    pushPreviewTouch('start', e.pointerId, x, y);
+
+    if (!brushEnabled) return;
+    const now = Date.now();
+    const strokeId = `stroke-${now}-${Math.random().toString(36).slice(2, 6)}`;
+    activeStrokeIdRef.current = strokeId;
+    const isRainbow = brushColor === 'rainbow';
+    rainbowHueRef.current = (rainbowHueRef.current + 12) % 360;
+    const newStroke: BrushStroke = {
+      id: strokeId,
+      points: [{ x, y, hue: rainbowHueRef.current, t: now }],
+      color: isRainbow ? '#EC4899' : brushColor,
+      isRainbow,
+      lineWidth: brushSize,
+      laserFade: brushLaserFade,
+      createdAt: now
+    };
+    brushStrokesRef.current = [...brushStrokesRef.current, newStroke];
+    setBrushStrokeCount(brushStrokesRef.current.length);
+    recorderSessionRef.current?.setBrushStrokes(brushStrokesRef.current);
+  };
+
+  const handleDrawPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const { x, y } = getNormalizedCanvasPos(e);
+    if (e.buttons > 0 || e.pointerType === 'touch') {
+      pushPreviewTouch('move', e.pointerId, x, y);
+    }
+
+    if (!brushEnabled || !activeStrokeIdRef.current) return;
+    const now = Date.now();
+    const target = brushStrokesRef.current.find((s) => s.id === activeStrokeIdRef.current);
+    if (!target) return;
+    rainbowHueRef.current = (rainbowHueRef.current + 8) % 360;
+    target.points.push({ x, y, hue: rainbowHueRef.current, t: now });
+    recorderSessionRef.current?.setBrushStrokes([...brushStrokesRef.current]);
+  };
+
+  const handleDrawPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const { x, y } = getNormalizedCanvasPos(e);
+    pushPreviewTouch('end', e.pointerId, x, y);
+    activeStrokeIdRef.current = null;
+  };
+
+  const handleUndoBrush = () => {
+    playTapBeep();
+    brushStrokesRef.current = brushStrokesRef.current.slice(0, -1);
+    setBrushStrokeCount(brushStrokesRef.current.length);
+    recorderSessionRef.current?.setBrushStrokes(brushStrokesRef.current);
+  };
+
+  const handleClearBrush = () => {
+    playTapBeep();
+    brushStrokesRef.current = [];
+    setBrushStrokeCount(0);
+    recorderSessionRef.current?.setBrushStrokes([]);
+  };
+
+  const handleStartNativePhoneRecorder = async () => {
+    setRecErrorMsg(null);
+    setRecStatusMsg(null);
+    playTapBeep();
+
+    if (nativePhoneRecAvailable) {
+      try {
+        await startNativePhoneScreenRecording({
+          quality: recorderQuality,
+          includeMic: recIncludeMic
+        });
+        setIsNativePhoneRecording(true);
+        setRecElapsedSec(0);
+        setRecStatusMsg('📱 Enregistreur natif du téléphone actif ! Naviguez sur votre téléphone puis revenez ici pour arrêter.');
+      } catch (err: any) {
+        setRecErrorMsg(err?.message || 'Impossible de démarrer l\'enregistreur natif du téléphone.');
+        playCancelSound();
+      }
+      return;
+    }
+
+    // Sur navigateur mobile web : ouvrir le lanceur / importateur natif du téléphone
+    setShowPhoneNativeHelper(true);
+  };
+
+  const handleStopNativePhoneRecording = async () => {
+    playTapBeep();
+    try {
+      const result = await stopNativePhoneScreenRecording();
+      setIsNativePhoneRecording(false);
+      setLastRecordedMedia(result);
+      playValidationBeep();
+      setRecStatusMsg(`✅ Enregistrement téléphone terminé (${result.durationSec}s) — prêt à télécharger ou monter !`);
+      if (studioSettings.autoLoadIntoTimeline) {
+        setSourceFile(result.file);
+        setEncodeResult(null);
+        setEncodeError(null);
+        setTimelineClips([]);
+        setSelectedClipId('');
+        setHistoryPast([]);
+        setHistoryFuture([]);
+        setCurrentVideoTime(0);
+        setPreviewUrl(result.url);
+        setActivePanel('EDIT');
+      }
+    } catch (err: any) {
+      setIsNativePhoneRecording(false);
+      setRecErrorMsg(err?.message || 'Erreur lors de la récupération de la vidéo du téléphone.');
+      playCancelSound();
+    }
+  };
+
+  const handleImportNativePhoneVideo = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const result: RecordedMediaResult = {
+      file,
+      blob: file,
+      url,
+      mimeType: file.type || 'video/mp4',
+      durationSec: 0,
+      sizeBytes: file.size
+    };
+    setLastRecordedMedia(result);
+    setShowPhoneNativeHelper(false);
+    playValidationBeep();
+    setRecStatusMsg(`✅ Vidéo du téléphone importée (${file.name}) ! Cliquez sur « Monter dans la Timeline » ou téléchargez-la.`);
   };
 
   const watermarkLogoInputRef = useRef<HTMLInputElement | null>(null);
@@ -3393,8 +3673,42 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
                   </div>
                 </div>
 
-                {/* Aperçu Live de l'Enregistrement (+ Compte à rebours visuel géant) */}
-                <div className="relative rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden aspect-video flex items-center justify-center">
+                {/* Sélecteur rapide Format Écran : Téléphone (9:16) / PC (16:9) / Carré (1:1) */}
+                <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-950 border border-slate-800">
+                  <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-400">Format d&apos;écran :</span>
+                  <div className="flex items-center gap-1.5">
+                    {([
+                      { id: '9:16', label: '📱 9:16 Téléphone' },
+                      { id: '16:9', label: '🖥️ 16:9 PC' },
+                      { id: '1:1', label: '⬛ 1:1 Carré' }
+                    ] as const).map((fmt) => (
+                      <button
+                        key={fmt.id}
+                        type="button"
+                        disabled={isScreenRecording}
+                        onClick={() => updateStudioSetting('recorderAspectRatio', fmt.id)}
+                        className={`px-2.5 py-1.5 rounded-lg border text-[10.5px] font-black cursor-pointer disabled:opacity-50 transition ${
+                          studioSettings.recorderAspectRatio === fmt.id
+                            ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                            : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {fmt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Aperçu Live de l'Enregistrement (+ Pinceau & Touchés du doigt interactifs + Compte à rebours) */}
+                <div
+                  className={`relative rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center ${
+                    studioSettings.recorderAspectRatio === '9:16'
+                      ? 'aspect-[9/16] max-h-[420px] mx-auto'
+                      : studioSettings.recorderAspectRatio === '1:1'
+                        ? 'aspect-square max-h-[360px] mx-auto'
+                        : 'aspect-video w-full'
+                  }`}
+                >
                   {recCountdownValue !== null && (
                     <div className="absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center gap-2">
                       <span className="text-6xl font-black text-amber-400 animate-ping">{recCountdownValue}</span>
@@ -3405,28 +3719,212 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
                     ref={recorderPreviewCanvasRef}
                     width={640}
                     height={360}
-                    className={`w-full h-full object-contain ${isScreenRecording ? 'block' : 'hidden'}`}
+                    onPointerDown={handleDrawPointerDown}
+                    onPointerMove={handleDrawPointerMove}
+                    onPointerUp={handleDrawPointerUp}
+                    onPointerCancel={handleDrawPointerUp}
+                    className={`w-full h-full object-contain touch-none ${isScreenRecording ? 'block cursor-crosshair' : 'hidden'}`}
                   />
                   {!isScreenRecording && (
-                    <div className="p-6 text-center space-y-2.5">
-                      <div className="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center mx-auto text-rose-400">
-                        <Monitor className="w-6 h-6" />
+                    <>
+                      <div className="p-5 text-center space-y-2.5 pointer-events-none select-none">
+                        <div className="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center mx-auto text-rose-400">
+                          {recorderMode === 'app_screen' || studioSettings.recorderAspectRatio === '9:16' ? (
+                            <Smartphone className="w-6 h-6" />
+                          ) : (
+                            <Monitor className="w-6 h-6" />
+                          )}
+                        </div>
+                        <p className="text-xs font-bold text-white">
+                          Prêt à enregistrer (
+                          {recorderMode === 'screen'
+                            ? 'Écran PC + Bulle Caméra'
+                            : recorderMode === 'app_screen'
+                              ? 'Écran Téléphone + Pinceau & Touchés'
+                              : 'Caméra directe'}
+                          )
+                        </p>
+                        <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
+                          {brushEnabled || touchTrackingEnabled
+                            ? 'Tracez directement ici avec le doigt ou la souris pour tester le pinceau multicolore et le suivi de mouvement !'
+                            : 'Cliquez sur « Démarrer » pour lancer la capture.'}
+                        </p>
                       </div>
-                      <p className="text-xs font-bold text-white">
-                        Prêt à enregistrer ({recorderMode === 'screen' ? 'Écran + Bulle Caméra' : 'Caméra directe'})
-                      </p>
-                      <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-                        {screenCaptureAvailable
-                          ? 'Cliquez sur « Démarrer » pour choisir votre écran, fenêtre ou onglet, ou prenez une capture image instantanée.'
-                          : 'Sur navigateur mobile, le mode Caméra directe + Micro est activé automatiquement (la capture d\'écran complète est disponible sur ordinateur).'}
-                      </p>
+                      <canvas
+                        ref={previewOverlayCanvasRef}
+                        width={640}
+                        height={360}
+                        onPointerDown={handleDrawPointerDown}
+                        onPointerMove={handleDrawPointerMove}
+                        onPointerUp={handleDrawPointerUp}
+                        onPointerCancel={handleDrawPointerUp}
+                        className="absolute inset-0 w-full h-full touch-none cursor-crosshair z-10"
+                      />
+                    </>
+                  )}
+                  {isScreenRecording && (recorderMode === 'screen' || recorderMode === 'app_screen') && (
+                    <button
+                      type="button"
+                      onClick={() => setIsFullScreenDrawOverlayOpen(true)}
+                      className="absolute bottom-2.5 right-2.5 z-20 px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-amber-300 border border-amber-400/50 text-[10.5px] font-black flex items-center gap-1 cursor-pointer shadow-lg"
+                    >
+                      <Maximize2 className="w-3 h-3" />
+                      <span>Dessiner Plein Écran</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Barre Pinceau Multicolore & Suivi des Touchés du Doigt */}
+                <div className="p-3.5 rounded-2xl bg-slate-950 border border-indigo-500/30 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapBeep();
+                          setBrushEnabled((v) => !v);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-black flex items-center gap-1.5 cursor-pointer ${
+                          brushEnabled
+                            ? 'bg-gradient-to-r from-pink-600/30 via-amber-500/30 to-cyan-500/30 border-pink-400 text-white'
+                            : 'bg-slate-900 border-slate-800 text-slate-400'
+                        }`}
+                      >
+                        <Paintbrush className="w-3.5 h-3.5 text-pink-300" />
+                        <span>Pinceau {brushEnabled ? 'ON' : 'OFF'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapBeep();
+                          setTouchTrackingEnabled((v) => !v);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-black flex items-center gap-1.5 cursor-pointer ${
+                          touchTrackingEnabled
+                            ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                            : 'bg-slate-900 border-slate-800 text-slate-400'
+                        }`}
+                      >
+                        <MousePointerClick className="w-3.5 h-3.5" />
+                        <span>Touchés du doigt {touchTrackingEnabled ? 'ON' : 'OFF'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapBeep();
+                          setBrushLaserFade((v) => {
+                            const next = !v;
+                            updateStudioSetting('brushLaserFade', next);
+                            return next;
+                          });
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg border text-[10.5px] font-bold cursor-pointer ${
+                          brushLaserFade
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                            : 'bg-slate-900 border-slate-800 text-slate-400'
+                        }`}
+                        title="Les traits disparaissent automatiquement après 2.5 secondes comme un pointeur laser"
+                      >
+                        ✨ Laser {brushLaserFade ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={brushStrokeCount === 0}
+                        onClick={handleUndoBrush}
+                        className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                      >
+                        <Undo2 className="w-3 h-3" />
+                        <span>Annuler</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={brushStrokeCount === 0}
+                        onClick={handleClearBrush}
+                        className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-rose-950/60 border border-slate-700 text-rose-300 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                      >
+                        <Eraser className="w-3 h-3" />
+                        <span>Effacer</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {brushEnabled && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-800/80">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBrushColor('rainbow');
+                            updateStudioSetting('brushDefaultColor', 'rainbow');
+                          }}
+                          className={`px-2 py-1 rounded-full text-[10.5px] font-black border cursor-pointer ${
+                            brushColor === 'rainbow'
+                              ? 'border-white bg-gradient-to-r from-rose-500 via-amber-400 via-emerald-400 to-cyan-400 text-slate-950 shadow'
+                              : 'border-slate-700 bg-slate-900 text-slate-300'
+                          }`}
+                        >
+                          🌈 Multicolore
+                        </button>
+                        {[
+                          { hex: '#EF4444', label: 'Rouge' },
+                          { hex: '#FACC15', label: 'Jaune' },
+                          { hex: '#22C55E', label: 'Vert' },
+                          { hex: '#06B6D4', label: 'Cyan' },
+                          { hex: '#EC4899', label: 'Rose' },
+                          { hex: '#A855F7', label: 'Violet' },
+                          { hex: '#FFFFFF', label: 'Blanc' }
+                        ].map((c) => (
+                          <button
+                            key={c.hex}
+                            type="button"
+                            title={c.label}
+                            onClick={() => {
+                              setBrushColor(c.hex);
+                              updateStudioSetting('brushDefaultColor', c.hex);
+                            }}
+                            style={{ backgroundColor: c.hex }}
+                            className={`w-6 h-6 rounded-full border-2 cursor-pointer transition ${
+                              brushColor === c.hex ? 'border-white scale-110 ring-2 ring-indigo-400' : 'border-slate-700 opacity-85 hover:opacity-100'
+                            }`}
+                          />
+                        ))}
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        {[
+                          { size: 4, label: 'Fin' },
+                          { size: 8, label: 'Moyen' },
+                          { size: 16, label: 'Épais' }
+                        ].map((sz) => (
+                          <button
+                            key={sz.size}
+                            type="button"
+                            onClick={() => {
+                              setBrushSize(sz.size);
+                              updateStudioSetting('brushDefaultSize', sz.size);
+                            }}
+                            className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                              brushSize === sz.size
+                                ? 'bg-indigo-600/30 border-indigo-400 text-white'
+                                : 'bg-slate-900 border-slate-800 text-slate-400'
+                            }`}
+                          >
+                            {sz.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
 
-                {/* Boutons principaux : Démarrer / Pause / Stop / Capture Image PNG */}
+                {/* Boutons principaux : Démarrer / Pause / Stop / Enregistreur Natif Téléphone / Capture Image PNG */}
                 <div className="flex flex-wrap items-center gap-2">
-                  {!isScreenRecording ? (
+                  {!isScreenRecording && !isNativePhoneRecording ? (
                     <button
                       type="button"
                       onClick={handleStartScreenRecording}
@@ -3434,6 +3932,15 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
                     >
                       <Circle className="w-4 h-4 fill-current" />
                       <span>Démarrer l&apos;Enregistrement</span>
+                    </button>
+                  ) : isNativePhoneRecording ? (
+                    <button
+                      type="button"
+                      onClick={handleStopNativePhoneRecording}
+                      className="flex-1 min-w-[180px] py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+                    >
+                      <Square className="w-4 h-4 fill-current" />
+                      <span>Arrêter Enregistreur Téléphone</span>
                     </button>
                   ) : (
                     <>
@@ -3456,6 +3963,18 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
                     </>
                   )}
 
+                  {!isScreenRecording && !isNativePhoneRecording && (
+                    <button
+                      type="button"
+                      onClick={handleStartNativePhoneRecorder}
+                      className="py-3 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/50 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-md"
+                      title="Démarrer l'enregistreur d'écran intégré du téléphone ou importer une capture mobile"
+                    >
+                      <Smartphone className="w-4 h-4" />
+                      <span>Enregistreur Téléphone</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={handleTakeScreenScreenshot}
@@ -3463,9 +3982,83 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
                     title="Capturer une image haute définition (.PNG) et la télécharger immédiatement"
                   >
                     <Camera className="w-4 h-4 text-cyan-400" />
-                    <span>Capture Image (.PNG)</span>
+                    <span>Capture (.PNG)</span>
                   </button>
                 </div>
+
+                {/* Inputs cachés pour Enregistreur / Importateur Natif du Téléphone */}
+                <input
+                  ref={nativeVideoInputRef}
+                  type="file"
+                  accept="video/*"
+                  className="hidden"
+                  onChange={handleImportNativePhoneVideo}
+                />
+                <input
+                  ref={nativeCameraCaptureRef}
+                  type="file"
+                  accept="video/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={handleImportNativePhoneVideo}
+                />
+
+                {/* Panneau Assistant Enregistreur Intégré du Téléphone (si navigateur mobile sans getDisplayMedia) */}
+                {showPhoneNativeHelper && (
+                  <div className="p-4 rounded-2xl bg-indigo-950/60 border border-indigo-400/50 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-black text-white flex items-center gap-1.5">
+                          <Smartphone className="w-4 h-4 text-indigo-300" />
+                          <span>Enregistreur d&apos;Écran Intégré du Téléphone ({mobileOs === 'ios' ? 'iPhone / iOS' : 'Android'})</span>
+                        </h4>
+                        <p className="text-[11px] text-indigo-200/80 mt-0.5">
+                          {mobileOs === 'ios'
+                            ? 'Sur iPhone : balayez le Centre de contrôle et appuyez sur ● Enregistrement, ou utilisez notre enregistreur intégré ci-dessous.'
+                            : 'Sur Android : ouvrez le volet rapide → « Enregistreur d\'écran » pour filmer tout le téléphone, ou démarrez directement notre enregistreur intégré ci-dessous.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowPhoneNativeHelper(false)}
+                        className="text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowPhoneNativeHelper(false);
+                          setRecorderMode('app_screen');
+                          updateStudioSetting('recorderAspectRatio', '9:16');
+                          setTimeout(() => handleStartScreenRecording(), 80);
+                        }}
+                        className="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Circle className="w-3.5 h-3.5 fill-current" />
+                        <span>Démarrer Écran App (9:16)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => nativeCameraCaptureRef.current?.click()}
+                        className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Camera className="w-3.5 h-3.5 text-amber-300" />
+                        <span>Lancer Caméra Téléphone</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => nativeVideoInputRef.current?.click()}
+                        className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <FolderInput className="w-3.5 h-3.5" />
+                        <span>Importer Vidéo Enregistrée</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {recErrorMsg && (
                   <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2">
@@ -3484,30 +4077,47 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
                   <div className="space-y-2">
                     <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-400">Source &amp; Qualité</span>
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="grid grid-cols-3 gap-1.5">
                       <button
                         type="button"
-                        disabled={isScreenRecording}
+                        disabled={isScreenRecording || !screenCaptureAvailable}
                         onClick={() => setRecorderMode('screen')}
-                        className={`py-2 px-2 rounded-xl border text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                        className={`py-2 px-1.5 rounded-xl border text-[10.5px] font-bold cursor-pointer disabled:opacity-40 ${
                           recorderMode === 'screen'
                             ? 'bg-indigo-600/25 border-indigo-400 text-white'
                             : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
                         }`}
                       >
-                        🖥️ Écran (PC)
+                        🖥️ Écran PC
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isScreenRecording}
+                        onClick={() => {
+                          setRecorderMode('app_screen');
+                          if (studioSettings.recorderAspectRatio !== '9:16') {
+                            updateStudioSetting('recorderAspectRatio', '9:16');
+                          }
+                        }}
+                        className={`py-2 px-1.5 rounded-xl border text-[10.5px] font-bold cursor-pointer disabled:opacity-50 ${
+                          recorderMode === 'app_screen'
+                            ? 'bg-rose-600/25 border-rose-400 text-white'
+                            : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        📱 Écran Mobile
                       </button>
                       <button
                         type="button"
                         disabled={isScreenRecording}
                         onClick={() => setRecorderMode('camera')}
-                        className={`py-2 px-2 rounded-xl border text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                        className={`py-2 px-1.5 rounded-xl border text-[10.5px] font-bold cursor-pointer disabled:opacity-50 ${
                           recorderMode === 'camera'
                             ? 'bg-indigo-600/25 border-indigo-400 text-white'
                             : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
                         }`}
                       >
-                        📷 Caméra directe
+                        📷 Caméra
                       </button>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -3573,7 +4183,7 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
                 </div>
 
                 {/* BULLE CAMÉRA INCRUSTÉE (ROND / CARRÉ, ACTIVABLE EN DIRECT) */}
-                {recorderMode === 'screen' && (
+                {(recorderMode === 'screen' || recorderMode === 'app_screen') && (
                   <div className="p-4 rounded-2xl bg-slate-950 border border-indigo-500/30 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div>
@@ -5582,6 +6192,110 @@ export const SocialVideoMontageStudio: React.FC<SocialVideoMontageStudioProps> =
           </div>
         </div>
       </div>
+
+      {/* OVERLAY PLEIN ÉCRAN TRANSPARENT : PINCEAU MULTICOLORE + SUIVI DES TOUCHÉS DU DOIGT PENDANT L'ENREGISTREMENT */}
+      {isFullScreenDrawOverlayOpen && isScreenRecording && (
+        <div className="fixed inset-0 z-[120] pointer-events-auto">
+          <canvas
+            ref={fullScreenDrawCanvasRef}
+            onPointerDown={handleDrawPointerDown}
+            onPointerMove={handleDrawPointerMove}
+            onPointerUp={handleDrawPointerUp}
+            onPointerCancel={handleDrawPointerUp}
+            className="w-full h-full touch-none cursor-crosshair block"
+          />
+
+          {/* Barre flottante compacte (ignorée par la capture app_screen via data-nana-recorder-ignore) */}
+          <div
+            data-nana-recorder-ignore="true"
+            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[130] flex flex-wrap items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-slate-950/90 backdrop-blur-md border border-white/20 shadow-2xl max-w-[95vw]"
+          >
+            <span className="px-2 py-1 rounded-full bg-rose-600 text-white text-[10.5px] font-mono font-black flex items-center gap-1 animate-pulse">
+              <span className="w-1.5 h-1.5 rounded-full bg-white" />
+              {formatRecTimer(recElapsedSec)}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setBrushEnabled((v) => !v)}
+              className={`px-2 py-1 rounded-lg text-[10.5px] font-black border cursor-pointer ${
+                brushEnabled ? 'bg-pink-600/30 border-pink-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-400'
+              }`}
+            >
+              🖌️ {brushEnabled ? 'ON' : 'OFF'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTouchTrackingEnabled((v) => !v)}
+              className={`px-2 py-1 rounded-lg text-[10.5px] font-black border cursor-pointer ${
+                touchTrackingEnabled ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200' : 'bg-slate-900 border-slate-700 text-slate-400'
+              }`}
+            >
+              👆 {touchTrackingEnabled ? 'ON' : 'OFF'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setBrushColor('rainbow')}
+              className={`px-2 py-1 rounded-full text-[10px] font-black border cursor-pointer ${
+                brushColor === 'rainbow'
+                  ? 'border-white bg-gradient-to-r from-rose-500 via-amber-400 to-cyan-400 text-slate-950'
+                  : 'border-slate-700 bg-slate-900 text-slate-300'
+              }`}
+            >
+              🌈
+            </button>
+
+            {['#EF4444', '#FACC15', '#22C55E', '#06B6D4', '#FFFFFF'].map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                onClick={() => setBrushColor(hex)}
+                style={{ backgroundColor: hex }}
+                className={`w-5 h-5 rounded-full border-2 cursor-pointer ${
+                  brushColor === hex ? 'border-white scale-110' : 'border-slate-700'
+                }`}
+              />
+            ))}
+
+            <button
+              type="button"
+              onClick={handleUndoBrush}
+              className="px-2 py-1 rounded-lg bg-slate-800 text-slate-200 text-[10.5px] font-bold cursor-pointer"
+              title="Annuler le dernier trait"
+            >
+              ↩
+            </button>
+            <button
+              type="button"
+              onClick={handleClearBrush}
+              className="px-2 py-1 rounded-lg bg-slate-800 text-rose-300 text-[10.5px] font-bold cursor-pointer"
+              title="Tout effacer"
+            >
+              🧹
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsFullScreenDrawOverlayOpen(false)}
+              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <Minimize2 className="w-3 h-3" />
+              <span>Réduire</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleStopScreenRecording}
+              className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10.5px] font-black flex items-center gap-1 cursor-pointer"
+            >
+              <Square className="w-3 h-3 fill-current" />
+              <span>Stop</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

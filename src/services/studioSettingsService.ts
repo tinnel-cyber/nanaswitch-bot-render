@@ -64,6 +64,12 @@ export interface VideoStudioSettings {
   watermarkOpacity: number; // 0.2 .. 1.0
   watermarkColor: string;
   watermarkSizePct: number; // 8 .. 22
+
+  // 8. Pinceau Multicolore & Suivi des Touchés du Doigt
+  touchTrackingEnabled: boolean;
+  brushDefaultColor: string;
+  brushDefaultSize: number;
+  brushLaserFade: boolean;
 }
 
 const STORAGE_KEY = 'nana_video_studio_settings_v1';
@@ -105,7 +111,12 @@ export const DEFAULT_VIDEO_STUDIO_SETTINGS: VideoStudioSettings = {
   watermarkCorner: 'top-left',
   watermarkOpacity: 0.8,
   watermarkColor: '#FFFFFF',
-  watermarkSizePct: 12
+  watermarkSizePct: 12,
+
+  touchTrackingEnabled: true,
+  brushDefaultColor: 'rainbow',
+  brushDefaultSize: 8,
+  brushLaserFade: false
 };
 
 export function loadVideoStudioSettings(): VideoStudioSettings {
