@@ -8,10 +8,37 @@
  * - Enregistrement vidéo (.MP4 / .WebM) avec Pause/Reprendre et téléchargement direct sur l'appareil
  */
 
-export type RecorderMode = 'screen' | 'camera';
+export type RecorderMode = 'screen' | 'app_screen' | 'camera';
 export type CamBubbleShape = 'circle' | 'square';
 export type CamBubbleCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 export type RecorderQuality = '720p' | '1080p';
+
+export interface BrushPoint {
+  x: number; // normalized 0..1
+  y: number; // normalized 0..1
+  hue?: number;
+  t: number;
+}
+
+export interface BrushStroke {
+  id: string;
+  points: BrushPoint[];
+  color: string;
+  isRainbow: boolean;
+  lineWidth: number;
+  laserFade: boolean;
+  createdAt: number;
+}
+
+export interface TouchIndicator {
+  id: number;
+  x: number; // normalized 0..1
+  y: number; // normalized 0..1
+  startedAt: number;
+  lastMovedAt: number;
+  active: boolean;
+  trail: Array<{ x: number; y: number; t: number }>;
+}
 
 export interface CamBubbleConfig {
   enabled: boolean;
@@ -48,6 +75,8 @@ export interface ScreenRecorderOptions {
   existingCamStream?: MediaStream | null;
   bubble: CamBubbleConfig;
   watermark?: BrandWatermarkConfig;
+  touchTrackingEnabled?: boolean;
+  initialBrushStrokes?: BrushStroke[];
   previewCanvas?: HTMLCanvasElement | null;
   onStop?: (result: RecordedMediaResult) => void;
   onError?: (message: string) => void;
@@ -201,6 +230,165 @@ function drawBrandWatermarkOnCanvas(
   ctx.restore();
 }
 
+/**
+ * Dessine les tracés du pinceau multicolore (y compris mode Arc-en-ciel & Laser fade)
+ */
+export function drawBrushStrokesOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  strokes: BrushStroke[],
+  nowMs: number = Date.now()
+): void {
+  if (!strokes || strokes.length === 0) return;
+  const scaleRef = Math.min(W, H) / 720;
+
+  for (const stroke of strokes) {
+    if (!stroke.points || stroke.points.length === 0) continue;
+
+    let alpha = 1;
+    if (stroke.laserFade) {
+      const age = nowMs - stroke.createdAt;
+      if (age > 2600) continue;
+      if (age > 1700) {
+        alpha = Math.max(0, 1 - (age - 1700) / 900);
+      }
+    }
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const lw = Math.max(2, stroke.lineWidth * scaleRef);
+    ctx.lineWidth = lw;
+
+    if (stroke.points.length === 1) {
+      const p = stroke.points[0];
+      const fill = stroke.isRainbow ? `hsl(${Math.round(p.hue || 0) % 360}, 95%, 58%)` : stroke.color;
+      ctx.fillStyle = fill;
+      ctx.shadowColor = fill;
+      ctx.shadowBlur = lw * 0.9;
+      ctx.beginPath();
+      ctx.arc(p.x * W, p.y * H, lw / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
+
+    if (stroke.isRainbow) {
+      for (let i = 1; i < stroke.points.length; i++) {
+        const p0 = stroke.points[i - 1];
+        const p1 = stroke.points[i];
+        const hue = Math.round(p1.hue ?? (i * 12) % 360) % 360;
+        const segColor = `hsl(${hue}, 95%, 58%)`;
+        ctx.strokeStyle = segColor;
+        ctx.shadowColor = segColor;
+        ctx.shadowBlur = lw * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(p0.x * W, p0.y * H);
+        ctx.lineTo(p1.x * W, p1.y * H);
+        ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = stroke.color;
+      ctx.shadowColor = stroke.color;
+      ctx.shadowBlur = lw * 0.65;
+      ctx.beginPath();
+      ctx.moveTo(stroke.points[0].x * W, stroke.points[0].y * H);
+      for (let i = 1; i < stroke.points.length - 1; i++) {
+        const xc = ((stroke.points[i].x + stroke.points[i + 1].x) / 2) * W;
+        const yc = ((stroke.points[i].y + stroke.points[i + 1].y) / 2) * H;
+        ctx.quadraticCurveTo(stroke.points[i].x * W, stroke.points[i].y * H, xc, yc);
+      }
+      const last = stroke.points[stroke.points.length - 1];
+      ctx.lineTo(last.x * W, last.y * H);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Dessine les indicateurs de touchés du doigt & le suivi de mouvement (ripples + traînée comète)
+ */
+export function drawTouchTrackingOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  touches: TouchIndicator[],
+  nowMs: number = Date.now()
+): void {
+  if (!touches || touches.length === 0) return;
+  const baseR = Math.max(18, Math.round(Math.min(W, H) * 0.036));
+
+  for (const touch of touches) {
+    // 1. Traînée de mouvement (comète lumineuse)
+    const recentTrail = touch.trail.filter((pt) => nowMs - pt.t < 480);
+    if (recentTrail.length > 1) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 1; i < recentTrail.length; i++) {
+        const p0 = recentTrail[i - 1];
+        const p1 = recentTrail[i];
+        const ageRatio = Math.max(0, 1 - (nowMs - p1.t) / 480);
+        ctx.strokeStyle = `rgba(56, 189, 248, ${(ageRatio * 0.75).toFixed(3)})`;
+        ctx.lineWidth = Math.max(3, baseR * 0.42 * ageRatio);
+        ctx.beginPath();
+        ctx.moveTo(p0.x * W, p0.y * H);
+        ctx.lineTo(p1.x * W, p1.y * H);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    const px = touch.x * W;
+    const py = touch.y * H;
+
+    // 2. Onde de choc (Ripple) au moment du touché
+    const sinceStart = nowMs - touch.startedAt;
+    if (sinceStart >= 0 && sinceStart < 550) {
+      const progress = sinceStart / 550;
+      const rippleR = baseR * (0.7 + progress * 1.45);
+      const rippleAlpha = Math.max(0, 1 - progress);
+      ctx.save();
+      ctx.strokeStyle = `rgba(250, 204, 21, ${(rippleAlpha * 0.92).toFixed(3)})`;
+      ctx.lineWidth = Math.max(2.5, baseR * 0.14);
+      ctx.beginPath();
+      ctx.arc(px, py, rippleR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Halo actif sous le doigt tant que l'utilisateur appuie / glisse
+    const fadeOutAfterRelease = touch.active ? 1 : Math.max(0, 1 - (nowMs - touch.lastMovedAt) / 260);
+    if (fadeOutAfterRelease > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = fadeOutAfterRelease;
+
+      // Halo externe cyan
+      const grad = ctx.createRadialGradient(px, py, baseR * 0.15, px, py, baseR);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+      grad.addColorStop(0.45, 'rgba(34, 211, 238, 0.55)');
+      grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(px, py, baseR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Anneau blanc net pour visibilité sur tout fond
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.lineWidth = Math.max(2, baseR * 0.1);
+      ctx.beginPath();
+      ctx.arc(px, py, baseR * 0.52, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+}
+
 export class ProScreenRecorderSession {
   private screenStream: MediaStream | null = null;
   private camStream: MediaStream | null = null;
@@ -231,6 +419,12 @@ export class ProScreenRecorderSession {
   private micDeviceId?: string;
   private existingCamStream?: MediaStream | null;
   private ownsCamStream = true;
+  private brushStrokes: BrushStroke[] = [];
+  private touchIndicators: TouchIndicator[] = [];
+  private touchTrackingEnabled = true;
+  private appScreenCanvas: HTMLCanvasElement | null = null;
+  private appScreenTimerId: number | null = null;
+  private appScreenCapturing = false;
   private onStopCb?: (result: RecordedMediaResult) => void;
   private onErrorCb?: (message: string) => void;
 
@@ -248,6 +442,8 @@ export class ProScreenRecorderSession {
     this.cameraDeviceId = options.cameraDeviceId || undefined;
     this.micDeviceId = options.micDeviceId || undefined;
     this.existingCamStream = options.existingCamStream || null;
+    this.touchTrackingEnabled = options.touchTrackingEnabled !== false;
+    this.brushStrokes = options.initialBrushStrokes ? [...options.initialBrushStrokes] : [];
     this.onStopCb = options.onStop;
     this.onErrorCb = options.onError;
 
@@ -258,6 +454,65 @@ export class ProScreenRecorderSession {
     const ctx = this.canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('Contexte Canvas 2D indisponible.');
     this.ctx = ctx;
+  }
+
+  public setBrushStrokes(strokes: BrushStroke[]): void {
+    this.brushStrokes = strokes;
+  }
+
+  public setTouchTrackingEnabled(enabled: boolean): void {
+    this.touchTrackingEnabled = enabled;
+    if (!enabled) {
+      this.touchIndicators = [];
+    }
+  }
+
+  public pushTouchEvent(type: 'start' | 'move' | 'end', pointerId: number, normX: number, normY: number): void {
+    if (!this.touchTrackingEnabled) return;
+    const now = Date.now();
+    const x = Math.max(0, Math.min(1, normX));
+    const y = Math.max(0, Math.min(1, normY));
+
+    if (type === 'start') {
+      const existing = this.touchIndicators.find((t) => t.id === pointerId);
+      if (existing) {
+        existing.x = x;
+        existing.y = y;
+        existing.startedAt = now;
+        existing.lastMovedAt = now;
+        existing.active = true;
+        existing.trail = [{ x, y, t: now }];
+      } else {
+        this.touchIndicators.push({
+          id: pointerId,
+          x,
+          y,
+          startedAt: now,
+          lastMovedAt: now,
+          active: true,
+          trail: [{ x, y, t: now }]
+        });
+      }
+    } else if (type === 'move') {
+      const existing = this.touchIndicators.find((t) => t.id === pointerId);
+      if (existing) {
+        existing.x = x;
+        existing.y = y;
+        existing.lastMovedAt = now;
+        existing.trail.push({ x, y, t: now });
+        if (existing.trail.length > 24) {
+          existing.trail = existing.trail.slice(-24);
+        }
+      }
+    } else if (type === 'end') {
+      const existing = this.touchIndicators.find((t) => t.id === pointerId);
+      if (existing) {
+        existing.x = x;
+        existing.y = y;
+        existing.lastMovedAt = now;
+        existing.active = false;
+      }
+    }
   }
 
   private loadWatermarkImage(dataUrl?: string): void {
@@ -273,7 +528,12 @@ export class ProScreenRecorderSession {
 
   public updateBubbleConfig(patch: Partial<CamBubbleConfig>): void {
     this.bubbleConfig = { ...this.bubbleConfig, ...patch };
-    if (this.bubbleConfig.enabled && !this.camStream && !this.stopped && this.mode === 'screen') {
+    if (
+      this.bubbleConfig.enabled &&
+      !this.camStream &&
+      !this.stopped &&
+      (this.mode === 'screen' || this.mode === 'app_screen')
+    ) {
       this.startCameraBubble().catch(() => {});
     } else if (!this.bubbleConfig.enabled && this.camStream) {
       if (this.ownsCamStream) {
@@ -370,12 +630,49 @@ export class ProScreenRecorderSession {
     }
   }
 
+  private startAppScreenCaptureLoop(): void {
+    const captureOnce = async () => {
+      if (this.stopped || this.appScreenCapturing) return;
+      this.appScreenCapturing = true;
+      try {
+        const mod = await import('modern-screenshot');
+        const domToCanvas = mod?.domToCanvas;
+        if (typeof domToCanvas === 'function' && typeof document !== 'undefined') {
+          const target = document.documentElement || document.body;
+          const captured = await domToCanvas(target, {
+            scale: 0.75,
+            width: window.innerWidth,
+            height: window.innerHeight,
+            filter: (node: Node) => {
+              if (node instanceof HTMLElement) {
+                return node.getAttribute('data-nana-recorder-ignore') !== 'true';
+              }
+              return true;
+            }
+          });
+          if (!this.stopped && captured) {
+            this.appScreenCanvas = captured;
+          }
+        }
+      } catch {
+        // Fallback silencieux : le canvas continue d'enregistrer le fond + pinceau + touchés
+      } finally {
+        this.appScreenCapturing = false;
+      }
+    };
+
+    captureOnce();
+    this.appScreenTimerId = window.setInterval(() => {
+      captureOnce();
+    }, 150);
+  }
+
   public async start(options: Pick<ScreenRecorderOptions, 'includeMic' | 'includeSystemAudio' | 'facingMode'>): Promise<void> {
-    // 1. Source vidéo principale (Écran ou Caméra directe)
+    // 1. Source vidéo principale (Écran PC, Écran App/Téléphone, ou Caméra directe)
     if (this.mode === 'screen') {
       if (!isScreenCaptureSupported()) {
         throw new Error(
-          'La capture d\'écran système n\'est pas supportée sur ce navigateur mobile. Passez en mode « Caméra directe ».'
+          'La capture d\'écran système n\'est pas supportée sur ce navigateur mobile. Utilisez le mode « Écran Téléphone » ou « Caméra directe ».'
         );
       }
 
@@ -413,6 +710,11 @@ export class ProScreenRecorderSession {
           if (!this.stopped) this.stop();
         };
       }
+    } else if (this.mode === 'app_screen') {
+      if (this.bubbleConfig.enabled) {
+        await this.startCameraBubble(options.facingMode || 'user');
+      }
+      this.startAppScreenCaptureLoop();
     } else {
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error('Caméra non disponible sur cet appareil.');
@@ -572,7 +874,19 @@ export class ProScreenRecorderSession {
 
     // 1. Source principale avec gestion du masquage barre d'adresse & de l'angle de capture
     const mainVid = this.screenVideo;
-    if (mainVid && mainVid.readyState >= 2 && mainVid.videoWidth > 0 && mainVid.videoHeight > 0) {
+    if (this.mode === 'app_screen' && this.appScreenCanvas) {
+      const sw = this.appScreenCanvas.width;
+      const sh = this.appScreenCanvas.height;
+      if (sw > 0 && sh > 0) {
+        const useCover = this.canvas.width <= this.canvas.height || this.captureAngle !== 'full';
+        const scale = useCover ? Math.max(W / sw, H / sh) : Math.min(W / sw, H / sh);
+        const dw = sw * scale;
+        const dh = sh * scale;
+        const dx = (W - dw) / 2;
+        const dy = (H - dh) / 2;
+        ctx.drawImage(this.appScreenCanvas, 0, 0, sw, sh, dx, dy, dw, dh);
+      }
+    } else if (mainVid && mainVid.readyState >= 2 && mainVid.videoWidth > 0 && mainVid.videoHeight > 0) {
       const vw = mainVid.videoWidth;
       const vh = mainVid.videoHeight;
 
@@ -616,9 +930,9 @@ export class ProScreenRecorderSession {
       ctx.restore();
     }
 
-    // 2. Bulle Caméra PiP (Rond ou Carré arrondi) si activée en mode écran
+    // 2. Bulle Caméra PiP (Rond ou Carré arrondi) si activée en mode écran (PC ou Téléphone)
     if (
-      this.mode === 'screen' &&
+      (this.mode === 'screen' || this.mode === 'app_screen') &&
       this.bubbleConfig.enabled &&
       this.camVideo &&
       this.camVideo.readyState >= 2 &&
@@ -694,16 +1008,31 @@ export class ProScreenRecorderSession {
       ctx.restore();
     }
 
-    // 2B. Signature & Marque (Filigrane Live sur chaque image enregistrée)
+    // 2B. Tracés du Pinceau Multicolore + Suivi des Touchés du Doigt
+    const nowMs = Date.now();
+    if (this.brushStrokes.length > 0) {
+      drawBrushStrokesOnCanvas(ctx, W, H, this.brushStrokes, nowMs);
+      this.brushStrokes = this.brushStrokes.filter((s) => !s.laserFade || nowMs - s.createdAt <= 2650);
+    }
+    if (this.touchTrackingEnabled && this.touchIndicators.length > 0) {
+      drawTouchTrackingOnCanvas(ctx, W, H, this.touchIndicators, nowMs);
+      this.touchIndicators = this.touchIndicators.filter(
+        (t) => t.active || nowMs - t.lastMovedAt < 650
+      );
+    }
+
+    // 2C. Signature & Marque (Filigrane Live sur chaque image enregistrée)
     drawBrandWatermarkOnCanvas(ctx, W, H, this.watermarkConfig, this.watermarkImg);
 
-    // 3. Miroir dans le canvas d'aperçu UI si fourni
+    // 3. Miroir dans le canvas d'aperçu UI si fourni (respecte le ratio 9:16 / 16:9 / 1:1)
     if (this.previewCanvas) {
       const pCtx = this.previewCanvas.getContext('2d');
       if (pCtx) {
-        if (this.previewCanvas.width !== 640 || this.previewCanvas.height !== 360) {
-          this.previewCanvas.width = 640;
-          this.previewCanvas.height = 360;
+        const targetPreviewW = W > H ? 640 : W === H ? 480 : 360;
+        const targetPreviewH = Math.round((targetPreviewW * H) / W);
+        if (this.previewCanvas.width !== targetPreviewW || this.previewCanvas.height !== targetPreviewH) {
+          this.previewCanvas.width = targetPreviewW;
+          this.previewCanvas.height = targetPreviewH;
         }
         pCtx.drawImage(this.canvas, 0, 0, this.previewCanvas.width, this.previewCanvas.height);
       }
@@ -745,6 +1074,10 @@ export class ProScreenRecorderSession {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    if (this.appScreenTimerId !== null) {
+      window.clearInterval(this.appScreenTimerId);
+      this.appScreenTimerId = null;
+    }
     if (this.recorder && this.recorder.state !== 'inactive') {
       try {
         this.recorder.stop();
@@ -761,6 +1094,11 @@ export class ProScreenRecorderSession {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    if (this.appScreenTimerId !== null) {
+      window.clearInterval(this.appScreenTimerId);
+      this.appScreenTimerId = null;
+    }
+    this.appScreenCanvas = null;
     this.screenStream?.getTracks().forEach((t) => t.stop());
     if (this.ownsCamStream) {
       this.camStream?.getTracks().forEach((t) => t.stop());
