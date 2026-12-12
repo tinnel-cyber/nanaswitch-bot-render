@@ -15071,7 +15071,7 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
         return res.status(400).json({ message: 'templateId requis.' });
       }
       const amount = Math.max(0, Math.round(Number(amountFcfa) || 0));
-      const creatorShare = Math.floor(amount * 0.8);
+      const creatorShare = Math.floor(amount * (1 - 0.14)); // 14 % commission officielle (src/config/commissionRates.ts)
       const platformFee = Math.max(0, amount - creatorShare);
 
       if (!supabaseAdmin) {

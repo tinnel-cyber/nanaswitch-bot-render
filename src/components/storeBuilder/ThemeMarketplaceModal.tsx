@@ -41,6 +41,7 @@ import {
 } from './funnelThemeExporter';
 import { UltimateCheckout } from '../payment/UltimateCheckout';
 import { getSupabaseClient } from '../../lib/supabase';
+import { PLATFORM_COMMISSION_RATE, PLATFORM_COMMISSION_PERCENT, CREATOR_SHARE_PERCENT } from '../../config/commissionRates';
 import { scanBuilderProjectSecurity, SecurityFinding } from './builderSecurityScanner';
 
 export interface ThemeMarketplaceModalProps {
@@ -853,7 +854,7 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
       category: item.catLabel,
       description: item.desc,
       price: item.price,
-      commissionRate: 0.2,
+      commissionRate: PLATFORM_COMMISSION_RATE,
       authorName: item.author,
       badge: item.tags[0] || item.catLabel,
       previewGradient: `linear-gradient(135deg, ${item.primaryColor}, ${item.accentColor})`,
@@ -1406,7 +1407,7 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
                   { id: 'site', label: 'Sites Web' },
                   { id: 'theme', label: 'Thèmes & Bento' },
                   { id: 'extensions', label: `Extensions (${STORE_EXTENSIONS_CATALOG.length})` },
-                  { id: 'earnings', label: 'Revenus (80%)' }
+                  { id: 'earnings', label: `Revenus (${CREATOR_SHARE_PERCENT}%)` }
                 ] as { id: MarketCategory; label: string }[]
               ).map((cat) => {
                 const active = activeCat === cat.id;
@@ -1447,7 +1448,7 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
             )}
           </div>
 
-          {/* CREATOR EARNINGS VIEW (80% CREATOR / 20% PLATFORM) */}
+          {/* CREATOR EARNINGS VIEW (86% CREATOR / 14% PLATFORM) */}
           {activeCat === 'earnings' ? (
             (() => {
               const totalGross = earningsRows.reduce((s, r) => s + Number(r.amount_fcfa || 0), 0);
@@ -1461,13 +1462,13 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
                       <div className="text-xl font-extrabold mt-1">{totalGross.toLocaleString('fr-FR')} FCFA</div>
                     </div>
                     <div className="fm-surface border rounded-2xl p-4">
-                      <div className="text-[11px] fm-muted font-bold uppercase">Part Créateur (80%)</div>
+                      <div className="text-[11px] fm-muted font-bold uppercase">Part Créateur ({CREATOR_SHARE_PERCENT}%)</div>
                       <div className="text-xl font-extrabold mt-1" style={{ color: 'var(--success)' }}>
                         {totalCreator.toLocaleString('fr-FR')} FCFA
                       </div>
                     </div>
                     <div className="fm-surface border rounded-2xl p-4">
-                      <div className="text-[11px] fm-muted font-bold uppercase">Commission Plateforme (20%)</div>
+                      <div className="text-[11px] fm-muted font-bold uppercase">Commission Plateforme ({PLATFORM_COMMISSION_PERCENT}%)</div>
                       <div className="text-xl font-extrabold mt-1">{totalPlatform.toLocaleString('fr-FR')} FCFA</div>
                     </div>
                     <div className="fm-surface border rounded-2xl p-4">
@@ -1483,7 +1484,7 @@ export const ThemeMarketplaceModal: React.FC<ThemeMarketplaceModalProps> = ({
                     </div>
                     {earningsRows.length === 0 ? (
                       <div className="p-8 text-center text-xs fm-muted">
-                        Aucune vente enregistrée pour le moment. Publiez un template payant via « + Publier » pour encaisser 80% sur chaque vente via UltimateCheckout.
+                        Aucune vente enregistrée pour le moment. Publiez un template payant via « + Publier » pour encaisser {CREATOR_SHARE_PERCENT}% sur chaque vente via UltimateCheckout.
                       </div>
                     ) : (
                       <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
