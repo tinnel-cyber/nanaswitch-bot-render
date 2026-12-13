@@ -593,6 +593,61 @@ async function startServer() {
     return false;
   };
 
+  // Journalisation d'audit immuable (Point 4 : utilisateur, horodatage, adresse IP)
+  const recordSecurityAuditLog = async (
+    req: express.Request,
+    params: {
+      tenantId?: string | null;
+      action: string;
+      severity?: 'info' | 'warning' | 'critical';
+      metadata?: Record<string, any>;
+      actorUserId?: string | null;
+      actorEmail?: string | null;
+    }
+  ): Promise<void> => {
+    try {
+      const supa = supabaseAdmin || (await import('./app/utils/supabase.server')).supabase;
+      if (!supa) return;
+      const authUser = (req as any).authUser;
+      const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || 'unknown';
+      const ua = String(req.headers['user-agent'] || '').slice(0, 250);
+      await supa.from('security_audit_logs').insert({
+        actor_user_id: params.actorUserId ?? authUser?.id ?? null,
+        actor_email: params.actorEmail ?? authUser?.email ?? null,
+        tenant_id: params.tenantId ? String(params.tenantId) : null,
+        action: String(params.action),
+        severity: params.severity || 'info',
+        ip_address: ip,
+        user_agent: ua,
+        metadata: params.metadata || {},
+      });
+    } catch {
+      // Ne jamais bloquer une opération critique si l'insertion d'audit échoue
+    }
+  };
+
+  app.get('/api/audit-logs', requireAuthenticatedUser, async (req, res) => {
+    try {
+      const supa = supabaseAdmin || (await import('./app/utils/supabase.server')).supabase;
+      if (!supa) return res.status(503).json({ success: false, error: 'Supabase non configuré.', logs: [] });
+      const tenantId = String(req.query.tenantId || '').trim();
+      const isAdmin = Boolean((req as any).isInternalAdmin || (await isVerifiedSuperAdminUser((req as any).authUser)));
+      if (!isAdmin && !tenantId) {
+        return res.status(400).json({ success: false, error: 'tenantId requis.', logs: [] });
+      }
+      if (!isAdmin && !(await verifyUserOwnsTenantScope(supa, req, tenantId, null))) {
+        return res.status(403).json({ success: false, error: 'Accès interdit aux journaux d\'audit d\'un autre tenant.', logs: [] });
+      }
+      let q = supa.from('security_audit_logs').select('*').order('created_at', { ascending: false }).limit(100);
+      if (tenantId) q = q.eq('tenant_id', tenantId);
+      const { data, error } = await q;
+      if (error) return res.status(500).json({ success: false, error: error.message, logs: [] });
+      return res.json({ success: true, logs: data || [] });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur lecture audit logs', logs: [] });
+    }
+  });
+
   app.get('/api/products', async (req, res) => {
     try {
       const { supabase } = await import('./app/utils/supabase.server');
@@ -6214,6 +6269,19 @@ async function startServer() {
         });
       }
 
+      await recordSecurityAuditLog(req, {
+        tenantId: String(universeId || userId || ''),
+        action: 'WALLET_WITHDRAWAL_REQUEST',
+        severity: 'critical',
+        metadata: {
+          payoutId: outcome.record?.id || null,
+          amount: Number(amount) || 0,
+          currency,
+          operatorName,
+          destinationMasked: destination ? `${String(destination).slice(0, 4)}***${String(destination).slice(-2)}` : '',
+        },
+      });
+
       return res.json({ success: true, payout: outcome.record, balanceXof: outcome.balanceXof, balances: outcome.balances });
     } catch (err: any) {
       if (err?.code === 'INSUFFICIENT_BALANCE') {
@@ -6290,11 +6358,24 @@ async function startServer() {
   });
 
   // 2H.4 Synchronisation Paramètres Compte (merchants + universes + nanaswitch_merchants)
-  app.post('/api/merchant/settings/update', async (req, res) => {
+  app.post('/api/merchant/settings/update', requireAuthenticatedUser, async (req, res) => {
     const { universeId, kyc = {} } = req.body || {};
     if (!universeId) {
       return res.status(400).json({ success: false, error: 'universeId requis' });
     }
+    if (!(await verifyUserOwnsTenantScope(supabaseAdmin, req, String(universeId), null))) {
+      return res.status(403).json({ success: false, error: 'Modification des paramètres réservée au propriétaire du compte.' });
+    }
+    await recordSecurityAuditLog(req, {
+      tenantId: String(universeId),
+      action: kyc?.phone ? 'MOBILE_MONEY_NUMBER_CHANGE' : 'MERCHANT_SETTINGS_UPDATE',
+      severity: kyc?.phone ? 'critical' : 'warning',
+      metadata: {
+        phoneChanged: Boolean(kyc?.phone),
+        phoneMasked: kyc?.phone ? `${String(kyc.phone).slice(0, 4)}***${String(kyc.phone).slice(-2)}` : null,
+        emailChanged: Boolean(kyc?.companyEmail),
+      },
+    });
     const nowIso = new Date().toISOString();
     const results: Record<string, boolean> = {};
 
@@ -9529,6 +9610,13 @@ async function startServer() {
         }
       }
     }
+
+    await recordSecurityAuditLog(req, {
+      tenantId: ownerKey,
+      action: 'WALLET_PIN_CHANGED',
+      severity: 'critical',
+      metadata: { ownerKey },
+    });
 
     return res.json({ success: true, hasMasterPin: true });
   });
