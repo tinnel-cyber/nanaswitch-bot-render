@@ -493,10 +493,84 @@ async function startServer() {
   });
 
   // API Produits Supabase (Gestion des stocks Nanasore — filtrable par storeId / tenantId)
+  // Garde-fou strict d'isolation multi-tenant (Point 1 pré-production)
+  const verifyUserOwnsTenantScope = async (
+    supabaseClient: any,
+    req: express.Request,
+    targetId: string,
+    permission: string | null = null
+  ): Promise<boolean> => {
+    if ((req as any).isInternalAdmin) return true;
+    const user = (req as any).authUser;
+    if (!user?.id) return false;
+    if (await isVerifiedSuperAdminUser(user)) return true;
+
+    const cleanTarget = String(targetId || '').trim();
+    if (!cleanTarget) return false;
+    if (cleanTarget === String(user.id)) return true;
+    if (!supabaseClient) return false;
+
+    try {
+      const { data: tRow } = await supabaseClient
+        .from('tenants')
+        .select('id, owner_id')
+        .or(`id.eq.${cleanTarget},slug.eq.${cleanTarget}`)
+        .maybeSingle();
+      if (tRow?.owner_id && String(tRow.owner_id) === String(user.id)) return true;
+
+      const resolvedTid = tRow?.id ? String(tRow.id) : cleanTarget;
+
+      const { data: mem } = await supabaseClient
+        .from('tenant_members')
+        .select('id')
+        .eq('tenant_id', resolvedTid)
+        .eq('user_id', user.id)
+        .in('role', ['owner', 'admin'])
+        .maybeSingle();
+      if (mem?.id) return true;
+
+      if (permission && !['can_access_wallet', 'can_withdraw_funds', 'can_delete_store'].includes(permission)) {
+        const { data: collab } = await supabaseClient
+          .from('store_collaborators')
+          .select('permissions')
+          .eq('tenant_id', resolvedTid)
+          .eq('manager_user_id', user.id)
+          .eq('status', 'active')
+          .maybeSingle();
+        if (collab?.permissions && collab.permissions[permission] === true) return true;
+      }
+
+      const { data: org } = await supabaseClient
+        .from('organizations')
+        .select('id, owner_id, user_id')
+        .eq('id', cleanTarget)
+        .maybeSingle();
+      if (org && (String(org.owner_id || '') === String(user.id) || String(org.user_id || '') === String(user.id))) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  };
+
   app.get('/api/products', async (req, res) => {
     try {
       const { supabase } = await import('./app/utils/supabase.server');
       const requestedStore = String(req.query.storeId || req.query.tenantId || '').trim();
+
+      // Anti-injection PostgREST & anti-dump global : storeId/tenantId obligatoire hors super-admin
+      if (requestedStore && !/^[a-zA-Z0-9_-]{2,80}$/.test(requestedStore)) {
+        return res.status(400).json({ success: false, error: 'Identifiant boutique invalide.', products: [], totalStock: 0, totalValue: 0 });
+      }
+      if (!requestedStore) {
+        const authUser = await resolveSupabaseUserFromRequest(req);
+        const isAdmin = Boolean(authUser && (await isVerifiedSuperAdminUser(authUser)));
+        if (!isAdmin) {
+          return res.status(400).json({ success: false, error: 'storeId ou tenantId requis.', products: [], totalStock: 0, totalValue: 0 });
+        }
+      }
+
       let query = supabase
         .from('products')
         .select('*')
@@ -529,19 +603,21 @@ async function startServer() {
   app.post('/api/products', requireAuthenticatedUser, async (req, res) => {
     try {
       const { supabase } = await import('./app/utils/supabase.server');
-      const { intent, name, price, stock, category, id } = req.body || {};
+      const { intent, name, price, stock, category, id, tenantId, organizationId } = req.body || {};
 
       if (intent === 'create') {
         const prodName = String(name || '').trim();
         const prodPrice = parseFloat(String(price || '0'));
         const prodStock = parseInt(String(stock || '0'), 10);
         const prodCategory = String(category || 'Général').trim();
+        const targetScope = String(tenantId || organizationId || (req as any).authUser?.id || '').trim();
 
         if (!prodName || isNaN(prodPrice) || isNaN(prodStock)) {
           return res.status(400).json({ success: false, error: 'Champs invalides' });
         }
-
-        const { data: org } = await supabase.from('organizations').select('id').limit(1).single();
+        if (!(await verifyUserOwnsTenantScope(supabase, req, targetScope, 'can_manage_products'))) {
+          return res.status(403).json({ success: false, error: 'Accès refusé à cette boutique.' });
+        }
 
         const { error } = await supabase.from('products').insert([
           {
@@ -549,7 +625,9 @@ async function startServer() {
             price: prodPrice,
             stock: prodStock,
             category: prodCategory,
-            organization_id: org?.id || null,
+            tenant_id: tenantId || null,
+            organization_id: organizationId || null,
+            vendor_id: (req as any).authUser?.id || null,
           },
         ]);
 
@@ -558,8 +636,25 @@ async function startServer() {
       }
 
       if (intent === 'update-stock') {
-        const prodId = String(id || '');
+        const prodId = String(id || '').trim();
         const newStock = parseInt(String(stock || '0'), 10);
+        if (!prodId || isNaN(newStock)) {
+          return res.status(400).json({ success: false, error: 'id et stock requis' });
+        }
+
+        const { data: existingProd } = await supabase
+          .from('products')
+          .select('id, tenant_id, organization_id, vendor_id')
+          .eq('id', prodId)
+          .maybeSingle();
+        if (!existingProd) {
+          return res.status(404).json({ success: false, error: 'Produit introuvable' });
+        }
+
+        const prodOwnerScope = String(existingProd.tenant_id || existingProd.organization_id || existingProd.vendor_id || '');
+        if (!(await verifyUserOwnsTenantScope(supabase, req, prodOwnerScope, 'can_manage_products'))) {
+          return res.status(403).json({ success: false, error: 'Modification interdite sur un produit appartenant à un autre tenant.' });
+        }
 
         const { error } = await supabase.from('products').update({ stock: newStock }).eq('id', prodId);
         if (error) return res.status(500).json({ success: false, error: error.message });
@@ -828,6 +923,9 @@ async function startServer() {
 
       if (!isAdmin && !orgId) {
         return res.status(400).json({ success: false, error: 'organizationId requis', sales: [] });
+      }
+      if (!isAdmin && !(await verifyUserOwnsTenantScope(supabase, req, orgId, 'can_manage_orders'))) {
+        return res.status(403).json({ success: false, error: 'Accès interdit aux ventes d\'un autre tenant.', sales: [] });
       }
 
       let query = supabase.from('sales').select('*').order('created_at', { ascending: false }).limit(limit);
@@ -6500,13 +6598,34 @@ async function startServer() {
   });
 
   // DELETE /api/lms/courses/:courseId — Supprime un cours du Campus ET son produit miroir en vitrine
-  app.delete('/api/lms/courses/:courseId', async (req, res) => {
+  app.delete('/api/lms/courses/:courseId', requireAuthenticatedUser, async (req, res) => {
     const cleanId = String(req.params.courseId || '').trim();
     if (!cleanId) {
       return res.status(400).json({ success: false, error: 'courseId requis' });
     }
 
-    const remaining = readJsonArrayFile(LMS_COURSES_FILE).filter((c: any) => c.id !== cleanId);
+    const existingList = readJsonArrayFile(LMS_COURSES_FILE);
+    const localCourse = existingList.find((c: any) => c.id === cleanId);
+    let ownerScope = String(localCourse?.tenant_id || localCourse?.instructor_id || '');
+
+    if (!ownerScope && supabaseAdmin) {
+      try {
+        const { data: dbCourse } = await supabaseAdmin
+          .from('courses')
+          .select('id, tenant_id, instructor_id')
+          .eq('id', cleanId)
+          .maybeSingle();
+        if (dbCourse) {
+          ownerScope = String(dbCourse.tenant_id || dbCourse.instructor_id || '');
+        }
+      } catch {}
+    }
+
+    if (!(await verifyUserOwnsTenantScope(supabaseAdmin, req, ownerScope, 'can_manage_products'))) {
+      return res.status(403).json({ success: false, error: 'Suppression interdite sur une formation d\'un autre tenant.' });
+    }
+
+    const remaining = existingList.filter((c: any) => c.id !== cleanId);
     writeJsonArrayFile(LMS_COURSES_FILE, remaining);
 
     if (supabaseAdmin) {
@@ -10339,7 +10458,7 @@ async function startServer() {
   });
 
   // ─── Route S3 Présignée Dédiée aux Images Produits WebP (/api/media/presign-image) ───
-  app.post('/api/media/presign-image', async (req, res) => {
+  app.post('/api/media/presign-image', requireAuthenticatedUser, async (req, res) => {
     try {
       const rawName = String(req.body?.fileName || `product_${Date.now()}.webp`);
       const contentType = String(req.body?.contentType || 'image/webp');
@@ -10348,6 +10467,7 @@ async function startServer() {
       const ext = safeContentType === 'image/jpeg' ? 'jpg' : safeContentType === 'image/png' ? 'png' : safeContentType === 'image/avif' ? 'avif' : 'webp';
       const rawFolder = String(req.body?.folder || 'product-images').replace(/[^a-zA-Z0-9_-]/g, '');
       const folder = rawFolder || 'product-images';
+      const ownerSegment = String((req as any).authUser?.id || 'internal').replace(/[^a-zA-Z0-9-]/g, '');
 
       const region = process.env.AWS_REGION || process.env.VITE_AWS_REGION || 'eu-west-3';
       const bucket = process.env.AWS_BUCKET_NAME || process.env.VITE_AWS_BUCKET_NAME || 'nsore-video-storage';
@@ -10366,7 +10486,7 @@ async function startServer() {
         .replace(/\.[^.]+$/, '')
         .replace(/[^a-zA-Z0-9_-]/g, '_')
         .slice(0, 60) || 'img';
-      const fileKey = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${cleanBase}.${ext}`;
+      const fileKey = `${folder}/${ownerSegment}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${cleanBase}.${ext}`;
 
       const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
       const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
