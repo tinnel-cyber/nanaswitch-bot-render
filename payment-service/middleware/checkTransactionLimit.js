@@ -32,6 +32,18 @@ const inMemoryMonthlyUsage = new Map();
  */
 function resolveMerchantKycTier(merchant) {
   if (!merchant) return 'INDIVIDUAL';
+  // Un compte Entreprise non encore validé (pending / pending_approval / rejected / unverified)
+  // reste plafonné au palier Particulier (1 000 000 XOF/mois) jusqu'à validation RCCM/IFU.
+  const rawKycStatus = String(
+    merchant.kyc_status || merchant.kyc?.status || ''
+  ).trim().toLowerCase();
+  const isExplicitlyUnverified =
+    rawKycStatus !== '' &&
+    !['verified', 'approved', 'active', 'validated'].includes(rawKycStatus);
+  if (isExplicitlyUnverified) {
+    return 'INDIVIDUAL';
+  }
+
   if (merchant.kyc_tier) {
     const t = String(merchant.kyc_tier).toUpperCase();
     if (t === 'ENTERPRISE' || t === 'INDIVIDUAL') return t;
@@ -41,7 +53,7 @@ function resolveMerchantKycTier(merchant) {
     if (t === 'ENTERPRISE' || t === 'INDIVIDUAL') return t;
   }
   const rawType = String(merchant.type || merchant.account_type || merchant.kyc?.type || '').toLowerCase();
-  if (rawType === 'entreprise' || rawType === 'enterprise' || rawType === 'company') {
+  if (rawType === 'entreprise' || rawType === 'enterprise' || rawType === 'company' || rawType === 'business') {
     return 'ENTERPRISE';
   }
   return 'INDIVIDUAL';
@@ -76,7 +88,26 @@ async function getMerchantMonthlyVolume(db, merchantOrId) {
     return Number(merchantObj.monthly_usage.volume_xof) || 0;
   }
 
-  // 2. Vérification en base Firestore si merchantId disponible
+  // 2. Persistance Supabase prioritaire (survit aux redémarrages Northflank / Render)
+  if (merchantId) {
+    try {
+      const supaMod = require('../supabase-admin');
+      const supa = supaMod?.supabaseAdmin || supaMod?.supabase;
+      if (supa) {
+        const { data } = await supa
+          .from('kyc_monthly_volumes')
+          .select('volume_xof')
+          .eq('tenant_id', String(merchantId))
+          .eq('month_key', currentMonth)
+          .maybeSingle();
+        if (data && !Number.isNaN(Number(data.volume_xof))) {
+          return Number(data.volume_xof);
+        }
+      }
+    } catch {}
+  }
+
+  // 3. Vérification en base Firestore si merchantId disponible
   if (db && merchantId) {
     try {
       const docSnap = await db.collection('merchants').doc(merchantId).get();
@@ -179,6 +210,23 @@ async function recordTransactionVolume(db, merchantId, amount = 0) {
   const memKey = `${merchantId || 'default'}_${currentMonth}`;
   const currentMem = inMemoryMonthlyUsage.get(memKey) || 0;
   inMemoryMonthlyUsage.set(memKey, currentMem + numericAmount);
+
+  // Persistance atomique Supabase (survit aux redémarrages Northflank / Render)
+  if (merchantId) {
+    try {
+      const supaMod = require('../supabase-admin');
+      const supa = supaMod?.supabaseAdmin || supaMod?.supabase;
+      if (supa) {
+        await supa.rpc('check_and_record_kyc_monthly_volume', {
+          p_tenant_id: String(merchantId),
+          p_amount_xof: numericAmount,
+          p_kyc_tier: 'ENTERPRISE',
+          p_custom_limit_xof: 999999999,
+          p_commit: true,
+        });
+      }
+    } catch {}
+  }
 
   if (!db || !merchantId) return;
 

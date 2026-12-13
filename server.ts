@@ -6166,6 +6166,52 @@ async function startServer() {
     const effectiveUniverseId = cleanUniverseId || ctx.universeId;
     const ownerKey = effectiveUniverseId || ctx.userId;
 
+    // 0. Contrôle strict des plafonds mensuels KYC UEMOA (1 000 000 XOF Particulier / 5 000 000 XOF Entreprise validée)
+    if (supabaseAdmin && ownerKey) {
+      try {
+        let resolvedTier: 'INDIVIDUAL' | 'ENTERPRISE' = 'INDIVIDUAL';
+        let customLimit: number | null = null;
+        for (const tbl of ['merchants', 'universes']) {
+          const { data: mRow } = await supabaseAdmin
+            .from(tbl)
+            .select('kyc, type, status, settings')
+            .eq('id', ownerKey)
+            .maybeSingle();
+          if (mRow) {
+            const kycObj: any = mRow.kyc || {};
+            const kycSt = String(kycObj.status || mRow.status || '').toLowerCase();
+            const isVerified = ['verified', 'approved', 'validated'].includes(kycSt);
+            const rawType = String(kycObj.accountType || kycObj.type || mRow.type || '').toLowerCase();
+            if (isVerified && ['entreprise', 'enterprise', 'company', 'business'].includes(rawType)) {
+              resolvedTier = 'ENTERPRISE';
+            }
+            const cLim = Number((mRow.settings as any)?.custom_monthly_limit_xof || 0);
+            if (cLim > 0) customLimit = cLim;
+            break;
+          }
+        }
+
+        const { data: limitCheck } = await supabaseAdmin.rpc('check_and_record_kyc_monthly_volume', {
+          p_tenant_id: ownerKey,
+          p_amount_xof: cleanAmount,
+          p_kyc_tier: resolvedTier,
+          p_custom_limit_xof: customLimit,
+          p_commit: false,
+        });
+        if (limitCheck && limitCheck.allowed === false) {
+          return res.status(403).json({
+            success: false,
+            code: 'ERROR_MONTHLY_VOLUME_LIMIT_REACHED',
+            error: 'ERROR_MONTHLY_VOLUME_LIMIT_REACHED',
+            message: `Plafond mensuel KYC UEMOA dépassé (${resolvedTier === 'ENTERPRISE' ? '5 000 000' : '1 000 000'} XOF/mois).`,
+            limit_details: limitCheck,
+          });
+        }
+      } catch {
+        // Ne bloque pas si la migration Point 5 n'est pas encore exécutée
+      }
+    }
+
     // 1. Contrôle anti-brute-force + Master PIN OBLIGATOIRE côté serveur
     const pinLock = checkWalletPinLockout(ownerKey, req);
     if (pinLock.blocked) {
@@ -6267,6 +6313,18 @@ async function startServer() {
           availableBalance: outcome.available,
           error: `Solde insuffisant (${Number(outcome.available || 0).toLocaleString('fr-FR')} FCFA disponibles pour ${cleanAmount.toLocaleString('fr-FR')} FCFA demandés).`,
         });
+      }
+
+      if (supabaseAdmin && ownerKey) {
+        try {
+          await supabaseAdmin.rpc('check_and_record_kyc_monthly_volume', {
+            p_tenant_id: ownerKey,
+            p_amount_xof: cleanAmount,
+            p_kyc_tier: 'ENTERPRISE',
+            p_custom_limit_xof: 999999999,
+            p_commit: true,
+          });
+        } catch {}
       }
 
       await recordSecurityAuditLog(req, {
