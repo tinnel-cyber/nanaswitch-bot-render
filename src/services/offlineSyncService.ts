@@ -24,7 +24,8 @@ export type OfflineActionType =
   | 'SAVE_CART'
   | 'RTDB_MUTATION'
   | 'CREATE_SALE'
-  | 'UPDATE_STOCK';
+  | 'UPDATE_STOCK'
+  | 'SAVE_CUSTOMER';
 
 export interface OfflineSyncItem {
   id: string;
@@ -567,11 +568,16 @@ export async function queueOfflineMutation(action: {
   storeId?: string;
   payload: any;
 }): Promise<string> {
-  const syncId = `sync_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const safeStoreId = action.storeId || 'default_store';
+  const entityId = action.payload?.id ? String(action.payload.id).trim() : '';
+  // Clé déterministe anti-doublon lorsqu'un ID métier existe (vente, stock, ardoise client)
+  const syncId = entityId
+    ? `${action.type}:${safeStoreId}:${entityId}`
+    : `sync_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
   const item: OfflineSyncItem = {
     id: syncId,
     type: action.type,
-    storeId: action.storeId || 'default_store',
+    storeId: safeStoreId,
     payload: action.payload,
     createdAt: Date.now(),
     retryCount: 0,
@@ -593,7 +599,9 @@ export async function queueOfflineMutation(action: {
     try {
       const raw = localStorage.getItem('nana_offline_sync_queue');
       const queue: OfflineSyncItem[] = raw ? JSON.parse(raw) : [];
-      queue.push(item);
+      const existingIdx = queue.findIndex((q) => q.id === item.id);
+      if (existingIdx >= 0) queue[existingIdx] = item;
+      else queue.push(item);
       localStorage.setItem('nana_offline_sync_queue', JSON.stringify(queue));
     } catch {}
   }
@@ -768,6 +776,53 @@ export async function flushOfflineSyncQueue(maxBatchSize = 50): Promise<{ synced
 }
 
 /**
+ * Réactive les opérations passées en 'failed' (ex: 5 micro-coupures 3G)
+ * dès qu'une vraie reconnexion réseau survient, afin de garantir zéro perte.
+ */
+export async function reviveFailedOfflineItems(): Promise<number> {
+  let revived = 0;
+  try {
+    const db = await openOfflineDB();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction('offlineSyncQueue', 'readwrite');
+      const store = tx.objectStore('offlineSyncQueue');
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const all: OfflineSyncItem[] = req.result || [];
+        for (const item of all) {
+          if (item.status === 'failed') {
+            item.status = 'pending';
+            item.retryCount = 0;
+            store.put(item);
+            revived += 1;
+          }
+        }
+        resolve();
+      };
+      req.onerror = () => resolve();
+    });
+  } catch {
+    try {
+      const raw = localStorage.getItem('nana_offline_sync_queue');
+      if (raw) {
+        const queue: OfflineSyncItem[] = JSON.parse(raw);
+        let changed = false;
+        for (const item of queue) {
+          if (item.status === 'failed') {
+            item.status = 'pending';
+            item.retryCount = 0;
+            revived += 1;
+            changed = true;
+          }
+        }
+        if (changed) localStorage.setItem('nana_offline_sync_queue', JSON.stringify(queue));
+      }
+    } catch {}
+  }
+  return revived;
+}
+
+/**
  * Initialise les écouteurs globaux de reconnexion réseau (online / offline)
  * Doit être appelé au montage initial de l'application React
  */
@@ -776,8 +831,8 @@ export function initOfflineSyncListeners(): () => void {
 
   const handleOnline = () => {
     console.log('[OfflineSync] Événement window online détecté ! Déclenchement du dépilage...');
-    // Léger délai de 800ms pour laisser les connexions TCP / sockets Firebase s'établir
-    setTimeout(() => {
+    setTimeout(async () => {
+      await reviveFailedOfflineItems().catch(() => {});
       flushOfflineSyncQueue().catch((e) => console.warn('[OfflineSync] Erreur post-online:', e));
     }, 800);
   };
@@ -791,7 +846,8 @@ export function initOfflineSyncListeners(): () => void {
 
   // Vérification immédiate au démarrage si des opérations étaient restées en file d'attente
   if (navigator.onLine) {
-    setTimeout(() => {
+    setTimeout(async () => {
+      await reviveFailedOfflineItems().catch(() => {});
       flushOfflineSyncQueue().catch(() => {});
     }, 2000);
   }
