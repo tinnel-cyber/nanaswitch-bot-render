@@ -679,13 +679,29 @@ export async function commitFirestoreBatch(
     switch (item.type) {
       case 'CREATE_SALE': {
         const sale = item.payload;
-        const saleId = sale.id || `sale-${Date.now()}`;
+        const saleId = sale.id || item.id;
         const ref = doc(db, 'stores', tenantId, 'sales', saleId);
         const data = cleanFirestoreData({
           ...sale,
           id: saleId,
           storeId: tenantId,
           recordType: 'sale',
+          updatedAt: new Date().toISOString()
+        });
+        batch.set(ref, data, { merge: true });
+        validBatchItems.push(item);
+        break;
+      }
+
+      case 'SAVE_CUSTOMER': {
+        const customer = item.payload;
+        const customerId = customer?.id || item.id;
+        if (!customerId) continue;
+        const ref = doc(db, 'stores', tenantId, 'customers', customerId);
+        const data = cleanFirestoreData({
+          ...customer,
+          id: customerId,
+          storeId: tenantId,
           updatedAt: new Date().toISOString()
         });
         batch.set(ref, data, { merge: true });
@@ -1033,7 +1049,30 @@ export async function persistCustomer(
   customer: DebtCustomer,
   storeId: string
 ) {
-  return saveStoreDocument('customers', { ...customer, storeId }, storeId);
+  const payload = { ...customer, storeId };
+  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+  if (isOffline) {
+    try {
+      const { queueOfflineMutation, triggerWorkerSync } = await import('../services/offlineSyncService');
+      await queueOfflineMutation({ type: 'SAVE_CUSTOMER', storeId, payload });
+      triggerWorkerSync();
+    } catch {}
+    return true;
+  }
+
+  try {
+    const res = await saveStoreDocument('customers', payload, storeId);
+    return res;
+  } catch (err) {
+    console.warn('[persistCustomer] Échec Cloud, mise en file hors-ligne (SAVE_CUSTOMER):', err);
+    try {
+      const { queueOfflineMutation, triggerWorkerSync } = await import('../services/offlineSyncService');
+      await queueOfflineMutation({ type: 'SAVE_CUSTOMER', storeId, payload });
+      triggerWorkerSync();
+    } catch {}
+    return false;
+  }
 }
 
 /**
