@@ -2057,8 +2057,12 @@ app.post(['/api/payments/initiate', '/api/switch/initiate', '/api/payment/switch
     const merchantIdParam = dbTenantId || req.body.merchantId || req.body.merchant_id || storeId;
     const merchant = await merchantService.resolveMerchant(db, apiKeyHeader, merchantIdParam);
 
-    // 1.b. Contrôle strict du risque & des plafonds mensuels KYC (Particulier: 1M XOF vs Entreprise: 5M XOF)
-    const kycLimitCheck = await checkTransactionLimit(db, merchant, amount);
+    // 1.b. Contrôle strict du risque & des plafonds mensuels KYC (hors produits physiques COD / numéro propre BF)
+    const kycLimitCheck = await checkTransactionLimit(db, merchant, amount, {
+      productType: req.body?.productType || req.body?.product_type || req.body?.metadata?.product_type,
+      paymentMethod: req.body?.paymentMethod || req.body?.payment_method || req.body?.channel,
+      isPhysical: Boolean(req.body?.isPhysical || req.body?.is_physical || req.body?.metadata?.is_physical),
+    });
     if (!kycLimitCheck.allowed) {
       return res.status(403).json(kycLimitCheck.errorResponse);
     }
@@ -3554,7 +3558,11 @@ app.post(['/v1/switch/route', '/api/switch/route'], express.json(), async (req, 
   // --------------------------------------------------------------------------
   // ÉTAPE A : VÉRIFICATION RISQUE & PLAFOND MENSUEL KYC (403)
   // --------------------------------------------------------------------------
-  const kycLimitCheck = await checkTransactionLimit(db, merchant, amount);
+  const kycLimitCheck = await checkTransactionLimit(db, merchant, amount, {
+    productType: req.body?.productType || req.body?.product_type || req.body?.metadata?.product_type,
+    paymentMethod: req.body?.paymentMethod || req.body?.payment_method || req.body?.channel,
+    isPhysical: Boolean(req.body?.isPhysical || req.body?.is_physical || req.body?.metadata?.is_physical),
+  });
   if (!kycLimitCheck.allowed) {
     return res.status(403).json(kycLimitCheck.errorResponse);
   }
