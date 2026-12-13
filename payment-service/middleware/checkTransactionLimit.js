@@ -128,13 +128,57 @@ async function getMerchantMonthlyVolume(db, merchantOrId) {
 }
 
 /**
+ * Les produits physiques réglés en paiement à la livraison (COD) ou directement
+ * sur le propre numéro Mobile Money du marchand (ex: Burkina Faso P2P/SMS)
+ * ne transitent pas par la plateforme et sont donc EXONÉRÉS du plafond KYC UEMOA.
+ */
+function isExemptFromKycLimit(txContext = {}, merchant = null) {
+  const productType = String(txContext?.productType || txContext?.product_type || '').trim().toLowerCase();
+  const paymentMethod = String(
+    txContext?.paymentMethod || txContext?.payment_method || txContext?.channel || ''
+  ).trim().toLowerCase();
+  const integrationMode = String(
+    txContext?.integrationMode || txContext?.integration_mode || merchant?.integration_mode || ''
+  ).trim().toLowerCase();
+
+  if (txContext?.isPhysical === true || txContext?.is_physical === true || productType === 'physical' || productType === 'physical_product') {
+    return { exempt: true, reason: 'PHYSICAL_PRODUCT_EXEMPT' };
+  }
+  if (
+    ['cash_on_delivery', 'cod', 'physical_cod', 'direct_merchant_number', 'bf_direct_sms', 'direct_p2p', 'own_number'].includes(paymentMethod) ||
+    ['direct_p2p', 'own_number', 'cod_only'].includes(integrationMode)
+  ) {
+    return { exempt: true, reason: 'COD_OR_DIRECT_MERCHANT_NUMBER_EXEMPT' };
+  }
+  return { exempt: false, reason: null };
+}
+
+/**
  * Vérifie si une transaction de montant `amount` respecte le plafond mensuel KYC
  * @param {admin.firestore.Firestore} db Instance Firestore
  * @param {object} merchant Données du marchand
  * @param {number} amount Montant de la transaction candidate en XOF
+ * @param {object} txContext Contexte optionnel { productType, paymentMethod, isPhysical, integrationMode }
  * @returns {Promise<object>} Résultat de conformité KYC { allowed, tier, currentVolume, maxLimit, ... }
  */
-async function checkTransactionLimit(db, merchant, amount = 0) {
+async function checkTransactionLimit(db, merchant, amount = 0, txContext = {}) {
+  const exemption = isExemptFromKycLimit(txContext, merchant);
+  if (exemption.exempt) {
+    return {
+      allowed: true,
+      exempt: true,
+      exemptReason: exemption.reason,
+      code: 200,
+      tier: resolveMerchantKycTier(merchant),
+      currentVolume: 0,
+      attemptedAmount: Math.max(0, Number(amount) || 0),
+      maxLimit: Infinity,
+      projectedVolume: 0,
+      remainingVolume: Infinity,
+      statusText: 'Exonéré (produit physique / paiement à la livraison ou numéro propre marchand)',
+    };
+  }
+
   const numericAmount = Math.max(0, Number(amount) || 0);
   const tier = resolveMerchantKycTier(merchant);
   const maxLimit = getMerchantMonthlyLimit(merchant);
@@ -286,6 +330,7 @@ function checkTransactionLimitMiddleware(req, res, next) {
 
 module.exports = {
   KYC_LIMITS,
+  isExemptFromKycLimit,
   resolveMerchantKycTier,
   getMerchantMonthlyLimit,
   getMerchantMonthlyVolume,

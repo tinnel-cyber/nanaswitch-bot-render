@@ -56,12 +56,14 @@ BEGIN
 END $$;
 
 -- RPC atomique de contrôle et d'incrémentation du volume mensuel KYC UEMOA
+-- (Exonère les produits physiques en paiement à la livraison ou sur numéro propre Burkina)
 CREATE OR REPLACE FUNCTION public.check_and_record_kyc_monthly_volume(
     p_tenant_id TEXT,
     p_amount_xof NUMERIC,
     p_kyc_tier TEXT DEFAULT 'INDIVIDUAL',
     p_custom_limit_xof NUMERIC DEFAULT NULL,
-    p_commit BOOLEAN DEFAULT FALSE
+    p_commit BOOLEAN DEFAULT FALSE,
+    p_channel TEXT DEFAULT 'nanaswitch'
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -73,12 +75,26 @@ DECLARE
     v_month TEXT := to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM');
     v_amount NUMERIC(14, 2) := GREATEST(0, COALESCE(p_amount_xof, 0));
     v_tier TEXT := CASE WHEN UPPER(COALESCE(p_kyc_tier, 'INDIVIDUAL')) = 'ENTERPRISE' THEN 'ENTERPRISE' ELSE 'INDIVIDUAL' END;
+    v_channel TEXT := LOWER(TRIM(COALESCE(p_channel, 'nanaswitch')));
     v_max_limit NUMERIC(14, 2);
     v_current NUMERIC(14, 2) := 0;
     v_projected NUMERIC(14, 2);
 BEGIN
     IF v_tid IS NULL THEN
         RAISE EXCEPTION 'TENANT_ID_REQUIRED';
+    END IF;
+
+    -- Exonération explicite : produits physiques (paiement à la livraison / numéro propre marchand BF)
+    IF v_channel IN ('physical_product', 'physical_cod', 'cash_on_delivery', 'cod', 'direct_merchant_number', 'bf_direct_sms', 'direct_p2p') THEN
+        RETURN jsonb_build_object(
+            'allowed', TRUE,
+            'exempt', TRUE,
+            'reason', 'PHYSICAL_COD_OR_DIRECT_NUMBER_EXEMPT',
+            'code', 200,
+            'tier', v_tier,
+            'month', v_month,
+            'attempted_amount_xof', v_amount
+        );
     END IF;
 
     IF p_custom_limit_xof IS NOT NULL AND p_custom_limit_xof > 0 THEN
@@ -143,5 +159,6 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.check_and_record_kyc_monthly_volume(TEXT, NUMERIC, TEXT, NUMERIC, BOOLEAN) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.check_and_record_kyc_monthly_volume(TEXT, NUMERIC, TEXT, NUMERIC, BOOLEAN) TO service_role;
+DROP FUNCTION IF EXISTS public.check_and_record_kyc_monthly_volume(TEXT, NUMERIC, TEXT, NUMERIC, BOOLEAN);
+REVOKE ALL ON FUNCTION public.check_and_record_kyc_monthly_volume(TEXT, NUMERIC, TEXT, NUMERIC, BOOLEAN, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.check_and_record_kyc_monthly_volume(TEXT, NUMERIC, TEXT, NUMERIC, BOOLEAN, TEXT) TO service_role;
