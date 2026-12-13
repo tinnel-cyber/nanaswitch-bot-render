@@ -15,10 +15,12 @@ import {
 } from 'lucide-react';
 import {
   applyPlrPackUpdate,
+  createDemoPlrCourse,
   createPlrGiftCode,
   fetchTenantPlrCourses,
   fetchTenantPlrInstalls,
   redeemAndInstallPackCode,
+  resolvePlrTenantId,
   togglePlrModuleActive,
   updatePlrCourse,
   updatePlrLesson,
@@ -28,7 +30,8 @@ import {
 import type { PlrManagedCourse, PlrPackInstall } from '../types';
 
 export interface PlrPackManagerProps {
-  tenantId: string;
+  tenantId?: string;
+  storeSlug?: string;
   storeName?: string;
   storeLogoUrl?: string;
   onPreviewCourse?: (courseId: string) => void;
@@ -45,13 +48,16 @@ export interface PlrPackManagerProps {
  */
 export const PlrPackManager: React.FC<PlrPackManagerProps> = ({
   tenantId,
+  storeSlug,
   storeName,
   onPreviewCourse,
   onClose,
 }) => {
+  const [activeTenantId, setActiveTenantId] = useState(tenantId || '');
   const [installs, setInstalls] = useState<PlrPackInstall[]>([]);
   const [courses, setCourses] = useState<PlrManagedCourse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [creatingDemo, setCreatingDemo] = useState(false);
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [shareCode, setShareCode] = useState('');
@@ -67,12 +73,21 @@ export const PlrPackManager: React.FC<PlrPackManagerProps> = ({
   };
 
   const loadAll = useCallback(async () => {
-    if (!tenantId) return;
     setLoading(true);
     try {
+      let tid = activeTenantId || tenantId || '';
+      if (!tid) {
+        tid = await resolvePlrTenantId(storeSlug, storeName);
+        if (tid) setActiveTenantId(tid);
+      }
+      if (!tid) {
+        setCourses([]);
+        setInstalls([]);
+        return;
+      }
       const [inst, crs] = await Promise.all([
-        fetchTenantPlrInstalls(tenantId),
-        fetchTenantPlrCourses(tenantId),
+        fetchTenantPlrInstalls(tid),
+        fetchTenantPlrCourses(tid),
       ]);
       setInstalls(inst);
       setCourses(crs);
@@ -81,7 +96,7 @@ export const PlrPackManager: React.FC<PlrPackManagerProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [tenantId]);
+  }, [activeTenantId, tenantId, storeSlug, storeName]);
 
   useEffect(() => {
     loadAll();
@@ -90,10 +105,15 @@ export const PlrPackManager: React.FC<PlrPackManagerProps> = ({
   const handleInstallCode = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = shareCode.trim().replace(/^.*\/(?:pack|share)\//i, '');
-    if (!cleaned || installing) return;
+    const tid = activeTenantId || tenantId || (await resolvePlrTenantId(storeSlug, storeName));
+    if (!cleaned || !tid || installing) {
+      if (!tid) notify('err', 'Connectez-vous en tant que marchand pour installer un pack.');
+      return;
+    }
+    setActiveTenantId(tid);
     setInstalling(true);
     try {
-      await redeemAndInstallPackCode(cleaned, tenantId);
+      await redeemAndInstallPackCode(cleaned, tid);
       setShareCode('');
       notify('ok', 'Pack installé ! Activez maintenant vos dossiers un par un.');
       await loadAll();
@@ -101,6 +121,26 @@ export const PlrPackManager: React.FC<PlrPackManagerProps> = ({
       notify('err', err?.message || 'Code de partage invalide ou expiré.');
     } finally {
       setInstalling(false);
+    }
+  };
+
+  const handleCreateDemo = async () => {
+    if (creatingDemo) return;
+    setCreatingDemo(true);
+    try {
+      const tid = activeTenantId || tenantId || (await resolvePlrTenantId(storeSlug, storeName));
+      if (!tid) {
+        notify('err', 'Connectez-vous en tant que marchand pour créer votre formation de démonstration.');
+        return;
+      }
+      setActiveTenantId(tid);
+      await createDemoPlrCourse(tid, storeName);
+      notify('ok', 'Formation de démonstration créée et publiée sur Digital Pro !');
+      await loadAll();
+    } catch (err: any) {
+      notify('err', err?.message || 'Impossible de créer la formation de démonstration.');
+    } finally {
+      setCreatingDemo(false);
     }
   };
 
@@ -274,8 +314,20 @@ export const PlrPackManager: React.FC<PlrPackManagerProps> = ({
           {loading ? (
             <p className="text-sm text-[#64748B]">Chargement de vos formations...</p>
           ) : courses.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-8 text-center text-sm text-[#64748B]">
-              Aucun pack installé sur cette boutique pour le moment. Collez un code de partage ci-dessus pour démarrer.
+            <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-8 text-center">
+              <p className="text-sm text-[#64748B]">
+                Aucun pack installé sur cette boutique pour le moment. Collez un code de partage ci-dessus ou créez une
+                formation de démonstration pour tester l&apos;espace de lecture Pro (Bleu Royal &amp; Blanc Cassé).
+              </p>
+              <button
+                type="button"
+                disabled={creatingDemo}
+                onClick={handleCreateDemo}
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-5 py-2.5 text-xs font-bold text-white shadow hover:bg-[#1D4ED8] disabled:opacity-50"
+              >
+                <Package className="h-4 w-4" />
+                {creatingDemo ? 'Création en cours...' : 'Créer une formation de démo (Aperçu Lecteur Pro)'}
+              </button>
             </div>
           ) : (
             courses.map((course) => (

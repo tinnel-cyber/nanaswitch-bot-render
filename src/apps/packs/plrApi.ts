@@ -122,6 +122,25 @@ export async function issuePlrCertificate(courseId: string) {
 
 // ─── MARCHAND & GÉRANT DÉLÉGUÉ ──────────────────────────────────────────────
 
+export async function resolvePlrTenantId(slug?: string, storeName?: string): Promise<string> {
+  const qs = new URLSearchParams();
+  if (slug) qs.set('slug', slug);
+  if (storeName) qs.set('storeName', storeName);
+  const data = await requestJson<{ tenantId: string | null }>(
+    `/api/plr/tenants/resolve?${qs.toString()}`,
+    { mode: 'merchant' }
+  );
+  return data.tenantId || '';
+}
+
+export async function createDemoPlrCourse(tenantId: string, storeName?: string) {
+  return requestJson(`/api/plr/tenants/${encodeURIComponent(tenantId)}/demo-course`, {
+    method: 'POST',
+    body: { storeName },
+    mode: 'merchant',
+  });
+}
+
 export async function fetchPlrPacksCatalog(): Promise<PlrPack[]> {
   const data = await requestJson<{ packs: PlrPack[] }>('/api/plr/packs', { mode: 'merchant' });
   return data.packs || [];

@@ -164,6 +164,195 @@ export function attachPlrRoutes(app: Express, options: PlrControllerOptions = {}
     return !error && Boolean(data);
   };
 
+  const resolveTenantUuid = async (
+    adminDb: SupabaseClient,
+    tenantIdOrSlug: string,
+    ownerUser?: any,
+    storeName?: string
+  ): Promise<string | null> => {
+    const raw = String(tenantIdOrSlug || '').trim();
+    if (UUID_RE.test(raw)) return raw;
+
+    const cleanSlug = raw.toLowerCase().replace(/^store-/, '').replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    if (cleanSlug) {
+      const { data: bySlug } = await adminDb
+        .from('tenants')
+        .select('id')
+        .ilike('slug', cleanSlug)
+        .maybeSingle();
+      if (bySlug?.id) return bySlug.id;
+    }
+
+    if (ownerUser?.id) {
+      const { data: byOwner } = await adminDb
+        .from('tenants')
+        .select('id')
+        .eq('owner_id', ownerUser.id)
+        .limit(1)
+        .maybeSingle();
+      if (byOwner?.id) return byOwner.id;
+
+      // Auto-provisionnement sûr de la ligne tenants pour un marchand authentifié qui n'en a pas encore
+      const newSlug = cleanSlug || `boutique-${String(ownerUser.id).slice(0, 8)}`;
+      const { data: created } = await adminDb
+        .from('tenants')
+        .insert({
+          name: String(storeName || cleanSlug || 'Ma Boutique'),
+          slug: `${newSlug}-${Math.random().toString(36).slice(2, 6)}`,
+          owner_id: ownerUser.id,
+        })
+        .select('id')
+        .maybeSingle();
+      if (created?.id) return created.id;
+    }
+
+    return null;
+  };
+
+  // Résout le tenantId (UUID) à partir d'un slug de boutique Digital Pro ou du compte marchand connecté
+  router.get('/tenants/resolve', async (req: Request, res: Response) => {
+    try {
+      const adminDb = getAdminClient();
+      if (!adminDb) return res.status(503).json({ success: false, error: 'Supabase non configuré.' });
+      const slug = String(req.query?.slug || '').trim();
+      const storeName = String(req.query?.storeName || '').trim();
+      const merchantCtx = await resolveMerchant(req);
+      const tenantId = await resolveTenantUuid(adminDb, slug, merchantCtx?.user, storeName);
+      return res.json({ success: true, tenantId });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur résolution boutique' });
+    }
+  });
+
+  // Crée une formation de démonstration complète (2 dossiers, 3 leçons, goutte-à-goutte, certificat) pour tester le lecteur Pro
+  router.post('/tenants/:tenantId/demo-course', async (req: Request, res: Response) => {
+    try {
+      const ctx = await resolveMerchant(req);
+      if (!ctx) return res.status(401).json({ success: false, error: 'Connexion marchand requise.' });
+      const tenantId = await resolveTenantUuid(ctx.adminDb, req.params.tenantId, ctx.user, req.body?.storeName);
+      if (!tenantId || !(await checkTenantAccess(ctx.userDb, tenantId))) {
+        return res.status(403).json({ success: false, error: 'Accès refusé à cette boutique.' });
+      }
+
+      const { data: course, error: cErr } = await ctx.adminDb
+        .from('plr_courses')
+        .insert({
+          tenant_id: tenantId,
+          title: 'Masterclass E-Commerce & Vente Mobile (Démo PLR)',
+          description: 'Formation structurée par dossiers avec vidéos, fiches PDF, diffusion goutte-à-goutte et certificat vérifiable.',
+          pricing_model: 'lifetime',
+          price: 15000,
+          certificate_enabled: true,
+          is_published: true,
+          position: 1,
+        })
+        .select('*')
+        .single();
+      if (cErr || !course) return res.status(400).json({ success: false, error: cErr?.message || 'Erreur création cours' });
+
+      const { data: mod1 } = await ctx.adminDb
+        .from('plr_modules')
+        .insert({
+          tenant_id: tenantId,
+          course_id: course.id,
+          title: 'Dossier 1 — Démarrage & Positionnement',
+          description: 'Les bases pour lancer votre boutique rentable dès aujourd\'hui.',
+          position: 1,
+          is_active: true,
+          drip_delay_days: 0,
+        })
+        .select('id')
+        .single();
+
+      const { data: mod2 } = await ctx.adminDb
+        .from('plr_modules')
+        .insert({
+          tenant_id: tenantId,
+          course_id: course.id,
+          title: 'Dossier 2 — Acquisition & Paiement Mobile Money',
+          description: 'Débloqué progressivement en goutte-à-goutte ou immédiatement selon votre réglage.',
+          position: 2,
+          is_active: true,
+          drip_delay_days: 3,
+        })
+        .select('id')
+        .single();
+
+      if (mod1?.id) {
+        await ctx.adminDb.from('plr_lessons').insert([
+          {
+            tenant_id: tenantId,
+            course_id: course.id,
+            module_id: mod1.id,
+            title: 'Bienvenue dans votre espace de formation',
+            position: 1,
+            media_provider: 'none',
+            is_free_preview: true,
+            content_blocks: [
+              { type: 'heading', text: 'Bienvenue dans votre espace de lecture professionnel' },
+              {
+                type: 'text',
+                text: 'Vos clients accèdent directement à leurs vidéos, textes, images et ressources PDF sans quitter votre boutique Digital Pro.',
+              },
+              {
+                type: 'callout',
+                text: 'Astuce : remplacez la vidéo de cette leçon en 1 clic depuis votre smartphone via le Studio Packs PLR.',
+              },
+            ],
+            attachments: [
+              { title: 'Checklist de lancement (Guide PDF)', url: 'https://nanasore.com', type: 'pdf', size: '1.2 Mo' },
+            ],
+          },
+          {
+            tenant_id: tenantId,
+            course_id: course.id,
+            module_id: mod1.id,
+            title: 'Structurer son offre irrésistible',
+            position: 2,
+            media_provider: 'none',
+            is_free_preview: false,
+            content_blocks: [
+              { type: 'heading', text: 'Les 3 piliers d\'une offre qui convertit' },
+              {
+                type: 'list',
+                items: [
+                  'Une promesse claire et mesurable',
+                  'Des modules progressifs faciles à suivre sur smartphone',
+                  'Un certificat de réussite délivré automatiquement à 100 %',
+                ],
+              },
+            ],
+          },
+        ]);
+      }
+
+      if (mod2?.id) {
+        await ctx.adminDb.from('plr_lessons').insert([
+          {
+            tenant_id: tenantId,
+            course_id: course.id,
+            module_id: mod2.id,
+            title: 'Encaisser automatiquement par Mobile Money',
+            position: 1,
+            media_provider: 'none',
+            is_free_preview: false,
+            content_blocks: [
+              { type: 'heading', text: 'Automatisation des accès après paiement' },
+              {
+                type: 'text',
+                text: 'Dès validation du paiement Mobile Money (paiement unique ou abonnement), l\'accès est ouvert instantanément.',
+              },
+            ],
+          },
+        ]);
+      }
+
+      return res.json({ success: true, course });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur création démo' });
+    }
+  });
+
   // ═══════════════════════════════════════════════════════════════════════════
   // 1. CATALOGUE PACKS, PARTAGE & INSTALLATION (MARCHAND / AUTEUR)
   // ═══════════════════════════════════════════════════════════════════════════
@@ -672,8 +861,8 @@ export function attachPlrRoutes(app: Express, options: PlrControllerOptions = {}
     try {
       const adminDb = getAdminClient();
       if (!adminDb) return res.json({ success: true, courses: [] });
-      const { tenantId } = req.params;
-      if (!UUID_RE.test(tenantId)) return res.json({ success: true, courses: [] });
+      const tenantId = await resolveTenantUuid(adminDb, req.params.tenantId);
+      if (!tenantId) return res.json({ success: true, courses: [] });
 
       const { data, error } = await adminDb
         .from('plr_courses')
