@@ -1,71 +1,39 @@
 /**
  * ==============================================================================
- * NaNaSwitch : Adapter Passerelle Wave Mobile Money (Côte d'Ivoire & Sénégal)
+ * NaNaSwitch : Adapter Passerelle Wave Mobile Money
  * ==============================================================================
- * 
- * Démontre l'architecture modulaire "Pont Multi-Passerelles" (Design Pattern Strategy).
- * Permet de basculer instantanément ou d'ajouter Wave sans modifier le code métier.
+ * SÉCURITÉ PRODUCTION : Aucun mock n'est autorisé.
+ * Wave est actuellement routé via les agrégateurs agréés (Sebpay / Saspay).
+ * Cet adaptateur direct refuse toute initiation / vérification tant qu'une
+ * intégration Wave Business API officielle + vérification HMAC n'est pas configurée.
  */
 
 const PaymentGatewayAdapter = require('../gateway-adapter');
 
 class WaveAdapter extends PaymentGatewayAdapter {
   constructor() {
-    super('wave', 'Wave Mobile Money 0% frais');
+    super('wave', 'Wave Mobile Money (Direct désactivé — utiliser Sebpay/Saspay)');
   }
 
-  async initiatePayment(params) {
-    const { orderId, amount, currency = 'XOF', customerPhone, storeId } = params;
-
-    const waveCheckoutUrl = `https://pay.wave.com/c/mock-wave-${orderId}?amount=${amount}&currency=${currency}`;
-    const transactionId = `wave_tx_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-
+  async initiatePayment() {
     return {
-      success: true,
-      paymentUrl: waveCheckoutUrl,
-      transactionId,
-      reference: orderId,
-      storeId,
-      amount: Math.round(Number(amount)),
-      currency,
-      rawResponse: { provider: 'wave', status: 'INITIATED' }
+      success: false,
+      error: 'WAVE_DIRECT_NOT_CONFIGURED: Utilisez les passerelles actives Sebpay ou Saspay pour Wave.',
     };
   }
 
-  async verifyWebhook(req) {
-    const waveSignature = req.headers['wave-signature'] || req.headers['x-wave-signature'];
-    const payload = req.body || {};
-
-    // Mode permissif en développement si signature absente pour simulation
-    const isLocalDev = process.env.NODE_ENV !== 'production';
-    if (!waveSignature && !isLocalDev) {
-      return {
-        isValid: false,
-        errorMessage: 'En-tête wave-signature manquant.'
-      };
-    }
-
-    const txId = payload.id || `wave_${Date.now()}`;
-    const orderId = payload.client_reference || payload.orderId || `ORD_${Date.now()}`;
-    const amount = Number(payload.amount || 0);
-
+  async verifyWebhook() {
     return {
-      isValid: true,
-      transactionId: txId,
-      orderId,
-      storeId: payload.storeId || 'nanasore_central_hub',
-      amount,
-      currency: payload.currency || 'XOF',
-      status: 'PAID',
-      rawPayload: payload
+      isValid: false,
+      errorMessage: 'WAVE_DIRECT_NOT_CONFIGURED: Webhook Wave direct désactivé.',
     };
   }
 
-  async checkPaymentStatus(transactionId) {
+  async checkPaymentStatus() {
     return {
-      status: 'SUCCESS',
-      isPaid: true,
-      amount: 0
+      status: 'UNAVAILABLE',
+      isPaid: false,
+      amount: 0,
     };
   }
 }

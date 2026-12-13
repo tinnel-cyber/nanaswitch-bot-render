@@ -171,8 +171,6 @@ const ALLOWED_BANK_PROXY_HOSTS = new Set([
   'api.saspay.io',
   'pay.saspay.io',
   'api-checkout.cinetpay.com',
-  'api.fedapay.com',
-  'sandbox-api.fedapay.com',
   'app.paydunya.com',
   'app.ligdicash.com',
   'api.pawapay.cloud',
@@ -389,7 +387,6 @@ app.use(cors({
     'X-SebPay-Signature',
     'x-webhook-signature',
     'x-webhook-timestamp',
-    'x-fedapay-signature',
     'x-cinetpay-signature',
     'x-signature-sha256',
     'x-api-key',
@@ -3237,8 +3234,8 @@ const DEFAULT_SWITCH_ROUTING = {
   CI: { primary: 'cinetpay', fallback: 'paydunya', label: 'Côte d’Ivoire (Wave / MTN / Orange)' },
   SN: { primary: 'paydunya', fallback: 'cinetpay', label: 'Sénégal (Wave / Free / Orange)' },
   ML: { primary: 'cinetpay', fallback: 'sebpay', label: 'Mali (Orange / Moov Africa)' },
-  BJ: { primary: 'fedapay', fallback: 'cinetpay', label: 'Bénin (MTN / Moov / FedaPay)' },
-  TG: { primary: 'fedapay', fallback: 'cinetpay', label: 'Togo (T-Money / Moov)' },
+  BJ: { primary: 'sebpay', fallback: 'saspay', label: 'Bénin (MTN / Moov)' },
+  TG: { primary: 'sebpay', fallback: 'saspay', label: 'Togo (T-Money / Moov)' },
   CM: { primary: 'cinetpay', fallback: 'pawapay', label: 'Cameroun (Orange / MTN)' },
   INT: { primary: 'stripe', fallback: 'cinetpay', label: 'International & Diaspora (Cartes 3DS)' }
 };
@@ -3264,7 +3261,7 @@ app.get(['/v1/switch/status', '/api/switch/status'], async (req, res) => {
       'Real-time Audit Logs'
     ],
     supportedCountries: ['BF', 'CI', 'SN', 'ML', 'BJ', 'TG', 'CM', 'INT'],
-    supportedConnectors: ['sebpay', 'cinetpay', 'paydunya', 'fedapay', 'ligdicash', 'pawapay', 'stripe'],
+    supportedConnectors: ['sebpay', 'saspay', 'cinetpay', 'paydunya', 'ligdicash', 'pawapay', 'stripe'],
     timestamp: new Date().toISOString()
   });
 });

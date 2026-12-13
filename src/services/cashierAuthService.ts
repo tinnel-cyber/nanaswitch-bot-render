@@ -130,6 +130,49 @@ export function persistCashierSession(
 /**
  * Vérifie un Code PIN caissier contre RTDB et LocalStorage
  */
+const CASHIER_PIN_LOCK_KEY = 'nanasore_cashier_pin_lock_v1';
+const CASHIER_PIN_MAX_FAILS = 5;
+const CASHIER_PIN_LOCKOUT_MS = 5 * 60 * 1000;
+
+function checkCashierPinLockout(): { blocked: boolean; waitSec: number } {
+  if (typeof window === 'undefined') return { blocked: false, waitSec: 0 };
+  try {
+    const raw = localStorage.getItem(CASHIER_PIN_LOCK_KEY);
+    if (!raw) return { blocked: false, waitSec: 0 };
+    const st = JSON.parse(raw);
+    const now = Date.now();
+    if (st?.lockedUntil && now < st.lockedUntil) {
+      return { blocked: true, waitSec: Math.max(1, Math.ceil((st.lockedUntil - now) / 1000)) };
+    }
+  } catch {}
+  return { blocked: false, waitSec: 0 };
+}
+
+function recordCashierPinFail(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const now = Date.now();
+    const prev = JSON.parse(localStorage.getItem(CASHIER_PIN_LOCK_KEY) || '{}');
+    const expired = !prev.lastFailAt || now - prev.lastFailAt > CASHIER_PIN_LOCKOUT_MS;
+    const fails = (expired ? 0 : Number(prev.fails || 0)) + 1;
+    localStorage.setItem(
+      CASHIER_PIN_LOCK_KEY,
+      JSON.stringify({
+        fails,
+        lastFailAt: now,
+        lockedUntil: fails >= CASHIER_PIN_MAX_FAILS ? now + CASHIER_PIN_LOCKOUT_MS : 0,
+      })
+    );
+  } catch {}
+}
+
+function clearCashierPinFail(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(CASHIER_PIN_LOCK_KEY);
+  } catch {}
+}
+
 export async function verifyCashierPin(
   pin: string,
   tenantIdParam?: string | null,
@@ -141,6 +184,14 @@ export async function verifyCashierPin(
   caisseId?: string;
   error?: string;
 }> {
+  const lock = checkCashierPinLockout();
+  if (lock.blocked) {
+    return {
+      success: false,
+      error: `Trop de tentatives PIN incorrectes. Patientez ${Math.ceil(lock.waitSec / 60)} minute(s).`,
+    };
+  }
+
   const cleanPin = pin.trim();
   if (!cleanPin) {
     return { success: false, error: 'Veuillez saisir votre Code PIN.' };
@@ -254,6 +305,7 @@ export async function verifyCashierPin(
     }
   }
 
+  recordCashierPinFail();
   return {
     success: false,
     error: 'Code PIN incorrect ou caisse introuvable. Veuillez vérifier avec votre gérant.'
