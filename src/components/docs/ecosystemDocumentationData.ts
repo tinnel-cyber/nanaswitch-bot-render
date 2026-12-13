@@ -182,7 +182,8 @@ export const PRICING_PLANS_GUIDE: PricingPlanGuide = {
         "Public Deal Page Builder (Produits Numériques)",
         "DocuSign Hub & Contrats Signés",
         "Espace Partenaire & Affiliation",
-        "Studio de Génération de Live & Webinaire"
+        "Studio de Génération de Live & Webinaire",
+        "AppStore Nanasore (vente de sites, applications, tunnels, thèmes et extensions : 86 % créateur / 14 % Nanasore)"
       ],
       excludedModules: [
         "Caisse Tactile Magasin (POS Pro Physique)",
@@ -194,7 +195,7 @@ export const PRICING_PLANS_GUIDE: PricingPlanGuide = {
         "Mise en route immédiate dès validation du profil légal.",
         "Reversements rapides sur compte bancaire ou porte-monnaie électronique."
       ],
-      commissionRateOrFee: "Taux fixe transparent par transaction réussie (aucun frais caché)."
+      commissionRateOrFee: "Commission fixe de 14 % par transaction réussie, y compris sur les ventes de l'AppStore (aucun frais caché)."
     },
     {
       id: 'plan-abonnement',
@@ -220,6 +221,54 @@ export const PRICING_PLANS_GUIDE: PricingPlanGuide = {
         "Synchronisation fluide et instantanée entre vos stocks magasin et votre vitrine web."
       ],
       commissionRateOrFee: "Forfait fixe par point de vente / mois avec économie sur l'engagement annuel."
+    },
+    {
+      id: 'plan-agence-partenaire',
+      name: "Programme Agence Partenaire (Revendeur à valeur ajoutée & Portefeuille de clients)",
+      badge: 'CRÉER • GÉRER • ACCOMPAGNER • TRANSMETTRE',
+      targetAudience: "Personnes physiques ou morales (agences web, cabinets, formateurs, ambassadeurs) qui créent leur propre univers pour créer, gérer, transmettre, accompagner ou former des utilisateurs (commerçants, formateurs, institutions).",
+      businessModel: "L'agence perçoit (1) des frais d'activation par module activé chez son client, (2) une commission mensuelle récurrente sur l'abonnement de chaque utilisateur de son portefeuille, (3) une prime de gestion et d'accompagnement négociable après 3 mois de gestion, de formation et d'accompagnement gratuits. Elle est libre de céder ou de vendre ses parts de gestion et ses commissions à une autre agence, à un gérant ou à un ambassadeur. Le client garde 100 % de ses fonds : l'agence n'a accès ni au Wallet, ni aux retraits, ni à la suppression de la boutique.",
+      accessibleModules: [
+        "Espace Partenaire & Affiliation",
+        "Délégation et transfert de boutique (rôle agency_creator)",
+        "Studio de Choix et Construction de Thème, Funnels & Sites Builder Pro",
+        "Cours Forge & Campus (création de campus pour ses clients)",
+        "DocuSign Hub (contrat de gestion, prime, cession de portefeuille)",
+        "NaNa Académie (formation des clients)"
+      ],
+      excludedModules: [
+        "Accès au NaNa Wallet, retraits et suppression de la boutique du client"
+      ],
+      advantages: [
+        "Revenu immédiat (activation par module) et récurrent (commission mensuelle).",
+        "Portefeuille de clients cessible ou vendable.",
+        "3 mois d'accompagnement gratuit qui sécurisent la fidélité du client avant la prime de gestion."
+      ],
+      commissionRateOrFee: "Frais d'activation par module : [PRIX_ACTIVATION_PAR_MODULE] · Commission mensuelle : [TAUX_COMMISSION_AGENCE] % · Prime de gestion (après 3 mois) : [PRIME_GESTION] · Frais de cession de portefeuille : [FRAIS_CESSION]. (Valeurs à définir : modifiables ici.)"
+    },
+    {
+      id: 'plan-campus-prive',
+      name: "Campus Privé en Marque Blanche (Formateur, Institution, Entreprise, ONG, Université)",
+      badge: 'VOTRE CENTRE DE FORMATION • 100 % À VOS COULEURS',
+      targetAudience: "Personnes physiques ou morales (formateurs, institutions, entreprises, ONG, universités) qui veulent leur propre centre et leur propre univers de formation.",
+      businessModel: "Le campus privé est entièrement personnalisable en marque blanche : données, logo, ressources, ergonomie UX, nom de domaine, groupes, Campus Social et étudiants. Les ressources sont sécurisées. Un même cours peut être publié dans 4 lieux : Marketplace NaNa Academy, Campus Privé, Campus Social (salons) et Salles VIP, avec suivi des clics, inscriptions et revenus par lieu. Les ventes sont soumises à la commission de 14 %.",
+      accessibleModules: [
+        "Cours Forge (LMS, quiz, certificats)",
+        "Centre de Création de Cours (Pôle Formateur : cohortes, devoirs, notes)",
+        "Centre de Formation et d'Accompagnement (Campus Apprenant)",
+        "Espace Upload Académique & Vendeur (stockage sécurisé)",
+        "Marketplace de Formations, Campus Social, Salles VIP",
+        "Domaine Personnalisé PRO & Marque Blanche",
+        "Studio de Génération de Live & Webinaire",
+        "Certificats Officiels & QR Code, DocuSign Hub"
+      ],
+      excludedModules: [],
+      advantages: [
+        "Site éducatif professionnel prêt à l'emploi, à l'identité de l'organisation.",
+        "Publication multi-lieux depuis un seul cours.",
+        "Sécurité totale des ressources pédagogiques."
+      ],
+      commissionRateOrFee: "Commission fixe de 14 % par vente · Abonnement campus : [PRIX_ABONNEMENT_CAMPUS] · Domaine PRO : [PRIX_DOMAINE] · Marque blanche : [PRIX_MARQUE_BLANCHE]."
     }
   ]
 };

@@ -71,6 +71,7 @@ import { attachCampaignsRoutes } from './src/server/campaignsController';
 import { attachLiveRelayRoutes } from './src/server/liveRelayController';
 import { attachEscrowRoutes } from './src/server/escrowController';
 import { attachSyscohadaRoutes } from './src/server/syscohadaController';
+import { attachPlrRoutes } from './src/server/plr/plrController';
 import {
   createPaymentSecurity,
   deterministicId,
@@ -10257,6 +10258,11 @@ async function startServer() {
       fileName = fileName || `video_${Date.now()}.mp4`;
       fileType = fileType || 'video/mp4';
 
+      // PLR Phase 0 : on n'autorise que des médias vidéo/audio (empêche l'usage du bucket comme hébergeur de fichiers arbitraires)
+      if (!/^(video|audio)\/[a-z0-9.+-]+$/i.test(String(fileType))) {
+        return res.status(400).json({ success: false, error: 'Type de fichier non autorisé (vidéo ou audio uniquement).' });
+      }
+
       const region = process.env.AWS_REGION || process.env.VITE_AWS_REGION || 'eu-west-3';
       const bucket = process.env.AWS_BUCKET_NAME || process.env.VITE_AWS_BUCKET_NAME || 'nsore-video-storage';
       const accessKeyId = process.env.AWS_ACCESS_KEY_ID || process.env.VITE_AWS_ACCESS_KEY_ID;
@@ -10274,8 +10280,10 @@ async function startServer() {
       const timestamp = Date.now();
 
       // Cours Premium Course Forge : stockage direct S3 `courses-premium/` + diffusion CloudFront (sans Lambda ni FFmpeg)
+      // PLR Phase 0 : les cours premium sont rangés par utilisateur authentifié (aucun écrasement/collision inter-comptes)
+      const ownerSegment = String((req as any).authUser?.id || 'internal').replace(/[^a-zA-Z0-9-]/g, '');
       const fileKey = isCourseForgePremium
-        ? `courses-premium/${timestamp}_${cleanName}`
+        ? `courses-premium/${ownerSegment}/${timestamp}_${cleanName}`
         : `wa-videos/${timestamp}_${cleanName}`;
       const compressedKey = isCourseForgePremium
         ? fileKey
@@ -10522,6 +10530,9 @@ async function startServer() {
 
   // Comptabilité SYSCOHADA Révisé persistante (/api/accounting/syscohada)
   attachSyscohadaRoutes(app);
+
+  // Packs de Formation & Marque Blanche PLR (/api/plr/*)
+  attachPlrRoutes(app, { verifyStudentToken });
 
   // Rate-limiter dédié strict sur les routes IA & Lambda GPU (max 20 requêtes / min / IP)
   const aiRateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -15071,7 +15082,7 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
         return res.status(400).json({ message: 'templateId requis.' });
       }
       const amount = Math.max(0, Math.round(Number(amountFcfa) || 0));
-      const creatorShare = Math.floor(amount * 0.8);
+      const creatorShare = Math.floor(amount * (1 - 0.14)); // 14 % commission officielle (src/config/commissionRates.ts)
       const platformFee = Math.max(0, amount - creatorShare);
 
       if (!supabaseAdmin) {

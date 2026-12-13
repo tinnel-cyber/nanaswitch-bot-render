@@ -1,3 +1,4 @@
+import { PLATFORM_COMMISSION_RATE } from '../config/commissionRates';
 import { ExportableBlock, ExportablePage } from '../components/storeBuilder/funnelThemeExporter';
 import { PRESET_THEME_KITS } from '../components/storeBuilder/funnelThemeKits';
 
@@ -7,7 +8,7 @@ export interface MarketplaceThemeItem {
   category: string;
   description: string;
   price: number; // 0 = Gratuit, sinon FCFA
-  commissionRate: number; // ex: 0.20 (20% plateforme, 80% créateur)
+  commissionRate: number; // 0.14 (14% plateforme, 86% créateur) — voir config/commissionRates.ts
   authorName: string;
   badge: string;
   previewGradient: string;
@@ -40,7 +41,7 @@ const SEEDED_MARKETPLACE_THEMES: MarketplaceThemeItem[] = PRESET_THEME_KITS.map(
   category: kit.category,
   description: kit.description,
   price: idx === 0 ? 0 : idx % 2 === 0 ? 15000 : 0,
-  commissionRate: 0.2,
+  commissionRate: PLATFORM_COMMISSION_RATE,
   authorName: 'NaNaSwitch Official',
   badge: kit.badge,
   previewGradient: kit.previewGradient,
@@ -149,7 +150,7 @@ export function submitMarketplaceTheme(input: {
     category: input.category,
     description: input.description.trim() || `Thème multi-pages complet (${input.pages.length} pages).`,
     price: Math.max(0, Number(input.price) || 0),
-    commissionRate: 0.2,
+    commissionRate: PLATFORM_COMMISSION_RATE,
     authorName: input.authorName.trim() || 'Créateur NaNaSwitch',
     badge: `${input.pages.length} PAGES • CRÉATEUR`,
     previewGradient: gradients[Math.floor(Math.random() * gradients.length)],
@@ -179,7 +180,7 @@ export function purchaseOrActivateMarketplaceTheme(themeId: string): {
   }
 
   const price = Math.max(0, target.price || 0);
-  const platformFee = Math.round(price * (target.commissionRate || 0.2));
+  const platformFee = Math.round(price * (target.commissionRate || PLATFORM_COMMISSION_RATE));
   const creatorNet = price - platformFee;
 
   const updatedStored = readStoredThemes();

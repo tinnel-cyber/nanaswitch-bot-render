@@ -1,13 +1,14 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, Suspense, lazy } from 'react';
 import { 
   ShoppingBag, Search, X, ChevronRight, Check, Star, 
   ShieldCheck, Zap, MessageCircle, ArrowLeft, Laptop, 
   BookOpen, Sparkles, Download, Layers, Play, Eye, 
   Edit3, Trash2, Share2, Plus, Minus, Lock, CheckCircle2,
-  Palette, ShoppingCart, Copy, GraduationCap, User, Flame, ArrowRight
+  Palette, ShoppingCart, Copy, GraduationCap, User, Flame, ArrowRight, Package
 } from 'lucide-react';
 import { StudentAuthModal } from '../../components/lms/student/StudentAuthModal';
 import { getCurrentStudent, navigateToStudentDashboard, fetchStudentDashboardCloud } from '../../services/studentAuthService';
+import { fetchStorefrontPlrCourses } from '../../apps/packs/plrApi';
 import { StoreThemeProps } from '../../types/theme';
 import { ProductGridSkeleton } from '../../components/common/ProductGridSkeleton';
 import { StoreProductItem } from '../../components/storeBuilder/types';
@@ -20,6 +21,9 @@ import { AdaptiveHeaderEngine } from '../../components/storeBuilder/headers/Adap
 import { AdaptiveFooterEngine } from '../../components/storeBuilder/footers/AdaptiveFooterEngine';
 import { LiveEditable } from '../../components/storeBuilder/LiveEditable';
 import { hasExplicitProductFunnel } from '../themeUtils';
+
+const LazyPlrCoursePlayer = lazy(() => import('../../apps/packs/student/PlrCoursePlayer'));
+const LazyPlrPackManager = lazy(() => import('../../apps/packs/merchant/PlrPackManager'));
 
 
 import { SHOPIFY_BANNER_PLACEHOLDER_LIGHT } from '../../utils/shopifyPlaceholder';
@@ -177,13 +181,18 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
   // Le produit affiché en mode tunnel est soit l'état local, soit le selectedProduct transmis par les props
   const activeTunnel = tunnelProductState || selectedProduct;
 
-  // Synchronisation automatique des cours publiés du Campus Privé vers le Thème Digital Pro
+  // Synchronisation automatique des cours publiés du Campus Privé & des Packs PLR vers le Thème Digital Pro
   const [publishedCampusProducts, setPublishedCampusProducts] = useState<StoreProductItem[]>([]);
+  const [publishedPlrProducts, setPublishedPlrProducts] = useState<StoreProductItem[]>([]);
   const [enrolledCourseIds, setEnrolledCourseIds] = useState<string[]>([]);
+  const [activePlrCourseId, setActivePlrCourseId] = useState<string | null>(null);
+  const [plrManagerOpen, setPlrManagerOpen] = useState(false);
+
+  const resolvedTenantId = String((storeConfig as any)?.tenantId || (storeConfig as any)?.id || '');
 
   useEffect(() => {
     let active = true;
-    const tenantId = (storeConfig as any)?.tenantId || (storeConfig as any)?.id || '';
+    const tenantId = resolvedTenantId;
     const qs = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
     fetch(`/api/lms/courses/published${qs}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -211,6 +220,42 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
       })
       .catch(() => {});
 
+    // Chargement des formations Packs PLR publiées de la boutique (lecture directe sur le site)
+    if (tenantId) {
+      fetchStorefrontPlrCourses(tenantId)
+        .then((plrList) => {
+          if (!active || !Array.isArray(plrList)) return;
+          const mappedPlr: StoreProductItem[] = plrList.map((c) => ({
+            id: `plr_course_${c.id}`,
+            name: c.title,
+            price: Number(c.price) || 0,
+            category: 'Nos Formations',
+            badge:
+              c.pricing_model === 'subscription'
+                ? `Abonnement • ${c.active_modules_count || 1} dossiers`
+                : c.pricing_model === 'free'
+                  ? 'Formation Gratuite'
+                  : `Espace Cours • ${c.active_modules_count || 1} dossiers`,
+            stock: 9999,
+            rating: 5.0,
+            reviewCount: 0,
+            salesCount: 0,
+            image: c.thumbnail_url || MASTERCLASS_COVER_SVG,
+            description: c.description || '',
+            metadata: {
+              plr_course_id: c.id,
+              is_plr_course: true,
+              plr_kind: 'plr_course_enrollment',
+              pricing_model: c.pricing_model,
+              billing_interval: c.billing_interval,
+              enrollment_source: 'digital_pro_plr',
+            },
+          } as any));
+          setPublishedPlrProducts(mappedPlr);
+        })
+        .catch(() => {});
+    }
+
     fetchStudentDashboardCloud()
       .then((cloud) => {
         if (active && Array.isArray(cloud?.enrolledCourseIds)) {
@@ -220,17 +265,19 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
       .catch(() => {});
 
     return () => { active = false; };
-  }, [(storeConfig as any)?.tenantId, (storeConfig as any)?.id]);
+  }, [resolvedTenantId]);
 
-  // Fusion temps réel : produits numériques de la boutique + cours publiés du Campus Privé
+  // Fusion temps réel : produits numériques + formations Packs PLR + cours publiés du Campus Privé
   const displayProducts = useMemo(() => {
     const base = allProducts && allProducts.length > 0
       ? (filteredProducts.length > 0 ? filteredProducts : allProducts)
       : [];
 
     const seenIds = new Set(base.map((p) => p.id));
+    const extraPlr = publishedPlrProducts.filter((cp) => !seenIds.has(cp.id));
+    extraPlr.forEach((cp) => seenIds.add(cp.id));
     const extraCampus = publishedCampusProducts.filter((cp) => !seenIds.has(cp.id));
-    const merged = [...extraCampus, ...base];
+    const merged = [...extraPlr, ...extraCampus, ...base];
 
     if (merged.length > 0) {
       return merged.map((prod) => {
@@ -244,7 +291,7 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
     }
     if (isPublicView) return [];
     return DEMO_DIGITAL_PRODUCTS;
-  }, [allProducts, filteredProducts, publishedCampusProducts, enrolledCourseIds, isPublicView]);
+  }, [allProducts, filteredProducts, publishedPlrProducts, publishedCampusProducts, enrolledCourseIds, isPublicView]);
 
   // Détermination intelligente du badge dynamique anti-débordement
   const getProductBadge = (prod: StoreProductItem): string => {
@@ -296,6 +343,16 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
   const handleExecuteBuyNow = (prod: StoreProductItem, qty: number = 1) => {
     playTapBeep();
     const pAny = prod as any;
+
+    // Formations Packs PLR : ouverture directe dans le lecteur intégré (sans quitter la boutique)
+    const plrCourseId =
+      pAny?.metadata?.plr_course_id ||
+      (String(prod.id || '').startsWith('plr_course_') ? String(prod.id).replace(/^plr_course_/, '') : '');
+    if (plrCourseId) {
+      setActivePlrCourseId(plrCourseId);
+      return;
+    }
+
     const linkedCourseId =
       pAny?.metadata?.course_id ||
       (String(prod.id || '').startsWith('course_prod_') ? String(prod.id).replace(/^course_prod_/, '') : '');
@@ -1392,6 +1449,64 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
         isOpen={isStudentAuthOpen}
         onClose={() => setIsStudentAuthOpen(false)}
       />
+
+      {/* Bouton rapide Marchand : Studio Packs PLR (mode édition/aperçu admin uniquement) */}
+      {!isPublicView && resolvedTenantId && (
+        <button
+          type="button"
+          onClick={() => setPlrManagerOpen(true)}
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#1E3A8A] px-4 py-3 text-xs font-bold text-white shadow-lg hover:bg-[#1D4ED8]"
+        >
+          <Package className="h-4 w-4" /> Studio Packs PLR
+        </button>
+      )}
+
+      {/* Espace de Lecture Pro intégré directement dans la boutique (Bleu Royal & Blanc Cassé) */}
+      {activePlrCourseId && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#F8F6F1] text-sm font-semibold text-[#1E3A8A]">
+              Ouverture de votre espace de lecture...
+            </div>
+          }
+        >
+          <LazyPlrCoursePlayer
+            courseId={activePlrCourseId}
+            storeName={customConfig?.storeName || storeConfig.storeName}
+            storeLogoUrl={customConfig?.logoUrl || storeConfig.logoUrl}
+            onClose={() => setActivePlrCourseId(null)}
+            onRequestPurchase={(cid) => {
+              const found = publishedPlrProducts.find((p: any) => p?.metadata?.plr_course_id === cid);
+              setActivePlrCourseId(null);
+              if (found) onBuyNow(found, 1);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {/* Studio Marchand & Gérant Délégué : installation 1 clic, activation dossier par dossier, vidéos Copy-on-Write */}
+      {plrManagerOpen && resolvedTenantId && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#F8F6F1]">
+          <Suspense
+            fallback={
+              <div className="flex min-h-screen items-center justify-center text-sm font-semibold text-[#1E3A8A]">
+                Chargement du Studio Packs...
+              </div>
+            }
+          >
+            <LazyPlrPackManager
+              tenantId={resolvedTenantId}
+              storeName={customConfig?.storeName || storeConfig.storeName}
+              storeLogoUrl={customConfig?.logoUrl || storeConfig.logoUrl}
+              onPreviewCourse={(cid) => {
+                setPlrManagerOpen(false);
+                setActivePlrCourseId(cid);
+              }}
+              onClose={() => setPlrManagerOpen(false)}
+            />
+          </Suspense>
+        </div>
+      )}
     </div>
   );
 };
