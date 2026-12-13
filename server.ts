@@ -1117,11 +1117,69 @@ async function startServer() {
     }
   };
 
+  // 0. Upload & Lecture Sécurisée des Documents KYC (Bucket privé `kyc-documents`, Signed URL 5 min)
+  app.post('/api/kyc/upload-url', requireAuthenticatedUser, async (req, res) => {
+    try {
+      if (!supabaseAdmin) return res.status(503).json({ success: false, error: 'Supabase non configuré.' });
+      const authUser = (req as any).authUser;
+      const uid = String(authUser?.id || '').replace(/[^a-zA-Z0-9-]/g, '');
+      if (!uid) return res.status(401).json({ success: false, error: 'Utilisateur authentifié requis.' });
+
+      const docType = String(req.body?.docType || 'document').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'document';
+      const rawName = String(req.body?.fileName || `${docType}.jpg`);
+      const ext = (rawName.match(/\.([a-zA-Z0-9]{2,5})$/)?.[1] || 'jpg').toLowerCase();
+      if (!['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(ext)) {
+        return res.status(400).json({ success: false, error: 'Format non autorisé (JPG, PNG, WEBP, PDF uniquement).' });
+      }
+
+      const objectPath = `${uid}/${docType}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+      const { data, error } = await supabaseAdmin.storage
+        .from('kyc-documents')
+        .createSignedUploadUrl(objectPath);
+
+      if (error || !data?.signedUrl) {
+        return res.status(500).json({ success: false, error: error?.message || 'Impossible de générer l\'URL d\'upload KYC.' });
+      }
+      return res.json({ success: true, bucket: 'kyc-documents', path: objectPath, uploadUrl: data.signedUrl, token: data.token });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur upload KYC' });
+    }
+  });
+
+  app.get('/api/kyc/document-url', requireAuthenticatedUser, async (req, res) => {
+    try {
+      if (!supabaseAdmin) return res.status(503).json({ success: false, error: 'Supabase non configuré.' });
+      const rawPath = String(req.query?.path || '').trim().replace(/^\/+/, '');
+      if (!rawPath || rawPath.includes('..')) {
+        return res.status(400).json({ success: false, error: 'Chemin de document invalide.' });
+      }
+
+      const authUser = (req as any).authUser;
+      const isAdmin = Boolean((req as any).isInternalAdmin || (await isVerifiedSuperAdminUser(authUser)));
+      const ownerPrefix = rawPath.split('/')[0];
+      if (!isAdmin && String(authUser?.id || '') !== ownerPrefix) {
+        return res.status(403).json({ success: false, error: 'Accès interdit au document KYC d\'un autre utilisateur.' });
+      }
+
+      const { data, error } = await supabaseAdmin.storage
+        .from('kyc-documents')
+        .createSignedUrl(rawPath, 300); // 5 minutes strictes
+
+      if (error || !data?.signedUrl) {
+        return res.status(404).json({ success: false, error: error?.message || 'Document KYC introuvable.' });
+      }
+      return res.json({ success: true, signedUrl: data.signedUrl, expiresInSeconds: 300 });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur lecture KYC' });
+    }
+  });
+
   // 1. Soumission d'un dossier KYC / Univers Marchand
   app.post('/api/kyc/submit', async (req, res) => {
     try {
       const payload = req.body || {};
       const verifiedOwner = await resolveVerifiedUniverseOwner(req);
+      const isAdminCaller = Boolean(verifiedOwner?.isAdmin);
       const storeId = String(payload.storeId || payload.id || `store_${Date.now()}`);
       const userId = verifiedOwner?.userId || payload.userId || payload.uid || storeId;
       const userEmail = verifiedOwner?.email || String(payload.userEmail || payload.email || payload.companyEmail || '').toLowerCase();
@@ -1152,7 +1210,7 @@ async function startServer() {
         ifuNumber: payload.ifuNumber || payload.ifuCompany || payload.ifu || '',
         type: payload.type || payload.accountType || (payload.rccmNumber || payload.rccm ? 'business' : 'individual'),
         accountType: payload.accountType || payload.type || 'entreprise',
-        status: payload.status === 'verified' || payload.status === 'approved' ? 'verified' : 'pending_approval',
+        status: isAdminCaller && (payload.status === 'verified' || payload.status === 'approved') ? 'verified' : 'pending_approval',
         submittedAt: payload.submittedAt || nowIso,
         businessData: payload.businessData || {
           companyName: payload.companyName || storeName,
@@ -9013,11 +9071,19 @@ async function startServer() {
   // ============================================================================
   const INSTRUCTOR_KYC_FILE = path.join(DATA_DIR, 'instructor_kyc_profiles.json');
 
-  app.get('/api/instructor/kyc', async (req, res) => {
+  app.get('/api/instructor/kyc', requireAuthenticatedUser, async (req, res) => {
     const instructorId = String(req.query.instructorId || '').trim();
     const email = String(req.query.email || '').trim().toLowerCase();
     if (!instructorId && !email) {
       return res.status(400).json({ success: false, error: 'instructorId ou email requis' });
+    }
+
+    const authUser = (req as any).authUser;
+    const isAdmin = Boolean((req as any).isInternalAdmin || (await isVerifiedSuperAdminUser(authUser)));
+    const authUid = String(authUser?.id || '');
+    const authEmail = String(authUser?.email || '').toLowerCase();
+    if (!isAdmin && instructorId !== authUid && (!email || email !== authEmail)) {
+      return res.status(403).json({ success: false, error: 'Accès interdit au dossier KYC d\'un autre formateur.' });
     }
 
     const list = readJsonArrayFile(INSTRUCTOR_KYC_FILE);
@@ -9043,7 +9109,7 @@ async function startServer() {
     return res.json({ success: true, profile: found || null });
   });
 
-  app.post('/api/instructor/kyc', async (req, res) => {
+  app.post('/api/instructor/kyc', requireAuthenticatedUser, async (req, res) => {
     const {
       instructorId = '',
       fullName = '',
@@ -9057,7 +9123,9 @@ async function startServer() {
       submitForValidation = true,
     } = req.body || {};
 
-    const cleanId = String(instructorId || email || '').trim();
+    const authUser = (req as any).authUser;
+    const isAdmin = Boolean((req as any).isInternalAdmin || (await isVerifiedSuperAdminUser(authUser)));
+    const cleanId = isAdmin ? String(instructorId || email || authUser?.id || '').trim() : String(authUser?.id || '').trim();
     if (!cleanId) {
       return res.status(400).json({ success: false, error: 'Identifiant formateur requis.' });
     }
@@ -13375,12 +13443,15 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
         return res.status(400).json({ success: false, error: 'Identifiant de commande requis.' });
       }
 
+      const isPaidStatus = (val: any) =>
+        ['paid', 'completed', 'approved', 'success', 'succeeded', 'delivered'].includes(String(val || '').trim().toLowerCase());
+
       // 1. Recherche dans digital_deliveries.json
       let delivery: any = readJsonArrayFile(DIGITAL_DELIVERIES_FILE).find(
         (d: any) => d.orderId === orderId || d.id === orderId
       );
 
-      // 2. Fallback recherche dans Supabase digital_deliveries ou orders
+      // 2. Fallback recherche dans Supabase digital_deliveries ou orders (avec vérification stricte du paiement)
       if (!delivery && supabaseAdmin) {
         try {
           const { data: dRow } = await supabaseAdmin
@@ -13397,14 +13468,22 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
               fileKey: dRow.file_key,
               fileUrl: dRow.file_url,
               fileName: dRow.file_name,
+              paymentStatus: dRow.payment_status || dRow.status || 'paid',
             };
           } else {
             const { data: oRow } = await supabaseAdmin
               .from('orders')
-              .select('id, file_key, items, status')
+              .select('id, file_key, items, status, payment_status')
               .eq('id', orderId)
               .maybeSingle();
             if (oRow && oRow.file_key) {
+              if (!isPaidStatus(oRow.payment_status) && !isPaidStatus(oRow.status)) {
+                return res.status(403).json({
+                  success: false,
+                  code: 'PAYMENT_REQUIRED',
+                  error: 'Paiement non confirmé : le téléchargement est bloqué tant que la commande n\'est pas payée.',
+                });
+              }
               delivery = {
                 orderId: oRow.id,
                 productName: (Array.isArray(oRow.items) && oRow.items[0]?.name) || 'Produit Numérique',
@@ -13412,6 +13491,7 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
                 allowDownload: true,
                 fileKey: oRow.file_key,
                 fileName: path.basename(String(oRow.file_key)),
+                paymentStatus: oRow.payment_status || oRow.status,
               };
             }
           }
@@ -13422,6 +13502,14 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
         return res.status(404).json({
           success: false,
           error: `Aucun fichier téléchargeable trouvé pour la commande ${orderId}.`,
+        });
+      }
+
+      if (delivery.paymentStatus && !isPaidStatus(delivery.paymentStatus)) {
+        return res.status(403).json({
+          success: false,
+          code: 'PAYMENT_REQUIRED',
+          error: 'Paiement non confirmé pour cette livraison numérique.',
         });
       }
 
@@ -13454,20 +13542,20 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
           return res.sendFile(localPath);
         }
 
-        // 6. Si Cloudflare R2 configuré → génère une vraie Signed URL 1h et redirige
+        // 6. Si Cloudflare R2 configuré → génère une vraie Signed URL 15 min (900s) et redirige
         if (process.env.R2_ENDPOINT_URL && process.env.R2_ACCESS_KEY_ID) {
           const { getSecureDownloadUrl } = await import('./lib/r2');
-          const signedUrl = await getSecureDownloadUrl(delivery.fileKey, 3600);
+          const signedUrl = await getSecureDownloadUrl(delivery.fileKey, 900);
           return res.redirect(302, signedUrl);
         }
 
-        // 7. Si Supabase Storage configuré → génère une Signed URL sur products_digital ou academic_uploads
+        // 7. Si Supabase Storage configuré → génère une Signed URL 15 min (900s) sur products_digital ou academic_uploads
         if (supabaseAdmin) {
           for (const bucket of ['products_digital', 'academic_uploads']) {
             try {
               const { data: signed } = await supabaseAdmin.storage
                 .from(bucket)
-                .createSignedUrl(delivery.fileKey, 3600);
+                .createSignedUrl(delivery.fileKey, 900);
               if (signed?.signedUrl) {
                 return res.redirect(302, signed.signedUrl);
               }
