@@ -1,8 +1,26 @@
 import { NextResponse } from "next/server";
 import { registerUserAndSendVerification } from "@/app/actions/auth";
 
+const registerRateMap = new Map<string, { count: number; resetAt: number }>();
+
 export async function POST(req: Request) {
   try {
+    const ip = (req.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
+    const now = Date.now();
+    let rec = registerRateMap.get(ip);
+    if (!rec || rec.resetAt <= now) {
+      if (registerRateMap.size > 5000) registerRateMap.clear();
+      rec = { count: 0, resetAt: now + 15 * 60 * 1000 };
+      registerRateMap.set(ip, rec);
+    }
+    rec.count += 1;
+    if (rec.count > 8) {
+      return NextResponse.json(
+        { success: false, error: "Trop de tentatives d'inscription. Réessayez dans 15 minutes." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const { email, password, fullName, name, whatsapp, sellerMode } = body || {};
 

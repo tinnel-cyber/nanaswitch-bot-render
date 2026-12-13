@@ -398,6 +398,45 @@ async function startServer() {
     next();
   });
 
+  // Protection anti-brute-force stricte sur Connexion, Inscription & Reset mot de passe (max 8 req / 15 min / IP)
+  const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
+  const AUTH_RATE_MAX = 8;
+  const authRateMap = new Map<string, { count: number; resetAt: number }>();
+  const enforceStrictAuthRateLimit = (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || 'unknown';
+    const key = `${req.path}:${ip}`;
+    const now = Date.now();
+    let rec = authRateMap.get(key);
+    if (!rec || rec.resetAt <= now) {
+      if (authRateMap.size > 10000) authRateMap.clear();
+      rec = { count: 0, resetAt: now + AUTH_RATE_WINDOW_MS };
+      authRateMap.set(key, rec);
+    }
+    rec.count += 1;
+    if (rec.count > AUTH_RATE_MAX) {
+      const retryAfterSec = Math.max(1, Math.ceil((rec.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      return res.status(429).json({
+        success: false,
+        code: 'AUTH_RATE_LIMITED',
+        retryAfterSec,
+        error: `Trop de tentatives. Veuillez réessayer dans ${Math.ceil(retryAfterSec / 60)} minute(s).`,
+      });
+    }
+    next();
+  };
+
+  app.use(
+    [
+      '/api/auth/register',
+      '/api/auth/reset-password',
+      '/api/auth/resend-verification',
+      '/api/student/auth/register',
+      '/api/student/auth/login',
+    ],
+    enforceStrictAuthRateLimit
+  );
+
   app.use(express.json({
     limit: '50mb',
     verify: (req: any, _res, buf) => {
@@ -10452,8 +10491,8 @@ async function startServer() {
 
       const region = process.env.AWS_REGION || process.env.VITE_AWS_REGION || 'eu-west-3';
       const bucket = process.env.AWS_BUCKET_NAME || process.env.VITE_AWS_BUCKET_NAME || 'nsore-video-storage';
-      const accessKeyId = process.env.AWS_ACCESS_KEY_ID || process.env.VITE_AWS_ACCESS_KEY_ID;
-      const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || process.env.VITE_AWS_SECRET_ACCESS_KEY;
+      const accessKeyId = process.env.AWS_ACCESS_KEY_ID || '';
+      const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || '';
       const isCourseForgePremium = String(uploadContext || '').trim() === 'course-forge-premium';
       const cloudfrontDomain = isCourseForgePremium
         ? String(process.env.CLOUDFRONT_DOMAIN || process.env.VITE_CLOUDFRONT_DOMAIN || '')
@@ -10539,8 +10578,8 @@ async function startServer() {
 
       const region = process.env.AWS_REGION || process.env.VITE_AWS_REGION || 'eu-west-3';
       const bucket = process.env.AWS_BUCKET_NAME || process.env.VITE_AWS_BUCKET_NAME || 'nsore-video-storage';
-      const accessKeyId = process.env.AWS_ACCESS_KEY_ID || process.env.VITE_AWS_ACCESS_KEY_ID;
-      const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || process.env.VITE_AWS_SECRET_ACCESS_KEY;
+      const accessKeyId = process.env.AWS_ACCESS_KEY_ID || '';
+      const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || '';
 
       if (!accessKeyId || !secretAccessKey) {
         return res.status(503).json({
@@ -10604,8 +10643,8 @@ async function startServer() {
 
       const region = process.env.AWS_REGION || process.env.VITE_AWS_REGION || 'eu-west-3';
       const bucket = process.env.AWS_BUCKET_NAME || process.env.VITE_AWS_BUCKET_NAME || 'nsore-video-storage';
-      const accessKeyId = process.env.AWS_ACCESS_KEY_ID || process.env.VITE_AWS_ACCESS_KEY_ID;
-      const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || process.env.VITE_AWS_SECRET_ACCESS_KEY;
+      const accessKeyId = process.env.AWS_ACCESS_KEY_ID || '';
+      const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || '';
       const fileKey = `wa-videos/${timestamp}_${cleanName}`;
       const compressedKey = `compressed-reels/${timestamp}_${cleanName}`;
       const rawVideoUrl = `https://${bucket}.s3.${region}.amazonaws.com/${fileKey}`;
@@ -11162,7 +11201,6 @@ async function startServer() {
         req.headers['x-webhook-signature'] ||
         req.headers['x-sebpay-signature'] ||
         req.headers['x-saspay-signature'] ||
-        req.headers['x-fedapay-signature'] ||
         req.headers['x-c-signature'] ||
         req.headers['x-cinetpay-signature'] ||
         req.headers['x-signature-sha256'] ||
@@ -14187,7 +14225,7 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
       // 1. Route BREVO (v3 REST API)
       if (provider === 'BREVO' || (!provider && process.env.BREVO_API_KEY)) {
         const brevoKey = config.apiKey || process.env.BREVO_API_KEY;
-        if (brevoKey && !brevoKey.startsWith('xkeysib-demo') && brevoKey !== 'xkeysib-78b190f845a7201c-sec49281') {
+        if (brevoKey && !brevoKey.startsWith('xkeysib-demo')) {
           try {
             const brevoResp = await fetch('https://api.brevo.com/v3/transactionalSMS/sms', {
               method: 'POST',
