@@ -648,6 +648,63 @@ async function startServer() {
     }
   });
 
+  // Alertes d'écart d'inventaire (Point 7 : conflits POS hors-ligne ↔ Mini-Market)
+  app.get('/api/inventory/discrepancies', requireAuthenticatedUser, async (req, res) => {
+    try {
+      const supa = supabaseAdmin || (await import('./app/utils/supabase.server')).supabase;
+      if (!supa) return res.status(503).json({ success: false, error: 'Supabase non configuré.', alerts: [] });
+      const tenantId = String(req.query.tenantId || '').trim();
+      const status = String(req.query.status || '').trim();
+      const isAdmin = Boolean((req as any).isInternalAdmin || (await isVerifiedSuperAdminUser((req as any).authUser)));
+      if (!isAdmin && !tenantId) {
+        return res.status(400).json({ success: false, error: 'tenantId requis.', alerts: [] });
+      }
+      if (!isAdmin && !(await verifyUserOwnsTenantScope(supa, req, tenantId, 'can_manage_products'))) {
+        return res.status(403).json({ success: false, error: 'Accès interdit aux alertes d\'inventaire d\'un autre tenant.', alerts: [] });
+      }
+      let q = supa.from('inventory_discrepancy_alerts').select('*').order('created_at', { ascending: false }).limit(100);
+      if (tenantId) q = q.eq('tenant_id', tenantId);
+      if (status) q = q.eq('status', status);
+      const { data, error } = await q;
+      if (error) return res.status(500).json({ success: false, error: error.message, alerts: [] });
+      return res.json({ success: true, alerts: data || [] });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur alertes inventaire', alerts: [] });
+    }
+  });
+
+  app.post('/api/inventory/discrepancies/:alertId/resolve', requireAuthenticatedUser, async (req, res) => {
+    try {
+      const supa = supabaseAdmin || (await import('./app/utils/supabase.server')).supabase;
+      if (!supa) return res.status(503).json({ success: false, error: 'Supabase non configuré.' });
+      const alertId = String(req.params.alertId || '').trim();
+      const { data: existing } = await supa
+        .from('inventory_discrepancy_alerts')
+        .select('id, tenant_id')
+        .eq('id', alertId)
+        .maybeSingle();
+      if (!existing) return res.status(404).json({ success: false, error: 'Alerte introuvable.' });
+      if (!(await verifyUserOwnsTenantScope(supa, req, String(existing.tenant_id), 'can_manage_products'))) {
+        return res.status(403).json({ success: false, error: 'Accès refusé.' });
+      }
+      const { data, error } = await supa
+        .from('inventory_discrepancy_alerts')
+        .update({
+          status: 'resolved',
+          resolution_note: String(req.body?.note || '').slice(0, 500) || null,
+          resolved_by: (req as any).authUser?.id || null,
+          resolved_at: new Date().toISOString(),
+        })
+        .eq('id', alertId)
+        .select('*')
+        .single();
+      if (error) return res.status(500).json({ success: false, error: error.message });
+      return res.json({ success: true, alert: data });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur résolution alerte' });
+    }
+  });
+
   app.get('/api/products', async (req, res) => {
     try {
       const { supabase } = await import('./app/utils/supabase.server');

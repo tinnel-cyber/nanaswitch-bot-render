@@ -176,19 +176,59 @@ export async function handlePosSyncSale(
   const emitter = io || globalSocketEmitter;
   const { storeLocation, items } = payload;
 
-  const result: PhygitalSyncResult = {
+  const result: PhygitalSyncResult & { discrepancies?: Array<{ productId: string; stockBefore: number; quantitySold: number; discrepancyQty: number; alertId?: string | null }> } = {
     processedItems: items.length,
     activeMatches: [],
-    unmatchedItems: []
+    unmatchedItems: [],
+    discrepancies: [],
   };
+
+  let supaAdmin: any = null;
+  try {
+    const supaMod = await import('../../app/utils/supabase.server');
+    supaAdmin = supaMod?.supabase || null;
+  } catch {}
 
   for (const item of items) {
     const { productId, quantitySold } = item;
 
-    // Met à jour l'inventaire dans le catalogue produit Nanasore
+    // Réconciliation atomique Supabase (ne bloque JAMAIS la vente POS, crée une alerte si conflit)
+    if (supaAdmin) {
+      try {
+        const { data: rec } = await supaAdmin.rpc('reconcile_pos_stock_deduction', {
+          p_tenant_id: String((payload as any).tenantId || storeLocation || 'default'),
+          p_product_id: String(productId),
+          p_quantity_sold: Math.max(1, Number(quantitySold) || 1),
+          p_sale_id: payload.receiptId ? String(payload.receiptId) : null,
+          p_source: 'pos_offline',
+          p_product_name: item.productName || null,
+        });
+        if (rec?.conflict_detected) {
+          result.discrepancies!.push({
+            productId,
+            stockBefore: Number(rec.stock_before || 0),
+            quantitySold,
+            discrepancyQty: Number(rec.discrepancy_qty || 0),
+            alertId: rec.alert_id || null,
+          });
+        }
+      } catch {}
+    }
+
+    // Met à jour l'inventaire en mémoire et détecte un écart local si stock < quantitySold
     const catalogProduct = NANA_PRODUCT_CATALOG.get(productId);
     if (catalogProduct) {
-      catalogProduct.stock = Math.max(0, catalogProduct.stock - quantitySold);
+      const before = Number(catalogProduct.stock || 0);
+      const rawAfter = before - quantitySold;
+      catalogProduct.stock = Math.max(0, rawAfter);
+      if (rawAfter < 0 && !result.discrepancies!.some((d) => d.productId === productId)) {
+        result.discrepancies!.push({
+          productId,
+          stockBefore: before,
+          quantitySold,
+          discrepancyQty: rawAfter,
+        });
+      }
     }
 
     // 1. Détection Live : Vérifier si le productId est ACTUELLEMENT épinglé dans un Live actif
