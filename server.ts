@@ -532,10 +532,10 @@ async function startServer() {
       if (permission && !['can_access_wallet', 'can_withdraw_funds', 'can_delete_store'].includes(permission)) {
         const { data: collab } = await supabaseClient
           .from('store_collaborators')
-          .select('permissions')
-          .eq('tenant_id', resolvedTid)
+          .select('permissions, role')
+          .or(`tenant_id.eq.${resolvedTid},store_slug.eq.${cleanTarget}`)
           .eq('manager_user_id', user.id)
-          .eq('status', 'active')
+          .in('status', ['active', 'pending_transfer'])
           .maybeSingle();
         if (collab?.permissions && collab.permissions[permission] === true) return true;
       }
