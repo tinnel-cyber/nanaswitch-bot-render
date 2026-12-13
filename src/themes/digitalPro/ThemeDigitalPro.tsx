@@ -188,7 +188,14 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
   const [activePlrCourseId, setActivePlrCourseId] = useState<string | null>(null);
   const [plrManagerOpen, setPlrManagerOpen] = useState(false);
 
-  const resolvedTenantId = String((storeConfig as any)?.tenantId || (storeConfig as any)?.id || '');
+  const resolvedTenantId = String(
+    (storeConfig as any)?.tenantId ||
+    (storeConfig as any)?.id ||
+    storeConfig?.slug ||
+    props.storeSlug ||
+    ''
+  );
+  const canManagePlr = Boolean(isStoreAdmin || !isPublicView || isAdminPreview);
 
   useEffect(() => {
     let active = true;
@@ -664,6 +671,21 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
               >
                 <Plus className="w-3.5 h-3.5 text-[#0056D2]" />
                 <span>Nouveau produit</span>
+              </button>
+            )}
+
+            {canManagePlr && (
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setPlrManagerOpen(true);
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1E3A8A] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                title="Installer un Pack de Formation PLR, activer vos dossiers et publier vos cours"
+              >
+                <Package className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Packs PLR</span>
               </button>
             )}
 
@@ -1450,12 +1472,12 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
         onClose={() => setIsStudentAuthOpen(false)}
       />
 
-      {/* Bouton rapide Marchand : Studio Packs PLR (mode édition/aperçu admin uniquement) */}
-      {!isPublicView && resolvedTenantId && (
+      {/* Bouton rapide Marchand : Studio Packs PLR (mode édition, aperçu ou marchand connecté) */}
+      {canManagePlr && (
         <button
           type="button"
           onClick={() => setPlrManagerOpen(true)}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#1E3A8A] px-4 py-3 text-xs font-bold text-white shadow-lg hover:bg-[#1D4ED8]"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#1E3A8A] px-4 py-3 text-xs font-bold text-white shadow-lg hover:bg-[#1D4ED8] cursor-pointer"
         >
           <Package className="h-4 w-4" /> Studio Packs PLR
         </button>
@@ -1485,7 +1507,7 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
       )}
 
       {/* Studio Marchand & Gérant Délégué : installation 1 clic, activation dossier par dossier, vidéos Copy-on-Write */}
-      {plrManagerOpen && resolvedTenantId && (
+      {plrManagerOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-[#F8F6F1]">
           <Suspense
             fallback={
@@ -1495,7 +1517,8 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
             }
           >
             <LazyPlrPackManager
-              tenantId={resolvedTenantId}
+              tenantId={String((storeConfig as any)?.tenantId || (storeConfig as any)?.id || '')}
+              storeSlug={storeConfig?.slug || props.storeSlug}
               storeName={customConfig?.storeName || storeConfig.storeName}
               storeLogoUrl={customConfig?.logoUrl || storeConfig.logoUrl}
               onPreviewCourse={(cid) => {
