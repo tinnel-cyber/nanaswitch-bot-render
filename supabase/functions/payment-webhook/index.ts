@@ -195,6 +195,34 @@ Deno.serve(async (req: Request) => {
         console.error("[PAYMENT-WEBHOOK] Erreur insertion payment_logs:", logError.message);
       }
 
+      // Fulfillment PLR idempotent (Packs & Cours Marque Blanche) — isolé, sans impact sur sales/wallets
+      try {
+        const meta: any = (payload as any)?.metadata || {};
+        const plrKind = String(meta.plr_kind || (payload as any)?.plr_kind || "").trim();
+        const payRef = String(transaction_id || order_id);
+        if (plrKind === "plr_pack_license" && meta.pack_id && meta.tenant_id) {
+          await supabase.rpc("plr_grant_license_from_payment", {
+            p_pack_id: String(meta.pack_id),
+            p_tenant_id: String(meta.tenant_id),
+            p_payment_ref: payRef,
+          });
+        } else if (plrKind === "plr_course_enrollment" && meta.course_id && meta.student_id) {
+          await supabase.rpc("plr_grant_enrollment", {
+            p_course_id: String(meta.course_id),
+            p_student_id: String(meta.student_id),
+            p_student_user_id: meta.student_user_id || null,
+            p_student_name: meta.student_name || "Étudiant",
+            p_student_email: meta.student_email || null,
+            p_student_phone: customer_phone || meta.student_phone || null,
+            p_pricing_model: meta.pricing_model || "lifetime",
+            p_billing_interval: meta.billing_interval || null,
+            p_payment_ref: payRef,
+          });
+        }
+      } catch (plrErr: any) {
+        console.error("[PAYMENT-WEBHOOK] Erreur fulfillment PLR:", plrErr?.message || plrErr);
+      }
+
       return new Response(
         JSON.stringify({
           success: true,
