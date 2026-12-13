@@ -107,16 +107,20 @@ BEGIN
     END IF;
   END IF;
 
-  -- Collaborateur délégué (uniquement si une permission non-financière est demandée)
+  -- Collaborateur délégué / Ambassadeur / Agence (y compris en création `pending_transfer`)
+  -- Uniquement pour les permissions non-financières (NaNa Wallet toujours strictement interdit)
   IF p_permission IS NOT NULL
      AND p_permission NOT IN ('can_access_wallet', 'can_withdraw_funds', 'can_delete_store')
      AND to_regclass('public.store_collaborators') IS NOT NULL THEN
     EXECUTE $q$
       SELECT EXISTS (
         SELECT 1 FROM public.store_collaborators sc
-        WHERE sc.tenant_id::text = $1
+        WHERE (
+            sc.tenant_id::text = $1
+            OR lower(COALESCE(sc.store_slug, '')) = lower($1)
+          )
           AND sc.manager_user_id = $2
-          AND sc.status = 'active'
+          AND sc.status IN ('active', 'pending_transfer')
           AND COALESCE((sc.permissions ->> $3) = 'true', FALSE)
       )
     $q$ INTO v_ok USING v_tid, v_uid, p_permission;
@@ -126,6 +130,63 @@ BEGIN
   END IF;
 
   RETURN FALSE;
+END;
+$$;
+
+-- Mise à jour de plr_can_manage_tenant pour les Ambassadeurs / Agences (active + pending_transfer)
+CREATE OR REPLACE FUNCTION public.plr_can_manage_tenant(
+    p_tenant_id UUID,
+    p_permission TEXT DEFAULT 'can_manage_packs'
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+BEGIN
+    IF v_uid IS NULL OR p_tenant_id IS NULL THEN
+        RETURN FALSE;
+    END IF;
+
+    IF p_permission IN ('can_access_wallet', 'can_withdraw_funds', 'can_delete_store') THEN
+        RETURN FALSE;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM public.tenants t WHERE t.id = p_tenant_id AND t.owner_id = v_uid) THEN
+        RETURN TRUE;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.tenant_members m
+        WHERE m.tenant_id = p_tenant_id AND m.user_id = v_uid AND m.role IN ('owner', 'admin')
+    ) THEN
+        RETURN TRUE;
+    END IF;
+
+    IF to_regclass('public.store_collaborators') IS NOT NULL AND EXISTS (
+        SELECT 1 FROM public.store_collaborators sc
+        WHERE sc.tenant_id = p_tenant_id::TEXT
+          AND sc.manager_user_id = v_uid
+          AND sc.status IN ('active', 'pending_transfer')
+          AND (
+              COALESCE((sc.permissions ->> p_permission) = 'true', FALSE)
+              OR (
+                  p_permission = 'can_manage_packs'
+                  AND sc.role IN ('agency_creator', 'store_manager')
+                  AND COALESCE((sc.permissions ->> 'can_manage_products') = 'true', FALSE)
+              )
+          )
+    ) THEN
+        RETURN TRUE;
+    END IF;
+
+    IF to_regprocedure('public.plr_is_platform_admin()') IS NOT NULL THEN
+        RETURN public.plr_is_platform_admin();
+    END IF;
+    RETURN FALSE;
 END;
 $$;
 
