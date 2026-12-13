@@ -61,6 +61,43 @@ async function resolveAccountingAuthUid(req: Request): Promise<string | null> {
   return null;
 }
 
+async function verifyAccountingStoreOwnership(authUid: string, storeId: string): Promise<boolean> {
+  const clean = String(storeId || '').trim();
+  if (!authUid || !clean) return false;
+  if (clean === authUid || clean === 'default') return true;
+  if (!supabaseAdmin) return false;
+  try {
+    const { data: tRow } = await supabaseAdmin
+      .from('tenants')
+      .select('id, owner_id')
+      .or(`id.eq.${clean},slug.eq.${clean}`)
+      .maybeSingle();
+    if (tRow?.owner_id && String(tRow.owner_id) === authUid) return true;
+
+    const tid = tRow?.id ? String(tRow.id) : clean;
+    const { data: mem } = await supabaseAdmin
+      .from('tenant_members')
+      .select('id')
+      .eq('tenant_id', tid)
+      .eq('user_id', authUid)
+      .in('role', ['owner', 'admin'])
+      .maybeSingle();
+    if (mem?.id) return true;
+
+    const { data: collab } = await supabaseAdmin
+      .from('store_collaborators')
+      .select('permissions')
+      .or(`tenant_id.eq.${tid},store_slug.eq.${clean}`)
+      .eq('manager_user_id', authUid)
+      .in('status', ['active', 'pending_transfer'])
+      .maybeSingle();
+    if (collab?.permissions?.can_manage_orders === true) return true;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 export function attachSyscohadaRoutes(app: Express): void {
   // GET /api/accounting/syscohada?storeId=...
   app.get('/api/accounting/syscohada', async (req: Request, res: Response) => {
@@ -69,7 +106,11 @@ export function attachSyscohadaRoutes(app: Express): void {
       res.status(401).json({ success: false, error: 'Authentification requise.' });
       return;
     }
-    const storeId = String(req.query.storeId || authUid || 'default').trim();
+    const storeId = String(req.query.storeId || authUid).trim();
+    if (!(await verifyAccountingStoreOwnership(authUid, storeId))) {
+      res.status(403).json({ success: false, error: 'Accès interdit aux rapports Z d\'une autre boutique.' });
+      return;
+    }
     const store = readAccountingStore();
     const payload = store[storeId] || {
       ledger: [],
@@ -88,7 +129,11 @@ export function attachSyscohadaRoutes(app: Express): void {
       return;
     }
     const { storeId, ledger, customPlan, zReports } = req.body || {};
-    const cleanStoreId = String(storeId || authUid || 'default').trim();
+    const cleanStoreId = String(storeId || authUid).trim();
+    if (!(await verifyAccountingStoreOwnership(authUid, cleanStoreId))) {
+      res.status(403).json({ success: false, error: 'Synchronisation comptable interdite pour une autre boutique.' });
+      return;
+    }
     const store = readAccountingStore();
     const existing = store[cleanStoreId] || {
       ledger: [],

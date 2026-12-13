@@ -488,17 +488,30 @@ export function computeSyscohadaSummary(entries: SyscohadaJournalEntry[]) {
 
 /**
  * Génère une Clôture de Caisse Z scellée par empreinte SHA-256.
+ * Ne comptabilise STRICTEMENT que les écritures postérieures à la dernière clôture Z
+ * (afin que le Rapport Z du Jour 2 ne recompte jamais les ventes du Jour 1).
  */
 export async function generateSealedZReport(storeId = 'default'): Promise<SyscohadaZClosureReport> {
-  const entries = getSyscohadaLedger(storeId);
-  const summary = computeSyscohadaSummary(entries);
+  const allEntries = getSyscohadaLedger(storeId);
   const previous = getSyscohadaZReports(storeId);
+  const lastClosedAt = previous[0]?.closedAt || null;
+  const lastClosedMs = lastClosedAt ? Date.parse(lastClosedAt) : 0;
+
+  const entries = lastClosedMs > 0
+    ? allEntries.filter((e: any) => {
+        const ts = Date.parse(String(e.createdAt || e.timestamp || e.date || ''));
+        return !Number.isNaN(ts) && ts > lastClosedMs;
+      })
+    : allEntries;
+
+  const summary = computeSyscohadaSummary(entries);
   const zNumber = `Z-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(previous.length + 1).padStart(3, '0')}`;
   const closedAt = new Date().toISOString();
 
   const rawPayload = JSON.stringify({
     zNumber,
     storeId,
+    periodStart: lastClosedAt || 'GENESIS',
     closedAt,
     totalTtc: summary.totalTtc,
     totalHt: summary.salesHt701,
