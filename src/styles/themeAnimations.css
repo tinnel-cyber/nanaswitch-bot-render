@@ -1,0 +1,205 @@
+/* =============================================================================
+   NANASORE STOREFRONT ANIMATIONS ENGINE (60fps GPU-only: transform & opacity)
+   Partagé par TOUS les thèmes (Agri & Élevage, Minimal Royal, Editorial Luxe,
+   Digital Pro, Academy Cinema, Service Portfolio, Beauty Emerald, Electro, etc.)
+   ============================================================================= */
+
+@keyframes nanaFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nanaModalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nanaModalSpringIn {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nanaLivePulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.72);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+}
+
+@keyframes nanaShimmerMove {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes nanaHeroFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) scale(1.04);
+  }
+}
+
+/* 1. Apparition progressive au scroll (pilotée par IntersectionObserver dans ThemeWrapper) */
+.nana-reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.nana-reveal.nana-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 2. Élévation fluide des cartes produit au survol */
+.nana-card-lift {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.32s ease,
+              border-color 0.28s ease;
+  will-change: transform;
+}
+
+.nana-card-lift:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 20px 38px -14px rgba(15, 23, 42, 0.16);
+}
+
+/* 3. Pastille Live pulsante (Voir Direct) */
+.nana-live-dot {
+  animation: nanaLivePulse 1.8s infinite cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+/* 4. Reflet Shimmer (jauges, badges Escrow / CTA) */
+.nana-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.nana-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: nanaShimmerMove 2.6s infinite linear;
+  pointer-events: none;
+}
+
+/* 5. Halo flottant discret pour bannières Hero */
+.nana-hero-float {
+  animation: nanaHeroFloat 7s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* 6. Motif subtil points dorés (Terre & Récolte Pro) */
+.nana-agri-hero-pattern {
+  background-image: radial-gradient(rgba(200, 138, 46, 0.16) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* 7. Modales à ressort (Spring) */
+.nana-modal-backdrop {
+  animation: nanaModalBackdropIn 0.24s ease-out both;
+}
+
+.nana-modal-panel {
+  animation: nanaModalSpringIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* =============================================================================
+   ACTIVATION UNIVERSELLE SUR TOUS LES THÈMES (.nana-theme-root)
+   Sans modifier le layout ni bloquer le premier affichage
+   ============================================================================= */
+.nana-theme-root section,
+.nana-theme-root header {
+  animation: nanaFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nana-theme-root article {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.32s ease,
+              border-color 0.28s ease;
+}
+
+.nana-theme-root article:hover {
+  transform: translateY(-4px);
+}
+
+.nana-theme-root [data-nana-auto-reveal] {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nana-theme-root [data-nana-auto-reveal].nana-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.nana-theme-root button:not(:disabled),
+.nana-theme-root a[role="button"] {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.2s ease,
+              border-color 0.2s ease,
+              box-shadow 0.2s ease,
+              opacity 0.2s ease;
+}
+
+.nana-theme-root button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Accessibilité : désactivation propre si l'utilisateur préfère les mouvements réduits */
+@media (prefers-reduced-motion: reduce) {
+  .nana-reveal,
+  .nana-theme-root [data-nana-auto-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .nana-theme-root section,
+  .nana-theme-root header,
+  .nana-live-dot,
+  .nana-shimmer::after,
+  .nana-hero-float,
+  .nana-modal-backdrop,
+  .nana-modal-panel {
+    animation: none !important;
+  }
+  .nana-card-lift:hover,
+  .nana-theme-root article:hover {
+    transform: none !important;
+  }
+}

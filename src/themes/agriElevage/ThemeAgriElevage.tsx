@@ -362,7 +362,14 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
       {/* HERO BANNER SOBRE & AUTHENTIQUE (0 MOCK, PLACEHOLDER GRIS SI VIDE) */}
       {/* ===================================================================== */}
       <section className="relative bg-[#0B2E22] text-white overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-14">
+        <div className="absolute inset-0 nana-agri-hero-pattern opacity-70 pointer-events-none" />
+        <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#C88A2E]/20 blur-3xl pointer-events-none nana-hero-float" />
+        <div
+          className="absolute -bottom-32 -left-24 w-80 h-80 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none nana-hero-float"
+          style={{ animationDelay: '2.2s' }}
+        />
+
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
             {/* Colonne Gauche : Identité réelle */}
             <div className="lg:col-span-7 space-y-4">
@@ -391,7 +398,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <a
                   href="#catalogue-agri"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#C88A2E] hover:bg-[#E3A84B] text-[#071F17] font-bold text-xs sm:text-sm transition active:scale-95"
+                  className="nana-shimmer inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#C88A2E] hover:bg-[#E3A84B] text-[#071F17] font-bold text-xs sm:text-sm shadow-lg shadow-[#C88A2E]/30 transition active:scale-95"
                 >
                   <span>Explorer les lots ({displayList.length})</span>
                 </a>
@@ -437,7 +444,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
 
             {/* Colonne Droite : Visuel réel de l'exploitation ou Placeholder gris neutre */}
             <div className="lg:col-span-5">
-              <div className="rounded-3xl overflow-hidden border border-white/15 bg-slate-200/10 aspect-[16/10] shadow-xl relative">
+              <div className="nana-card-lift rounded-3xl overflow-hidden border border-white/15 bg-slate-200/10 aspect-[16/10] shadow-xl relative">
                 {heroBannerUrl && !heroBannerUrl.includes('unsplash.com') ? (
                   <img
                     src={heroBannerUrl}
@@ -463,7 +470,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
       <div className="bg-white border-b border-[#E6DFD3]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sm:text-sm">
-            <div className="flex items-center gap-3">
+            <div className="nana-reveal flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-[#FBF3E4] text-[#C88A2E] flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-5 h-5" />
               </div>
@@ -472,7 +479,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
                 <p className="text-slate-500 text-xs">Libéré après pesée / confirmation de livraison</p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="nana-reveal flex items-center gap-3" style={{ transitionDelay: '70ms' }}>
               <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                 <Truck className="w-5 h-5" />
               </div>
@@ -481,7 +488,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
                 <p className="text-slate-500 text-xs">Enlèvement direct sur site ou transport convenu</p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="nana-reveal flex items-center gap-3" style={{ transitionDelay: '140ms' }}>
               <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#0B2E22] flex items-center justify-center shrink-0">
                 <Users className="w-5 h-5" />
               </div>
@@ -520,7 +527,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
         </div>
 
         {/* En-tête catalogue + filtres catégories */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7">
+        <div className="nana-reveal flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-widest text-[#C88A2E]">
               Catalogue Direct Producteur
@@ -584,7 +591,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
           </div>
         ) : displayList.length === 0 ? (
           <div className="space-y-6">
-            <div className="rounded-3xl bg-white border border-[#E6DFD3] p-8 text-center space-y-3">
+            <div className="nana-reveal rounded-3xl bg-white border border-[#E6DFD3] p-8 text-center space-y-3">
               <div className="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
                 <Package className="w-7 h-7" />
               </div>
@@ -610,7 +617,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
             {isAdminPreview && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 opacity-75">
                 {[1, 2, 3, 4].map((slot) => (
-                  <div key={slot} className="rounded-3xl bg-white border border-dashed border-slate-300 overflow-hidden">
+                  <div key={slot} className="nana-reveal nana-card-lift rounded-3xl bg-white border border-dashed border-slate-300 overflow-hidden" style={{ transitionDelay: `${slot * 60}ms` }}>
                     <img
                       src={SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT}
                       alt="Emplacement produit"
@@ -628,7 +635,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-stretch">
-            {displayList.map((product) => {
+            {displayList.map((product, idx) => {
               const imgUrl = getProductPrimaryImage(product);
               const videoMedia = getProductVideoMedia(product);
               const hasLiveDemo = Boolean((product as any)?.hasLiveDemo);
@@ -637,7 +644,8 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
               return (
                 <article
                   key={product.id}
-                  className="bg-white rounded-3xl border border-[#E6DFD3] hover:border-[#C88A2E]/60 shadow-sm hover:shadow-md transition flex flex-col justify-between overflow-hidden"
+                  style={{ transitionDelay: `${Math.min(idx, 8) * 55}ms` }}
+                  className="nana-reveal nana-card-lift bg-white rounded-3xl border border-[#E6DFD3] hover:border-[#C88A2E]/60 shadow-sm flex flex-col justify-between overflow-hidden"
                 >
                   <div>
                     {/* Visuel Produit (Image réelle ou Placeholder gris Shopify) */}
@@ -660,8 +668,8 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
                           </span>
                         )}
                         {hasLiveDemo && (
-                          <span className="px-2.5 py-1 rounded-full bg-red-600/90 text-white text-[10.5px] font-bold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                          <span className="px-2.5 py-1 rounded-full bg-red-600/90 text-white text-[10.5px] font-bold flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-white nana-live-dot" />
                             <span>Voir Direct</span>
                           </span>
                         )}
@@ -780,11 +788,11 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
       {/* ===================================================================== */}
       {activeProduct && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="nana-modal-backdrop fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setActiveProduct(null)}
         >
           <div
-            className="bg-white w-full sm:max-w-4xl max-h-[94vh] rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col"
+            className="nana-modal-panel bg-white w-full sm:max-w-4xl max-h-[94vh] rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* En-tête PDP */}
@@ -973,11 +981,11 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
       {/* ===================================================================== */}
       {escrowProduct && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="nana-modal-backdrop fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setEscrowProduct(null)}
         >
           <div
-            className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+            className="nana-modal-panel bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bg-[#0B2E22] text-white px-6 py-4 flex items-center justify-between">
@@ -1081,7 +1089,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
               <button
                 type="button"
                 onClick={handleConfirmEscrowQuote}
-                className="w-full py-3.5 rounded-2xl bg-[#C88A2E] hover:bg-[#E3A84B] text-[#071F17] font-extrabold text-sm transition active:scale-95 cursor-pointer"
+                className="nana-shimmer w-full py-3.5 rounded-2xl bg-[#C88A2E] hover:bg-[#E3A84B] text-[#071F17] font-extrabold text-sm transition active:scale-95 cursor-pointer"
               >
                 Demander le Devis Escrow
               </button>
@@ -1095,11 +1103,11 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
       {/* ===================================================================== */}
       {videoModalProduct && (
         <div
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+          className="nana-modal-backdrop fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setVideoModalProduct(null)}
         >
           <div
-            className="bg-[#071F17] border border-white/15 w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl"
+            className="nana-modal-panel bg-[#071F17] border border-white/15 w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-3 flex items-center justify-between border-b border-white/10 text-white">
