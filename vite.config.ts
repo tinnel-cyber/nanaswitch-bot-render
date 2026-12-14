@@ -59,7 +59,8 @@ export default defineConfig(() => {
       },
     },
     build: {
-      target: 'esnext',
+      target: 'es2020', // Compatible smartphones Android d'entrée de gamme + WebView
+      cssCodeSplit: true, // Réduit le CSS critique au chargement initial 3G (< 3s)
       sourcemap: false, // 🔒 Désactive la génération des Source Maps en production
       minify: 'esbuild', // 🔒 Minification native ultra-rapide et stable à 100%
       chunkSizeWarningLimit: 1200,
