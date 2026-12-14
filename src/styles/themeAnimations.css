@@ -181,6 +181,242 @@
   transform: scale(0.97);
 }
 
+/* =============================================================================
+   TITRES PRINCIPAUX EN DÉGRADÉ ANIMÉ PREMIUM — 1 STYLE & 1 ANIMATION PAR THÈME
+   Chaque thème possède sa propre palette harmonisée + sa propre chorégraphie GPU
+   ============================================================================= */
+
+@keyframes nanaAgriHarvestFlow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes nanaRoyalPrismSweep {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes nanaLuxeSilkSheen {
+  0% { background-position: -120% 50%; }
+  100% { background-position: 220% 50%; }
+}
+
+@keyframes nanaCinemaSpotlight {
+  0%, 100% { background-position: 0% 50%; filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.18)); }
+  50% { background-position: 100% 50%; filter: drop-shadow(0 0 18px rgba(251, 191, 36, 0.42)); }
+}
+
+@keyframes nanaPortfolioAurora {
+  0% { background-position: 0% 0%; }
+  50% { background-position: 100% 100%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes nanaBroadcastPulse {
+  0% { background-position: 0% 50%; filter: drop-shadow(0 0 6px rgba(255, 42, 133, 0.22)); }
+  50% { background-position: 100% 50%; filter: drop-shadow(0 0 16px rgba(251, 113, 133, 0.48)); }
+  100% { background-position: 0% 50%; filter: drop-shadow(0 0 6px rgba(255, 42, 133, 0.22)); }
+}
+
+@keyframes nanaEmeraldVelvet {
+  0%, 100% { background-position: 10% 50%; }
+  50% { background-position: 95% 50%; }
+}
+
+@keyframes nanaVoltSurge {
+  0% { background-position: 0% 50%; }
+  35% { background-position: 100% 50%; }
+  65% { background-position: 60% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes nanaRetailRibbon {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes nanaAppleLiquidGlass {
+  0% { background-position: 0% 20%; }
+  50% { background-position: 100% 80%; }
+  100% { background-position: 0% 20%; }
+}
+
+@keyframes nanaDigitalKinetic {
+  0% { background-position: 0% 100%; }
+  50% { background-position: 100% 0%; }
+  100% { background-position: 0% 100%; }
+}
+
+@keyframes nanaArchitectSpectrum {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes nanaClassicSheen {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* Base commune de découpage de texte propre (avec fallback dégradé garanti pour tout thème custom) */
+.nana-theme-root header h1,
+.nana-theme-root section h1,
+.nana-theme-root section h2,
+.nana-theme-root main h2,
+.nana-theme-root main > div h3,
+.nana-theme-root .nana-hero-title {
+  background-image: linear-gradient(110deg, #0F172A 0%, #1D4ED8 40%, #3B82F6 68%, #0F172A 100%);
+  background-size: 240% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: nanaClassicSheen 6.5s ease-in-out infinite;
+}
+
+/* 1. TERRE & RÉCOLTE PRO (Agri & Élevage) — Or Récolte & Vert Forêt */
+.nana-theme-root[data-nana-theme="theme-agri-elevage"] header h1,
+.nana-theme-root[data-nana-theme="theme-agri-elevage"] main h2,
+.nana-theme-root[data-nana-theme="theme-agri-elevage"] main > div h3 {
+  background-image: linear-gradient(110deg, #0B2E22 0%, #166534 32%, #C88A2E 58%, #0B2E22 100%);
+  background-size: 240% auto;
+  animation: nanaAgriHarvestFlow 7s ease-in-out infinite;
+}
+.nana-theme-root[data-nana-theme="theme-agri-elevage"] .nana-hero-title,
+.nana-theme-root[data-nana-theme="theme-agri-elevage"] section h2 {
+  background-image: linear-gradient(110deg, #FAF7F2 0%, #FDE68A 35%, #E3A84B 65%, #FAF7F2 100%);
+  background-size: 240% auto;
+  animation: nanaAgriHarvestFlow 6.5s ease-in-out infinite;
+}
+
+/* 2. BOUTIQUE DIRECTE PRO (Minimal Royal) — Prisme Bleu Royal & Saphir */
+.nana-theme-root[data-nana-theme="theme-minimal-royal"] header h1,
+.nana-theme-root[data-nana-theme="theme-minimal-royal"] section h1,
+.nana-theme-root[data-nana-theme="theme-minimal-royal"] section h2,
+.nana-theme-root[data-nana-theme="theme-minimal-royal"] main h2 {
+  background-image: linear-gradient(105deg, #0F172A 0%, #0056D2 38%, #0284C7 62%, #1E3A8A 100%);
+  background-size: 250% auto;
+  animation: nanaRoyalPrismSweep 5.5s ease-in-out infinite;
+}
+
+/* 3. ATELIER PRESTIGE (Editorial Luxe) — Reflet Soie Encre & Or Champagne */
+.nana-theme-root[data-nana-theme="theme-editorial-luxe"] header h1,
+.nana-theme-root[data-nana-theme="theme-editorial-luxe"] section h1,
+.nana-theme-root[data-nana-theme="theme-editorial-luxe"] section h2,
+.nana-theme-root[data-nana-theme="theme-editorial-luxe"] main h2 {
+  background-image: linear-gradient(100deg, #111827 0%, #44403C 30%, #B45309 50%, #78350F 65%, #111827 100%);
+  background-size: 280% auto;
+  animation: nanaLuxeSilkSheen 9s linear infinite;
+}
+
+/* 4. CINÉMA & ACADÉMIE VIDÉO PRO — Projecteur Or Oscar sur fond sombre */
+.nana-theme-root[data-nana-theme="theme-academy-cinema"] header h1,
+.nana-theme-root[data-nana-theme="theme-academy-cinema"] section h1,
+.nana-theme-root[data-nana-theme="theme-academy-cinema"] section h2,
+.nana-theme-root[data-nana-theme="theme-academy-cinema"] main h2 {
+  background-image: linear-gradient(115deg, #FFFFFF 0%, #FDE68A 35%, #F59E0B 62%, #FFFFFF 100%);
+  background-size: 240% auto;
+  animation: nanaCinemaSpotlight 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* 5. PRESTIGE SERVICES & PORTFOLIO — Aurore Platine & Cobalt Lumineux */
+.nana-theme-root[data-nana-theme="theme-service-portfolio"] header h1,
+.nana-theme-root[data-nana-theme="theme-service-portfolio"] section h1,
+.nana-theme-root[data-nana-theme="theme-service-portfolio"] section h2,
+.nana-theme-root[data-nana-theme="theme-service-portfolio"] main h2 {
+  background-image: linear-gradient(125deg, #FFFFFF 0%, #93C5FD 35%, #38BDF8 65%, #E0E7FF 100%);
+  background-size: 260% 260%;
+  animation: nanaPortfolioAurora 8s ease-in-out infinite alternate;
+}
+
+/* 6. STUDIO LIVE & WEBINAIRE PRO — Flux Néon Broadcast */
+.nana-theme-root[data-nana-theme="theme-livestream-pro"] header h1,
+.nana-theme-root[data-nana-theme="theme-livestream-pro"] section h1,
+.nana-theme-root[data-nana-theme="theme-livestream-pro"] section h2,
+.nana-theme-root[data-nana-theme="theme-livestream-pro"] main h2 {
+  background-image: linear-gradient(95deg, #FFFFFF 0%, #FB7185 30%, #F43F5E 55%, #FDE047 80%, #FFFFFF 100%);
+  background-size: 260% auto;
+  animation: nanaBroadcastPulse 4.2s linear infinite;
+}
+
+/* 7. ÉMERAUDE PRESTIGE (Beauté & Soins) — Velours Émeraude & Or Champagne */
+.nana-theme-root[data-nana-theme="theme-beauty-emerald"] header h1,
+.nana-theme-root[data-nana-theme="theme-beauty-emerald"] section h1,
+.nana-theme-root[data-nana-theme="theme-beauty-emerald"] section h2,
+.nana-theme-root[data-nana-theme="theme-beauty-emerald"] main h2 {
+  background-image: linear-gradient(110deg, #0F4C3A 0%, #059669 32%, #C59B27 58%, #0F4C3A 100%);
+  background-size: 250% auto;
+  animation: nanaEmeraldVelvet 7.5s ease-in-out infinite;
+}
+
+/* 8. ELECTRO ORANGE (Grand Commerce) — Impulsion Volt Orange & Titane */
+.nana-theme-root[data-nana-theme="theme-electro-orange"] header h1,
+.nana-theme-root[data-nana-theme="theme-electro-orange"] section h1,
+.nana-theme-root[data-nana-theme="theme-electro-orange"] section h2,
+.nana-theme-root[data-nana-theme="theme-electro-orange"] main h2 {
+  background-image: linear-gradient(105deg, #1E293B 0%, #EA580C 38%, #F97316 62%, #0F172A 100%);
+  background-size: 250% auto;
+  animation: nanaVoltSurge 4.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+/* 9. MEGA-STORE PRO — Ruban Dynamique Marine, Bleu & Ambre */
+.nana-theme-root[data-nana-theme="theme-mega-store-pro"] header h1,
+.nana-theme-root[data-nana-theme="theme-mega-store-pro"] section h1,
+.nana-theme-root[data-nana-theme="theme-mega-store-pro"] section h2,
+.nana-theme-root[data-nana-theme="theme-mega-store-pro"] main h2 {
+  background-image: linear-gradient(90deg, #0F172A 0%, #1D4ED8 35%, #D97706 68%, #0F172A 100%);
+  background-size: 200% auto;
+  animation: nanaRetailRibbon 5s linear infinite;
+}
+
+/* 10. PREMIUM ÉLECTRONIQUE TECH — Liquid Glass Apple Keynote */
+.nana-theme-root[data-nana-theme="theme-electro-tech"] header h1,
+.nana-theme-root[data-nana-theme="theme-electro-tech"] section h1,
+.nana-theme-root[data-nana-theme="theme-electro-tech"] section h2,
+.nana-theme-root[data-nana-theme="theme-electro-tech"] main h2 {
+  background-image: linear-gradient(130deg, #0F172A 0%, #2563EB 32%, #7C3AED 62%, #0891B2 100%);
+  background-size: 280% 280%;
+  animation: nanaAppleLiquidGlass 6.5s ease-in-out infinite;
+}
+
+/* 11. PREMIUM DIGITAL PRO — Vague Cinétique Indigo, Royal & Violet */
+.nana-theme-root[data-nana-theme="theme-digital-pro"] header h1,
+.nana-theme-root[data-nana-theme="theme-digital-pro"] section h1,
+.nana-theme-root[data-nana-theme="theme-digital-pro"] section h2,
+.nana-theme-root[data-nana-theme="theme-digital-pro"] main h2 {
+  background-image: linear-gradient(120deg, #1E1B4B 0%, #2563EB 35%, #7C3AED 68%, #0284C7 100%);
+  background-size: 270% 270%;
+  animation: nanaDigitalKinetic 5.2s ease-in-out infinite;
+}
+
+/* 12. NANASORE ARCHITECT (Constructeur Libre) — Spectre Créatif */
+.nana-theme-root[data-nana-theme="theme-blank-custom"] header h1,
+.nana-theme-root[data-nana-theme="theme-blank-custom"] section h1,
+.nana-theme-root[data-nana-theme="theme-blank-custom"] section h2,
+.nana-theme-root[data-nana-theme="theme-blank-custom"] main h2 {
+  background-image: linear-gradient(115deg, #1D4ED8 0%, #059669 34%, #D97706 68%, #7C3AED 100%);
+  background-size: 280% auto;
+  animation: nanaArchitectSpectrum 8.5s ease-in-out infinite alternate;
+}
+
+/* 13. STANDARD ÉLITE & AUTRES THÈMES — Reflet Métallique Royal */
+.nana-theme-root[data-nana-theme="theme-default"] header h1,
+.nana-theme-root[data-nana-theme="theme-default"] main h2,
+.nana-theme-root[data-nana-theme="theme-minimal"] header h1,
+.nana-theme-root[data-nana-theme="theme-minimal"] section h1,
+.nana-theme-root[data-nana-theme="theme-grid"] header h1,
+.nana-theme-root[data-nana-theme="theme-grid"] section h1 {
+  background-image: linear-gradient(110deg, #0F172A 0%, #1D4ED8 40%, #3B82F6 68%, #0F172A 100%);
+  background-size: 240% auto;
+  animation: nanaClassicSheen 6.5s ease-in-out infinite;
+}
+.nana-theme-root[data-nana-theme="theme-default"] section h2 {
+  background-image: linear-gradient(110deg, #FFFFFF 0%, #BFDBFE 42%, #FDE68A 70%, #FFFFFF 100%);
+  background-size: 240% auto;
+  animation: nanaClassicSheen 6.5s ease-in-out infinite;
+}
+
 /* Accessibilité : désactivation propre si l'utilisateur préfère les mouvements réduits */
 @media (prefers-reduced-motion: reduce) {
   .nana-reveal,
@@ -191,6 +427,12 @@
   }
   .nana-theme-root section,
   .nana-theme-root header,
+  .nana-theme-root header h1,
+  .nana-theme-root section h1,
+  .nana-theme-root section h2,
+  .nana-theme-root main h2,
+  .nana-theme-root main > div h3,
+  .nana-theme-root .nana-hero-title,
   .nana-live-dot,
   .nana-shimmer::after,
   .nana-hero-float,

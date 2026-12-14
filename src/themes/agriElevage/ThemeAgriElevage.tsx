@@ -386,7 +386,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
                 </span>
               </div>
 
-              <h2 className="font-serif text-2xl sm:text-4xl font-bold leading-tight tracking-tight">
+              <h2 className="nana-hero-title font-serif text-2xl sm:text-4xl font-bold leading-tight tracking-tight">
                 {displayStoreName}
               </h2>
 

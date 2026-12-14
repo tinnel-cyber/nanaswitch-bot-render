@@ -905,7 +905,11 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
           setResolvedThemeId(fallbackId);
         }}
       >
-        <div ref={themeRootRef} className="nana-theme-root">
+        <div
+          ref={themeRootRef}
+          className="nana-theme-root"
+          data-nana-theme={resolvedThemeId || 'theme-minimal-royal'}
+        >
           <SelectedThemeComponent
             {...props}
             isAdminPreview={Boolean(props.isAdminPreview)}
