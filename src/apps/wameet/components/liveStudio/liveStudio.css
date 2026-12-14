@@ -431,31 +431,132 @@
   animation: nlpFloatUp 1.7s ease-out forwards;
 }
 
-/* BARRE INFÉRIEURE MOBILE (5 BOUTONS STUDIO) */
+/* BARRE INFÉRIEURE MOBILE NATIVE (4 BOUTONS APP PRO : ACCUEIL · OUTILS · RÉACTIONS/MENU · CHAT) */
 .nlp-mobile-bar {
   display: none;
   height: 60px;
   background: var(--nlp-bg-surface);
   border-top: 1px solid var(--nlp-border);
-  padding: 4px 6px;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-  z-index: 45;
+  box-shadow: 0 -6px 24px rgba(15, 41, 109, 0.08);
+  padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px));
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  z-index: 48;
   flex-shrink: 0;
 }
 .nlp-mob-btn {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  border-radius: 10px;
+  border-radius: 12px;
   font-size: 10px;
   font-weight: 700;
   color: var(--nlp-text-sec);
   cursor: pointer;
+  transition: all 0.16s ease;
 }
-.nlp-mob-btn.active { color: var(--nlp-royal); background: var(--nlp-royal-soft); }
+.nlp-mob-btn:active { transform: scale(0.95); }
+.nlp-mob-btn.active {
+  color: var(--nlp-royal);
+  background: var(--nlp-royal-soft);
+}
+.nlp-shell[data-nlp-theme="dark"] .nlp-mob-btn.active {
+  color: #93C5FD;
+  background: rgba(59, 130, 246, 0.22);
+}
+
+/* POPUPS & OVERLAYS FERMABLES (OUTILS HAUT · BOÎTE ICÔNES PRO · CHAT MOBILE) */
+.nlp-popover-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 11, 24, 0.45);
+  backdrop-filter: blur(3px);
+  z-index: 55;
+  animation: nlpFadeIn 0.16s ease;
+}
+@keyframes nlpFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes nlpPopUp {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes nlpDropDown {
+  from { opacity: 0; transform: translateY(-10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.nlp-tools-popover {
+  position: fixed;
+  top: 58px;
+  right: 10px;
+  width: min(360px, calc(100vw - 20px));
+  max-height: calc(100dvh - 130px);
+  overflow-y: auto;
+  background: var(--nlp-bg-surface);
+  border: 1px solid var(--nlp-border-strong);
+  border-radius: 18px;
+  box-shadow: var(--nlp-shadow-lg);
+  padding: 12px;
+  z-index: 60;
+  animation: nlpDropDown 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nlp-reactions-popup {
+  position: fixed;
+  bottom: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(370px, calc(100vw - 20px));
+  background: var(--nlp-bg-surface);
+  border: 1px solid var(--nlp-border-strong);
+  border-radius: 20px;
+  box-shadow: var(--nlp-shadow-lg);
+  padding: 12px;
+  z-index: 60;
+  animation: nlpPopUp 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nlp-emoji-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: 12px;
+  background: var(--nlp-bg-subtle);
+  border: 1px solid var(--nlp-border);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.nlp-emoji-tile:hover {
+  border-color: var(--nlp-royal);
+  background: var(--nlp-royal-soft);
+  transform: translateY(-1px);
+}
+.nlp-emoji-tile:active { transform: scale(0.92); }
+
+.nlp-chat-popup-mobile {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: 70px;
+  height: min(74dvh, 560px);
+  background: var(--nlp-bg-surface);
+  border: 1px solid var(--nlp-border-strong);
+  border-radius: 20px;
+  box-shadow: var(--nlp-shadow-lg);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: nlpPopUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
 
 /* CONSTRUCTEUR QUIZ NŒUDS */
 .nlp-node-canvas {
@@ -464,17 +565,28 @@
   background-size: 22px 22px;
 }
 
-@media (max-width: 880px) {
+@media (max-width: 1023px) {
+  .nlp-topbar {
+    height: 52px;
+    padding: 0 8px;
+    gap: 6px;
+  }
+  .nlp-stage-col {
+    padding: 6px 8px 12px;
+    gap: 8px;
+  }
   .nlp-sidebar {
     position: fixed;
-    top: 58px;
+    top: 52px;
     bottom: 60px;
     left: 0;
-    width: 270px !important;
+    width: 274px !important;
     transform: translateX(-100%);
     box-shadow: var(--nlp-shadow-lg);
   }
   .nlp-sidebar.mob-open { transform: translateX(0); }
   .nlp-mobile-bar { display: grid; }
   .nlp-hide-mob { display: none !important; }
+  .nlp-tools-popover { top: 56px; }
 }
+

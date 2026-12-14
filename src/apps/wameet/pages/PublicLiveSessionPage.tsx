@@ -26,9 +26,13 @@ import {
   Settings,
   Smartphone,
   Wifi,
+  Signal,
   Video,
   Tag,
   LayoutGrid,
+  Home,
+  SmilePlus,
+  Layers,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { LiveSession, LiveBadgeColor, HandRaisedUser } from '../../../types/liveSession';
@@ -599,12 +603,50 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
   const [phone916Mode, setPhone916Mode] = useState<boolean>(false);
   const [lowDataAudioMode, setLowDataAudioMode] = useState<boolean>(false);
   const [isChatDrawerOpen, setIsChatDrawerOpen] = useState<boolean>(false);
+  const [isToolsOverlayOpen, setIsToolsOverlayOpen] = useState<boolean>(false);
+  const [isReactionsPopupOpen, setIsReactionsPopupOpen] = useState<boolean>(false);
+  const stageColRef = useRef<HTMLElement | null>(null);
   const [bannerTitle, setBannerTitle] = useState<string>('');
   const [tickerText, setTickerText] = useState<string>('');
   const [showBannerPlaque, setShowBannerPlaque] = useState<boolean>(false);
   const [showQuizPlaque, setShowQuizPlaque] = useState<boolean>(true);
   const [selectedQuizOption, setSelectedQuizOption] = useState<number | null>(null);
   const [floatingReactions, setFloatingReactions] = useState<Array<{ id: number; emoji: string }>>([]);
+
+  const PRO_LIVE_REACTIONS = useMemo(
+    () => [
+      { emoji: '🔥', label: 'Feu' },
+      { emoji: '❤️', label: 'J’adore' },
+      { emoji: '👏', label: 'Bravo' },
+      { emoji: '🤩', label: 'Top' },
+      { emoji: '💯', label: '100 %' },
+      { emoji: '🙌', label: 'Merci' },
+      { emoji: '🚀', label: 'Go !' },
+      { emoji: '💎', label: 'Pépite' },
+      { emoji: '🎉', label: 'Super' },
+      { emoji: '👍', label: 'Valide' },
+      { emoji: '💡', label: 'Génial' },
+      { emoji: '🙏', label: 'Respect' },
+      { emoji: '🛍️', label: 'J’achète' },
+      { emoji: '⚡', label: 'Rapide' },
+      { emoji: '🎓', label: 'Utile' },
+      { emoji: '✨', label: 'Pro' },
+    ],
+    []
+  );
+
+  const handleResetToHome = useCallback(() => {
+    playTapBeep();
+    setIsToolsOverlayOpen(false);
+    setIsReactionsPopupOpen(false);
+    setIsChatDrawerOpen(false);
+    setSidebarOpenMobile(false);
+    setActiveConfigModal(null);
+    setPhone916Mode(false);
+    if (stageColRef.current) {
+      stageColRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
 
   useEffect(() => {
     setActiveStudioModule((prev) => {
@@ -972,8 +1014,22 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
           )}
         </div>
 
-        {/* Droite Topbar : Switch Thème + Action Principale */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Droite Topbar : Signal Basse Data (Icône seule) + Switch Thème + Petit Bouton Outils */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Icône Signal Réseau / Basse Data (sans écriture sur téléphone) */}
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setLowDataAudioMode((prev) => !prev);
+            }}
+            className={`nlp-btn nlp-btn-sm ${lowDataAudioMode ? 'nlp-btn-gold' : 'nlp-btn-ghost'}`}
+            title={lowDataAudioMode ? 'Mode Basse Data 3G actif (Audio)' : 'Réseau optimal — Cliquer pour Basse Data 3G'}
+            aria-label="Qualité réseau et Basse Data"
+          >
+            <Signal className="w-3.5 h-3.5" />
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -989,29 +1045,35 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
             <span className="nlp-theme-thumb" />
           </button>
 
-          {isHostMode ? (
+          {/* Petit bouton Outils en haut (ouvre l'overlay d'outils) */}
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setIsReactionsPopupOpen(false);
+              setIsChatDrawerOpen(false);
+              setIsToolsOverlayOpen((prev) => !prev);
+            }}
+            className={`nlp-btn nlp-btn-sm ${isToolsOverlayOpen ? 'nlp-btn-primary' : 'nlp-btn-ghost'}`}
+            title="Outils du direct"
+            aria-label="Ouvrir les outils"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span className="nlp-hide-mob">Outils</span>
+          </button>
+
+          {isHostMode && (
             <button
               type="button"
               onClick={() => {
                 playValidationBeep();
                 setIsHostBroadcasterActive((prev) => !prev);
               }}
-              className={`nlp-btn ${isHostBroadcasterActive ? 'nlp-btn-danger' : 'nlp-btn-primary'}`}
+              className={`nlp-btn nlp-btn-sm ${isHostBroadcasterActive ? 'nlp-btn-danger' : 'nlp-btn-primary'}`}
             >
               <span className={`nlp-sdot ${isHostBroadcasterActive ? 'nlp-sdot-red' : 'bg-white'}`} />
-              <span>{isHostBroadcasterActive ? 'Arrêter DIRECT' : 'Passer EN DIRECT'}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                setIsShareModalOpen(true);
-              }}
-              className="nlp-btn nlp-btn-primary"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span className="nlp-hide-mob">Partager</span>
+              <span className="nlp-hide-mob">{isHostBroadcasterActive ? 'Arrêter DIRECT' : 'Passer EN DIRECT'}</span>
+              <span className="lg:hidden">{isHostBroadcasterActive ? 'STOP' : 'LIVE'}</span>
             </button>
           )}
         </div>
@@ -1291,10 +1353,10 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
           {/* =================================================================
               4. ZONE CENTRALE : SCÈNE BROADCAST + CONTRÔLES + CHAT INTÉGRÉ
              ================================================================= */}
-          <main className="nlp-stage-col nlp-scroll">
-            {/* Barre supérieure Studio (Scènes + Configurer Module + Quiz Nœuds) */}
+          <main ref={stageColRef} className="nlp-stage-col nlp-scroll">
+            {/* Barre supérieure Desktop uniquement (sur téléphone la vidéo commence TOUT EN HAUT et tout est dans le bouton Outils) */}
             {isHostMode ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="hidden lg:flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {[
                     { id: 'solo', label: 'Solo Cam' },
@@ -1343,8 +1405,8 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
                 </div>
               </div>
             ) : (
-              /* Barre supérieure Spectateur (Épurée, Zéro bouton Studio) */
-              <div className="nlp-bar-card">
+              /* Barre supérieure Spectateur Desktop uniquement (sur mobile tout est dans Outils + barre bas 4 boutons) */
+              <div className="hidden lg:flex nlp-bar-card">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     type="button"
@@ -1352,45 +1414,10 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
                       playTapBeep();
                       setPhone916Mode((prev) => !prev);
                     }}
-                    className={`nlp-btn nlp-btn-sm nlp-hide-mob ${phone916Mode ? 'nlp-btn-primary' : 'nlp-btn-ghost'}`}
+                    className={`nlp-btn nlp-btn-sm ${phone916Mode ? 'nlp-btn-primary' : 'nlp-btn-ghost'}`}
                   >
                     <Smartphone className="w-3.5 h-3.5" />
                     <span>Format 9:16</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTapBeep();
-                      setLowDataAudioMode((prev) => !prev);
-                    }}
-                    className={`nlp-btn nlp-btn-sm ${lowDataAudioMode ? 'nlp-btn-gold' : 'nlp-btn-ghost'}`}
-                  >
-                    <Wifi className="w-3.5 h-3.5" />
-                    <span>Basse Data (Audio)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTapBeep();
-                      setActiveClassroomTab('chat');
-                      setIsChatDrawerOpen((prev) => !prev);
-                    }}
-                    className={`nlp-btn nlp-btn-sm ${isChatDrawerOpen ? 'nlp-btn-primary' : 'nlp-btn-ghost'}`}
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    <span>Chat &amp; Q&amp;A</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTapBeep();
-                      setActiveClassroomTab('qa');
-                      setIsChatDrawerOpen(true);
-                    }}
-                    className="nlp-btn nlp-btn-sm nlp-btn-ghost"
-                  >
-                    <Hand className="w-3.5 h-3.5" />
-                    <span>Lever la main</span>
                   </button>
                   <button
                     type="button"
@@ -1429,31 +1456,45 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
                     storeSlug={liveStreamSlug}
                     storeName={session.storeName}
                     variant="outline"
-                    className="hidden md:flex"
                   />
                 </div>
-                <div className="flex items-center gap-1">
-                  {['🔥', '❤️', '👏'].map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => handleSendReaction(em)}
-                      className="nlp-btn nlp-btn-sm nlp-btn-ghost"
-                    >
-                      {em}
-                    </button>
-                  ))}
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setIsToolsOverlayOpen(false);
+                      setIsReactionsPopupOpen((prev) => !prev);
+                    }}
+                    className={`nlp-btn nlp-btn-sm ${isReactionsPopupOpen ? 'nlp-btn-primary' : 'nlp-btn-ghost'}`}
+                  >
+                    <SmilePlus className="w-3.5 h-3.5" />
+                    <span>Réactions &amp; Main</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setIsShareModalOpen(true);
+                    }}
+                    className="nlp-btn nlp-btn-sm nlp-btn-primary"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Partager</span>
+                  </button>
                 </div>
               </div>
             )}
 
-            {/* MINI-WALLET AFFILIATION (Côté Spectateur) */}
+            {/* MINI-WALLET AFFILIATION (Desktop uniquement au-dessus ; sur mobile il est dans le menu Outils) */}
             {!isHostMode && (
-              <LiveAffiliateMiniWallet
-                sessionSlug={liveStreamSlug}
-                sessionTitle={session.title}
-                defaultDisplayName={viewerDisplayName}
-              />
+              <div className="hidden lg:block">
+                <LiveAffiliateMiniWallet
+                  sessionSlug={liveStreamSlug}
+                  sessionTitle={session.title}
+                  defaultDisplayName={viewerDisplayName}
+                />
+              </div>
             )}
 
             {/* INVITATION PRISE DE PAROLE AUDIO / VISIO POUR LE SPECTATEUR */}
@@ -1513,7 +1554,7 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
 
             {/* GRILLE PRINCIPALE : SCÈNE BROADCAST + PANNEAU INTERACTIF */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              <div className={`${isChatDrawerOpen ? 'lg:col-span-8' : 'lg:col-span-8'} space-y-3`}>
+              <div className="lg:col-span-8 space-y-3">
                 {/* MONITEUR VIDÉO BROADCAST PRINCIPAL */}
                 <div className={`nlp-stage-frame ${phone916Mode ? 'phone-916' : ''}`}>
                   {/* HUD Supérieur */}
@@ -1571,7 +1612,7 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
                       onBuyWhatsApp={handleBuyWhatsApp}
                       onShareClick={() => setIsShareModalOpen(true)}
                       onUnpinProduct={isHostMode ? handleUnpinProduct : undefined}
-                      onUpdateBadge={handleUpdateBadge}
+                      onUpdateBadge={isHostMode ? handleUpdateBadge : undefined}
                     />
                   )}
 
@@ -1832,8 +1873,8 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
                 )}
               </div>
 
-              {/* COLONNE DROITE : CHAT, Q&A, QUIZ & RESSOURCES (TOUJOURS VISIBLE DESKTOP, TOGGLEABLE MOBILE) */}
-              <div className={`lg:col-span-4 ${isChatDrawerOpen ? 'block' : 'hidden lg:block'}`}>
+              {/* COLONNE DROITE DESKTOP : CHAT, Q&A, QUIZ & RESSOURCES (SUR MOBILE IL S'OUVRE EN POPUP FERMABLE) */}
+              <div className="hidden lg:block lg:col-span-4">
                 <LiveClassroomInteractivePanel
                   session={session}
                   isHost={isHostMode}
@@ -1843,7 +1884,7 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
                   onOpenFunnel={handleOpenFunnel}
                   onPinProduct={isHostMode ? handlePinProduct : undefined}
                   onUnpinProduct={isHostMode ? handleUnpinProduct : undefined}
-                  className="h-[520px] lg:h-[calc(100dvh-8.5rem)]"
+                  className="h-[calc(100dvh-8.5rem)]"
                 />
               </div>
             </div>
@@ -1852,65 +1893,421 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
       )}
 
       {/* =====================================================================
-          5. BARRE INFÉRIEURE MOBILE 5 BOUTONS (HÔTE STUDIO UNIQUEMENT)
+          4B. OVERLAYS & POPUPS FERMABLES (OUTILS HAUT · ICÔNES PRO · CHAT MOBILE)
          ===================================================================== */}
-      {isHostMode && !isAccessLockedForViewer && (
-        <nav className="nlp-mobile-bar">
+      {!isAccessLockedForViewer && (isToolsOverlayOpen || isReactionsPopupOpen || isChatDrawerOpen) && (
+        <div
+          className={`nlp-popover-backdrop ${isChatDrawerOpen && !isToolsOverlayOpen && !isReactionsPopupOpen ? 'lg:hidden' : ''}`}
+          onClick={() => {
+            setIsToolsOverlayOpen(false);
+            setIsReactionsPopupOpen(false);
+            setIsChatDrawerOpen(false);
+          }}
+        />
+      )}
+
+      {/* OVERLAY OUTILS (OUVERT DEPUIS LE PETIT BOUTON OUTILS EN HAUT OU LA BARRE DU BAS) */}
+      {!isAccessLockedForViewer && isToolsOverlayOpen && (
+        <div className="nlp-tools-popover nlp-scroll" role="dialog" aria-label="Outils du direct">
+          <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b" style={{ borderColor: 'var(--nlp-border)' }}>
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4 text-blue-600" />
+              <span className="text-xs font-extrabold uppercase tracking-wide">
+                {isHostMode ? 'Outils Studio Pro' : 'Outils du Direct'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsToolsOverlayOpen(false)}
+              className="nlp-btn nlp-btn-xs nlp-btn-ghost"
+              aria-label="Fermer les outils"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {isHostMode ? (
+            <div className="space-y-3">
+              <div>
+                <div className="text-[10px] font-extrabold uppercase opacity-60 mb-1.5">Scène de diffusion</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'solo', label: 'Solo Cam' },
+                    { id: 'split', label: 'Split 2' },
+                    { id: 'grid4', label: 'Grille 4' },
+                    { id: 'pip', label: 'Écran + PiP' },
+                    { id: 'coaching', label: 'Coaching 1-to-1' },
+                  ].map((sc) => (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setSceneLayout(sc.id as LiveStudioSceneLayout);
+                        setIsToolsOverlayOpen(false);
+                      }}
+                      className={`nlp-scene-chip ${sceneLayout === sc.id ? 'active' : ''}`}
+                    >
+                      {sc.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsToolsOverlayOpen(false);
+                    if (activeStudioModule === 'multistream') setIsMultistreamModalOpen(true);
+                    else setActiveConfigModal(activeStudioModule);
+                  }}
+                  className="nlp-btn nlp-btn-sm nlp-btn-primary justify-start"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                  <span>Configurer Module</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsToolsOverlayOpen(false);
+                    setIsQuizBuilderOpen(true);
+                  }}
+                  className="nlp-btn nlp-btn-sm nlp-btn-gold justify-start"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>Quiz Nœuds</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsToolsOverlayOpen(false);
+                    handleOpenLiveShopCarousel();
+                  }}
+                  className="nlp-btn nlp-btn-sm nlp-btn-ghost justify-start"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>Carrousel Shop</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsToolsOverlayOpen(false);
+                    handleOpenPackSlides();
+                  }}
+                  className="nlp-btn nlp-btn-sm nlp-btn-ghost justify-start"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Packs &amp; Slides</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsToolsOverlayOpen(false);
+                    setActiveConfigModal('banners');
+                  }}
+                  className="nlp-btn nlp-btn-sm nlp-btn-ghost justify-start"
+                >
+                  <Tag className="w-3.5 h-3.5" />
+                  <span>Bannières</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsToolsOverlayOpen(false);
+                    setIsMultistreamModalOpen(true);
+                  }}
+                  className="nlp-btn nlp-btn-sm nlp-btn-ghost justify-start"
+                >
+                  <Radio className="w-3.5 h-3.5" />
+                  <span>Multi-Stream</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsToolsOverlayOpen(false);
+                    setIsShareModalOpen(true);
+                  }}
+                  className="nlp-btn nlp-btn-sm nlp-btn-ghost justify-start"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Partager</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsToolsOverlayOpen(false);
+                    setIsReactionsPopupOpen(true);
+                  }}
+                  className="nlp-btn nlp-btn-sm nlp-btn-ghost justify-start"
+                >
+                  <SmilePlus className="w-3.5 h-3.5" />
+                  <span>Icônes Live</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                {(roomMode === 'live_shopping' || (liveShopCarouselMeta.isActive && liveShopCarouselMeta.count > 0)) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsToolsOverlayOpen(false);
+                      handleOpenLiveShopCarousel();
+                    }}
+                    className="nlp-btn nlp-btn-sm nlp-btn-gold justify-start col-span-2"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>
+                      Carrousel Produits{liveShopCarouselMeta.count > 0 ? ` (${liveShopCarouselMeta.count})` : ''}
+                    </span>
+                  </button>
+                )}
+                {roomMode === 'classroom' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsToolsOverlayOpen(false);
+                      handleOpenPackSlides();
+                    }}
+                    className="nlp-btn nlp-btn-sm nlp-btn-primary justify-start col-span-2"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>Slides de Cours</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setLowDataAudioMode((prev) => !prev);
+                  }}
+                  className={`nlp-btn nlp-btn-sm justify-start ${lowDataAudioMode ? 'nlp-btn-gold' : 'nlp-btn-ghost'}`}
+                >
+                  <Signal className="w-3.5 h-3.5" />
+                  <span>{lowDataAudioMode ? 'Audio 3G Actif' : 'Basse Data 3G'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsToolsOverlayOpen(false);
+                    setIsBookingModalOpen(true);
+                  }}
+                  className="nlp-btn nlp-btn-sm nlp-btn-ghost justify-start"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>RDV 1-to-1</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsToolsOverlayOpen(false);
+                    setIsShareModalOpen(true);
+                  }}
+                  className="nlp-btn nlp-btn-sm nlp-btn-ghost justify-start"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Partager</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setPhone916Mode((prev) => !prev);
+                    setIsToolsOverlayOpen(false);
+                  }}
+                  className={`nlp-btn nlp-btn-sm justify-start ${phone916Mode ? 'nlp-btn-primary' : 'nlp-btn-ghost'}`}
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>Format 9:16</span>
+                </button>
+              </div>
+
+              <div className="pt-1">
+                <LiveSubscribeButton
+                  storeSlug={liveStreamSlug}
+                  storeName={session.storeName}
+                  variant="outline"
+                  className="w-full justify-center"
+                />
+              </div>
+
+              {/* Mini-Wallet Affilié rangé proprement dans l'overlay Outils */}
+              <div className="pt-2 border-t" style={{ borderColor: 'var(--nlp-border)' }}>
+                <LiveAffiliateMiniWallet
+                  sessionSlug={liveStreamSlug}
+                  sessionTitle={session.title}
+                  defaultDisplayName={viewerDisplayName}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* POPUP BOÎTE D'ICÔNES PRO (16 RÉACTIONS) + LEVER LA MAIN (FERMABLE ✕) */}
+      {!isAccessLockedForViewer && isReactionsPopupOpen && (
+        <div className="nlp-reactions-popup" role="dialog" aria-label="Réactions et Lever la main">
+          <div className="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b" style={{ borderColor: 'var(--nlp-border)' }}>
+            <div className="flex items-center gap-2">
+              <SmilePlus className="w-4 h-4 text-blue-600" />
+              <span className="text-xs font-extrabold uppercase tracking-wide">Réactions &amp; Prise de parole</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsReactionsPopupOpen(false)}
+              className="nlp-btn nlp-btn-xs nlp-btn-ghost"
+              aria-label="Fermer la boîte d'icônes"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5 mb-3">
+            {PRO_LIVE_REACTIONS.map((item) => (
+              <button
+                key={item.emoji}
+                type="button"
+                onClick={() => handleSendReaction(item.emoji)}
+                className="nlp-emoji-tile"
+              >
+                <span className="text-xl leading-none">{item.emoji}</span>
+                <span className="text-[9.5px] font-bold opacity-75 truncate max-w-full">{item.label}</span>
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
             onClick={() => {
-              playTapBeep();
-              setSidebarOpenMobile((prev) => !prev);
+              playValidationBeep();
+              setIsReactionsPopupOpen(false);
+              setActiveClassroomTab('qa');
+              setIsChatDrawerOpen(true);
             }}
-            className={`nlp-mob-btn ${sidebarOpenMobile ? 'active' : ''}`}
+            className="nlp-btn nlp-btn-primary w-full py-2.5"
           >
-            <span>☰</span>
-            <span>Menu</span>
+            <Hand className="w-4 h-4" />
+            <span>✋ Lever la main / Poser une question</span>
           </button>
+        </div>
+      )}
+
+      {/* POPUP CHAT & Q&A SUR TÉLÉPHONE (FERMABLE PAR CROIX ✕) */}
+      {!isAccessLockedForViewer && isChatDrawerOpen && (
+        <div className="nlp-chat-popup-mobile lg:hidden" role="dialog" aria-label="Chat en direct">
+          <div
+            className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b shrink-0"
+            style={{ background: 'var(--nlp-bg-surface)', borderColor: 'var(--nlp-border)' }}
+          >
+            <div className="flex items-center gap-2">
+              <MessageCircle className="w-4 h-4 text-blue-600" />
+              <span className="text-xs font-extrabold uppercase tracking-wide">
+                {isHostMode ? 'Chat & Modération Live' : 'Chat & Questions en Direct'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsChatDrawerOpen(false)}
+              className="nlp-btn nlp-btn-xs nlp-btn-ghost"
+              aria-label="Fermer le chat"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <LiveClassroomInteractivePanel
+              session={session}
+              isHost={isHostMode}
+              roomMode={roomMode}
+              activeTabOverride={activeClassroomTab}
+              onTabChange={setActiveClassroomTab}
+              onOpenFunnel={handleOpenFunnel}
+              onPinProduct={isHostMode ? handlePinProduct : undefined}
+              onUnpinProduct={isHostMode ? handleUnpinProduct : undefined}
+              className="h-full border-0 rounded-none shadow-none"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          5. BARRE INFÉRIEURE MOBILE NATIVE (4 JOLIS BOUTONS — SPECTATEUR & STUDIO)
+         ===================================================================== */}
+      {!isAccessLockedForViewer && (
+        <nav className="nlp-mobile-bar" aria-label="Navigation mobile">
           <button
             type="button"
-            onClick={() => {
-              playTapBeep();
-              if (activeStudioModule === 'multistream') setIsMultistreamModalOpen(true);
-              else setActiveConfigModal(activeStudioModule);
-            }}
-            className="nlp-mob-btn"
+            onClick={handleResetToHome}
+            className={`nlp-mob-btn ${
+              !isToolsOverlayOpen && !isReactionsPopupOpen && !isChatDrawerOpen && !sidebarOpenMobile ? 'active' : ''
+            }`}
           >
-            <span>🛍️</span>
-            <span>Module</span>
+            <Home className="w-4 h-4" />
+            <span>Accueil</span>
           </button>
+
           <button
             type="button"
             onClick={() => {
               playTapBeep();
-              setIsQuizBuilderOpen(true);
+              setIsReactionsPopupOpen(false);
+              setIsChatDrawerOpen(false);
+              setSidebarOpenMobile(false);
+              setIsToolsOverlayOpen((prev) => !prev);
             }}
-            className="nlp-mob-btn"
+            className={`nlp-mob-btn ${isToolsOverlayOpen ? 'active' : ''}`}
           >
-            <span>⚡</span>
-            <span>Quiz</span>
+            <LayoutGrid className="w-4 h-4" />
+            <span>{isHostMode ? 'Outils Studio' : 'Outils'}</span>
           </button>
+
+          {isHostMode ? (
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setIsToolsOverlayOpen(false);
+                setIsReactionsPopupOpen(false);
+                setIsChatDrawerOpen(false);
+                setSidebarOpenMobile((prev) => !prev);
+              }}
+              className={`nlp-mob-btn ${sidebarOpenMobile ? 'active' : ''}`}
+            >
+              <Menu className="w-4 h-4" />
+              <span>Menu</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setIsToolsOverlayOpen(false);
+                setIsChatDrawerOpen(false);
+                setIsReactionsPopupOpen((prev) => !prev);
+              }}
+              className={`nlp-mob-btn ${isReactionsPopupOpen ? 'active' : ''}`}
+            >
+              <SmilePlus className="w-4 h-4" />
+              <span>Icônes &amp; Main</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
               playTapBeep();
-              setActiveConfigModal('camera');
+              setIsToolsOverlayOpen(false);
+              setIsReactionsPopupOpen(false);
+              setSidebarOpenMobile(false);
+              setActiveClassroomTab('chat');
+              setIsChatDrawerOpen((prev) => !prev);
             }}
-            className="nlp-mob-btn"
+            className={`nlp-mob-btn ${isChatDrawerOpen ? 'active' : ''}`}
           >
-            <span>📷</span>
-            <span>Cam/Mic</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playTapBeep();
-              setIsMultistreamModalOpen(true);
-            }}
-            className="nlp-mob-btn"
-          >
-            <span>📡</span>
-            <span>RTMP</span>
+            <MessageCircle className="w-4 h-4" />
+            <span>Chat</span>
           </button>
         </nav>
       )}
