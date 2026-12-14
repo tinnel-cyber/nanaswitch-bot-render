@@ -106,6 +106,70 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
   // Mémoire du dernier tunnel fermé (pastille de rappel flottante)
   const [lastClosedFunnel, setLastClosedFunnel] = useState<ClosedFunnelState | null>(null);
 
+  // Moteur universel d'animations au scroll 60fps (tous les thèmes Nanasore)
+  const themeRootRef = React.useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const root = themeRootRef.current;
+    if (!root || typeof window === 'undefined') return;
+
+    const observeNodes = () => {
+      const explicitReveals = Array.from(root.querySelectorAll<HTMLElement>('.nana-reveal:not(.nana-visible)'));
+      const articles = Array.from(root.querySelectorAll<HTMLElement>('article:not(.nana-reveal):not([data-nana-auto-reveal])'));
+      articles.forEach((el, idx) => {
+        el.setAttribute('data-nana-auto-reveal', '1');
+        if (!el.style.transitionDelay) {
+          el.style.transitionDelay = `${Math.min(idx, 6) * 45}ms`;
+        }
+      });
+      const autoReveals = Array.from(root.querySelectorAll<HTMLElement>('[data-nana-auto-reveal]:not(.nana-visible)'));
+      const targets = [...explicitReveals, ...autoReveals];
+      if (targets.length === 0) return null;
+
+      if (typeof IntersectionObserver === 'undefined') {
+        targets.forEach((el) => el.classList.add('nana-visible'));
+        return null;
+      }
+
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('nana-visible');
+              io.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.05, rootMargin: '0px 0px -24px 0px' }
+      );
+
+      targets.forEach((el) => io.observe(el));
+      return io;
+    };
+
+    let io = observeNodes();
+    // Filet de sécurité : garantit qu'aucun bloc ne reste masqué si le navigateur ne déclenche pas IO
+    const safetyTimer = window.setTimeout(() => {
+      root.querySelectorAll<HTMLElement>('.nana-reveal:not(.nana-visible), [data-nana-auto-reveal]:not(.nana-visible)').forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight + 120) {
+          el.classList.add('nana-visible');
+        }
+      });
+    }, 450);
+
+    const mo = new MutationObserver(() => {
+      if (io) io.disconnect();
+      io = observeNodes();
+    });
+    mo.observe(root, { childList: true, subtree: true });
+
+    return () => {
+      window.clearTimeout(safetyTimer);
+      mo.disconnect();
+      if (io) io.disconnect();
+    };
+  }, [resolvedThemeId, props.allProducts?.length, props.filteredProducts?.length]);
+
   // Résolution Supabase autoritaire du Thème et des Métadonnées Storefront
   useEffect(() => {
     let isCancelled = false;
@@ -841,20 +905,22 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
           setResolvedThemeId(fallbackId);
         }}
       >
-        <SelectedThemeComponent
-          {...props}
-          isAdminPreview={Boolean(props.isAdminPreview)}
-          isPublicView={props.isPublicView ?? false}
-          storeSlug={storeSlug}
-          storeConfig={effectiveStoreConfig}
-          customConfig={effectiveCustomConfig}
-          displayBanners={effectiveDisplayBanners}
-          onOpenTunnel={handleOpenTunnel}
-          onOpenFunnel={handleOpenFunnel}
-          onEditProduct={handleEditProduct}
-          onOpenEditProduct={handleOpenEditProduct}
-          onSelectProduct={handleSelectProduct}
-        />
+        <div ref={themeRootRef} className="nana-theme-root">
+          <SelectedThemeComponent
+            {...props}
+            isAdminPreview={Boolean(props.isAdminPreview)}
+            isPublicView={props.isPublicView ?? false}
+            storeSlug={storeSlug}
+            storeConfig={effectiveStoreConfig}
+            customConfig={effectiveCustomConfig}
+            displayBanners={effectiveDisplayBanners}
+            onOpenTunnel={handleOpenTunnel}
+            onOpenFunnel={handleOpenFunnel}
+            onEditProduct={handleEditProduct}
+            onOpenEditProduct={handleOpenEditProduct}
+            onSelectProduct={handleSelectProduct}
+          />
+        </div>
       </ThemeErrorBoundary>
 
       {/* Le Tiroir Dépliable Universel (SlideOutFunnelDrawer) */}
