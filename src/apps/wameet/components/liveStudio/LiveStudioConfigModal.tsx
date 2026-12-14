@@ -66,6 +66,7 @@ interface LiveStudioConfigModalProps {
   onOpenShareModal: () => void;
   onOpenMultistreamModal: () => void;
   onOpenPackSlides?: () => void;
+  onOpenLiveShopCarousel?: () => void;
   onOpenChatTab: (tab: 'chat' | 'qa' | 'quiz' | 'assignment') => void;
   onBackToStore: () => void;
 }
@@ -107,6 +108,7 @@ export const LiveStudioConfigModal: React.FC<LiveStudioConfigModalProps> = ({
   onOpenShareModal,
   onOpenMultistreamModal,
   onOpenPackSlides,
+  onOpenLiveShopCarousel,
   onOpenChatTab,
   onBackToStore,
 }) => {
@@ -192,6 +194,19 @@ export const LiveStudioConfigModal: React.FC<LiveStudioConfigModalProps> = ({
 
               {shoppingTab === 'catalog' && (
                 <div className="space-y-2.5">
+                  {onOpenLiveShopCarousel && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenLiveShopCarousel();
+                      }}
+                      className="nlp-btn nlp-btn-gold w-full py-2.5"
+                    >
+                      <ShoppingBag className="w-4 h-4" />
+                      <span>🛍️ Carrousel Plein Écran (Images, Vidéos &amp; Zoom)</span>
+                    </button>
+                  )}
                   <p className="opacity-75">
                     Épinglez un produit de votre boutique pour le pousser immédiatement en plaque flottante sur les écrans spectateurs.
                   </p>
