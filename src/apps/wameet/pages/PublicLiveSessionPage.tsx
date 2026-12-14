@@ -77,6 +77,8 @@ import { SlideOutFunnelDrawer } from '../../../components/SlideOutFunnelDrawer';
 import { loadPublicLiveWhatsappUrl } from '../../../services/liveMultistreamService';
 import { playTapBeep, playValidationBeep } from '../../../utils/audio';
 import '../components/liveStudio/liveStudio.css';
+import '../components/liveStudio/nanasore-pack-slides.css';
+import '../components/liveStudio/nanasore-pack-slides.js';
 import {
   QuizNodeBuilderModal,
   type PublishedLiveQuizPayload,
@@ -608,6 +610,45 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
     });
   }, [roomMode]);
 
+  // Initialisation & synchronisation temps réel de l'Add-on Packs & Slides LMS (double thème + Supabase)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const addon = (window as any).NanasorePackSlides;
+    if (!addon?.init) return;
+    addon.init({
+      mountSelector: null,
+      showLauncher: false,
+      theme: studioTheme,
+      tenantId: session.storeId || liveStreamSlug || 'default',
+      supabaseClient: supabase,
+      apiBaseUrl: window.location.origin,
+    });
+    addon.setRole?.(isHostMode ? 'instructor' : 'student');
+    return () => {
+      addon.destroy?.();
+    };
+  }, [session.storeId, liveStreamSlug]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    (window as any).NanasorePackSlides?.setTheme?.(studioTheme);
+  }, [studioTheme]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    (window as any).NanasorePackSlides?.setRole?.(isHostMode ? 'instructor' : 'student');
+  }, [isHostMode]);
+
+  const handleOpenPackSlides = useCallback(() => {
+    playTapBeep();
+    if (typeof window === 'undefined') return;
+    const addon = (window as any).NanasorePackSlides;
+    if (!addon) return;
+    addon.setTheme?.(studioTheme);
+    addon.setRole?.(isHostMode ? 'instructor' : 'student');
+    addon.open?.();
+  }, [studioTheme, isHostMode]);
+
   const handleSelectStudioModule = (mod: 'shopping' | 'formation' | 'webinaire' | 'coaching' | 'multistream') => {
     playTapBeep();
     setActiveStudioModule(mod);
@@ -908,6 +949,20 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
                       type="button"
                       onClick={() => {
                         setSidebarOpenMobile(false);
+                        handleOpenPackSlides();
+                      }}
+                      className="nlp-sb-btn"
+                    >
+                      <span className="nlp-sdot nlp-sdot-amber" />
+                      <span>📑</span>
+                      <span className="nlp-sb-txt">Packs &amp; Slides LMS</span>
+                    </button>
+                  </div>
+                  <div className="nlp-sb-row">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSidebarOpenMobile(false);
                         setActiveConfigModal('banners');
                       }}
                       className="nlp-sb-btn"
@@ -1154,6 +1209,16 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
                     <Calendar className="w-3.5 h-3.5" />
                     <span>RDV 1-to-1</span>
                   </button>
+                  {roomMode === 'classroom' && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenPackSlides()}
+                      className="nlp-btn nlp-btn-sm nlp-btn-primary"
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>Slides Cours</span>
+                    </button>
+                  )}
                   <LiveSubscribeButton
                     storeSlug={liveStreamSlug}
                     storeName={session.storeName}
@@ -1672,6 +1737,7 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
           onOpenBookingModal={() => setIsBookingModalOpen(true)}
           onOpenShareModal={() => setIsShareModalOpen(true)}
           onOpenMultistreamModal={() => setIsMultistreamModalOpen(true)}
+          onOpenPackSlides={handleOpenPackSlides}
           onOpenChatTab={(tab) => {
             setActiveClassroomTab(tab);
             setIsChatDrawerOpen(true);
