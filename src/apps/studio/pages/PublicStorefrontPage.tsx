@@ -509,7 +509,8 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
           images: item.images,
           gallery: item.gallery,
           secondaryImage: item.secondaryImage,
-          catalogThumbShape: item.catalogThumbShape
+          catalogThumbShape: item.catalogThumbShape,
+          hasLiveDemo: Boolean(item.hasLiveDemo ?? item.has_live_demo ?? item.metadata?.hasLiveDemo ?? false),
         };
         productMap.set(id, productItem);
       });
@@ -931,7 +932,14 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         ).trim();
         const cleanTel = rawPhone.replace(/[^0-9+]/g, '');
         const cleanWa = rawPhone.replace(/[^0-9]/g, '');
-        const isStoreLiveViewEnabled = Boolean(
+        const activeThemeLower = String(
+          storeConfig.activeThemeId || storeConfig.active_theme_id || ''
+        ).toLowerCase();
+        const isLiveExcludedTheme =
+          activeThemeLower.includes('digital') ||
+          activeThemeLower.includes('academy') ||
+          activeThemeLower.includes('cinema');
+        const isStoreLiveViewEnabled = !isLiveExcludedTheme && Boolean(
           (storeConfig as any)?.hasLiveDemo ||
             (storeConfig as any)?.enableLiveView ||
             (storeConfig as any)?.liveCallEnabled ||

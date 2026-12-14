@@ -59,12 +59,20 @@ export interface BuyerLiveCallButtonProps {
 type LiveCallState = 'idle' | 'ringing' | 'connected' | 'rejected' | 'no_answer';
 
 const RING_TIMEOUT_SECONDS = 45;
+const MAX_LIVE_DURATION_SECONDS = 15 * 60; // Expiration automatique à 15 minutes
+
+function formatCountdown(sec: number): string {
+  const safe = Math.max(0, Math.floor(sec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
 
 /**
  * Composant Client (Acheteur) : "Voir le produit en direct avant achat"
  * 100 % Natif WebRTC + Supabase Realtime Broadcast (Zéro Firebase, Zéro Daily.co).
  * - Déclenche une sonnerie temps réel sur l'écran du vendeur.
- * - Ouvre la salle vidéo WebRTC native Nanasore dès que le vendeur décroche.
+ * - Ouvre la salle vidéo WebRTC native Nanasore dès que le vendeur décroche (durée max 15 min).
  * - Affiche en bas de l'écran acheteur la carte produit + bouton "Acheter maintenant".
  * - Ouvre UltimateCheckout en popup par-dessus la vidéo sans couper l'appel.
  */
@@ -87,6 +95,7 @@ export const BuyerLiveCallButton: React.FC<BuyerLiveCallButtonProps> = ({
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [ringSeconds, setRingSeconds] = useState<number>(0);
+  const [liveRemainingSec, setLiveRemainingSec] = useState<number>(MAX_LIVE_DURATION_SECONDS);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState<boolean>(false);
   const [orderCompleted, setOrderCompleted] = useState<boolean>(false);
@@ -162,6 +171,25 @@ export const BuyerLiveCallButton: React.FC<BuyerLiveCallButtonProps> = ({
     },
     [clearTimers, cleanupChannel, onCallEnded]
   );
+
+  // Expiration automatique stricte du live à 15 minutes côté acheteur
+  useEffect(() => {
+    if (callState !== 'connected') {
+      setLiveRemainingSec(MAX_LIVE_DURATION_SECONDS);
+      return;
+    }
+    const timer = setInterval(() => {
+      setLiveRemainingSec((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          handleHangUp(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [callState, handleHangUp]);
 
   const handleStartLiveCall = async () => {
     if (callState !== 'idle') return;
@@ -424,6 +452,18 @@ export const BuyerLiveCallButton: React.FC<BuyerLiveCallButtonProps> = ({
               isHost={false}
               onCallEnded={() => handleHangUp(true)}
             />
+
+            {/* Badge compte à rebours 15 min (expiration automatique) */}
+            <div className="fixed top-4 left-4 z-[9999] pointer-events-none">
+              <div className={`px-3 py-1.5 rounded-full backdrop-blur-md border text-xs font-mono font-black flex items-center gap-1.5 shadow-lg ${
+                liveRemainingSec <= 120
+                  ? 'bg-rose-600/90 border-rose-300 text-white animate-pulse'
+                  : 'bg-slate-950/85 border-emerald-400/40 text-emerald-300'
+              }`}>
+                <span className="w-2 h-2 rounded-full bg-current animate-ping" />
+                <span>LIVE • {formatCountdown(liveRemainingSec)}</span>
+              </div>
+            </div>
 
             {/* Carte Produit Flottante + Bouton "Acheter maintenant" (au-dessus de la barre vidéo) */}
             <div className="fixed bottom-24 left-3 right-3 sm:left-auto sm:right-5 sm:w-96 z-[9999] pointer-events-auto">

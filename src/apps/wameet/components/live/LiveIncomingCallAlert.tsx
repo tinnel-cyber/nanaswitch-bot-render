@@ -31,12 +31,23 @@ export interface LiveIncomingCallAlertProps {
  * - Au clic sur "Décrocher (Live)", ouvre immédiatement la salle WebRTC native Nanasore
  *   pour présenter le produit au client pendant que celui-ci peut commander en popup.
  */
+const MAX_LIVE_DURATION_SECONDS = 15 * 60; // Expiration automatique du live à 15 minutes
+
+function formatLiveCountdown(sec: number): string {
+  const safe = Math.max(0, Math.floor(sec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
 export const LiveIncomingCallAlert: React.FC<LiveIncomingCallAlertProps> = ({
   merchantId,
   storeName = 'Boutique Nanasore',
 }) => {
   const [incomingCall, setIncomingCall] = useState<LiveProductCallPayload | null>(null);
   const [activeCall, setActiveCall] = useState<LiveProductCallPayload | null>(null);
+  const [liveRemainingSec, setLiveRemainingSec] = useState<number>(MAX_LIVE_DURATION_SECONDS);
+  const [deviceWarning, setDeviceWarning] = useState<string | null>(null);
 
   const ringtoneTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const channelHandleRef = useRef<ReturnType<typeof createLiveProductCallChannel> | null>(null);
@@ -130,15 +141,22 @@ export const LiveIncomingCallAlert: React.FC<LiveIncomingCallAlertProps> = ({
   }, [merchantId, storeName, startRingtone, stopRingtone]);
 
   /**
-   * 2. Le vendeur décroche l'appel -> signalisation immédiate + ouverture salle WebRTC native
+   * 2. Le vendeur décroche l'appel -> vérifie disponibilité caméra/micro + signalisation + salle WebRTC native
    */
   const handleAcceptCall = async () => {
     if (!incomingCall) return;
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      setDeviceWarning('Caméra/Micro indisponibles sur ce navigateur (HTTPS requis pour WebRTC).');
+    } else {
+      setDeviceWarning(null);
+    }
 
     stopRingtone();
     const callToAccept = incomingCall;
     dismissedIdsRef.current.add(callToAccept.requestId);
     setIncomingCall(null);
+    setLiveRemainingSec(MAX_LIVE_DURATION_SECONDS);
     setActiveCall(callToAccept);
 
     await channelHandleRef.current?.sendCallAccepted({
@@ -174,11 +192,12 @@ export const LiveIncomingCallAlert: React.FC<LiveIncomingCallAlertProps> = ({
   };
 
   /**
-   * 4. Fin d'appel côté vendeur
+   * 4. Fin d'appel côté vendeur (prématurée à tout moment ou expiration automatique à 15 min)
    */
   const handleEndCall = useCallback(async () => {
     const current = activeCallRef.current;
     setActiveCall(null);
+    setLiveRemainingSec(MAX_LIVE_DURATION_SECONDS);
 
     if (current) {
       dismissedIdsRef.current.add(current.requestId);
@@ -190,6 +209,25 @@ export const LiveIncomingCallAlert: React.FC<LiveIncomingCallAlertProps> = ({
       updateLiveProductCallStatusInSupabase(current.requestId, 'completed');
     }
   }, []);
+
+  // Expiration automatique stricte du live à 15 minutes
+  useEffect(() => {
+    if (!activeCall) {
+      setLiveRemainingSec(MAX_LIVE_DURATION_SECONDS);
+      return;
+    }
+    const timer = setInterval(() => {
+      setLiveRemainingSec((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          handleEndCall();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [activeCall, handleEndCall]);
 
   return (
     <>
@@ -306,15 +344,29 @@ export const LiveIncomingCallAlert: React.FC<LiveIncomingCallAlertProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleEndCall}
-                className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs flex items-center gap-1.5 shadow-md transition cursor-pointer shrink-0"
-              >
-                <PhoneOff className="w-3.5 h-3.5" />
-                <span>Terminer</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className={`px-2.5 py-1.5 rounded-xl font-mono text-xs font-black border ${
+                  liveRemainingSec <= 120
+                    ? 'bg-rose-500/20 border-rose-400/50 text-rose-300 animate-pulse'
+                    : 'bg-slate-800 border-slate-700 text-emerald-300'
+                }`}>
+                  ⏱ {formatLiveCountdown(liveRemainingSec)}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleEndCall}
+                  className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs flex items-center gap-1.5 shadow-md transition cursor-pointer shrink-0"
+                >
+                  <PhoneOff className="w-3.5 h-3.5" />
+                  <span>Terminer le live</span>
+                </button>
+              </div>
             </div>
+            {deviceWarning && (
+              <div className="px-4 py-2 bg-amber-500/15 border-b border-amber-500/30 text-amber-200 text-xs font-semibold">
+                ⚠️ {deviceWarning}
+              </div>
+            )}
 
             {/* Salle WebRTC Native Nanasore (avec bascule caméra avant/arrière 1 clic) */}
             <div className="flex-1 min-h-0 relative bg-slate-950">
