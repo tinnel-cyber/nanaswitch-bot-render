@@ -157,11 +157,8 @@ export const ThemeBeautyEmerald: React.FC<StoreThemeProps> = (props) => {
     if (allProducts && allProducts.length > 0) {
       return allProducts;
     }
-    if (isPublicView) {
-      return [];
-    }
-    return DEMO_BEAUTY_PRODUCTS;
-  }, [filteredProducts, allProducts, searchQuery, selectedCategory, isPublicView]);
+    return [];
+  }, [filteredProducts, allProducts, searchQuery, selectedCategory]);
 
   // Produit Vedette / Offre d'Exception (customConfig.specialOfferProductId)
   const specialOfferProduct = useMemo(() => {

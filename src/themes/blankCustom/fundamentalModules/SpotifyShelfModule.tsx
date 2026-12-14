@@ -100,13 +100,13 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
 ];
 
   const displayProducts = useMemo(() => {
-    if (products.length === 0) return isPublicView ? [] : DEMO_SHELF_PRODUCTS;
+    if (products.length === 0) return [];
     const list = products.filter(p => {
       if (activeCategory === 'Tous les produits') return true;
       return p.category === activeCategory;
     });
     return list.length > 0 ? list : products.slice(0, 8);
-  }, [products, activeCategory, isPublicView]);
+  }, [products, activeCategory]);
 
   const scroll = (direction: 'left' | 'right') => {
     playTapBeep();

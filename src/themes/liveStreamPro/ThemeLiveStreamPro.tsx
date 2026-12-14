@@ -116,13 +116,13 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
     }
   }, [selectedProduct]);
 
-  // Préparation des produits du direct (produits de la boutique ou démo live complète)
+  // Préparation des produits du direct (uniquement les vrais produits de la boutique)
   const effectiveLiveProducts = useMemo<LiveProductItem[]>(() => {
     const baseList = (filteredProducts && filteredProducts.length > 0)
       ? filteredProducts
       : (allProducts && allProducts.length > 0)
       ? allProducts
-      : DEMO_LIVE_PRODUCTS;
+      : [];
 
     return baseList.map((p, idx) => {
       // Préserve les métadonnées de live si déjà présentes

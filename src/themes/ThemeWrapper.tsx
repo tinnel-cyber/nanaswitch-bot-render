@@ -486,13 +486,13 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
       }
       return props.displayBanners;
     }
-    if (effectiveCustomConfig) {
+    if (effectiveCustomConfig?.heroBannerImageUrl) {
       return [
         {
-          image: effectiveCustomConfig.heroBannerImageUrl || SHOPIFY_BANNER_PLACEHOLDER_LIGHT,
+          image: effectiveCustomConfig.heroBannerImageUrl,
           title: effectiveCustomConfig.heroTitle || effectiveStoreConfig.storeName,
-          subtitle: effectiveCustomConfig.heroDescription || "Découvrez notre collection d'exception",
-          badge: effectiveCustomConfig.heroSubtitle || "OFFRE EXCLUSIVE"
+          subtitle: effectiveCustomConfig.heroDescription || "Découvrez notre collection",
+          badge: effectiveCustomConfig.heroSubtitle || "NOUVEAUTÉ"
         }
       ];
     }
