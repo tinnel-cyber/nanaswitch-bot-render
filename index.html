@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" class="theme-dark dark">
+<html lang="fr" class="theme-light" data-nr-theme="royal-light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Pacifico&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Pacifico&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
     <!-- Anti-FOUC Theme Synchronizer (Exécution synchrone immédiate avant tout rendu) -->
     <script>
@@ -76,13 +76,15 @@
           var match = document.cookie.match(/(?:^|;\s*)nana_theme=([^;]+)/);
           var theme = match ? decodeURIComponent(match[1]) : null;
           if (!theme || ['dark', 'light', 'blue'].indexOf(theme) === -1) {
-            theme = localStorage.getItem('nana_theme') || localStorage.getItem('nana_boutique_global_theme') || 'dark';
+            theme = localStorage.getItem('nana_theme') || localStorage.getItem('nana_boutique_global_theme') || 'light';
           }
-          if (['dark', 'light', 'blue'].indexOf(theme) === -1) theme = 'dark';
+          if (['dark', 'light', 'blue'].indexOf(theme) === -1) theme = 'light';
           
           var docEl = document.documentElement;
           docEl.classList.remove('theme-dark', 'theme-light', 'theme-blue');
           docEl.classList.add('theme-' + theme);
+          docEl.setAttribute('data-nr-theme', theme === 'light' ? 'royal-light' : 'royal-dark');
+          docEl.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
           if (theme === 'dark' || theme === 'blue') {
             docEl.classList.add('dark');
           } else {

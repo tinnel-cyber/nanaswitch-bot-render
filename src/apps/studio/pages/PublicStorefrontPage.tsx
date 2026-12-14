@@ -829,7 +829,11 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
   }
 
   return (
-    <div className="min-h-screen w-full bg-white text-slate-900 font-sans select-none flex flex-col relative overflow-x-hidden">
+    <div
+      data-nr-storefront="true"
+      data-nr-preserve="true"
+      className="min-h-screen w-full bg-white text-slate-900 font-sans select-none flex flex-col relative overflow-x-hidden"
+    >
       {/* 0. Ruban d'Avertissement Sandbox Super-Admin */}
       {isSandboxMode && (
         <aside

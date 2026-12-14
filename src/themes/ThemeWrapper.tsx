@@ -775,6 +775,7 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
   return (
     <div 
       className="storefront-theme-container w-full min-h-full transition-all duration-300 relative"
+      data-nr-preserve="true"
       data-theme-id={themeDefinition.id}
       data-theme-name={themeDefinition.name}
       data-preview-mode={Boolean(previewThemeId)}

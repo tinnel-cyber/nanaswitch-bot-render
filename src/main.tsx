@@ -249,12 +249,15 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !isTestE
   }
 }
 
+import { RoyalFloatingThemeToggle } from './shell/layout/ThemeSwitcher';
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <GlobalErrorBoundary>
       <ThemeProvider>
         <TenantProvider>
           <App />
+          <RoyalFloatingThemeToggle />
         </TenantProvider>
       </ThemeProvider>
     </GlobalErrorBoundary>

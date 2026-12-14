@@ -1,0 +1,655 @@
+/* ============================================================================
+   NANASORE ROYAL PORCELAIN PRO — MOTEUR DE THÈME UNIVERSEL (REACT + TAILWIND v4)
+   Identité : Bleu Royal (#0F296D / #1D4ED8) + Blanc Cassé Brillant (#F7F6F1) + Or (#C88A2E)
+   Modes :
+     - royal-light (1er thème principal par défaut — Porcelaine lumineuse)
+     - royal-dark  (Studio Sombre Royal — accessible via la glissière ☀ / ☾)
+   ============================================================================ */
+
+/* --- 1. TOKENS ROYAL PORCELAIN PRO (MODE CLAIR PRINCIPAL — VRAI BLEU ROYAL, ZÉRO NOIR) --- */
+:root,
+html[data-nr-theme="royal-light"],
+html.theme-light,
+body.theme-light {
+  /* Couleurs signatures — Vrai Bleu Royal lumineux */
+  --nr-royal-deep: #14368A;
+  --nr-royal: #1A42A8;
+  --nr-royal-bright: #2563EB;
+  --nr-royal-glow: #3B82F6;
+  --nr-gold: #C88A2E;
+  --nr-gold-bright: #E5A94C;
+
+  /* Surfaces Blanc Cassé Brillant (Porcelaine lumineuse) */
+  --nr-bg: #F7F6F1;
+  --nr-bg-alt: #EFECE3;
+  --nr-surface: rgba(255, 255, 255, 0.92);
+  --nr-surface-solid: #FFFFFF;
+  --nr-surface-hover: #FFFFFF;
+  --nr-surface-tint: rgba(26, 66, 168, 0.06);
+
+  /* Textes haute lisibilité (encre bleu saphir) */
+  --nr-text: #102552;
+  --nr-text-secondary: #2B4578;
+  --nr-text-muted: #58709E;
+  --nr-text-on-royal: #FFFFFF;
+
+  /* Bordures & Reflets brillants */
+  --nr-border: rgba(26, 66, 168, 0.14);
+  --nr-border-strong: rgba(26, 66, 168, 0.26);
+  --nr-gloss-top: rgba(255, 255, 255, 0.96);
+  --nr-gloss-strength: 1;
+  --nr-blur: 14px;
+
+  /* États sémantiques */
+  --nr-success: #15803D;
+  --nr-warning: #B45309;
+  --nr-danger: #C81E1E;
+
+  /* Géométrie & Typographie */
+  --nr-font: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --nr-font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  --nr-radius-sm: 10px;
+  --nr-radius: 15px;
+  --nr-radius-lg: 22px;
+  --nr-radius-pill: 999px;
+
+  /* Fluidité 60fps GPU */
+  --nr-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --nr-ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --nr-dur-fast: 160ms;
+  --nr-dur: 280ms;
+  --nr-dur-slow: 460ms;
+
+  /* Ombres multicouches porcelaine */
+  --nr-shadow-sm:
+    0 1px 2px rgba(20, 54, 138, 0.06),
+    0 4px 12px -2px rgba(20, 54, 138, 0.08),
+    inset 0 1px 0 var(--nr-gloss-top);
+  --nr-shadow:
+    0 2px 4px rgba(20, 54, 138, 0.06),
+    0 14px 34px -8px rgba(26, 66, 168, 0.14),
+    inset 0 1px 0 var(--nr-gloss-top);
+  --nr-shadow-lg:
+    0 4px 10px rgba(20, 54, 138, 0.07),
+    0 26px 56px -12px rgba(26, 66, 168, 0.20),
+    inset 0 1px 0 var(--nr-gloss-top);
+  --nr-shadow-royal:
+    0 4px 14px -2px rgba(26, 66, 168, 0.36),
+    0 14px 28px -8px rgba(37, 99, 235, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  --nr-ring: 0 0 0 3px rgba(37, 99, 235, 0.24);
+
+  /* Pont vers les variables courantes d'autres modules */
+  --bg: var(--nr-bg);
+  --surface: var(--nr-surface-solid);
+  --surface-2: var(--nr-bg-alt);
+  --primary: var(--nr-royal);
+  --primary-2: var(--nr-royal-bright);
+  --accent: var(--nr-gold);
+  --text: var(--nr-text);
+  --text-muted: var(--nr-text-muted);
+  --border: var(--nr-border);
+}
+
+/* --- 2. MODE STUDIO BLEU SAPHIR NUIT (ZÉRO NOIR PUR) --- */
+html[data-nr-theme="royal-dark"],
+html.theme-dark,
+body.theme-dark {
+  --nr-bg: #0F2147;
+  --nr-bg-alt: #142B5E;
+  --nr-surface: rgba(25, 54, 110, 0.90);
+  --nr-surface-solid: #19366E;
+  --nr-surface-hover: #21458A;
+  --nr-surface-tint: rgba(59, 130, 246, 0.16);
+
+  --nr-text: #F4F8FF;
+  --nr-text-secondary: #D3E4FF;
+  --nr-text-muted: #93B4E8;
+
+  --nr-border: rgba(96, 165, 250, 0.24);
+  --nr-border-strong: rgba(229, 169, 76, 0.48);
+  --nr-gloss-top: rgba(255, 255, 255, 0.16);
+
+  --nr-shadow-sm:
+    0 2px 8px rgba(10, 25, 62, 0.32),
+    inset 0 1px 0 var(--nr-gloss-top);
+  --nr-shadow:
+    0 16px 40px -8px rgba(10, 25, 62, 0.50),
+    inset 0 1px 0 var(--nr-gloss-top);
+  --nr-shadow-lg:
+    0 26px 64px -10px rgba(10, 25, 62, 0.62),
+    inset 0 1px 0 var(--nr-gloss-top);
+  --nr-shadow-royal:
+    0 8px 24px -4px rgba(37, 99, 235, 0.50),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  --nr-ring: 0 0 0 3px rgba(96, 165, 250, 0.38);
+
+  --bg: var(--nr-bg);
+  --surface: var(--nr-surface-solid);
+  --surface-2: var(--nr-bg-alt);
+  --primary: var(--nr-royal-bright);
+  --accent: var(--nr-gold-bright);
+  --text: var(--nr-text);
+  --text-muted: var(--nr-text-muted);
+  --border: var(--nr-border);
+}
+
+/* Transition douce uniquement lors du basculement de thème */
+html.nr-theme-animating,
+html.nr-theme-animating * {
+  transition:
+    background-color 260ms var(--nr-ease),
+    color 220ms var(--nr-ease),
+    border-color 240ms var(--nr-ease),
+    box-shadow 260ms var(--nr-ease) !important;
+}
+
+/* Fond lumineux porcelaine sur la racine en mode clair */
+html[data-nr-theme="royal-light"] body {
+  font-family: var(--nr-font);
+  background-color: var(--nr-bg) !important;
+  background-image:
+    radial-gradient(ellipse 75% 48% at 92% -6%, rgba(29, 78, 216, 0.10), transparent 62%),
+    radial-gradient(ellipse 60% 42% at 6% 4%, rgba(200, 138, 46, 0.08), transparent 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.65) 0%, rgba(247, 246, 241, 0) 36%);
+  background-attachment: fixed;
+  color: var(--nr-text) !important;
+}
+
+html[data-nr-theme="royal-dark"] body {
+  font-family: var(--nr-font);
+  background-color: var(--nr-bg) !important;
+  background-image:
+    radial-gradient(ellipse 70% 45% at 88% -8%, rgba(37, 99, 235, 0.22), transparent 62%),
+    radial-gradient(ellipse 55% 38% at 8% 6%, rgba(229, 169, 76, 0.10), transparent 58%);
+  background-attachment: fixed;
+  color: var(--nr-text) !important;
+}
+
+/* --- 3. COMPOSANTS ROYAL PORCELAIN PRO (.nr-*) --- */
+.nr-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 10px 18px;
+  border-radius: var(--nr-radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(135deg, var(--nr-royal) 0%, #173DA3 52%, var(--nr-royal-bright) 100%);
+  color: var(--nr-text-on-royal);
+  font-family: var(--nr-font);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: var(--nr-shadow-royal);
+  transition:
+    transform var(--nr-dur-fast) var(--nr-ease-spring),
+    box-shadow var(--nr-dur) var(--nr-ease),
+    filter var(--nr-dur-fast) var(--nr-ease);
+}
+
+.nr-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 52% 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, calc(0.24 * var(--nr-gloss-strength))) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+
+.nr-btn::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: -130%;
+  width: 75%;
+  height: 140%;
+  background: linear-gradient(110deg, transparent 15%, rgba(255, 255, 255, calc(0.32 * var(--nr-gloss-strength))) 50%, transparent 85%);
+  transform: skewX(-18deg);
+  transition: left 620ms var(--nr-ease);
+  pointer-events: none;
+}
+
+.nr-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+.nr-btn:hover:not(:disabled)::after {
+  left: 145%;
+}
+.nr-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.972);
+}
+
+.nr-btn-gold {
+  background: linear-gradient(135deg, #AD711A 0%, var(--nr-gold) 52%, var(--nr-gold-bright) 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 20px -4px rgba(200, 138, 46, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.48) !important;
+}
+
+.nr-btn-secondary,
+.nr-btn-porcelain {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F4F2EB 100%) !important;
+  color: var(--nr-royal) !important;
+  border: 1px solid var(--nr-border-strong) !important;
+  box-shadow: var(--nr-shadow-sm) !important;
+}
+html[data-nr-theme="royal-dark"] .nr-btn-secondary,
+html[data-nr-theme="royal-dark"] .nr-btn-porcelain {
+  background: linear-gradient(180deg, #162547 0%, #0F1A36 100%) !important;
+  color: #F8FAFC !important;
+  border-color: var(--nr-border) !important;
+}
+
+.nr-btn-outline {
+  background: transparent !important;
+  color: var(--nr-royal) !important;
+  border: 1.5px solid rgba(15, 41, 109, 0.34) !important;
+  box-shadow: none !important;
+}
+html[data-nr-theme="royal-dark"] .nr-btn-outline {
+  color: #93C5FD !important;
+  border-color: rgba(147, 197, 253, 0.38) !important;
+}
+
+.nr-btn-ghost {
+  background: transparent !important;
+  color: var(--nr-text-secondary) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.nr-btn-danger {
+  background: linear-gradient(135deg, #991B1B 0%, #DC2626 100%) !important;
+  color: #FFFFFF !important;
+}
+
+.nr-btn-sm { min-height: 33px !important; padding: 6px 12px !important; font-size: 12px !important; }
+.nr-btn-lg { min-height: 48px !important; padding: 13px 24px !important; font-size: 15px !important; border-radius: 13px !important; }
+.nr-btn-pill { border-radius: var(--nr-radius-pill) !important; }
+
+/* Onde tactile liquide */
+.nr-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.42);
+  transform: scale(0);
+  animation: nrRippleAnim 560ms var(--nr-ease) forwards;
+  pointer-events: none;
+}
+@keyframes nrRippleAnim {
+  to { transform: scale(3.4); opacity: 0; }
+}
+
+/* Cartes porcelaine brillante */
+.nr-card,
+.nr-card-gloss {
+  position: relative;
+  background: var(--nr-surface);
+  backdrop-filter: blur(var(--nr-blur));
+  -webkit-backdrop-filter: blur(var(--nr-blur));
+  border: 1px solid var(--nr-border);
+  border-radius: var(--nr-radius);
+  box-shadow: var(--nr-shadow);
+  transition:
+    transform var(--nr-dur) var(--nr-ease),
+    box-shadow var(--nr-dur) var(--nr-ease),
+    border-color var(--nr-dur) var(--nr-ease);
+}
+
+.nr-card-gloss {
+  overflow: hidden;
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, calc(0.75 * var(--nr-gloss-strength))) 0%, rgba(255, 255, 255, 0) 48%);
+}
+html[data-nr-theme="royal-dark"] .nr-card-gloss {
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 46%);
+}
+.nr-card-gloss:hover {
+  transform: translateY(-2px);
+  border-color: rgba(29, 78, 216, 0.28);
+  box-shadow: var(--nr-shadow-lg);
+}
+.nr-card-gloss::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    360px circle at var(--nr-mx, 50%) var(--nr-my, 0%),
+    rgba(255, 255, 255, calc(0.45 * var(--nr-gloss-strength))),
+    transparent 62%
+  );
+  opacity: 0;
+  transition: opacity 280ms var(--nr-ease);
+  pointer-events: none;
+}
+html[data-nr-theme="royal-dark"] .nr-card-gloss::after {
+  background: radial-gradient(
+    340px circle at var(--nr-mx, 50%) var(--nr-my, 0%),
+    rgba(96, 165, 250, 0.16),
+    transparent 62%
+  );
+}
+.nr-card-gloss:hover::after { opacity: 1; }
+
+/* Bandeau Royal Premium */
+.nr-hero-royal {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--nr-radius-lg);
+  background: linear-gradient(135deg, var(--nr-royal-deep) 0%, var(--nr-royal) 48%, var(--nr-royal-bright) 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(229, 169, 76, 0.42);
+  box-shadow: var(--nr-shadow-royal);
+}
+
+/* Badges Royal */
+.nr-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--nr-radius-pill);
+  font-size: 11.5px;
+  font-weight: 800;
+  background: rgba(15, 41, 109, 0.09);
+  color: var(--nr-royal);
+  border: 1px solid rgba(15, 41, 109, 0.16);
+}
+html[data-nr-theme="royal-dark"] .nr-badge {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93C5FD;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+.nr-badge-gold {
+  background: rgba(200, 138, 46, 0.15);
+  color: #9A6312;
+  border-color: rgba(200, 138, 46, 0.38);
+}
+html[data-nr-theme="royal-dark"] .nr-badge-gold {
+  color: #F6C976;
+}
+
+/* --- 4. GLISSIÈRE SOLEIL ☀ / NUIT ☾ (COMPOSANT ROYAL) --- */
+.nr-slide-switch {
+  position: relative;
+  width: 56px;
+  height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #EFECE3 0%, #E5E0D3 100%);
+  border: 1px solid rgba(15, 41, 109, 0.24);
+  box-shadow:
+    inset 0 1px 3px rgba(15, 41, 109, 0.16),
+    0 2px 8px rgba(15, 41, 109, 0.10);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background 240ms var(--nr-ease), border-color 240ms var(--nr-ease), box-shadow 240ms var(--nr-ease);
+}
+
+html[data-nr-theme="royal-dark"] .nr-slide-switch {
+  background: linear-gradient(180deg, #142B5E 0%, #19366E 100%);
+  border-color: rgba(229, 169, 76, 0.48);
+  box-shadow:
+    inset 0 1px 3px rgba(10, 25, 62, 0.42),
+    0 2px 10px rgba(10, 25, 62, 0.35);
+}
+
+.nr-slide-switch:hover {
+  border-color: var(--nr-royal-bright);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.20);
+}
+
+.nr-slide-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #14368A 0%, #2563EB 100%);
+  color: #F6C976;
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(26, 66, 168, 0.38);
+  transition: transform 280ms var(--nr-ease-spring), background 240ms var(--nr-ease), color 240ms var(--nr-ease);
+}
+
+html[data-nr-theme="royal-dark"] .nr-slide-knob {
+  transform: translateX(26px);
+  background: linear-gradient(135deg, #C88A2E 0%, #F6C976 100%);
+  color: #0F2147;
+  box-shadow: 0 2px 8px rgba(229, 169, 76, 0.45);
+}
+
+/* Bouton flottant discret en bas à gauche (zéro conflit avec le widget Sarah en bas à droite) */
+.nr-floating-toggle {
+  position: fixed;
+  left: 14px;
+  bottom: 18px;
+  z-index: 9990;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: var(--nr-surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--nr-border-strong);
+  box-shadow: var(--nr-shadow);
+}
+
+@media (max-width: 640px) {
+  .nr-floating-toggle {
+    bottom: 76px;
+    left: 10px;
+  }
+}
+
+/* Masquer la glissière flottante sur les boutiques publiques marchands et à l'impression */
+body:has([data-nr-storefront="true"]) .nr-floating-toggle {
+  display: none !important;
+}
+@media print {
+  .nr-floating-toggle {
+    display: none !important;
+  }
+}
+
+/* --- 5. PONT CSS INTELLIGENT : HARMONISATION GLOBALE EN MODE ROYAL CLAIR ---
+   Convertit proprement les écrans sombres codés en dur (bg-slate-950/900/800,
+   bg-[#070b14], etc.) vers la palette Porcelaine Brillante & Bleu Royal,
+   TOUT EN PROTÉGEANT :
+   - Les thèmes de boutiques publiques marchands ([data-nr-preserve="true"])
+   - Le widget Sarah (.nana-widget-container)
+   - L'impression thermique (#thermal-receipt-print-area)
+   - Les bannières royales (.nr-hero-royal) et les boutons/badges colorés
+   ============================================================================ */
+
+html[data-nr-theme="royal-light"] :where(
+  .bg-\[\#070b14\],
+  .bg-\[\#070B14\],
+  .bg-\[\#050811\],
+  .bg-\[\#060b18\],
+  .bg-\[\#060B18\],
+  .bg-\[\#0a0f1d\],
+  .bg-\[\#0A0F1D\],
+  .bg-slate-950,
+  .bg-gray-950,
+  .bg-zinc-950,
+  .bg-neutral-950
+):not([data-nr-preserve="true"]):not([data-nr-preserve="true"] *):not(.nana-widget-container):not(.nana-widget-container *):not(.nr-hero-royal):not(.nr-hero-royal *) {
+  background-color: var(--nr-bg) !important;
+  color: var(--nr-text);
+}
+
+html[data-nr-theme="royal-light"] :where(
+  .bg-slate-950\/95,
+  .bg-slate-950\/90,
+  .bg-slate-950\/85,
+  .bg-slate-950\/80,
+  .bg-slate-950\/70,
+  .bg-slate-950\/60,
+  .bg-slate-950\/50,
+  .bg-gray-950\/90,
+  .bg-gray-950\/80,
+  .bg-zinc-950\/90
+):not([data-nr-preserve="true"]):not([data-nr-preserve="true"] *):not(.nana-widget-container):not(.nana-widget-container *):not(.nr-hero-royal):not(.nr-hero-royal *) {
+  background-color: rgba(247, 246, 241, 0.92) !important;
+  color: var(--nr-text);
+}
+
+html[data-nr-theme="royal-light"] :where(
+  .bg-slate-900,
+  .bg-gray-900,
+  .bg-zinc-900,
+  .bg-neutral-900,
+  .bg-\[\#0d1527\],
+  .bg-\[\#0D1527\],
+  .bg-\[\#0f172a\],
+  .bg-\[\#0F172A\],
+  .bg-\[\#111827\],
+  .bg-\[\#131f38\]
+):not([data-nr-preserve="true"]):not([data-nr-preserve="true"] *):not(.nana-widget-container):not(.nana-widget-container *):not(.nr-hero-royal):not(.nr-hero-royal *) {
+  background-color: var(--nr-surface-solid) !important;
+  color: var(--nr-text);
+  box-shadow: var(--nr-shadow-sm);
+}
+
+html[data-nr-theme="royal-light"] :where(
+  .bg-slate-900\/95,
+  .bg-slate-900\/90,
+  .bg-slate-900\/85,
+  .bg-slate-900\/80,
+  .bg-slate-900\/75,
+  .bg-slate-900\/70,
+  .bg-slate-900\/60,
+  .bg-slate-900\/50,
+  .bg-slate-900\/40,
+  .bg-gray-900\/90,
+  .bg-gray-900\/80,
+  .bg-gray-900\/70,
+  .bg-zinc-900\/90,
+  .bg-zinc-900\/80
+):not([data-nr-preserve="true"]):not([data-nr-preserve="true"] *):not(.nana-widget-container):not(.nana-widget-container *):not(.nr-hero-royal):not(.nr-hero-royal *) {
+  background-color: var(--nr-surface) !important;
+  color: var(--nr-text);
+  box-shadow: var(--nr-shadow-sm);
+}
+
+html[data-nr-theme="royal-light"] :where(
+  .bg-slate-800,
+  .bg-slate-800\/90,
+  .bg-slate-800\/80,
+  .bg-slate-800\/70,
+  .bg-slate-800\/60,
+  .bg-slate-800\/50,
+  .bg-slate-800\/40,
+  .bg-gray-800,
+  .bg-gray-800\/80,
+  .bg-gray-800\/60,
+  .bg-zinc-800,
+  .bg-zinc-800\/80,
+  .bg-\[\#1e293b\],
+  .bg-\[\#1E293B\]
+):not([data-nr-preserve="true"]):not([data-nr-preserve="true"] *):not(.nana-widget-container):not(.nana-widget-container *):not(.nr-hero-royal):not(.nr-hero-royal *) {
+  background-color: var(--nr-bg-alt) !important;
+  color: var(--nr-text);
+}
+
+/* Bordures sombres -> Bordures Porcelaine Royale */
+html[data-nr-theme="royal-light"] :where(
+  .border-slate-800,
+  .border-slate-800\/80,
+  .border-slate-800\/70,
+  .border-slate-800\/60,
+  .border-slate-800\/50,
+  .border-slate-700,
+  .border-slate-700\/80,
+  .border-slate-700\/60,
+  .border-slate-700\/50,
+  .border-gray-800,
+  .border-gray-700,
+  .border-zinc-800,
+  .border-zinc-700
+):not([data-nr-preserve="true"]):not([data-nr-preserve="true"] *):not(.nana-widget-container):not(.nana-widget-container *):not(.nr-hero-royal):not(.nr-hero-royal *) {
+  border-color: var(--nr-border) !important;
+}
+
+/* Textes clairs sur surfaces converties -> Bleu Nuit haute lisibilité */
+html[data-nr-theme="royal-light"] :where(
+  .text-slate-100,
+  .text-slate-200,
+  .text-gray-100,
+  .text-gray-200,
+  .text-zinc-100,
+  .text-zinc-200
+):not([data-nr-preserve="true"]):not([data-nr-preserve="true"] *):not(.nana-widget-container):not(.nana-widget-container *):not(.nr-hero-royal):not(.nr-hero-royal *):not(.nr-btn):not(.nr-btn *) {
+  color: var(--nr-text) !important;
+}
+
+html[data-nr-theme="royal-light"] :where(
+  .text-slate-300,
+  .text-gray-300,
+  .text-zinc-300
+):not([data-nr-preserve="true"]):not([data-nr-preserve="true"] *):not(.nana-widget-container):not(.nana-widget-container *):not(.nr-hero-royal):not(.nr-hero-royal *):not(.nr-btn):not(.nr-btn *) {
+  color: var(--nr-text-secondary) !important;
+}
+
+html[data-nr-theme="royal-light"] :where(
+  .text-slate-400,
+  .text-gray-400,
+  .text-zinc-400
+):not([data-nr-preserve="true"]):not([data-nr-preserve="true"] *):not(.nana-widget-container):not(.nana-widget-container *):not(.nr-hero-royal):not(.nr-hero-royal *):not(.nr-btn):not(.nr-btn *) {
+  color: var(--nr-text-muted) !important;
+}
+
+/* Conversion sécurisée de .text-white uniquement dans les conteneurs sombres convertis (jamais sur boutons/badges colorés) */
+html[data-nr-theme="royal-light"] :where(
+  .bg-slate-950,
+  .bg-slate-900,
+  .bg-slate-800,
+  .bg-gray-950,
+  .bg-gray-900,
+  .bg-zinc-950,
+  .bg-zinc-900,
+  .bg-\[\#070b14\],
+  .bg-\[\#0d1527\]
+):not([data-nr-preserve="true"]):not([data-nr-preserve="true"] *):not(.nana-widget-container):not(.nana-widget-container *):not(.nr-hero-royal) :where(.text-white):not(button):not(button *):not([class*="bg-blue-"]):not([class*="bg-blue-"] *):not([class*="bg-indigo-"]):not([class*="bg-indigo-"] *):not([class*="bg-emerald-"]):not([class*="bg-emerald-"] *):not([class*="bg-green-"]):not([class*="bg-green-"] *):not([class*="bg-red-"]):not([class*="bg-red-"] *):not([class*="bg-rose-"]):not([class*="bg-rose-"] *):not([class*="bg-amber-"]):not([class*="bg-amber-"] *):not([class*="bg-orange-"]):not([class*="bg-orange-"] *):not([class*="bg-purple-"]):not([class*="bg-purple-"] *):not([class*="bg-violet-"]):not([class*="bg-violet-"] *):not([class*="bg-cyan-"]):not([class*="bg-cyan-"] *):not([class*="bg-teal-"]):not([class*="bg-teal-"] *):not([class*="bg-pink-"]):not([class*="bg-pink-"] *):not([class*="bg-royal-"]):not([class*="bg-royal-"] *):not([class*="bg-gradient-"]):not([class*="bg-gradient-"] *):not([class*="from-"]):not([class*="from-"] *):not(.nr-btn):not(.nr-btn *):not(.nr-hero-royal):not(.nr-hero-royal *) {
+  color: var(--nr-text) !important;
+}
+
+/* --- 6. PROFESSIONNALISATION DES ANCIENS BLEUS ROYAUX (#4169E1) --- */
+.bg-royal-blue {
+  background: linear-gradient(135deg, var(--nr-royal) 0%, #173DA3 52%, var(--nr-royal-bright) 100%) !important;
+  box-shadow: var(--nr-shadow-royal);
+}
+.bg-royal-blue-hover:hover {
+  filter: brightness(1.07);
+}
+.text-royal-blue {
+  color: var(--nr-royal) !important;
+}
+html[data-nr-theme="royal-dark"] .text-royal-blue {
+  color: #60A5FA !important;
+}
+.border-royal-blue {
+  border-color: var(--nr-royal-bright) !important;
+}
+
+/* Respect accessibilité */
+@media (prefers-reduced-motion: reduce) {
+  .nr-slide-knob,
+  .nr-btn,
+  .nr-card-gloss,
+  .nr-ripple {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
