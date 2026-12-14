@@ -784,6 +784,17 @@ export const PublicEscrowProjectView: React.FC<PublicEscrowProjectViewProps> = (
                     disputeReason: reason,
                     disputedAt: Date.now(),
                   });
+                  await fetch('/api/escrow/projects/dispute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      projectId: project.id,
+                      storeId: project.storeId,
+                      customerName: project.clientName,
+                      amount: project.totalAmount,
+                      reason,
+                    }),
+                  }).catch(() => {});
                   await fetch('/api/merchant/disputes', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
