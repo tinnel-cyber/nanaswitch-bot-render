@@ -469,10 +469,11 @@
       if (this.options.supabaseClient) {
         try {
           await this.options.supabaseClient
-            .from('modules')
+            .from('plr_modules')
             .update({
               title: mod.title,
               drip_delay_days: mod.drip_delay_days,
+              is_configured: Boolean(mod.is_configured),
               is_active: mod.is_active,
               slides_config: mod.slide_config,
               slides_items: mod.slides
