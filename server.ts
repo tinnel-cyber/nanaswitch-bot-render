@@ -7235,6 +7235,124 @@ async function startServer() {
     return res.json({ success: true, maintenance: nextState });
   });
 
+  // ============================================================================
+  // Point 29 : Publication des documents légaux & consentement explicite horodaté
+  // ============================================================================
+  const LEGAL_CONSENTS_FILE = path.join(DATA_DIR, 'legal_consents.json');
+  const LEGAL_DOCUMENTS_VERSION = '2026.1';
+  const ALLOWED_LEGAL_DOCS = new Set(['CGU_CGV', 'PRIVACY_POLICY', 'AMBASSADOR_RULES', 'ESCROW_CLAUSES']);
+
+  app.get('/api/legal/documents', (_req, res) => {
+    return res.json({
+      success: true,
+      version: LEGAL_DOCUMENTS_VERSION,
+      updatedAt: '2026-12-13T00:00:00.000Z',
+      documents: [
+        {
+          code: 'CGU_CGV',
+          title: 'Conditions Générales d’Utilisation & de Vente (CGU/CGV)',
+          version: LEGAL_DOCUMENTS_VERSION,
+          mandatoryOnSignup: true,
+          summary:
+            'Cadre juridique OHADA/UEMOA des boutiques Nanasore, abonnements (Découverte 0 F, Caisse/Vitrine 5 000 F, Pro/Entreprise 10 000 F, packs évolutifs), commission 14 % sur digital/formations/AppStore, paiements Mobile Money & Escrow.',
+        },
+        {
+          code: 'PRIVACY_POLICY',
+          title: 'Politique de Confidentialité & Protection des Données',
+          version: LEGAL_DOCUMENTS_VERSION,
+          mandatoryOnSignup: true,
+          summary:
+            'Isolation multi-tenant stricte, stockage chiffré des pièces KYC/DocuSign via URL signées à durée limitée, journalisation d’audit et droits d’accès/suppression des données marchandes.',
+        },
+        {
+          code: 'AMBASSADOR_RULES',
+          title: 'Règles du Programme Ambassadeurs & Agences Locales',
+          version: LEGAL_DOCUMENTS_VERSION,
+          mandatoryOnSignup: false,
+          summary:
+            'Prime 50 % cash après encaissement réel + 20 % récurrents mensuels conditionnés au statut Ambassadeur Actif, seuil minimal de retrait 5 000 F CFA, onboarding 90 jours (4 jalons), mandat DocuSign révocable en 1 clic et interdiction stricte d’accès au NaNa Wallet marchand.',
+        },
+      ],
+    });
+  });
+
+  app.post('/api/legal/consent', async (req, res) => {
+    try {
+      const {
+        email = '',
+        userId = null,
+        tenantId = null,
+        documents = [],
+        version = LEGAL_DOCUMENTS_VERSION,
+        accepted = false,
+        acceptedAt = null,
+        context = 'signup',
+      } = req.body || {};
+
+      if (accepted !== true) {
+        return res.status(400).json({
+          success: false,
+          error: 'Le consentement explicite (case cochée) est obligatoire.',
+        });
+      }
+
+      const normalizedDocs = Array.isArray(documents)
+        ? Array.from(new Set(documents.map((d: any) => String(d).trim().toUpperCase()).filter((d: string) => ALLOWED_LEGAL_DOCS.has(d))))
+        : [];
+
+      if (normalizedDocs.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'Au moins un document légal valide (CGU_CGV, PRIVACY_POLICY, AMBASSADOR_RULES) est requis.',
+        });
+      }
+
+      const forwardedFor = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+      const clientIp = forwardedFor || req.socket?.remoteAddress || req.ip || 'unknown';
+      const userAgent = String(req.headers['user-agent'] || '').slice(0, 240);
+      const serverTimestamp = new Date().toISOString();
+
+      const record = {
+        id: `CONSENT-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+        userId: userId ? String(userId).trim() : null,
+        tenantId: tenantId ? String(tenantId).trim() : null,
+        email: String(email || '').trim().toLowerCase() || null,
+        documents: normalizedDocs,
+        version: String(version || LEGAL_DOCUMENTS_VERSION).slice(0, 32),
+        context: String(context || 'signup').slice(0, 48),
+        accepted: true,
+        clientAcceptedAt: acceptedAt ? String(acceptedAt) : serverTimestamp,
+        acceptedAt: serverTimestamp,
+        ip: clientIp,
+        userAgent,
+      };
+
+      const existing = readJsonArrayFile(LEGAL_CONSENTS_FILE);
+      existing.unshift(record);
+      writeJsonArrayFile(LEGAL_CONSENTS_FILE, existing.slice(0, 5000));
+
+      await recordSecurityAuditLog(req, {
+        tenantId: record.tenantId || 'platform',
+        actorUserId: record.userId || undefined,
+        actorEmail: record.email || undefined,
+        action: 'LEGAL_CONSENT_ACCEPTED',
+        severity: 'info',
+        metadata: {
+          consentId: record.id,
+          documents: record.documents,
+          version: record.version,
+          context: record.context,
+          acceptedAt: record.acceptedAt,
+        },
+      });
+
+      return res.json({ success: true, consent: record });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur enregistrement consentement légal' });
+    }
+  });
+
+
   app.get('/api/merchant/support/tickets', (req, res) => {
     const tenantId = String(req.query.tenantId || '').trim();
     let list = readJsonArrayFile(SUPPORT_TICKETS_FILE);

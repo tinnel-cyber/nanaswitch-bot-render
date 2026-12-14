@@ -2,18 +2,42 @@ import React, { useState } from 'react';
 import { PlatformLegalConfig } from '../../types';
 import { ESCROW_USAGE_CLAUSES_TEXT } from '../../utils/supabaseDataService';
 import { playTapBeep } from '../../utils/audio';
-import { 
-  FileText, 
-  ShieldCheck, 
-  X, 
-  Printer, 
+import {
+  FileText,
+  ShieldCheck,
+  X,
+  Printer,
   Calendar,
-  Scale
+  Scale,
+  Award
 } from 'lucide-react';
+
+export type LegalDocTab = 'LEGAL_MENTIONS' | 'PRIVACY_POLICY' | 'ESCROW_CLAUSES' | 'AMBASSADOR_RULES';
+
+const AMBASSADOR_RULES_TEXT = `# Règles du Programme Ambassadeurs & Agences Locales Nanasore (Version 2026.1)
+
+## 1. Rôle et Périmètre de l'Ambassadeur
+L'Ambassadeur (ou Agence Locale) accompagne les commerçants, formateurs et entreprises dans la création, la configuration du catalogue et le démarrage de leur boutique Nanasore. L'Ambassadeur agit en qualité de partenaire indépendant.
+
+## 2. Rémunération & Commissions Conditionnées
+- **Prime d'acquisition (50 % cash)** : créditée exclusivement après encaissement réel et vérifié du premier paiement d'abonnement du marchand parrainé.
+- **Revenu récurrent (20 % mensuels)** : versé sur les renouvellements tant que l'Ambassadeur conserve le statut **Ambassadeur Actif** (accompagnement effectif et boutiques actives).
+- **Seuil minimal de retrait** : 5 000 F CFA sur compte Mobile Money vérifié.
+
+## 3. Onboarding 90 Jours (4 Jalons Obligatoires)
+Chaque marchand accompagné doit être guidé sur 4 étapes de maîtrise durant les 90 premiers jours : (1) Catalogue prêt, (2) 1re vente encaissée, (3) Consultation du solde NaNa Wallet, (4) 1er retrait autonome.
+
+## 4. Mandat de Gestion Déléguée (OHADA / DocuSign) & Isolation du NaNa Wallet
+- Au-delà de 3 mois d'accompagnement, toute gestion continue de la boutique nécessite un **Mandat de Gestion Déléguée** signé électroniquement via DocuSign Hub.
+- Le propriétaire conserve la souveraineté totale : il peut **révoquer l'accès en 1 clic** à tout moment.
+- **Isolation financière absolue** : un Ambassadeur ou Gestionnaire délégué n'a jamais accès au NaNa Wallet, ni aux retraits Mobile Money, ni aux paramètres bancaires du marchand.
+
+## 5. Conformité & Anti-Fraude
+Toute création de comptes fictifs, démarchage trompeur ou tentative de contournement des règles de sécurité entraîne la suspension immédiate du compte Ambassadeur et l'annulation des primes non acquises.`;
 
 interface LegalDocModalProps {
   isOpen: boolean;
-  initialDoc?: 'LEGAL_MENTIONS' | 'PRIVACY_POLICY' | 'ESCROW_CLAUSES';
+  initialDoc?: LegalDocTab;
   onClose: () => void;
   legalConfig?: PlatformLegalConfig | null;
 }
@@ -24,7 +48,7 @@ export const LegalDocModal: React.FC<LegalDocModalProps> = ({
   onClose,
   legalConfig,
 }) => {
-  const [activeTab, setActiveTab] = useState<'LEGAL_MENTIONS' | 'PRIVACY_POLICY' | 'ESCROW_CLAUSES'>(initialDoc);
+  const [activeTab, setActiveTab] = useState<LegalDocTab>(initialDoc);
 
   // Synchronise avec la demande d'ouverture
   React.useEffect(() => {
@@ -37,16 +61,20 @@ export const LegalDocModal: React.FC<LegalDocModalProps> = ({
 
   const contentToDisplay =
     activeTab === 'LEGAL_MENTIONS'
-      ? legalConfig?.legal_mentions_content || 'Mentions Légales en cours de chargement...'
+      ? legalConfig?.legal_mentions_content || 'CGU/CGV et Mentions Légales en cours de chargement...'
       : activeTab === 'ESCROW_CLAUSES'
       ? ESCROW_USAGE_CLAUSES_TEXT
+      : activeTab === 'AMBASSADOR_RULES'
+      ? AMBASSADOR_RULES_TEXT
       : legalConfig?.privacy_policy_content || 'Politique de Confidentialité en cours de chargement...';
 
   const docTitle =
     activeTab === 'LEGAL_MENTIONS'
-      ? 'Mentions Légales & Identification Éditeur'
+      ? 'CGU / CGV & Mentions Légales'
       : activeTab === 'ESCROW_CLAUSES'
       ? 'Clauses d’Usage Escrow, Sanctions & Litiges'
+      : activeTab === 'AMBASSADOR_RULES'
+      ? 'Règles du Programme Ambassadeurs'
       : 'Politique de Confidentialité & Données Marchandes';
 
   const handlePrint = () => {
@@ -69,6 +97,8 @@ export const LegalDocModal: React.FC<LegalDocModalProps> = ({
                   <FileText className="w-5 h-5" />
                 ) : activeTab === 'ESCROW_CLAUSES' ? (
                   <Scale className="w-5 h-5 text-amber-400" />
+                ) : activeTab === 'AMBASSADOR_RULES' ? (
+                  <Award className="w-5 h-5 text-amber-300" />
                 ) : (
                   <ShieldCheck className="w-5 h-5 text-emerald-400" />
                 )}
@@ -78,11 +108,11 @@ export const LegalDocModal: React.FC<LegalDocModalProps> = ({
                   {docTitle}
                 </h3>
                 <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                  <span>Nanasore</span>
+                  <span>Nanasore • v2026.1</span>
                   <span>•</span>
                   <span className="flex items-center gap-1 text-slate-500">
                     <Calendar className="w-3 h-3" />
-                    Mise à jour : {legalConfig?.lastUpdated || 'Septembre 2026'}
+                    Mise à jour : {legalConfig?.lastUpdated || 'Décembre 2026'}
                   </span>
                 </div>
               </div>
@@ -109,14 +139,14 @@ export const LegalDocModal: React.FC<LegalDocModalProps> = ({
                 playTapBeep();
                 setActiveTab('LEGAL_MENTIONS');
               }}
-              className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
                 activeTab === 'LEGAL_MENTIONS'
                   ? 'bg-blue-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>Mentions Légales</span>
+              <span>CGU / CGV</span>
             </button>
 
             <button
@@ -125,7 +155,7 @@ export const LegalDocModal: React.FC<LegalDocModalProps> = ({
                 playTapBeep();
                 setActiveTab('PRIVACY_POLICY');
               }}
-              className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
                 activeTab === 'PRIVACY_POLICY'
                   ? 'bg-emerald-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-slate-200'
@@ -139,16 +169,32 @@ export const LegalDocModal: React.FC<LegalDocModalProps> = ({
               type="button"
               onClick={() => {
                 playTapBeep();
+                setActiveTab('AMBASSADOR_RULES');
+              }}
+              className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                activeTab === 'AMBASSADOR_RULES'
+                  ? 'bg-indigo-600 text-white shadow-md'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Award className="w-3.5 h-3.5" />
+              <span>Ambassadeurs</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
                 setActiveTab('ESCROW_CLAUSES');
               }}
-              className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
                 activeTab === 'ESCROW_CLAUSES'
                   ? 'bg-amber-500 text-slate-950 font-black shadow-md'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <Scale className="w-3.5 h-3.5" />
-              <span>Clauses Escrow</span>
+              <span>Escrow</span>
             </button>
           </div>
         </div>
