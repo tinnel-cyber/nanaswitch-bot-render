@@ -559,11 +559,26 @@ export async function generateSealedZReport(storeId = 'default'): Promise<Syscoh
 }
 
 /**
- * Télécharge le Journal Comptable SYSCOHADA au format CSV (séparateur ;) compatible Sage 100 / Excel / Odoo.
+ * Télécharge le Journal Comptable SYSCOHADA au format CSV (séparateur ;) compatible Sage 100 / Excel / Odoo,
+ * incluant les mentions légales SYSCOHADA Révisé (Zone UEMOA) et la ligne de totalisation Débit/Crédit exacte en XOF.
  */
-export function downloadSyscohadaCsv(storeId = 'default'): void {
+export function downloadSyscohadaCsv(
+  storeId = 'default',
+  legalMeta?: { storeName?: string; rccm?: string; ifu?: string }
+): void {
   const entries = getSyscohadaLedger(storeId);
-  const header = 'Journal;Date;Reference;Compte SYSCOHADA;Intitule Compte;Libelle Ecriture;Debit (FCFA);Credit (FCFA);Mode Reglement';
+  const totalDebit = entries.reduce((sum, e) => sum + (Number(e.debit) || 0), 0);
+  const totalCredit = entries.reduce((sum, e) => sum + (Number(e.credit) || 0), 0);
+  const nowIso = new Date().toISOString();
+  const entityName = (legalMeta?.storeName || `Boutique ${storeId}`).replace(/;/g, ',');
+
+  const legalHeader = [
+    `# NANASORE PRO — JOURNAL COMPTABLE SYSCOHADA REVISE (ZONE UEMOA / OHADA)`,
+    `# Entite : ${entityName} | RCCM : ${legalMeta?.rccm || 'Non renseigne'} | IFU : ${legalMeta?.ifu || 'Non renseigne'}`,
+    `# Devise officielle : XOF (FCFA) | Date edition : ${nowIso.slice(0, 19).replace('T', ' ')} UTC | Ecritures : ${entries.length}`,
+  ].join('\n');
+
+  const header = 'Journal;Date;Reference;Compte SYSCOHADA;Intitule Compte;Libelle Ecriture;Debit (XOF);Credit (XOF);Mode Reglement';
   const lines = entries.map((e) =>
     [
       e.journalCode || 'VE',
@@ -572,17 +587,18 @@ export function downloadSyscohadaCsv(storeId = 'default'): void {
       e.accountCode,
       e.accountLabel,
       e.label.replace(/;/g, ','),
-      e.debit,
-      e.credit,
+      Math.round(Number(e.debit) || 0),
+      Math.round(Number(e.credit) || 0),
       e.paymentMethod,
     ].join(';')
   );
-  const csv = `\uFEFF${header}\n${lines.join('\n')}`;
+  const totalRow = `TOTAL;${nowIso.slice(0, 10)};EQUILIBRE_SYSCOHADA;;TOTAL GENERAL (XOF);Equilibre ${totalDebit === totalCredit ? 'OK' : 'ECART'};${Math.round(totalDebit)};${Math.round(totalCredit)};XOF`;
+  const csv = `\uFEFF${legalHeader}\n${header}\n${lines.join('\n')}\n${totalRow}`;
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Journal_SYSCOHADA_Sage100_${storeId}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `Journal_SYSCOHADA_Sage100_${storeId}_${nowIso.slice(0, 10)}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

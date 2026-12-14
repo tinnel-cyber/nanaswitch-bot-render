@@ -105,6 +105,7 @@ const CreateWebinarModal = React.lazy(() => import('./components/CreateWebinarMo
 const ExcelImporterModal = React.lazy(() => import('./components/inventory/ExcelImporterModal').then(m => ({ default: m.ExcelImporterModal })));
 const MerchantFlashAlert = React.lazy(() => import('./components/flashLive/MerchantFlashAlert').then(m => ({ default: m.MerchantFlashAlert })));
 const LiveIncomingCallAlert = React.lazy(() => import('./components/live/LiveIncomingCallAlert').then(m => ({ default: m.LiveIncomingCallAlert })));
+const MaintenanceStatusBanner = React.lazy(() => import('./components/common/MaintenanceStatusBanner').then(m => ({ default: m.MaintenanceStatusBanner })));
 const SmartCheckoutPage = React.lazy(() => import('./components/funnel/SmartCheckoutPage').then(m => ({ default: m.SmartCheckoutPage })));
 const PublicDealPageView = React.lazy(() => import('./components/funnel/PublicDealPageView').then(m => ({ default: m.PublicDealPageView })));
 const PublicPhysicalFunnelView = React.lazy(() => import('./components/funnel/PublicPhysicalFunnelView').then(m => ({ default: m.PublicPhysicalFunnelView || m.default })));
@@ -8933,6 +8934,7 @@ export default function App() {
             merchantId={getCurrentStoreId()}
             storeName={currentUser?.storeName || currentUser?.name || 'Mon Entreprise'}
           />
+          <MaintenanceStatusBanner />
         </React.Suspense>
 
         {isSecretAdminModalOpen && (
