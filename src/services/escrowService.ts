@@ -245,15 +245,54 @@ async function verifyServerEscrowKyc(storeId: string, amount: number, action: 'r
 }
 
 /**
- * Validation de la livraison par le client -> statut completed_released (contrôle serveur + KYC)
+ * Validation de la pesée / livraison par l'acheteur -> crédit atomique du NaNa Wallet producteur + statut completed_released
  */
 export async function confirmProjectDelivery(
   projectId: string,
-  storeId: string
+  storeId: string,
+  deliveryProof?: {
+    measuredWeightKg?: number | null;
+    quantityDelivered?: number | null;
+    deliveryNote?: string;
+  }
 ): Promise<void> {
   const proj = await getEscrowProject(projectId, storeId);
-  await verifyServerEscrowKyc(storeId, Number(proj?.totalAmount || 0), 'release');
-  return updateEscrowStatus(projectId, storeId, 'completed_released');
+  if (proj?.status === 'disputed_paused') {
+    throw new Error('Impossible de libérer les fonds : ce séquestre est gelé suite à un litige ouvert.');
+  }
+  if (proj?.status === 'refunded_client') {
+    throw new Error('Impossible de libérer les fonds : ce séquestre a déjà été remboursé à l’acheteur.');
+  }
+
+  const remainingAmount = Math.max(
+    0,
+    Math.round(Number(proj?.totalAmount || 0)) - Math.round(Number(proj?.releasedAmount || 0))
+  );
+
+  const res = await fetchLiveApiWithFailover(
+    '/api/escrow/projects/release',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectId,
+        storeId,
+        amount: remainingAmount || Number(proj?.totalAmount || 0),
+        measuredWeightKg: deliveryProof?.measuredWeightKg ?? null,
+        quantityDelivered: deliveryProof?.quantityDelivered ?? null,
+        deliveryNote: deliveryProof?.deliveryNote || '',
+      }),
+    },
+    { attachAuth: true }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.error || 'Impossible de valider la livraison et de débloquer les fonds.');
+  }
+
+  return updateEscrowStatus(projectId, storeId, 'completed_released', {
+    releasedAmount: proj?.totalAmount ?? remainingAmount,
+  });
 }
 
 /**
@@ -265,6 +304,9 @@ export async function requestEscrowWithdrawal(
   withdrawalDetails: EscrowWithdrawalDetails
 ): Promise<void> {
   const proj = await getEscrowProject(projectId, storeId);
+  if (proj?.status === 'disputed_paused' || proj?.status === 'refunded_client') {
+    throw new Error('Retrait bloqué : ce séquestre fait l’objet d’un litige ou d’un remboursement.');
+  }
   const withdrawAmt = Number(withdrawalDetails?.amount || proj?.totalAmount || 0);
   await verifyServerEscrowKyc(storeId, withdrawAmt, 'withdraw');
   return updateEscrowStatus(projectId, storeId, 'funds_withdrawn', { withdrawalDetails });
@@ -278,6 +320,13 @@ export async function releasePartialEscrowAmount(
   amount: number,
   note?: string
 ): Promise<EscrowProject> {
+  if (project.status === 'disputed_paused') {
+    throw new Error('Déblocage suspendu : un litige est actuellement ouvert sur ce séquestre.');
+  }
+  if (project.status === 'refunded_client') {
+    throw new Error('Déblocage impossible : ce séquestre a été remboursé à l’acheteur.');
+  }
+
   const cleanAmount = Math.max(0, Math.round(Number(amount) || 0));
   const alreadyReleased = Math.max(0, Math.round(Number(project.releasedAmount) || 0));
   const remainingLocked = Math.max(0, Math.round(project.totalAmount) - alreadyReleased);
