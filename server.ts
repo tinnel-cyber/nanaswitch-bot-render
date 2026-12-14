@@ -72,6 +72,7 @@ import { attachLiveRelayRoutes } from './src/server/liveRelayController';
 import { attachEscrowRoutes } from './src/server/escrowController';
 import { attachSyscohadaRoutes } from './src/server/syscohadaController';
 import { attachPlrRoutes } from './src/server/plr/plrController';
+import { attachMonitoringRoutes } from './src/server/monitoringService';
 import {
   createPaymentSecurity,
   deterministicId,
@@ -11565,6 +11566,9 @@ async function startServer() {
 
   // Packs de Formation & Marque Blanche PLR (/api/plr/*)
   attachPlrRoutes(app, { verifyStudentToken });
+
+  // Points 26 & 27 : Monitoring CPU/RAM/Disque, alertes 500 & sonde SSL multi-domaines
+  attachMonitoringRoutes(app);
 
   // Rate-limiter dédié strict sur les routes IA & Lambda GPU (max 20 requêtes / min / IP)
   const aiRateLimitMap = new Map<string, { count: number; resetAt: number }>();
