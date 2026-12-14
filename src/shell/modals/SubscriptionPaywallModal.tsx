@@ -792,14 +792,14 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
                         }`}>
                           {selectedPillars.includes('formateur_lms') && <Check className="w-3 h-3 stroke-[3]" />}
                         </div>
-                        <span className="text-xs font-bold text-white">🎓 Formateur et ses modules uniquement</span>
+                        <span className="text-xs font-bold text-white">🎓 Formateur Pro, Marketplace & Site Complet</span>
                       </div>
                       <span className="text-[11px] font-black text-amber-300">
                         {formatCFA(modularFormateurPrice)}
                       </span>
                     </div>
                     <p className="text-[10px] text-slate-400 leading-snug">
-                      Vidéos illimitées, masterclasses Wameet, examens, diplômes QR-Code et séquestre Escrow.
+                      Académie LMS & diplômes QR, Marketplace personnelle (grand entrepôt) ou site complet Entreprise/Institution (clinique, hôtel, fintech...).
                     </p>
                   </button>
                 </div>
@@ -821,7 +821,7 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
                     <p className="text-[11px] text-slate-400 mt-0.5">
                       {selectedPillars.length === 1 && selectedPillars[0] === 'caisse_pos' && 'Modules Caisse physique et gestion de caisse activés.'}
                       {selectedPillars.length === 1 && selectedPillars[0] === 'vitrine_web' && 'Modules Boutique en ligne et commandes WhatsApp activés.'}
-                      {selectedPillars.length === 1 && selectedPillars[0] === 'formateur_lms' && 'Modules Académie en ligne, cours vidéo et certificats QR activés.'}
+                      {selectedPillars.length === 1 && selectedPillars[0] === 'formateur_lms' && 'Académie LMS, Marketplace personnelle (grand entrepôt) & Site complet Entreprise/Institution activés.'}
                       {selectedPillars.length === 2 && 'Les deux volets cochés sont combinés au tarif cumulé exact.'}
                       {selectedPillars.length === 3 && 'Accès complet aux modules sélectionnés pour votre activité.'}
                     </p>

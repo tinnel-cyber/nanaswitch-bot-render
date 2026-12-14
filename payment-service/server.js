@@ -638,10 +638,14 @@ async function recordWebhookToInbox(supabase, { gateway, transactionId, orderId,
         .eq('gateway_transaction_id', String(transactionId))
         .maybeSingle();
 
-      if (existing && existing.status === 'processed') {
+      if (existing && (existing.status === 'processed' || existing.status === 'received')) {
         return { inboxId: existing.id, duplicate: true };
       }
-      if (existing) {
+      if (existing && existing.status === 'failed') {
+        await supabase
+          .from('payment_webhook_inbox')
+          .update({ status: 'received', error_message: null })
+          .eq('id', existing.id);
         return { inboxId: existing.id, duplicate: false };
       }
     }
@@ -2463,10 +2467,10 @@ app.post(['/api/escrow/release', '/api/payments/escrow/release'], requireInterna
       });
     }
 
-    // Créditer le wallet du vendeur dans Supabase (Split : 95% vendeur / 5% Nanasore) avec verrou optimiste CAS
+    // Créditer le wallet du vendeur dans Supabase (Split officiel : 86% vendeur / 14% Nanasore) avec verrou optimiste CAS
     const sellerId = String(escrowData.sellerId || '');
     const amount = Number(escrowData.amount || 0);
-    const sellerShare = Math.round(amount * 0.95);
+    const sellerShare = Math.round(amount * 0.86);
     const platformShare = amount - sellerShare;
 
     if (sellerId && sellerShare > 0) {
