@@ -41,6 +41,7 @@ export interface StoreDelegationModalProps {
 
 const CLIENT_THEMES = [
   { id: 'theme-minimal-royal', label: 'Boutique Directe Pro (Bleu Royal)', sub: 'Simple, rapide & photos plein cadre' },
+  { id: 'theme-agri-elevage', label: 'Terre & Récolte Pro (Agri & Élevage)', sub: 'Agriculteurs, éleveurs, lots & Escrow' },
   { id: 'theme-editorial-luxe', label: 'Atelier Prestige (Mode & Beauté)', sub: 'Épuré, grands portraits 4:5' },
   { id: 'theme-service-portfolio', label: 'Prestation de service', sub: 'Portfolio, slides & devis' },
   { id: 'theme-digital-pro', label: 'Produits digitaux', sub: 'Ebooks & formations' },

@@ -17,6 +17,7 @@ import { isSocialOrDirectVideoUrl, parseCatalogMediaUrl } from '../utils/socialV
 // ============================================================================
 export const DIRECTORY_CATEGORIES = [
   'Toutes les Catégories',
+  'Agriculture & Élevage',
   'Électronique & High-Tech',
   'Mode & Prêt-à-Porter',
   'Alimentation & Épicerie',
@@ -291,12 +292,15 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
       const isDigitalTheme = lowerTheme.includes('digital') || lowerTheme.includes('academy-cinema');
       const isLiveTheme = lowerTheme.includes('livestream');
       const isServiceTheme = lowerTheme.includes('service-portfolio') || lowerTheme.includes('service');
+      const isAgriTheme = lowerTheme.includes('agri') || lowerTheme.includes('elevage');
 
       const inferredMerchantType: DirectoryMerchantType =
         overlay.merchantType ||
         (isDigitalTheme ? 'digital_creator' : isLiveTheme ? 'event_host' : 'physical_store');
 
-      const defaultCategory = isDigitalTheme
+      const defaultCategory = isAgriTheme
+        ? 'Agriculture & Élevage'
+        : isDigitalTheme
         ? 'Formations & E-learning'
         : isLiveTheme
         ? 'Webinaires & Lives'
@@ -321,7 +325,9 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
       const baseTags = Array.isArray(overlay.searchTags)
         ? overlay.searchTags
         : [storeName.toLowerCase(), category.toLowerCase(), city.toLowerCase()].filter(Boolean);
-      const themeTags = isServiceTheme
+      const themeTags = isAgriTheme
+        ? ['agriculture', 'elevage', 'ferme', 'recolte', 'betail', 'escrow']
+        : isServiceTheme
         ? ['prestation', 'service']
         : isDigitalTheme
         ? ['digital', 'formation']
