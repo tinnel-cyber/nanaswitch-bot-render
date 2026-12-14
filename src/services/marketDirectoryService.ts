@@ -170,14 +170,18 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
         .then((res) => res, () => ({ data: [] as any[], error: null })),
     ]);
 
-    // 0. Index des sessions live actives en temps réel (table `live_sessions`)
+    // 0. Index des sessions live réellement actives (fraîcheur <= 90 min pour bloquer toute vieille session fantôme)
+    const LIVE_SESSION_MAX_AGE_MS = 90 * 60 * 1000;
+    const nowMs = Date.now();
     const liveSessionsByStore = new Map<string, { title?: string; viewerCount: number }>();
     (liveRes?.data || []).forEach((row: any) => {
       if (row?.status === 'ended') return;
       const isActivelyLive = row?.status === 'live' || row?.is_live === true;
       if (!isActivelyLive) return;
+      const updatedMs = row?.updated_at ? Date.parse(String(row.updated_at)) : NaN;
+      if (!Number.isFinite(updatedMs) || nowMs - updatedMs > LIVE_SESSION_MAX_AGE_MS) return;
       const key = normalizeStoreKey(row?.tenant_id);
-      if (!key) return;
+      if (!key || isExcludedSystemStore(key)) return;
       const prev = liveSessionsByStore.get(key);
       const viewers = Number(row?.viewer_count || 0);
       if (!prev || viewers >= prev.viewerCount) {
@@ -528,8 +532,8 @@ export async function publishNanaMarketCard(
     storeId: cardId,
     storeName: cleanName,
     merchantType: data.merchantType || 'physical_store',
-    logoUrl: data.logoUrl || 'https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=300&auto=format&fit=crop&q=80',
-    bannerImage: data.bannerImage || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&auto=format&fit=crop&q=80',
+    logoUrl: data.logoUrl || '',
+    bannerImage: data.bannerImage || '',
     avatarUrl: data.logoUrl || '',
     category: data.category || 'Commerce Général',
     searchTags: Array.from(new Set(autoTags)),

@@ -162,8 +162,7 @@ const CIRCLE_CATEGORIES: CircleCategory[] = [
     id: 'webinaires',
     name: 'Webinaires',
     categoryFilter: 'Webinaires & Lives',
-    image: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=200&auto=format&fit=crop&q=80',
-    badge: '🔴 Live'
+    image: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=200&auto=format&fit=crop&q=80'
   },
   {
     id: 'coaching',
@@ -175,8 +174,7 @@ const CIRCLE_CATEGORIES: CircleCategory[] = [
     id: 'deals',
     name: 'Daily Deals',
     categoryFilter: 'Toutes les Catégories',
-    image: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=200&auto=format&fit=crop&q=80',
-    badge: '-25%'
+    image: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=200&auto=format&fit=crop&q=80'
   },
   {
     id: 'bijoux',
@@ -192,9 +190,6 @@ const CIRCLE_CATEGORIES: CircleCategory[] = [
   }
 ];
 
-// ============================================================================
-// 2. SLIDES DU HERO BANNER CARROUSEL (STYLE EBAY PROMO)
-// ============================================================================
 interface PromoSlide {
   id: string;
   badge: string;
@@ -208,41 +203,7 @@ interface PromoSlide {
   accentColor: string;
 }
 
-const HERO_PROMO_SLIDES: PromoSlide[] = [
-  {
-    id: 'deal-electronics',
-    badge: '⚡ OFFRE SPÉCIALE MARQUES',
-    title: 'Jusqu\'à -25% sur l\'Électronique & High-Tech',
-    subtitle: 'Smartphones reconditionnés certifiés, laptops pro & accessoires garantis avec livraison express.',
-    ctaText: 'Explorer les offres',
-    targetCategory: 'Électronique & High-Tech',
-    bgGradient: 'from-blue-600 via-indigo-600 to-sky-700',
-    couponTag: 'CODE : NANA25',
-    accentColor: 'text-amber-300'
-  },
-  {
-    id: 'summit-live',
-    badge: '🔴 DIRECT LIVE & BILLETTERIE',
-    title: 'Sommet E-Commerce Afrique 2026',
-    subtitle: '5 jours de webinaires interactifs animés par les formateurs et experts leaders de l\'écosystème UEMOA.',
-    ctaText: 'Réserver ma place en ligne',
-    targetCategory: 'Webinaires & Lives',
-    targetTab: 'DIGITAL_EVENTS',
-    bgGradient: 'from-indigo-900 via-blue-900 to-slate-900',
-    couponTag: 'SESSION INTERACTIVE',
-    accentColor: 'text-rose-400'
-  },
-  {
-    id: 'pro-merchant-call',
-    badge: '🌟 OPPORTUNITÉ MARCHANDS & CRÉATEURS',
-    title: 'Vendez vos produits ou formations sur Mouhoun',
-    subtitle: 'Bénéficiez d\'une visibilité prioritaire B2C, des paiements instantanés Wave & OM et de votre boutique clé en main.',
-    ctaText: 'Inscrire ma boutique gratuitement',
-    bgGradient: 'from-amber-600 via-orange-600 to-rose-600',
-    couponTag: 'PLAN PRO PRIORITAIRE',
-    accentColor: 'text-yellow-200'
-  }
-];
+const HERO_PROMO_SLIDES: PromoSlide[] = [];
 
 const SELL_NUDGE_MESSAGES = [
   {
@@ -865,7 +826,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   useEffect(() => {
     if (isSliderHovered) return;
     const interval = setInterval(() => {
-      setCurrentSlideIndex(prev => (prev + 1) % HERO_PROMO_SLIDES.length);
+      setCurrentSlideIndex(prev => (HERO_PROMO_SLIDES.length > 0 ? (prev + 1) % HERO_PROMO_SLIDES.length : 0));
     }, 5500);
     return () => clearInterval(interval);
   }, [isSliderHovered]);

@@ -278,9 +278,9 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
           />
         </div>
 
-        {/* ================= 4. SESSIONS MASTERCLASS & REPLAYS VIP (GRILLE 3 COLONNES) ================= */}
+        {/* ================= 4. SESSIONS MASTERCLASS & REPLAYS VIP (UNIQUEMENT VRAIES SESSIONS) ================= */}
         <LiveWebinarsSection
-          webinars={DEMO_LIVE_WEBINARS}
+          webinars={[]}
           onOpenWebinarFunnel={handleOpenWebinarFunnel}
         />
 

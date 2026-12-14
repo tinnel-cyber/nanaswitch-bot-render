@@ -61,7 +61,7 @@ export const MarketplaceLiveReelsStrip: React.FC<MarketplaceLiveReelsStripProps>
       const hasVisual = Boolean(p.image || p.videoUrl);
       if (!hasVisual) continue;
 
-      if (isLive || hasVideo || p.hasLiveDemo) {
+      if (isLive || hasVideo) {
         seen.add(p.id);
         items.push({
           id: String(p.id),
@@ -82,31 +82,7 @@ export const MarketplaceLiveReelsStrip: React.FC<MarketplaceLiveReelsStripProps>
       }
     }
 
-    // 2. Compléter jusqu'à 10 cartes avec les meilleurs produits illustrés du Marketplace
-    for (const p of products || []) {
-      if (items.length >= 10) break;
-      if (!p?.id || seen.has(p.id) || !p.image) continue;
-      const storeRef = storeBySlug.get(String(p.storeSlug || p.storeId || '')) || {};
-      seen.add(p.id);
-      items.push({
-        id: String(p.id),
-        title: p.name || 'Produit tendance',
-        price: Number(p.price) || 0,
-        image: p.image,
-        videoUrl: p.videoUrl,
-        storeName: p.storeName || storeRef.storeName || 'Boutique',
-        storeSlug: p.storeSlug || storeRef.slug || '',
-        storeId: p.storeId || storeRef.id,
-        storeWhatsapp: p.storeWhatsapp || storeRef.whatsappPhone || storeRef.wPhone || '',
-        isLiveNow: Boolean(p.isLiveNow || storeRef.isLiveNow),
-        liveViewersCount: Number(p.liveViewersCount || storeRef.liveViewersCount || 0),
-        isDigital: isDigitalProduct(p, { storeThemeId: storeRef.themeId }),
-        hasLiveDemo: Boolean(p.hasLiveDemo),
-        rawProduct: p,
-      });
-    }
-
-    // Tri : EN DIRECT en premier, puis vidéos, puis le reste
+    // Tri : EN DIRECT en premier, puis vidéos réelles
     return items.sort((a, b) => {
       if (a.isLiveNow && !b.isLiveNow) return -1;
       if (!a.isLiveNow && b.isLiveNow) return 1;
@@ -126,12 +102,19 @@ export const MarketplaceLiveReelsStrip: React.FC<MarketplaceLiveReelsStripProps>
       <section className="mb-6" aria-label="Vidéos & Lives Shopping en cours">
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider shrink-0">
-              <Radio className="w-3 h-3 animate-pulse" />
-              Live &amp; Reels
-            </span>
+            {liveCount > 0 ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider shrink-0">
+                <Radio className="w-3 h-3 animate-pulse" />
+                En Direct
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-black uppercase tracking-wider shrink-0">
+                <Play className="w-3 h-3" />
+                Vidéos
+              </span>
+            )}
             <h3 className="text-sm sm:text-base font-black text-gray-900 truncate">
-              Découvrir en vidéo &amp; en direct
+              {liveCount > 0 ? 'Lives & Vidéos en cours' : 'Découvrir en vidéo'}
             </h3>
             {liveCount > 0 && (
               <span className="text-[11px] font-bold text-rose-600 shrink-0">
