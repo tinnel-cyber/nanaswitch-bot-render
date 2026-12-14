@@ -76,9 +76,13 @@ import { NativeCoaching1to1Room } from '../components/live/NativeCoaching1to1Roo
 import { SlideOutFunnelDrawer } from '../../../components/SlideOutFunnelDrawer';
 import { loadPublicLiveWhatsappUrl } from '../../../services/liveMultistreamService';
 import { playTapBeep, playValidationBeep } from '../../../utils/audio';
+import { uploadMediaToStorage } from '../../../lib/supabaseBridge';
+import { saveCustomerOrderEverywhere } from '../../../services/orderSyncService';
 import '../components/liveStudio/liveStudio.css';
 import '../components/liveStudio/nanasore-pack-slides.css';
 import '../components/liveStudio/nanasore-pack-slides.js';
+import '../components/liveStudio/nanasore-liveshop-carousel.css';
+import '../components/liveStudio/nanasore-liveshop-carousel.js';
 import {
   QuizNodeBuilderModal,
   type PublishedLiveQuizPayload,
@@ -649,6 +653,180 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
     addon.open?.();
   }, [studioTheme, isHostMode]);
 
+  // État & Synchronisation Temps Réel de l'Add-on Carrousel Live Shopping (Supabase + Backend + Double Thème)
+  const [liveShopCarouselMeta, setLiveShopCarouselMeta] = useState<{ count: number; isActive: boolean }>({
+    count: 0,
+    isActive: false,
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const carousel = (window as any).NanasoreLiveShopCarousel;
+    if (!carousel?.init) return;
+
+    const tenantKey = session.storeId || liveStreamSlug || 'default';
+    const sessionKey = session.id || liveStreamSlug || 'default';
+
+    carousel.init({
+      mountSelector: null,
+      showLauncher: false,
+      theme: studioTheme,
+      role: isHostMode ? 'host' : 'spectator',
+      tenantId: tenantKey,
+      sessionId: sessionKey,
+      supabaseClient: supabase,
+      defaultWhatsapp: session.whatsappPhone || '',
+      shopName: session.storeName || 'Boutique Nanasore Live',
+      catalogProducts: session.products || [],
+      onStateChange: (meta: { count: number; isActive: boolean }) => {
+        setLiveShopCarouselMeta(meta);
+      },
+      onUploadMedia: async (file: File, mediaType: 'image' | 'video') => {
+        const safeName = (file.name || `media_${Date.now()}`).replace(/[^a-zA-Z0-9._-]/g, '_');
+        if (mediaType === 'video') {
+          try {
+            const { data: sessData } = await supabase.auth.getSession();
+            const token = sessData?.session?.access_token || '';
+            const formData = new FormData();
+            formData.append('fileName', safeName);
+            formData.append('fileType', file.type || 'video/mp4');
+            const resp = await fetch('/api/get-upload-url', {
+              method: 'POST',
+              headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+              body: formData,
+            });
+            if (resp.ok) {
+              const json = await resp.json();
+              if (json?.uploadUrl && !String(json.uploadUrl).includes('mock=true')) {
+                const putResp = await fetch(json.uploadUrl, {
+                  method: 'PUT',
+                  headers: { 'Content-Type': file.type || 'video/mp4' },
+                  body: file,
+                });
+                if (putResp.ok) {
+                  return json.rawVideoUrl || json.finalVideoUrl || '';
+                }
+              }
+            }
+          } catch (s3Err) {
+            console.warn('[LiveShopCarousel] Bascule upload vidéo vers Supabase Storage:', s3Err);
+          }
+        }
+        const storagePath = `liveshop/${tenantKey}/${Date.now()}_${safeName}`;
+        return await uploadMediaToStorage(file, storagePath);
+      },
+      onOrderConfirmed: async (orderPayload: {
+        itemId: string;
+        productId: string;
+        title: string;
+        unitPrice: number;
+        qty: number;
+        totalXof: number;
+        operator: string;
+        customerPhone: string;
+      }) => {
+        playValidationBeep();
+        const orderId = `LIVE-${Date.now().toString(36).toUpperCase()}`;
+        const nowIso = new Date().toISOString();
+
+        // 1. Persistance Supabase + Dashboard Commerçant + File Hors-Ligne
+        await saveCustomerOrderEverywhere(
+          {
+            id: orderId,
+            storeId: tenantKey,
+            customerName: viewerDisplayName || 'Client Live Shopping',
+            customerPhone: orderPayload.customerPhone,
+            deliveryAddress: 'Commande Live Shopping (Confirmation WhatsApp)',
+            items: [
+              {
+                id: orderPayload.productId || orderPayload.itemId,
+                name: orderPayload.title,
+                price: orderPayload.unitPrice,
+                quantity: orderPayload.qty,
+              } as any,
+            ],
+            totalAmount: orderPayload.totalXof,
+            paymentMethod: 'MOBILE_MONEY',
+            paymentStatus: `EN ATTENTE (${orderPayload.operator})`,
+            deliveryStatus: 'Nouvelle commande',
+            paymentOperator: orderPayload.operator,
+            createdAt: nowIso,
+            status: 'pending',
+          } as any,
+          tenantKey
+        );
+
+        // 2. Notification serveur Backend (/api/payments/trigger)
+        let serverStatus = 'pending_payment';
+        try {
+          const resp = await fetch('/api/payments/trigger', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              order_id: orderId,
+              tenant_id: tenantKey,
+              amount: orderPayload.totalXof,
+              operator: orderPayload.operator,
+              customer_name: viewerDisplayName || 'Client Live Shopping',
+              customer_phone: orderPayload.customerPhone,
+              affiliate_ref: affiliateAttribution?.referrerCode || '',
+              deal: {
+                id: orderPayload.productId || orderPayload.itemId,
+                title: orderPayload.title,
+                price: orderPayload.unitPrice,
+                qty: orderPayload.qty,
+              },
+            }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (data?.status) serverStatus = data.status;
+        } catch (netErr) {
+          console.warn('[LiveShopCarousel] Backend /api/payments/trigger indisponible (commande sauvée Supabase):', netErr);
+        }
+
+        return {
+          ok: true,
+          orderId,
+          status: serverStatus,
+          message:
+            serverStatus === 'confirmed'
+              ? `Paiement confirmé (${orderId}) — Merci pour votre achat !`
+              : `Commande ${orderId} enregistrée (${orderPayload.operator}). Le marchand a été notifié.`,
+        };
+      },
+    });
+
+    return () => {
+      carousel.destroy?.();
+    };
+  }, [session.storeId, session.id, liveStreamSlug]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    (window as any).NanasoreLiveShopCarousel?.setTheme?.(studioTheme);
+  }, [studioTheme]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    (window as any).NanasoreLiveShopCarousel?.setRole?.(isHostMode ? 'host' : 'spectator');
+  }, [isHostMode]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    (window as any).NanasoreLiveShopCarousel?.setCatalogProducts?.(session.products || []);
+  }, [session.products]);
+
+  const handleOpenLiveShopCarousel = useCallback(() => {
+    playTapBeep();
+    if (typeof window === 'undefined') return;
+    const carousel = (window as any).NanasoreLiveShopCarousel;
+    if (!carousel) return;
+    carousel.setTheme?.(studioTheme);
+    carousel.setRole?.(isHostMode ? 'host' : 'spectator');
+    if (isHostMode) carousel.openConfigurator?.();
+    else carousel.openSpectator?.(0);
+  }, [studioTheme, isHostMode]);
+
   const handleSelectStudioModule = (mod: 'shopping' | 'formation' | 'webinaire' | 'coaching' | 'multistream') => {
     playTapBeep();
     setActiveStudioModule(mod);
@@ -963,6 +1141,22 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
                       type="button"
                       onClick={() => {
                         setSidebarOpenMobile(false);
+                        handleOpenLiveShopCarousel();
+                      }}
+                      className="nlp-sb-btn"
+                    >
+                      <span className={`nlp-sdot ${liveShopCarouselMeta.isActive && liveShopCarouselMeta.count > 0 ? 'nlp-sdot-green' : 'nlp-sdot-amber'}`} />
+                      <span>🛍️</span>
+                      <span className="nlp-sb-txt">
+                        Carrousel Live Shop{liveShopCarouselMeta.count > 0 ? ` (${liveShopCarouselMeta.count})` : ''}
+                      </span>
+                    </button>
+                  </div>
+                  <div className="nlp-sb-row">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSidebarOpenMobile(false);
                         setActiveConfigModal('banners');
                       }}
                       className="nlp-sb-btn"
@@ -1217,6 +1411,18 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
                     >
                       <Layers className="w-3.5 h-3.5" />
                       <span>Slides Cours</span>
+                    </button>
+                  )}
+                  {(roomMode === 'live_shopping' || (liveShopCarouselMeta.isActive && liveShopCarouselMeta.count > 0)) && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenLiveShopCarousel()}
+                      className="nlp-btn nlp-btn-sm nlp-btn-gold"
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      <span>
+                        Carrousel Produits{liveShopCarouselMeta.count > 0 ? ` (${liveShopCarouselMeta.count})` : ''}
+                      </span>
                     </button>
                   )}
                   <LiveSubscribeButton
@@ -1738,6 +1944,7 @@ export const PublicLiveSessionPage: React.FC<PublicLiveSessionPageProps> = ({
           onOpenShareModal={() => setIsShareModalOpen(true)}
           onOpenMultistreamModal={() => setIsMultistreamModalOpen(true)}
           onOpenPackSlides={handleOpenPackSlides}
+          onOpenLiveShopCarousel={handleOpenLiveShopCarousel}
           onOpenChatTab={(tab) => {
             setActiveClassroomTab(tab);
             setIsChatDrawerOpen(true);

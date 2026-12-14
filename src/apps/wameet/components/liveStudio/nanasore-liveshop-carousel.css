@@ -1,0 +1,712 @@
+/* ============================================================================
+   NANASORE LIVE SHOPPING — CARROUSEL PLEIN ÉCRAN (IMAGES + VIDÉOS + ZOOM)
+   Préfixe CSS isolé .nsls-* : zéro conflit avec votre application installée.
+   Double Thème : Bleu Royal & Blanc Cassé Original (défaut) + Studio Sombre.
+   ============================================================================ */
+
+:root {
+  --nsls-bg: #F6F5F0;
+  --nsls-surface: #FFFFFF;
+  --nsls-surface-2: #EFECE5;
+  --nsls-border: rgba(15, 41, 109, 0.14);
+  --nsls-text: #0F172A;
+  --nsls-muted: #52607A;
+  --nsls-royal: #0F296D;
+  --nsls-royal-2: #1D4ED8;
+  --nsls-gold: #C88A2E;
+  --nsls-gold-soft: rgba(200, 138, 46, 0.14);
+  --nsls-wa: #16A34A;
+  --nsls-wa-dark: #15803D;
+  --nsls-shadow: 0 18px 44px rgba(15, 41, 109, 0.15);
+  --nsls-font: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.nsls-root[data-nsls-theme="dark"],
+[data-theme="dark"] .nsls-root {
+  --nsls-bg: #060B18;
+  --nsls-surface: #0D162D;
+  --nsls-surface-2: #142242;
+  --nsls-border: rgba(148, 163, 184, 0.18);
+  --nsls-text: #F8FAFC;
+  --nsls-muted: #94A3B8;
+  --nsls-royal: #1E3A8A;
+  --nsls-royal-2: #3B82F6;
+  --nsls-gold: #E5A94C;
+  --nsls-gold-soft: rgba(229, 169, 76, 0.18);
+  --nsls-shadow: 0 24px 60px rgba(0, 0, 0, 0.58);
+}
+
+.nsls-root, .nsls-root * {
+  box-sizing: border-box;
+  font-family: var(--nsls-font);
+}
+
+/* Bouton lanceur flottant discret pour app déjà installée */
+.nsls-launcher {
+  position: fixed;
+  right: 18px;
+  bottom: 136px;
+  z-index: 9985;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(229, 169, 76, 0.58);
+  background: linear-gradient(135deg, #0F296D 0%, #1D4ED8 100%);
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(15, 41, 109, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.nsls-launcher:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(15, 41, 109, 0.48);
+}
+
+/* Conteneur Studio Configurateur */
+.nsls-shell {
+  width: 100%;
+  min-height: 100%;
+  background: var(--nsls-bg);
+  color: var(--nsls-text);
+  display: flex;
+  flex-direction: column;
+}
+.nsls-shell.nsls-is-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9992;
+  overflow: hidden;
+  animation: nslsFadeIn 0.2s ease;
+}
+.nsls-hidden { display: none !important; }
+
+@keyframes nslsFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.nsls-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--nsls-surface);
+  border-bottom: 1px solid var(--nsls-border);
+  flex-wrap: wrap;
+}
+.nsls-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nsls-brand-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0F296D, #1D4ED8);
+  color: #E5A94C;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 14px;
+}
+.nsls-title { font-size: 14.5px; font-weight: 800; line-height: 1.15; }
+.nsls-sub   { font-size: 11px; color: var(--nsls-muted); }
+
+.nsls-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Boutons */
+.nsls-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.16s ease, filter 0.16s ease, border-color 0.16s ease;
+  white-space: nowrap;
+}
+.nsls-btn:active { transform: scale(0.97); }
+.nsls-btn-primary {
+  background: linear-gradient(135deg, #0F296D 0%, #1D4ED8 100%);
+  color: #FFFFFF;
+}
+.nsls-btn-gold {
+  background: linear-gradient(135deg, #B7791F 0%, #D69E2E 100%);
+  color: #FFFFFF;
+}
+.nsls-btn-wa {
+  background: linear-gradient(135deg, #15803D 0%, #22C55E 100%);
+  color: #FFFFFF;
+}
+.nsls-btn-outline {
+  background: var(--nsls-surface-2);
+  border-color: var(--nsls-border);
+  color: var(--nsls-text);
+}
+.nsls-btn-outline:hover { border-color: var(--nsls-gold); }
+.nsls-btn-danger {
+  background: rgba(185, 28, 28, 0.12);
+  color: #DC2626;
+  border-color: rgba(220, 38, 38, 0.28);
+}
+.nsls-btn-sm { padding: 6px 10px; font-size: 11.5px; border-radius: 8px; }
+
+.nsls-theme-switch {
+  width: 48px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--nsls-border);
+  background: var(--nsls-surface-2);
+  position: relative;
+  cursor: pointer;
+  padding: 0;
+}
+.nsls-theme-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #0F296D;
+  color: #E5A94C;
+  font-size: 10px;
+  display: grid;
+  place-items: center;
+  transition: transform 0.22s ease;
+}
+.nsls-root[data-nsls-theme="dark"] .nsls-theme-knob {
+  transform: translateX(22px);
+  background: #E5A94C;
+  color: #060B18;
+}
+
+/* Corps principal Studio Configurateur */
+.nsls-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(300px, 430px) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 920px) {
+  .nsls-body { grid-template-columns: 1fr; }
+}
+
+.nsls-card {
+  background: var(--nsls-surface);
+  border: 1px solid var(--nsls-border);
+  border-radius: 16px;
+  padding: 15px;
+  box-shadow: var(--nsls-shadow);
+}
+.nsls-card-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  margin: 0 0 4px 0;
+}
+.nsls-card-desc {
+  font-size: 12px;
+  color: var(--nsls-muted);
+  margin: 0 0 12px 0;
+}
+
+.nsls-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.nsls-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--nsls-text);
+}
+.nsls-input, .nsls-select, .nsls-textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--nsls-border);
+  background: var(--nsls-surface-2);
+  color: var(--nsls-text);
+  font-size: 13px;
+  outline: none;
+}
+.nsls-input:focus, .nsls-select:focus, .nsls-textarea:focus {
+  border-color: var(--nsls-royal-2);
+}
+.nsls-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 520px) {
+  .nsls-grid-2 { grid-template-columns: 1fr; }
+}
+
+/* Liste des médias configurés dans le carrousel */
+.nsls-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.nsls-item-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px;
+  border-radius: 12px;
+  background: var(--nsls-surface-2);
+  border: 1px solid var(--nsls-border);
+}
+.nsls-item-thumb {
+  width: 58px;
+  height: 58px;
+  border-radius: 9px;
+  background: #0A1328;
+  overflow: hidden;
+  flex-shrink: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: #E5A94C;
+  font-weight: 800;
+  font-size: 11px;
+}
+.nsls-item-thumb img,
+.nsls-item-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nsls-type-tag {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  background: rgba(6, 11, 24, 0.82);
+  color: #FDE68A;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 5px;
+  text-transform: uppercase;
+}
+.nsls-item-info { flex: 1; min-width: 0; }
+.nsls-item-name {
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nsls-item-price {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--nsls-gold);
+}
+.nsls-item-tools {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+/* ============================================================================
+   CARROUSEL PLEIN ÉCRAN SPECTATEUR (FULLSCREEN SHOWCASE + ZOOM + MICRO CTA)
+   ============================================================================ */
+.nsls-viewer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10010;
+  background: #030712;
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: nslsFadeIn 0.2s ease;
+}
+
+/* Barre de progression stories/slides tout en haut */
+.nsls-top-bars {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  padding: 10px 12px 6px 12px;
+  background: linear-gradient(180deg, rgba(3, 7, 18, 0.78) 0%, transparent 100%);
+  pointer-events: none;
+}
+.nsls-seg-row {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 9px;
+}
+.nsls-seg {
+  flex: 1;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.26);
+  overflow: hidden;
+}
+.nsls-seg-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #E5A94C, #FFFFFF);
+  transition: width 0.14s linear;
+}
+.nsls-seg.done .nsls-seg-fill { width: 100%; }
+
+.nsls-viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: auto;
+}
+.nsls-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 41, 109, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(229, 169, 76, 0.45);
+  font-size: 11px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+.nsls-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #EF4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.35);
+}
+
+.nsls-viewer-top-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nsls-glass-icon {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(6, 11, 24, 0.62);
+  backdrop-filter: blur(8px);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.nsls-glass-icon:hover {
+  border-color: #E5A94C;
+}
+
+/* Zone Média Plein Écran (Swipe + Zoom Image + Vidéo) */
+.nsls-stage {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.nsls-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.nsls-track.dragging {
+  transition: none;
+}
+
+.nsls-slide {
+  min-width: 100%;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #0F1D3A 0%, #030712 78%);
+}
+
+/* Conteneur Zoomable pour les Images */
+.nsls-zoom-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.nsls-zoom-wrap.is-zoomed {
+  cursor: grab;
+}
+.nsls-zoom-wrap.is-zoomed:active {
+  cursor: grabbing;
+}
+.nsls-zoom-img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  transform-origin: center center;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  pointer-events: none;
+}
+.nsls-zoom-img.panning {
+  transition: none;
+}
+
+/* Vidéo Plein Écran */
+.nsls-slide-video {
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000000;
+}
+
+/* Flèches latérales discrètes (Desktop / Tablette) */
+.nsls-nav-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 22;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(6, 11, 24, 0.56);
+  backdrop-filter: blur(6px);
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.nsls-nav-arrow:hover { border-color: #E5A94C; }
+.nsls-nav-prev { left: 10px; }
+.nsls-nav-next { right: 10px; }
+
+/* Mini barre de contrôle Zoom (visible uniquement sur les slides Image) */
+.nsls-zoom-controls {
+  position: absolute;
+  right: 12px;
+  bottom: 84px;
+  z-index: 26;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(6, 11, 24, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.nsls-zoom-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.nsls-zoom-btn:hover { background: rgba(229, 169, 76, 0.45); }
+.nsls-zoom-level {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #FDE68A;
+  min-width: 34px;
+  text-align: center;
+}
+
+/* ============================================================================
+   MICRO-BARRE COMPACTE EN BAS DE CHAQUE IMAGE OU VIDÉO
+   ("petit petit en bas" : Acheter + Commander WhatsApp sans masquer le produit)
+   ============================================================================ */
+.nsls-bottom-microbar {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 28;
+  width: min(94%, 520px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px 7px 12px;
+  border-radius: 14px;
+  background: rgba(8, 16, 36, 0.80);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(229, 169, 76, 0.38);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52);
+}
+.nsls-micro-info {
+  min-width: 0;
+  flex: 1;
+}
+.nsls-micro-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nsls-micro-price-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 1px;
+}
+.nsls-micro-price {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #F6C976;
+}
+.nsls-micro-old {
+  font-size: 10px;
+  color: #94A3B8;
+  text-decoration: line-through;
+}
+.nsls-micro-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.nsls-cta-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: none;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.nsls-cta-mini:active { transform: scale(0.95); }
+.nsls-cta-buy {
+  background: linear-gradient(135deg, #1D4ED8 0%, #0F296D 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(229, 169, 76, 0.55);
+}
+.nsls-cta-wa {
+  background: linear-gradient(135deg, #16A34A 0%, #15803D 100%);
+  color: #FFFFFF;
+}
+
+/* ============================================================================
+   BOTTOM-SHEET ACHAT 1-CLIC MOBILE MONEY (NANA SWITCH) NON-BLOQUANT
+   ============================================================================ */
+.nsls-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10030;
+  background: rgba(3, 7, 18, 0.65);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.nsls-sheet {
+  width: 100%;
+  max-width: 480px;
+  background: var(--nsls-surface);
+  color: var(--nsls-text);
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+  border: 1px solid var(--nsls-border);
+  padding: 16px 18px 20px 18px;
+  box-shadow: 0 -16px 46px rgba(0, 0, 0, 0.45);
+  animation: nslsFadeIn 0.2s ease;
+}
+.nsls-momo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 10px 0 12px 0;
+}
+.nsls-momo-opt {
+  padding: 9px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--nsls-border);
+  background: var(--nsls-surface-2);
+  color: var(--nsls-text);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+}
+.nsls-momo-opt.active {
+  border-color: #C88A2E;
+  background: rgba(15, 41, 109, 0.14);
+  color: var(--nsls-royal-2);
+}
+
+.nsls-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10050;
+  background: #0F296D;
+  color: #FFFFFF;
+  border: 1px solid #E5A94C;
+  padding: 8px 15px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
