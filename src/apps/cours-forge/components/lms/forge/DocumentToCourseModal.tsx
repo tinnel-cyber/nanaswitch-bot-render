@@ -245,15 +245,15 @@ Il détaille les procédures de sécurité contre la fraude, la mise en place de
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-white backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div 
         className="w-full max-w-xl bg-white border border-[#E2E8F0] rounded-3xl shadow-2xl overflow-hidden relative text-[#0F172A] flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* En-tête */}
-        <div className="p-4 sm:p-5 border-b border-[#E2E8F0] bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 flex items-center justify-between">
+        <div className="p-4 sm:p-5 border-b border-[#E2E8F0] bg-gradient-to-r from-blue-50 via-white to-blue-50/50 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-500/40 text-[#1D4ED8] flex items-center justify-center shadow-inner">
+            <div className="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-200 text-[#1D4ED8] flex items-center justify-center shadow-2xs">
               <Sparkles className="w-5 h-5 animate-pulse" />
             </div>
             <div>

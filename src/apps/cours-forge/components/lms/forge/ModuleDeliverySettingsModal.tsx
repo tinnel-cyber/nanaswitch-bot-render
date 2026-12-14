@@ -69,7 +69,7 @@ export const ModuleDeliverySettingsModal: React.FC<ModuleDeliverySettingsModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white backdrop-blur-md animate-fadeIn select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/50 backdrop-blur-md animate-fadeIn select-none">
       <div className="relative w-full max-w-lg rounded-3xl bg-white border border-[#E2E8F0] shadow-2xl overflow-hidden flex flex-col">
         {/* En-tête */}
         <div className="px-6 py-4 border-b border-[#E2E8F0] bg-white flex items-center justify-between">

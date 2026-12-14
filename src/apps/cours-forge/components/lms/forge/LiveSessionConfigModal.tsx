@@ -186,7 +186,7 @@ export const LiveSessionConfigModal: React.FC<LiveSessionConfigModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-white backdrop-blur-md overflow-y-auto overscroll-contain">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-md overflow-y-auto overscroll-contain">
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -343,7 +343,7 @@ export const LiveSessionConfigModal: React.FC<LiveSessionConfigModalProps> = ({
             </div>
 
             {/* Bouton Magique : Génération Automatique des Liens */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-purple-950/40 to-slate-950 border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-4 rounded-2xl bg-blue-50/70 border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-1.5 text-[#1D4ED8] text-xs font-black">
                   <Sparkles className="w-4 h-4 text-[#1D4ED8]" />
