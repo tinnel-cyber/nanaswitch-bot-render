@@ -484,37 +484,7 @@ export function generateLiveShareLinks(
 // 2. CHAT EN TEMPS RÉEL (REALTIME LIVE CHAT)
 // =========================================================================
 
-const localChatMemory: Record<string, LiveChatMessage[]> = {
-  'live-demo-session': [
-    {
-      id: 'demo-1',
-      sessionId: 'live-demo-session',
-      senderName: 'Fatou Diallo',
-      senderRole: 'student',
-      text: 'Bonsoir Coach ! Les diapositives seront-elles téléchargeables après la session ?',
-      isQuestion: true,
-      createdAt: Date.now() - 1000 * 60 * 12
-    },
-    {
-      id: 'demo-2',
-      sessionId: 'live-demo-session',
-      senderName: 'Coach Ibrahim',
-      senderRole: 'instructor',
-      text: 'Oui absolument Fatou ! Le PDF complet est disponible dans l\'onglet Devoirs & Supports en haut.',
-      isQuestion: false,
-      createdAt: Date.now() - 1000 * 60 * 10
-    },
-    {
-      id: 'demo-3',
-      sessionId: 'live-demo-session',
-      senderName: 'Moussa Koné',
-      senderRole: 'student',
-      text: 'Je viens de commander le Pack VIP via Wave, validation instantanée reçue merci ! 🎉',
-      isQuestion: false,
-      createdAt: Date.now() - 1000 * 60 * 4
-    }
-  ]
-};
+const localChatMemory: Record<string, LiveChatMessage[]> = {};
 
 /**
  * Envoi d'un message dans le chat du direct via Supabase Realtime Broadcast
@@ -718,24 +688,7 @@ export async function submitQuizAnswer(
 // 5. DEVOIR, SUPPORT PDF & SOUMISSIONS ÉLÈVES (Supabase)
 // =========================================================================
 
-const localSubmissionsMemory: Record<string, LiveSubmission[]> = {
-  'live-demo-session': [
-    {
-      id: 'sub-01',
-      assignmentId: 'assign-demo-1',
-      studentName: 'Fatou Traoré',
-      studentContact: '+22507889900',
-      studentPhone: '+22507889900',
-      fileName: 'Devoir_Tunnel_Vente_Fatou.pdf',
-      fileUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      textContent: 'Voici la structure de mon offre irrésistible et le calcul de marge pour les packs beauté.',
-      submittedAt: Date.now() - 1000 * 60 * 15,
-      grade: '19/20 - Excellent travail !',
-      feedback: 'Très bon ciblage et offre bien packagée.',
-      status: 'graded'
-    }
-  ]
-};
+const localSubmissionsMemory: Record<string, LiveSubmission[]> = {};
 
 export async function publishLiveAssignment(
   sessionId: string,
