@@ -6727,6 +6727,237 @@ async function startServer() {
     return res.json({ success: true, dispute: row });
   });
 
+  // ============================================================================
+  // 2H.5b POINT 20 : MODÉRATION & SIGNALEMENT INSTANTANÉ DANS NANA MARKET
+  // ============================================================================
+  const MARKET_REPORTS_FILE = path.join(DATA_DIR, 'market_moderation_reports.json');
+
+  // POST /api/market/report (PUBLIC — signalement d'une boutique ou d'un produit frauduleux)
+  app.post('/api/market/report', async (req, res) => {
+    const {
+      targetType = 'store',
+      storeId = '',
+      storeSlug = '',
+      productId = '',
+      productName = '',
+      reason = '',
+      reporterContact = '',
+    } = req.body || {};
+
+    const cleanType = String(targetType).toLowerCase() === 'product' ? 'product' : 'store';
+    const cleanStoreId = String(storeId || storeSlug || '').trim();
+    const cleanProductId = String(productId || '').trim();
+    const cleanReason = String(reason || '').trim().slice(0, 600);
+
+    if (!cleanStoreId || !cleanReason) {
+      return res.status(400).json({ success: false, error: 'storeId et reason sont requis.' });
+    }
+    if (cleanType === 'product' && !cleanProductId) {
+      return res.status(400).json({ success: false, error: 'productId requis pour signaler un produit.' });
+    }
+
+    const report = {
+      id: `RPT-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+      targetType: cleanType,
+      storeId: cleanStoreId,
+      storeSlug: String(storeSlug || '').trim(),
+      productId: cleanProductId || null,
+      productName: String(productName || '').trim().slice(0, 180) || null,
+      reason: cleanReason,
+      reporterContact: String(reporterContact || '').trim().slice(0, 120) || null,
+      status: 'OPEN',
+      createdAt: new Date().toISOString(),
+    };
+
+    const existing = readJsonArrayFile(MARKET_REPORTS_FILE);
+    existing.unshift(report);
+    writeJsonArrayFile(MARKET_REPORTS_FILE, existing.slice(0, 500));
+
+    if (supabaseAdmin) {
+      try {
+        await supabaseAdmin.from('merchant_disputes').insert({
+          id: report.id,
+          tenant_id: cleanStoreId,
+          transaction_id: cleanProductId || null,
+          amount: 0,
+          currency: 'XOF',
+          reason: `[SIGNALEMENT_MARKET:${cleanType.toUpperCase()}] ${cleanReason}`,
+          status: 'OPEN',
+          created_at: report.createdAt,
+        });
+      } catch {}
+    }
+
+    return res.status(201).json({
+      success: true,
+      report,
+      message: 'Signalement transmis à l’équipe de modération Nanasore.',
+    });
+  });
+
+  // GET /api/admin/moderation/reports (Super Admin uniquement)
+  app.get('/api/admin/moderation/reports', requireAuthenticatedUser, async (req, res) => {
+    const authUser = (req as any).authUser;
+    const isAdmin = (req as any).isInternalAdmin || (authUser ? await isVerifiedSuperAdminUser(authUser) : false);
+    if (!isAdmin) {
+      return res.status(403).json({ success: false, error: 'Accès réservé au Super Admin.' });
+    }
+    const list = readJsonArrayFile(MARKET_REPORTS_FILE);
+    return res.json({ success: true, reports: list.slice(0, 200) });
+  });
+
+  // POST /api/admin/moderation/hide-store (Super Admin — masque ou rétablit instantanément une boutique dans NaNa Market)
+  app.post('/api/admin/moderation/hide-store', requireAuthenticatedUser, async (req, res) => {
+    const authUser = (req as any).authUser;
+    const isAdmin = (req as any).isInternalAdmin || (authUser ? await isVerifiedSuperAdminUser(authUser) : false);
+    if (!isAdmin) {
+      return res.status(403).json({ success: false, error: 'Accès réservé au Super Admin.' });
+    }
+
+    const { storeId = '', hide = true, reason = 'Modération Super Admin' } = req.body || {};
+    const cleanStoreId = String(storeId || '').trim();
+    if (!cleanStoreId) {
+      return res.status(400).json({ success: false, error: 'storeId requis.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    const shouldHide = Boolean(hide);
+    const nextCardStatus = shouldHide ? 'rejected' : 'published';
+
+    if (supabaseAdmin) {
+      try {
+        const { data: existingCard } = await supabaseAdmin
+          .from('app_registry')
+          .select('config_json')
+          .eq('tenant_id', cleanStoreId)
+          .eq('module_key', 'market_card')
+          .maybeSingle();
+
+        const nextConfig = {
+          ...((existingCard?.config_json && typeof existingCard.config_json === 'object') ? existingCard.config_json : {}),
+          storeId: cleanStoreId,
+          status: nextCardStatus,
+          isPublic: !shouldHide,
+          moderationHidden: shouldHide,
+          rejectionReason: shouldHide ? String(reason || '').slice(0, 300) : null,
+          moderatedAt: nowIso,
+        };
+
+        await supabaseAdmin
+          .from('app_registry')
+          .upsert(
+            {
+              tenant_id: cleanStoreId,
+              module_key: 'market_card',
+              config_json: nextConfig,
+              updated_at: nowIso,
+            },
+            { onConflict: 'tenant_id,module_key' }
+          );
+
+        await supabaseAdmin
+          .from('tenants')
+          .update({ status: shouldHide ? 'SUSPENDED' : 'ACTIVE', updated_at: nowIso })
+          .eq('id', cleanStoreId);
+      } catch (err: any) {
+        console.warn('[MODERATION HIDE STORE WARN]', err?.message || err);
+      }
+    }
+
+    await recordSecurityAuditLog(req, {
+      tenantId: cleanStoreId,
+      action: shouldHide ? 'MARKET_MODERATION_HIDE_STORE' : 'MARKET_MODERATION_RESTORE_STORE',
+      severity: 'critical',
+      metadata: { storeId: cleanStoreId, hide: shouldHide, reason },
+    });
+
+    return res.json({
+      success: true,
+      storeId: cleanStoreId,
+      hidden: shouldHide,
+      status: nextCardStatus,
+      message: shouldHide
+        ? 'Boutique masquée instantanément du flux public NaNa Market.'
+        : 'Boutique rétablie dans le flux public NaNa Market.',
+    });
+  });
+
+  // POST /api/admin/moderation/hide-product (Super Admin — masque ou rétablit instantanément un produit frauduleux)
+  app.post('/api/admin/moderation/hide-product', requireAuthenticatedUser, async (req, res) => {
+    const authUser = (req as any).authUser;
+    const isAdmin = (req as any).isInternalAdmin || (authUser ? await isVerifiedSuperAdminUser(authUser) : false);
+    if (!isAdmin) {
+      return res.status(403).json({ success: false, error: 'Accès réservé au Super Admin.' });
+    }
+
+    const { storeId = '', productId = '', hide = true, reason = 'Produit masqué par la modération' } = req.body || {};
+    const cleanStoreId = String(storeId || '').trim();
+    const cleanProductId = String(productId || '').trim();
+    if (!cleanProductId) {
+      return res.status(400).json({ success: false, error: 'productId requis.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    const shouldHide = Boolean(hide);
+
+    if (supabaseAdmin) {
+      try {
+        await supabaseAdmin
+          .from('products')
+          .update({ is_active: !shouldHide, updated_at: nowIso })
+          .eq('id', cleanProductId);
+      } catch {}
+
+      if (cleanStoreId) {
+        try {
+          const { data: regRow } = await supabaseAdmin
+            .from('app_registry')
+            .select('config_json')
+            .eq('tenant_id', cleanStoreId)
+            .eq('module_key', 'products')
+            .maybeSingle();
+
+          const cfg = regRow?.config_json as any;
+          if (cfg && Array.isArray(cfg.products)) {
+            const updatedProducts = cfg.products.map((p: any) =>
+              String(p?.id || '') === cleanProductId
+                ? {
+                    ...p,
+                    isActive: !shouldHide,
+                    is_active: !shouldHide,
+                    moderationHidden: shouldHide,
+                    moderationReason: shouldHide ? String(reason || '').slice(0, 300) : null,
+                  }
+                : p
+            );
+            await supabaseAdmin
+              .from('app_registry')
+              .update({ config_json: { ...cfg, products: updatedProducts }, updated_at: nowIso })
+              .eq('tenant_id', cleanStoreId)
+              .eq('module_key', 'products');
+          }
+        } catch {}
+      }
+    }
+
+    await recordSecurityAuditLog(req, {
+      tenantId: cleanStoreId || 'platform',
+      action: shouldHide ? 'MARKET_MODERATION_HIDE_PRODUCT' : 'MARKET_MODERATION_RESTORE_PRODUCT',
+      severity: 'critical',
+      metadata: { storeId: cleanStoreId, productId: cleanProductId, hide: shouldHide, reason },
+    });
+
+    return res.json({
+      success: true,
+      storeId: cleanStoreId,
+      productId: cleanProductId,
+      hidden: shouldHide,
+      message: shouldHide
+        ? 'Produit masqué instantanément du flux public NaNa Market.'
+        : 'Produit rétabli dans le flux public NaNa Market.',
+    });
+  });
+
   // 2H.6 Support Tickets + Escalade WhatsApp Officielle (+22666782920)
   app.get('/api/merchant/support/tickets', (req, res) => {
     const tenantId = String(req.query.tenantId || '').trim();

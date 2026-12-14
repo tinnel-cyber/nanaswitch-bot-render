@@ -193,7 +193,14 @@ export async function getDirectoryStores(): Promise<MarketDirectoryStore[]> {
       const rawId = cData.storeId || cData.id || row.tenant_id || row.key?.replace(/^market_card_/, '');
       const key = normalizeStoreKey(rawId);
       if (!key) return;
-      if (cData.status === 'rejected') {
+      const stLower = String(cData.status || '').toLowerCase();
+      if (
+        stLower === 'rejected' ||
+        stLower === 'suspended' ||
+        stLower === 'banned' ||
+        stLower === 'hidden' ||
+        cData.moderationHidden === true
+      ) {
         blockedStoreKeys.add(key);
         return;
       }
@@ -1095,7 +1102,12 @@ export async function fetchApprovedMarketplaceProducts(
   const pushOffer = (store: MarketDirectoryStore, p: any, fallbackPrefix: string) => {
     const price = Number(p?.sellingPrice ?? p?.price ?? 0);
     if (!p?.name || price <= 0) return;
-    if (p?.isActive === false || p?.is_active === false) return;
+    if (
+      p?.isActive === false ||
+      p?.is_active === false ||
+      p?.moderationHidden === true ||
+      p?.moderation_hidden === true
+    ) return;
 
     const canonicalStoreId = store.storeId || store.id;
     const prodId = String(p.id || `${fallbackPrefix}_${p.name}`);

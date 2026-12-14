@@ -82,9 +82,29 @@ export const TenantsManagementView: React.FC = () => {
       const currentStatuses = { ...(settings.approvalStatuses || {}) };
       currentStatuses[storeId] = newStatus;
 
-      // Sauvegarde Supabase SQL & Locale
+      // Sauvegarde Supabase SQL & Locale + masquage/rétablissement instantané dans NaNa Market
       await syncStoreApprovalToSupabase(storeId, newStatus);
       await saveSuperAdminSettings({ approvalStatuses: currentStatuses });
+
+      if (newStatus === 'SUSPENDED' || newStatus === 'REJECTED' || newStatus === 'APPROVED') {
+        try {
+          const { supabase } = await import('../../lib/supabase');
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData?.session?.access_token || '';
+          await fetch('/api/admin/moderation/hide-store', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({
+              storeId,
+              hide: newStatus === 'SUSPENDED' || newStatus === 'REJECTED',
+              reason: newStatus === 'SUSPENDED' ? 'Boutique suspendue par le Super Admin' : 'Statut mis à jour',
+            }),
+          });
+        } catch {}
+      }
 
       setSettings((prev) => ({
         ...prev,
