@@ -24,6 +24,7 @@ export interface CrossStoreDiscoveryFeedProps {
 }
 
 const PAGE_SIZE = 12;
+const MAX_OFFERS = 60;
 
 export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = ({
   currentStoreId,
@@ -45,6 +46,10 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
   const loadPage = useCallback(
     async (reset: boolean) => {
       if (loadingRef.current) return;
+      if (!reset && offsetRef.current >= MAX_OFFERS) {
+        setHasMore(false);
+        return;
+      }
       loadingRef.current = true;
 
       if (reset) {
@@ -64,18 +69,20 @@ export const CrossStoreDiscoveryFeed: React.FC<CrossStoreDiscoveryFeedProps> = (
         });
 
         setTotal(res.total);
-        setHasMore(res.hasMore);
 
         if (reset) {
-          setOffers(res.items);
-          offsetRef.current = res.items.length;
+          const capped = res.items.slice(0, MAX_OFFERS);
+          setOffers(capped);
+          offsetRef.current = capped.length;
+          setHasMore(res.hasMore && capped.length < MAX_OFFERS);
         } else {
           setOffers((prev) => {
             const seen = new Set(prev.map((p) => `${p.storeId}::${p.id}`));
             const fresh = res.items.filter((p) => !seen.has(`${p.storeId}::${p.id}`));
-            return [...prev, ...fresh];
+            return [...prev, ...fresh].slice(0, MAX_OFFERS);
           });
-          offsetRef.current += res.items.length;
+          offsetRef.current = Math.min(MAX_OFFERS, offsetRef.current + res.items.length);
+          setHasMore(res.hasMore && offsetRef.current < MAX_OFFERS);
         }
       } finally {
         loadingRef.current = false;

@@ -47,19 +47,24 @@ export const LiveCodeMagicWidget: React.FC<LiveCodeMagicWidgetProps> = ({
     return () => window.removeEventListener('nana_open_live_code_prompt', handler);
   }, []);
 
-  // Chargement instantané des produits du vendeur dès que le code magique est résolu
+  // Chargement instantané des produits réels du vendeur dès que le code magique est résolu (isolation stricte par tenant_id, zéro mock)
   useEffect(() => {
     if (!activeLiveStore) return;
     let cancelled = false;
 
     async function fetchVendorProducts() {
+      const targetStoreId = String(activeLiveStore?.storeId || '').trim();
+      if (!targetStoreId) {
+        if (!cancelled) setStoreProducts([]);
+        return;
+      }
       try {
-        let query = supabase.from('products').select('*').limit(30);
-        if (activeLiveStore?.storeId) {
-          query = query.eq('tenant_id', activeLiveStore.storeId);
-        }
-        const { data, error } = await query;
-        if (!cancelled && !error && data && data.length > 0) {
+        const { data, error } = await supabase
+          .from('products')
+          .select('*')
+          .eq('tenant_id', targetStoreId)
+          .limit(30);
+        if (!cancelled && !error && Array.isArray(data)) {
           setStoreProducts(
             data.map((p: any) => ({
               id: String(p.id),
@@ -75,24 +80,7 @@ export const LiveCodeMagicWidget: React.FC<LiveCodeMagicWidgetProps> = ({
       } catch {}
 
       if (!cancelled) {
-        setStoreProducts([
-          {
-            id: 'live-1',
-            name: `${activeLiveStore?.title || 'Offre Live'} — Lot #01`,
-            price: 15000,
-            category: 'Offre Live',
-            image: 'https://images.unsplash.com/photo-1609592424364-5858066fba94?w=400&q=80',
-            stock: 25,
-          },
-          {
-            id: 'live-2',
-            name: 'Pack Duo Spécial Live — Lot #02',
-            price: 25000,
-            category: 'Offre Live',
-            image: 'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=400&q=80',
-            stock: 40,
-          },
-        ]);
+        setStoreProducts([]);
       }
     }
 

@@ -3678,12 +3678,20 @@ async function startServer() {
     }
   });
 
-  // GET /api/minimarket/group-buy/:id (PUBLIC — consulte l'avancement d'un groupe)
+  // GET /api/minimarket/group-buy/:id (PUBLIC — consulte l'avancement d'un groupe avec contrôle d'expiration 24h)
   app.get('/api/minimarket/group-buy/:id', (req, res) => {
     const id = String(req.params.id || '').trim();
     const group = getStoredGroupBuys().find((g: any) => g.id === id);
     if (!group) {
       return res.status(404).json({ success: false, error: 'Groupe introuvable ou expiré' });
+    }
+    const expMs = group.expiresAt ? Date.parse(group.expiresAt) : 0;
+    if (expMs > 0 && Date.now() > expMs) {
+      return res.status(410).json({
+        success: false,
+        expired: true,
+        error: 'Ce groupe d’achat -20 % a expiré (délai de 24h dépassé).',
+      });
     }
     const joinedCount = Array.isArray(group.members) ? group.members.length : 1;
     const unlocked = joinedCount >= (group.requiredTotal || 3);
@@ -3701,7 +3709,7 @@ async function startServer() {
     });
   });
 
-  // POST /api/minimarket/group-buy/:id/join (PUBLIC — un ami rejoint le groupe via le lien WhatsApp)
+  // POST /api/minimarket/group-buy/:id/join (PUBLIC — un ami rejoint le groupe via le lien WhatsApp, refus 410 si expiré)
   app.post('/api/minimarket/group-buy/:id/join', (req, res) => {
     const id = String(req.params.id || '').trim();
     const visitorId = String(req.body?.visitorId || `v_${crypto.randomBytes(6).toString('hex')}`).trim();
@@ -3711,6 +3719,14 @@ async function startServer() {
       return res.status(404).json({ success: false, error: 'Groupe introuvable ou expiré' });
     }
     const group = all[idx];
+    const expMs = group.expiresAt ? Date.parse(group.expiresAt) : 0;
+    if (expMs > 0 && Date.now() > expMs) {
+      return res.status(410).json({
+        success: false,
+        expired: true,
+        error: 'Ce groupe d’achat -20 % a expiré (délai de 24h dépassé). Créez un nouveau groupe pour profiter de la remise.',
+      });
+    }
     const members: string[] = Array.isArray(group.members) ? group.members : [];
     if (!members.includes(visitorId)) {
       members.push(visitorId);

@@ -295,6 +295,41 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     }
   }, [resolvedStoreSlug]);
 
+  // Point 17 : Isolation stricte du thème visuel lors de la transition Boutique A -> Boutique B (zéro contamination de thème/couleurs/produits)
+  useEffect(() => {
+    if (isSandboxMode) return;
+    const cached = readFastStoreCache(resolvedStoreSlug);
+    const freshBase: StoreConfig = {
+      storeName: 'Boutique Officielle',
+      whatsappPhone: '',
+      welcomeText: 'Bienvenue sur notre boutique en ligne',
+      logoUrl: '',
+      bannerImage: '',
+      currency: 'CFA',
+      slug: resolvedStoreSlug,
+      active_theme_id: activeInitialTheme,
+      activeThemeId: activeInitialTheme,
+      theme: 'dark',
+      themeCustomization: undefined,
+    };
+    if (cached?.storeConfig) {
+      const nonBlankInitial = activeInitialTheme && activeInitialTheme !== 'theme-blank-custom' ? activeInitialTheme : undefined;
+      setStoreConfig({
+        ...freshBase,
+        ...cached.storeConfig,
+        slug: resolvedStoreSlug,
+        active_theme_id: urlPreviewTheme || nonBlankInitial || cached.storeConfig.active_theme_id || cached.storeConfig.activeThemeId || activeInitialTheme,
+        activeThemeId: urlPreviewTheme || nonBlankInitial || cached.storeConfig.activeThemeId || cached.storeConfig.active_theme_id || activeInitialTheme,
+      });
+    } else {
+      setStoreConfig(freshBase);
+    }
+    setProducts(cached?.products && Array.isArray(cached.products) ? cached.products : []);
+    setSelectedCategory('Tous les produits');
+    setSearchQuery('');
+    setSelectedProduct(null);
+  }, [resolvedStoreSlug, isSandboxMode]);
+
   useEffect(() => {
     if (isSandboxMode) return; // Mode Sandbox : pas de requête tenant distante
     let isMounted = true;
@@ -305,14 +340,14 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
           ...prev,
           ...found,
           storeName: found.storeName || prev.storeName,
-          slug: found.storeSlug || found.slug || prev.slug,
-          activeThemeId: activeInitialTheme || found.activeThemeId || found.active_theme_id || prev.activeThemeId,
-          active_theme_id: activeInitialTheme || found.activeThemeId || found.active_theme_id || prev.active_theme_id
+          slug: found.storeSlug || found.slug || resolvedStoreSlug,
+          activeThemeId: urlPreviewTheme || found.activeThemeId || found.active_theme_id || activeInitialTheme || prev.activeThemeId,
+          active_theme_id: urlPreviewTheme || found.activeThemeId || found.active_theme_id || activeInitialTheme || prev.active_theme_id
         }));
       }
     }).catch(console.warn);
     return () => { isMounted = false; };
-  }, [resolvedStoreSlug, activeInitialTheme, isSandboxMode]);
+  }, [resolvedStoreSlug, activeInitialTheme, urlPreviewTheme, isSandboxMode]);
 
   // Initialisation des Pixels Publicitaires (Meta, TikTok, Google)
   useEffect(() => {
@@ -877,7 +912,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
             if (onNavigateToStoreProduct) {
               onNavigateToStoreProduct(nextStore, nextProduct);
               if (typeof window !== 'undefined') {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                window.scrollTo({ top: 0, behavior: 'auto' });
               }
               return;
             }
