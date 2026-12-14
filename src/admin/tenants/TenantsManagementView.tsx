@@ -12,6 +12,7 @@ import {
   UserX, 
   UserCheck, 
   Eye, 
+  EyeOff,
   ExternalLink,
   RefreshCw,
   Mail,
@@ -29,6 +30,17 @@ import {
   syncStoreApprovalToSupabase 
 } from '../../services/superAdminSupabaseService';
 
+interface MarketModerationReport {
+  id: string;
+  targetType: 'store' | 'product';
+  storeId: string;
+  productId?: string | null;
+  productName?: string | null;
+  reason: string;
+  status: string;
+  createdAt: string;
+}
+
 export const TenantsManagementView: React.FC = () => {
   const [settings, setSettings] = useState<SuperAdminSettings>(() => getSuperAdminSettingsLocal() || {});
   const [liveSupabaseStores, setLiveSupabaseStores] = useState<SaasStore[]>([]);
@@ -36,12 +48,75 @@ export const TenantsManagementView: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'APPROVED' | 'PENDING' | 'REJECTED' | 'SUSPENDED'>('ALL');
   const [isSaving, setIsSaving] = useState(false);
 
+  // Modération NaNa Market : signalements + masquage produit 1 clic
+  const [reports, setReports] = useState<MarketModerationReport[]>([]);
+  const [modProductId, setModProductId] = useState('');
+  const [modStoreId, setModStoreId] = useState('');
+  const [modReason, setModReason] = useState('');
+  const [modFeedback, setModFeedback] = useState<string | null>(null);
+
+  const loadModerationReports = async () => {
+    try {
+      const { supabase } = await import('../../lib/supabase');
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token || '';
+      const res = await fetch('/api/admin/moderation/reports', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json?.reports)) setReports(json.reports);
+      }
+    } catch {}
+  };
+
+  const handleHideOrRestoreProduct = async (productId: string, storeId: string, hide: boolean, reason?: string) => {
+    const cleanProd = productId.trim();
+    if (!cleanProd) {
+      setModFeedback('Veuillez saisir un ID Produit.');
+      return;
+    }
+    setIsSaving(true);
+    setModFeedback(null);
+    try {
+      const { supabase } = await import('../../lib/supabase');
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token || '';
+      const res = await fetch('/api/admin/moderation/hide-product', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          productId: cleanProd,
+          storeId: storeId.trim(),
+          hide,
+          reason: (reason || modReason || 'Modération Super Admin').trim(),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json?.success) {
+        setModFeedback(json.message || (hide ? 'Produit masqué instantanément.' : 'Produit rétabli.'));
+        setModProductId('');
+        setModReason('');
+      } else {
+        setModFeedback(json?.error || 'Erreur lors de la modération du produit.');
+      }
+    } catch {
+      setModFeedback('Erreur réseau lors de la modération du produit.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   useEffect(() => {
     const refreshData = () => {
       fetchOrganizationsAsStoresFromSupabase().then((stores) => {
         setLiveSupabaseStores(stores.filter(s => !isDemoStore(s)));
       });
       setSettings(getSuperAdminSettingsLocal() || {});
+      loadModerationReports();
     };
 
     refreshData();
@@ -278,6 +353,129 @@ export const TenantsManagementView: React.FC = () => {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Panneau Modération NaNa Market : Masquage Produit 1 clic & Signalements */}
+      <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-black text-white flex items-center gap-2">
+              <EyeOff className="w-4 h-4 text-rose-400" />
+              <span>Modération Produits &amp; Signalements NaNa Market</span>
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Masquez instantanément un produit frauduleux du flux public sans suspendre toute la boutique.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={loadModerationReports}
+            className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Actualiser ({reports.length})</span>
+          </button>
+        </div>
+
+        {/* Formulaire Masquage / Rétablissement Produit direct */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
+          <input
+            type="text"
+            value={modProductId}
+            onChange={(e) => setModProductId(e.target.value)}
+            placeholder="ID du produit à masquer"
+            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-rose-500"
+          />
+          <input
+            type="text"
+            value={modStoreId}
+            onChange={(e) => setModStoreId(e.target.value)}
+            placeholder="ID Boutique (optionnel)"
+            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-rose-500"
+          />
+          <input
+            type="text"
+            value={modReason}
+            onChange={(e) => setModReason(e.target.value)}
+            placeholder="Motif (ex: Contrefaçon / Arnaque)"
+            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-rose-500"
+          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={isSaving || !modProductId.trim()}
+              onClick={() => handleHideOrRestoreProduct(modProductId, modStoreId, true)}
+              className="flex-1 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <EyeOff className="w-3.5 h-3.5" />
+              <span>Masquer</span>
+            </button>
+            <button
+              type="button"
+              disabled={isSaving || !modProductId.trim()}
+              onClick={() => handleHideOrRestoreProduct(modProductId, modStoreId, false)}
+              className="px-3 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-600 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Rétablir</span>
+            </button>
+          </div>
+        </div>
+
+        {modFeedback && (
+          <div className="text-xs font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2">
+            {modFeedback}
+          </div>
+        )}
+
+        {/* Liste des signalements clients reçus */}
+        {reports.length > 0 && (
+          <div className="space-y-2 pt-2 border-t border-slate-800">
+            <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+              Signalements reçus ({reports.length})
+            </div>
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {reports.slice(0, 20).map((r) => (
+                <div
+                  key={r.id}
+                  className="p-3 rounded-xl bg-slate-950/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-black uppercase">
+                        {r.targetType === 'product' ? 'Produit' : 'Boutique'}
+                      </span>
+                      <span className="font-mono text-slate-300 truncate">
+                        {r.targetType === 'product' ? `${r.productName || r.productId}` : r.storeId}
+                      </span>
+                    </div>
+                    <p className="text-slate-400 mt-1">{r.reason}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {r.targetType === 'product' && r.productId && (
+                      <button
+                        type="button"
+                        disabled={isSaving}
+                        onClick={() => handleHideOrRestoreProduct(r.productId!, r.storeId, true, r.reason)}
+                        className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Masquer le produit
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => handleUpdateStatus(r.storeId, 'SUSPENDED')}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      Suspendre boutique
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
