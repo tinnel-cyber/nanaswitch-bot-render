@@ -773,8 +773,8 @@ export const GlowingWideProductView: React.FC<GlowingWideProductViewProps> = ({
             <span>💬 Acheter sur Wameet Direct</span>
           </button>
 
-          {/* 6b. BOUTON LIVE SHOPPING : 🔴 Voir en Direct (WebRTC Natif) */}
-          {currentProduct.hasLiveDemo !== false && (
+          {/* 6b. BOUTON LIVE SHOPPING : 🔴 Voir en Direct (uniquement si activé ON par le commerçant) */}
+          {Boolean(currentProduct.hasLiveDemo) && (
             <div className="w-full mt-2">
               <BuyerLiveCallButton
                 productId={currentProduct.id}

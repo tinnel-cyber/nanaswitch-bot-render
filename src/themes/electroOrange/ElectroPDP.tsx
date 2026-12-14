@@ -20,6 +20,7 @@ import { triggerOpenFunnel, hasExplicitProductFunnel, isDigitalProduct } from '.
 import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
 import { WhatsAppStatusPosterModal, StatusPosterPayload } from '../../components/common/WhatsAppStatusPosterModal';
 import { StoreTrustBar } from '../../components/common/StoreTrustBar';
+import { BuyerLiveCallButton } from '../../components/live/BuyerLiveCallButton';
 
 interface ElectroPDPProps {
   product: StoreProductItem;
@@ -668,6 +669,22 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
               </button>
 
             </div>
+
+            {Boolean(product.hasLiveDemo) && (
+              <div className="pt-1">
+                <BuyerLiveCallButton
+                  productId={product.id}
+                  productName={product.name}
+                  productPrice={Number(product.price) || 0}
+                  productImage={product.image}
+                  storeName={storeName || 'Boutique'}
+                  whatsappPhone={whatsappPhone}
+                  sellerId={storeId}
+                  buttonText="🔴 Voir en Direct • Live Shopping (15 min)"
+                  className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition cursor-pointer"
+                />
+              </div>
+            )}
 
             <StoreTrustBar
               storeId={storeId}

@@ -1194,8 +1194,8 @@ export const ShopifyWideProductView: React.FC<ShopifyWideProductViewProps> = ({
                 <span>Acheter sur Wameet Direct</span>
               </button>
 
-              {/* Ligne 3 : Voir en Direct / Live Shopping (WebRTC Natif) */}
-              {currentProduct.hasLiveDemo !== false && (
+              {/* Ligne 3 : Voir en Direct / Live Shopping (uniquement si activé ON par le commerçant) */}
+              {Boolean(currentProduct.hasLiveDemo) && (
                 <div className="w-full mt-2.5">
                   <BuyerLiveCallButton
                     productId={currentProduct.id}
