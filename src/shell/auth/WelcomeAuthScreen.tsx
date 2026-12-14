@@ -211,9 +211,10 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
   const [newPasswordSuccessMsg, setNewPasswordSuccessMsg] = useState<string | null>(null);
   const [newPasswordErrorMsg, setNewPasswordErrorMsg] = useState<string | null>(null);
 
-  // Legal Modal
+  // Legal Modal & Consentement explicite (Point 29)
   const [legalConfig, setLegalConfig] = useState<PlatformLegalConfig>(DEFAULT_PLATFORM_LEGAL);
-  const [activeLegalDoc, setActiveLegalDoc] = useState<'LEGAL_MENTIONS' | 'PRIVACY_POLICY' | null>(null);
+  const [activeLegalDoc, setActiveLegalDoc] = useState<'LEGAL_MENTIONS' | 'PRIVACY_POLICY' | 'ESCROW_CLAUSES' | 'AMBASSADOR_RULES' | null>(null);
+  const [acceptedLegalTerms, setAcceptedLegalTerms] = useState<boolean>(false);
 
   // Logo secret tap
   const [logoTapCount, setLogoTapCount] = useState<number>(0);
@@ -606,6 +607,12 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       return;
     }
 
+    if (!acceptedLegalTerms) {
+      setErrorMessage('Veuillez accepter les CGU/CGV et la Politique de confidentialité pour créer votre compte.');
+      playCancelSound();
+      return;
+    }
+
     if (!captchaToken) {
       setErrorMessage('Veuillez valider la vérification de sécurité (Turnstile).');
       playCancelSound();
@@ -618,10 +625,32 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
     const dial = COUNTRY_DIAL_OPTIONS.find(c => c.code === selectedCountry)?.dialCode || '+226';
     const fullWhatsapp = whatsappNumber.startsWith('+') ? whatsappNumber : `${dial} ${whatsappNumber.trim()}`;
     const resolvedDisplayName = fullName.trim() || expressStoreName.trim() || 'Vendeur Nanasore';
+    const consentAcceptedAt = new Date().toISOString();
+    const consentedDocuments =
+      onboardingTrack === 'agency_pro'
+        ? ['CGU_CGV', 'PRIVACY_POLICY', 'AMBASSADOR_RULES']
+        : ['CGU_CGV', 'PRIVACY_POLICY'];
 
     try {
       const user = await registerWithEmail(emailInput.trim(), passwordInput, resolvedDisplayName, undefined, captchaToken || undefined).finally(() => setCaptchaReset((n) => n + 1));
       playValidationBeep();
+
+      // Point 29 : Enregistrement horodaté du consentement légal explicite côté serveur
+      try {
+        fetch('/api/legal/consent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: emailInput.trim().toLowerCase(),
+            userId: user.uid,
+            documents: consentedDocuments,
+            version: '2026.1',
+            accepted: true,
+            acceptedAt: consentAcceptedAt,
+            context: onboardingTrack === 'agency_pro' ? 'signup_ambassador' : 'signup_merchant',
+          }),
+        }).catch(() => {});
+      } catch {}
 
       try {
         localStorage.setItem(
@@ -633,6 +662,9 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
             whatsapp: whatsappNumber.trim(),
             selectedCountry,
             onboardingTrack,
+            legalConsentAcceptedAt: consentAcceptedAt,
+            legalConsentVersion: '2026.1',
+            legalConsentedDocuments: consentedDocuments,
             expressStoreName: expressStoreName.trim(),
             ts: Date.now(),
           })
@@ -1649,7 +1681,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                         required
                         value={whatsappNumber}
                         onChange={(e) => setWhatsappNumber(e.target.value)}
-                        placeholder="70 00 00 00"
+                        placeholder="Numéro WhatsApp"
                         className="flex-1 bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
                       />
                     </div>
@@ -1697,10 +1729,52 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                     </div>
                   </div>
 
+                  {/* Point 29 : Consentement explicite obligatoire & horodaté */}
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11.5px] text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      required
+                      checked={acceptedLegalTerms}
+                      onChange={(e) => setAcceptedLegalTerms(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                    />
+                    <span className="leading-snug">
+                      J’ai lu et j’accepte les{' '}
+                      <button
+                        type="button"
+                        onClick={() => setActiveLegalDoc('LEGAL_MENTIONS')}
+                        className="text-blue-700 font-bold underline hover:text-blue-900 cursor-pointer"
+                      >
+                        CGU/CGV
+                      </button>
+                      , la{' '}
+                      <button
+                        type="button"
+                        onClick={() => setActiveLegalDoc('PRIVACY_POLICY')}
+                        className="text-blue-700 font-bold underline hover:text-blue-900 cursor-pointer"
+                      >
+                        Politique de confidentialité
+                      </button>
+                      {onboardingTrack === 'agency_pro' && (
+                        <>
+                          {' '}et les{' '}
+                          <button
+                            type="button"
+                            onClick={() => setActiveLegalDoc('AMBASSADOR_RULES')}
+                            className="text-blue-700 font-bold underline hover:text-blue-900 cursor-pointer"
+                          >
+                            Règles du programme Ambassadeur
+                          </button>
+                        </>
+                      )}{' '}
+                      (v2026.1).
+                    </span>
+                  </label>
+
                   <TurnstileWidget action="signup" onToken={setCaptchaToken} resetSignal={captchaReset} />
                   <button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={isLoading || !acceptedLegalTerms}
                     className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-[#1E40AF] via-[#2563EB] to-[#1D4ED8] hover:brightness-110 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
                   >
                     {isLoading ? (
@@ -2120,13 +2194,13 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
             >
               Explorer en Mode Démo →
             </button>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setActiveLegalDoc('LEGAL_MENTIONS')}
                 className="hover:text-slate-600 transition cursor-pointer"
               >
-                Mentions Légales
+                CGU/CGV
               </button>
               <span>•</span>
               <button
@@ -2135,6 +2209,14 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                 className="hover:text-slate-600 transition cursor-pointer"
               >
                 Confidentialité
+              </button>
+              <span>•</span>
+              <button
+                type="button"
+                onClick={() => setActiveLegalDoc('AMBASSADOR_RULES')}
+                className="hover:text-slate-600 transition cursor-pointer"
+              >
+                Ambassadeurs
               </button>
             </div>
           </div>

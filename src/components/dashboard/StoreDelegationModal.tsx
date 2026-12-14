@@ -60,6 +60,15 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'managed' | 'create' | 'team' | 'ambassador'>(initialTab);
   const [copiedAmbassadorLink, setCopiedAmbassadorLink] = useState(false);
+  const [ambassadorConsentAt, setAmbassadorConsentAt] = useState<string | null>(() => {
+    try {
+      if (typeof window !== 'undefined' && currentUserId) {
+        return localStorage.getItem(`nana_ambassador_rules_consent_${currentUserId}`);
+      }
+    } catch {}
+    return null;
+  });
+  const acceptedAmbassadorRules = Boolean(ambassadorConsentAt);
   const [managedStores, setManagedStores] = useState<StoreCollaboratorRecord[]>([]);
   const [collaborators, setCollaborators] = useState<StoreCollaboratorRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -513,7 +522,7 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
                   type="tel"
                   value={newClientContact}
                   onChange={(e) => setNewClientContact(e.target.value)}
-                  placeholder="Ex: +226 70 00 00 00"
+                  placeholder="Numéro WhatsApp du client"
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 outline-none"
                 />
               </div>
@@ -735,6 +744,53 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
                   </p>
                 </div>
 
+                {/* Point 29 : Acceptation explicite & horodatée des Règles du Programme Ambassadeur */}
+                <div className={`p-3.5 rounded-2xl border text-xs space-y-1.5 ${
+                  acceptedAmbassadorRules
+                    ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50 border-amber-300 text-amber-950'
+                }`}>
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={acceptedAmbassadorRules}
+                      onChange={async (e) => {
+                        if (!e.target.checked) return;
+                        const nowIso = new Date().toISOString();
+                        setAmbassadorConsentAt(nowIso);
+                        try {
+                          if (currentUserId) {
+                            localStorage.setItem(`nana_ambassador_rules_consent_${currentUserId}`, nowIso);
+                          }
+                          await fetch('/api/legal/consent', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              userId: currentUserId || null,
+                              tenantId: currentTenantId || null,
+                              documents: ['AMBASSADOR_RULES'],
+                              version: '2026.1',
+                              accepted: true,
+                              acceptedAt: nowIso,
+                              context: 'ambassador_program',
+                            }),
+                          });
+                        } catch {}
+                        setSuccessMsg('Règles du Programme Ambassadeur (v2026.1) acceptées et horodatées.');
+                      }}
+                      className="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                    />
+                    <span className="leading-snug">
+                      <strong>J’accepte les Règles du Programme Ambassadeur (v2026.1)</strong> : prime 50 % cash après encaissement réel, 20 % récurrents conditionnés au statut Actif, seuil retrait 5 000 F, onboarding 90 jours, mandat DocuSign révocable en 1 clic et interdiction stricte d’accès au NaNa Wallet marchand.
+                    </span>
+                  </label>
+                  {ambassadorConsentAt && (
+                    <div className="pl-6 text-[10.5px] font-mono text-emerald-700">
+                      Consentement horodaté : {new Date(ambassadorConsentAt).toLocaleString('fr-FR')}
+                    </div>
+                  )}
+                </div>
+
                 {/* Lien de parrainage Ambassadeur */}
                 <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
                   <div className="text-xs font-black text-slate-900">Votre lien Ambassadeur personnel</div>
@@ -747,14 +803,19 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
                     />
                     <button
                       type="button"
+                      disabled={!acceptedAmbassadorRules}
                       onClick={async () => {
+                        if (!acceptedAmbassadorRules) {
+                          setError('Veuillez accepter les Règles du Programme Ambassadeur ci-dessus avant de partager votre lien.');
+                          return;
+                        }
                         try {
                           await navigator.clipboard.writeText(ambassadorUrl);
                           setCopiedAmbassadorLink(true);
                           setTimeout(() => setCopiedAmbassadorLink(false), 2200);
                         } catch {}
                       }}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shrink-0"
+                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shrink-0"
                     >
                       {copiedAmbassadorLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>{copiedAmbassadorLink ? 'Copié' : 'Copier'}</span>
@@ -765,10 +826,20 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
                 {/* Actions rapides terrain */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <a
-                    href={`https://wa.me/?text=${encodeURIComponent(waPitch)}`}
-                    target="_blank"
+                    href={acceptedAmbassadorRules ? `https://wa.me/?text=${encodeURIComponent(waPitch)}` : '#'}
+                    target={acceptedAmbassadorRules ? '_blank' : undefined}
                     rel="noopener noreferrer"
-                    className="py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
+                    onClick={(e) => {
+                      if (!acceptedAmbassadorRules) {
+                        e.preventDefault();
+                        setError('Veuillez accepter les Règles du Programme Ambassadeur ci-dessus avant de prospecter.');
+                      }
+                    }}
+                    className={`py-3 px-4 rounded-2xl font-black text-xs flex items-center justify-center gap-2 shadow-sm transition ${
+                      acceptedAmbassadorRules
+                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer'
+                        : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                    }`}
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
                     <span>Prospecter sur WhatsApp</span>
