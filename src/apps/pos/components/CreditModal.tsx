@@ -163,7 +163,7 @@ export const CreditModal: React.FC<CreditModalProps> = ({
                   <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="tel"
-                    placeholder="Ex: +225 07 00 00 00"
+                    placeholder="Numéro WhatsApp (avec indicatif pays)"
                     value={newCustomerPhone}
                     onChange={(e) => setNewCustomerPhone(e.target.value)}
                     className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-800 border border-slate-700 text-white focus:outline-none focus:border-blue-500"
