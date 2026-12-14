@@ -1,51 +1,50 @@
 @import "tailwindcss";
 @import "./styles/themeAnimations.css";
-@import "./styles/royalPorcelainTheme.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* =============================================================================
-   DESIGN TOKENS MULTI-THÈMES ARCHITECTURE NANASORE (ROYAL PORCELAIN PRO)
-   Classes maîtresses : .theme-light (Défaut Royal Porcelain), .theme-dark (Royal Studio), .theme-blue
+   DESIGN TOKENS MULTI-THÈMES ARCHITECTURE NANASORE
+   Classes maîtresses : .theme-dark, .theme-light, .theme-blue
    ============================================================================= */
 
-/* 1. THÈME PRINCIPAL PAR DÉFAUT : ROYAL PORCELAIN PRO (Vrai Bleu Royal + Blanc Cassé Brillant + Or) */
+/* 1. THÈME DARK (Défaut - Sombre Haute Fidélité Nanasore) */
 :root,
-.theme-light,
-html.theme-light,
-body.theme-light {
-  --bg-primary: #F7F6F1;
-  --bg-secondary: #EFECE3;
-  --bg-card: #FFFFFF;
-  --bg-card-hover: #FAF9F5;
-  --bg-input: #FFFFFF;
-  --text-body: #102552;
-  --text-muted: #58709E;
-  --border-color: rgba(26, 66, 168, 0.14);
-  --border-subtle: rgba(26, 66, 168, 0.08);
-  --brand-primary: #1A42A8;
-  --brand-hover: #2563EB;
-  --accent-badge: rgba(26, 66, 168, 0.09);
-  color-scheme: light;
-}
-
-/* 2. THÈME DARK (Studio Bleu Saphir Nuit — ZÉRO NOIR PUR) */
 .theme-dark,
 html.theme-dark,
 body.theme-dark {
-  --bg-primary: #0F2147;
-  --bg-secondary: #142B5E;
-  --bg-card: #19366E;
-  --bg-card-hover: #21458A;
-  --bg-input: #112650;
-  --text-body: #F4F8FF;
-  --text-muted: #93B4E8;
-  --border-color: rgba(96, 165, 250, 0.24);
-  --border-subtle: rgba(96, 165, 250, 0.14);
-  --brand-primary: #2563EB;
-  --brand-hover: #3B82F6;
-  --accent-badge: rgba(59, 130, 246, 0.24);
+  --bg-primary: #070b14;
+  --bg-secondary: #0d1527;
+  --bg-card: #131f38;
+  --bg-card-hover: #1a2b4c;
+  --bg-input: #0a1122;
+  --text-body: #f8fafc;
+  --text-muted: #94a3b8;
+  --border-color: rgba(51, 65, 85, 0.65);
+  --border-subtle: rgba(51, 65, 85, 0.3);
+  --brand-primary: #2563eb;
+  --brand-hover: #1d4ed8;
+  --accent-badge: rgba(37, 99, 235, 0.2);
   color-scheme: dark;
+}
+
+/* 2. THÈME LIGHT (Pur Blanc - Clean SaaS / Accessibilité Visuelle) */
+.theme-light,
+html.theme-light,
+body.theme-light {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8fafc;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f1f5f9;
+  --bg-input: #f8fafc;
+  --text-body: #0f172a;
+  --text-muted: #64748b;
+  --border-color: #e2e8f0;
+  --border-subtle: #f1f5f9;
+  --brand-primary: #2563eb;
+  --brand-hover: #1d4ed8;
+  --accent-badge: #eff6ff;
+  color-scheme: light;
 }
 
 /* 3. THÈME BLUE (Brand Pur Bleu - Signature Nanasore Royal Tech) */
@@ -68,53 +67,53 @@ body.theme-blue {
 }
 
 /* =============================================================================
-   THÈMES DÉDIÉS CAISSE PHYSIQUE (POS) — ROYAL PORCELAIN PRO (ZÉRO NOIR PUR)
-   1) royal-white : Vrai Bleu Royal (#1A42A8 / #2563EB) + Blanc Cassé Porcelaine (#F7F6F1) + Or (#C88A2E)
-   2) dark-blue   : Bleu Saphir Nuit (#0F2147 / #142B5E / #19366E) sans aucune trace de noir
+   THÈMES DÉDIÉS CAISSE PHYSIQUE (POS) — ZÉRO NOIR PUR
+   1) royal-white : Bleuâtre Royal Original (#1D4ED8 / #2563EB) + Blanc Pur (#FFFFFF)
+   2) dark-blue   : Bleu Sombre Saphir (#0F2147 / #132A57) sans aucune trace de noir
    ============================================================================= */
 [data-pos-theme="royal-white"] {
-  --bg-primary: #F7F6F1;
-  --bg-secondary: #EFECE3;
-  --bg-card: #FFFFFF;
-  --bg-card-hover: #FAF9F5;
-  --bg-input: #FFFFFF;
-  --text-body: #102552;
-  --text-muted: #58709E;
-  --border-color: rgba(26, 66, 168, 0.14);
-  --border-subtle: rgba(26, 66, 168, 0.08);
-  --brand-primary: #1A42A8;
-  --brand-hover: #2563EB;
-  --accent-badge: rgba(200, 138, 46, 0.14);
-  --pos-shell-bg: linear-gradient(180deg, #FAF9F4 0%, #F7F6F1 55%, #EFECE3 100%);
-  --pos-surface: rgba(255, 255, 255, 0.94);
-  --pos-surface-soft: #EFECE3;
-  --pos-bar-bg: rgba(255, 255, 255, 0.92);
-  --pos-bar-text: #102552;
-  --pos-bar-muted: #58709E;
-  --pos-backdrop: rgba(20, 54, 138, 0.56);
+  --bg-primary: #faf8f4;
+  --bg-secondary: #f4f1ea;
+  --bg-card: #fdfcfa;
+  --bg-card-hover: #f2eee6;
+  --bg-input: #fdfcfa;
+  --text-body: #132a57;
+  --text-muted: #52678e;
+  --border-color: #e4dfd3;
+  --border-subtle: #ede8de;
+  --brand-primary: #2353c6;
+  --brand-hover: #1c44a8;
+  --accent-badge: #f2eee6;
+  --pos-shell-bg: #f4f1ea;
+  --pos-surface: #faf8f4;
+  --pos-surface-soft: #f4f1ea;
+  --pos-bar-bg: #faf8f4;
+  --pos-bar-text: #132a57;
+  --pos-bar-muted: #52678e;
+  --pos-backdrop: rgba(19, 42, 87, 0.65);
   color-scheme: light;
 }
 
 [data-pos-theme="dark-blue"] {
-  --bg-primary: #0F2147;
-  --bg-secondary: #142B5E;
-  --bg-card: #19366E;
-  --bg-card-hover: #21458A;
+  --bg-primary: #0f2147;
+  --bg-secondary: #132a57;
+  --bg-card: #19366e;
+  --bg-card-hover: #21458a;
   --bg-input: #112650;
-  --text-body: #F4F8FF;
-  --text-muted: #93B4E8;
-  --border-color: rgba(96, 165, 250, 0.28);
-  --border-subtle: rgba(96, 165, 250, 0.16);
-  --brand-primary: #2563EB;
-  --brand-hover: #3B82F6;
-  --accent-badge: rgba(229, 169, 76, 0.20);
-  --pos-shell-bg: linear-gradient(160deg, #0F2147 0%, #142B5E 55%, #19366E 100%);
-  --pos-surface: rgba(25, 54, 110, 0.92);
-  --pos-surface-soft: #142B5E;
-  --pos-bar-bg: linear-gradient(90deg, #0F2147 0%, #19366E 50%, #142B5E 100%);
-  --pos-bar-text: #F4F8FF;
-  --pos-bar-muted: #93B4E8;
-  --pos-backdrop: rgba(15, 33, 71, 0.76);
+  --text-body: #f0f7ff;
+  --text-muted: #93c5fd;
+  --border-color: rgba(59, 130, 246, 0.38);
+  --border-subtle: rgba(59, 130, 246, 0.22);
+  --brand-primary: #2563eb;
+  --brand-hover: #1d4ed8;
+  --accent-badge: rgba(59, 130, 246, 0.24);
+  --pos-shell-bg: linear-gradient(160deg, #0f2147 0%, #132a57 55%, #163268 100%);
+  --pos-surface: #132a57;
+  --pos-surface-soft: #10244c;
+  --pos-bar-bg: linear-gradient(90deg, #0f2147 0%, #163166 50%, #132a57 100%);
+  --pos-bar-text: #f0f7ff;
+  --pos-bar-muted: #93c5fd;
+  --pos-backdrop: rgba(12, 30, 68, 0.8);
   color-scheme: dark;
 }
 
