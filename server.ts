@@ -6372,6 +6372,153 @@ async function startServer() {
         });
       }
 
+      // 3. Exécution réelle du décaissement Mobile Money via payment-service (SasPay Payout) + rollback automatique en cas d'échec
+      const payoutRec = outcome.record;
+      const paymentServiceBase = (
+        process.env.PAYMENT_SERVICE_URL ||
+        process.env.NANASWITCH_PAYMENT_URL ||
+        'https://p02--nanaswitch-bot--p8yx28yyjhbx.code.run'
+      ).replace(/\/+$/, '');
+      const internalPayoutSecret = String(
+        process.env.INTERNAL_ADMIN_KEY ||
+        process.env.ADMIN_API_KEY ||
+        process.env.INTERNAL_API_SECRET ||
+        ''
+      ).trim();
+
+      let finalBalanceXof = outcome.balanceXof;
+      let finalBalances = outcome.balances;
+
+      if (internalPayoutSecret && payoutRec?.id) {
+        try {
+          const payoutResp = await fetch(`${paymentServiceBase}/api/payment/saspay/payout`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-internal-admin-key': internalPayoutSecret,
+            },
+            body: JSON.stringify({
+              payoutId: payoutRec.id,
+              tenantId: effectiveUniverseId || ownerKey,
+              amount: payoutRec.netAmount || cleanAmount,
+              currency: payoutRec.currency || 'XOF',
+              country: payoutRec.countryCode || payoutRec.country || 'BF',
+              phone: payoutRec.destination,
+              beneficiaryPhone: payoutRec.destination,
+              beneficiaryName: payoutRec.beneficiary || 'Marchand Nanasore',
+              operator: payoutRec.operatorId || payoutRec.operatorName || 'ORANGE_MONEY',
+              description: `Retrait NaNa Wallet ${payoutRec.id}`,
+            }),
+            signal: AbortSignal.timeout(25000),
+          });
+          const payoutJson: any = await payoutResp.json().catch(() => ({}));
+
+          if (!payoutResp.ok || payoutJson?.success === false) {
+            const gatewayErr = payoutJson?.error || payoutJson?.message || `Échec décaissement passerelle (HTTP ${payoutResp.status})`;
+            // Remboursement atomique immédiat du solde débité pour ne jamais perdre de fonds
+            const refundId = `REFUND_${payoutRec.id}`;
+            const refunded = await applyAtomicWalletMutation({
+              txId: refundId,
+              universeId: effectiveUniverseId,
+              userId: ctx.userId,
+              type: 'CREDIT',
+              deltaXof: cleanAmount,
+              paymentReference: refundId,
+              status: 'COMPLETED',
+              txRecord: {
+                id: refundId,
+                type: 'CREDIT',
+                title: `Remboursement retrait échoué (${payoutRec.id})`,
+                subtitle: gatewayErr,
+                category: 'WITHDRAWAL_REFUND',
+                amount: cleanAmount,
+                currency: payoutRec.currency || 'XOF',
+                createdAt: new Date().toISOString(),
+              },
+            });
+            finalBalanceXof = refunded.balanceXof;
+            finalBalances = refunded.balances;
+            payoutRec.status = 'FAILED';
+            (payoutRec as any).gatewayError = gatewayErr;
+            if (supabaseAdmin) {
+              try {
+                await supabaseAdmin
+                  .from('wallet_transactions')
+                  .update({ status: 'FAILED', metadata: { ...payoutRec, gatewayError: gatewayErr } })
+                  .eq('id', payoutRec.id);
+              } catch {}
+            }
+            const allPayouts = readJsonArrayFile(PAYOUT_REQUESTS_FILE);
+            const pIdx = allPayouts.findIndex((p: any) => p.id === payoutRec.id);
+            if (pIdx >= 0) {
+              allPayouts[pIdx] = { ...allPayouts[pIdx], status: 'FAILED', gatewayError: gatewayErr };
+              writeJsonArrayFile(PAYOUT_REQUESTS_FILE, allPayouts);
+            }
+            return res.status(502).json({
+              success: false,
+              code: 'PAYOUT_GATEWAY_REJECTED',
+              refunded: true,
+              error: `Décaissement Mobile Money refusé : ${gatewayErr}. Votre solde (${cleanAmount.toLocaleString('fr-FR')} FCFA) a été immédiatement recrédité.`,
+              balanceXof: finalBalanceXof,
+              balances: finalBalances,
+            });
+          }
+
+          const gwStatus = String(payoutJson?.status || 'PROCESSING').toUpperCase();
+          payoutRec.status = ['SUCCESS', 'COMPLETED', 'PAID'].includes(gwStatus) ? 'COMPLETED' : 'PROCESSING';
+          (payoutRec as any).gatewayPayoutId = payoutJson?.payout_id || payoutJson?.id || null;
+          if (supabaseAdmin) {
+            try {
+              await supabaseAdmin
+                .from('wallet_transactions')
+                .update({
+                  status: payoutRec.status,
+                  metadata: { ...payoutRec, gatewayPayoutId: (payoutRec as any).gatewayPayoutId },
+                })
+                .eq('id', payoutRec.id);
+            } catch {}
+          }
+          const allPayouts = readJsonArrayFile(PAYOUT_REQUESTS_FILE);
+          const pIdx = allPayouts.findIndex((p: any) => p.id === payoutRec.id);
+          if (pIdx >= 0) {
+            allPayouts[pIdx] = { ...allPayouts[pIdx], status: payoutRec.status, gatewayPayoutId: (payoutRec as any).gatewayPayoutId };
+            writeJsonArrayFile(PAYOUT_REQUESTS_FILE, allPayouts);
+          }
+        } catch (gwErr: any) {
+          const errMsg = gwErr?.message || 'Passerelle de décaissement injoignable';
+          const refundId = `REFUND_${payoutRec.id}`;
+          const refunded = await applyAtomicWalletMutation({
+            txId: refundId,
+            universeId: effectiveUniverseId,
+            userId: ctx.userId,
+            type: 'CREDIT',
+            deltaXof: cleanAmount,
+            paymentReference: refundId,
+            status: 'COMPLETED',
+            txRecord: {
+              id: refundId,
+              type: 'CREDIT',
+              title: `Remboursement retrait échoué (${payoutRec.id})`,
+              subtitle: errMsg,
+              category: 'WITHDRAWAL_REFUND',
+              amount: cleanAmount,
+              currency: payoutRec.currency || 'XOF',
+              createdAt: new Date().toISOString(),
+            },
+          });
+          finalBalanceXof = refunded.balanceXof;
+          finalBalances = refunded.balances;
+          return res.status(502).json({
+            success: false,
+            code: 'PAYOUT_GATEWAY_UNREACHABLE',
+            refunded: true,
+            error: `Passerelle Mobile Money indisponible (${errMsg}). Votre solde a été immédiatement recrédité.`,
+            balanceXof: finalBalanceXof,
+            balances: finalBalances,
+          });
+        }
+      }
+
       if (supabaseAdmin && ownerKey) {
         try {
           await supabaseAdmin.rpc('check_and_record_kyc_monthly_volume', {
@@ -6389,7 +6536,9 @@ async function startServer() {
         action: 'WALLET_WITHDRAWAL_REQUEST',
         severity: 'critical',
         metadata: {
-          payoutId: outcome.record?.id || null,
+          payoutId: payoutRec?.id || null,
+          gatewayPayoutId: (payoutRec as any)?.gatewayPayoutId || null,
+          status: payoutRec?.status || 'PENDING',
           amount: Number(amount) || 0,
           currency,
           operatorName,
@@ -6397,7 +6546,7 @@ async function startServer() {
         },
       });
 
-      return res.json({ success: true, payout: outcome.record, balanceXof: outcome.balanceXof, balances: outcome.balances });
+      return res.json({ success: true, payout: payoutRec, balanceXof: finalBalanceXof, balances: finalBalances });
     } catch (err: any) {
       if (err?.code === 'INSUFFICIENT_BALANCE') {
         return res.status(402).json({ success: false, code: 'INSUFFICIENT_BALANCE', error: err.message });
