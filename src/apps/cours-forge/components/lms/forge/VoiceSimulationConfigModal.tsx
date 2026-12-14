@@ -98,27 +98,27 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-white backdrop-blur-md animate-fadeIn">
       <div 
-        className="w-full max-w-2xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] text-slate-100"
+        className="w-full max-w-2xl bg-white border border-[#E2E8F0] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] text-[#0F172A]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between">
+        <div className="p-4 sm:p-5 bg-white border-b border-[#E2E8F0] flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
               <Mic className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm sm:text-base font-bold text-white">
+                <h3 className="text-sm sm:text-base font-bold text-[#0F172A]">
                   Configuration de la Simulation Vocale IA
                 </h3>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-sky-700 border border-cyan-500/40">
                   Gemini 3.8 Flash
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Définissez le persona, l'objectif et le seuil de passage pour le jeu de rôle immersif.
               </p>
             </div>
@@ -126,7 +126,7 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
 
           <button
             onClick={onClose}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition"
+            className="p-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-500 hover:text-[#0F172A] transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -136,7 +136,7 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-5 touch-pan-y custom-scrollbar">
           {/* Preset Buttons */}
           <div>
-            <label className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <label className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <Bookmark className="w-3.5 h-3.5 text-cyan-400" />
               Modèles de Scénarios Prêts à l'Emploi
             </label>
@@ -146,13 +146,13 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
                   key={idx}
                   type="button"
                   onClick={() => applyPreset(p)}
-                  className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 hover:border-cyan-500/50 text-left transition flex items-center justify-between group"
+                  className="p-2.5 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] hover:border-cyan-500/50 text-left transition flex items-center justify-between group"
                 >
                   <div className="min-w-0 pr-2">
-                    <p className="text-xs font-semibold text-white group-hover:text-cyan-300 truncate">
+                    <p className="text-xs font-semibold text-[#0F172A] group-hover:text-sky-700 truncate">
                       {p.title}
                     </p>
-                    <p className="text-[10px] text-slate-400 truncate">
+                    <p className="text-[10px] text-slate-500 truncate">
                       {p.difficulty} • {p.maxDurationSeconds ? Math.round(p.maxDurationSeconds / 60) : 3} min
                     </p>
                   </div>
@@ -166,7 +166,7 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
 
           {/* Title */}
           <div>
-            <label className="text-xs font-bold text-slate-300 mb-1.5 block">
+            <label className="text-xs font-bold text-slate-700 mb-1.5 block">
               Titre de l'épreuve vocale
             </label>
             <input
@@ -174,46 +174,46 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
-              className="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+              className="w-full bg-white border border-[#E2E8F0] rounded-xl px-3.5 py-2 text-xs text-[#0F172A] focus:outline-none focus:border-cyan-500"
               placeholder="ex: Résolution Incident Paiement Mobile"
             />
           </div>
 
           {/* Persona Prompt */}
           <div>
-            <label className="text-xs font-bold text-slate-300 mb-1.5 block flex items-center justify-between">
+            <label className="text-xs font-bold text-slate-700 mb-1.5 block flex items-center justify-between">
               <span>Persona & Rôle de l'IA (System Prompt)</span>
-              <span className="text-[10px] font-normal text-slate-400">Qui incarne l'IA ?</span>
+              <span className="text-[10px] font-normal text-slate-500">Qui incarne l'IA ?</span>
             </label>
             <textarea
               value={persona}
               onChange={(e) => setPersona(e.target.value)}
               required
               rows={3}
-              className="w-full bg-slate-950/80 border border-slate-700 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-cyan-500 resize-none leading-relaxed"
+              className="w-full bg-white border border-[#E2E8F0] rounded-xl p-3 text-xs text-[#0F172A] focus:outline-none focus:border-cyan-500 resize-none leading-relaxed"
               placeholder="Vous êtes un client exigeant demandant un remboursement immédiat..."
             />
           </div>
 
           {/* Objective */}
           <div>
-            <label className="text-xs font-bold text-slate-300 mb-1.5 block flex items-center justify-between">
+            <label className="text-xs font-bold text-slate-700 mb-1.5 block flex items-center justify-between">
               <span>Objectif Pédagogique de l'Élève</span>
-              <span className="text-[10px] font-normal text-slate-400">Critère d'évaluation principal</span>
+              <span className="text-[10px] font-normal text-slate-500">Critère d'évaluation principal</span>
             </label>
             <textarea
               value={objective}
               onChange={(e) => setObjective(e.target.value)}
               required
               rows={2}
-              className="w-full bg-slate-950/80 border border-slate-700 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-cyan-500 resize-none leading-relaxed"
+              className="w-full bg-white border border-[#E2E8F0] rounded-xl p-3 text-xs text-[#0F172A] focus:outline-none focus:border-cyan-500 resize-none leading-relaxed"
               placeholder="L'étudiant doit désamorcer la tension et proposer la solution d'urgence..."
             />
           </div>
 
           {/* Initial Greeting */}
           <div>
-            <label className="text-xs font-bold text-slate-300 mb-1.5 block">
+            <label className="text-xs font-bold text-slate-700 mb-1.5 block">
               Phrase d'ouverture vocale par l'IA
             </label>
             <input
@@ -221,16 +221,16 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
               value={initialGreeting}
               onChange={(e) => setInitialGreeting(e.target.value)}
               required
-              className="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+              className="w-full bg-white border border-[#E2E8F0] rounded-xl px-3.5 py-2 text-xs text-[#0F172A] focus:outline-none focus:border-cyan-500"
               placeholder="Allô bonjour ! J'ai un gros souci avec mon paiement..."
             />
           </div>
 
           {/* Grid Settings: Voice, Duration, Score, Difficulty */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-950/60 border border-slate-800">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0]">
             {/* Voice Gender */}
             <div>
-              <label className="text-xs font-semibold text-slate-300 mb-1.5 block flex items-center gap-1.5">
+              <label className="text-xs font-semibold text-slate-700 mb-1.5 block flex items-center gap-1.5">
                 <Volume2 className="w-3.5 h-3.5 text-cyan-400" />
                 Timbre Vocal de l'Agent IA
               </label>
@@ -240,8 +240,8 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
                   onClick={() => setVoiceGender('female')}
                   className={`py-2 rounded-lg text-xs font-bold border transition ${
                     voiceGender === 'female'
-                      ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500'
-                      : 'bg-slate-900 text-slate-400 border-slate-800'
+                      ? 'bg-cyan-500/20 text-sky-700 border-cyan-500'
+                      : 'bg-white text-slate-500 border-[#E2E8F0]'
                   }`}
                 >
                   Voix Féminine
@@ -251,8 +251,8 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
                   onClick={() => setVoiceGender('male')}
                   className={`py-2 rounded-lg text-xs font-bold border transition ${
                     voiceGender === 'male'
-                      ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500'
-                      : 'bg-slate-900 text-slate-400 border-slate-800'
+                      ? 'bg-cyan-500/20 text-sky-700 border-cyan-500'
+                      : 'bg-white text-slate-500 border-[#E2E8F0]'
                   }`}
                 >
                   Voix Masculine
@@ -262,14 +262,14 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
 
             {/* Difficulty */}
             <div>
-              <label className="text-xs font-semibold text-slate-300 mb-1.5 block flex items-center gap-1.5">
+              <label className="text-xs font-semibold text-slate-700 mb-1.5 block flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-cyan-400" />
                 Difficulté du Jeu de Rôle
               </label>
               <select
                 value={difficulty}
                 onChange={(e) => setDifficulty(e.target.value as any)}
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500 font-semibold"
+                className="w-full bg-white border border-[#E2E8F0] rounded-lg px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:border-cyan-500 font-semibold"
               >
                 <option value="DEBUTANT">🟢 Débutant (Guidé)</option>
                 <option value="INTERMEDIAIRE">🟡 Intermédiaire (Réaliste)</option>
@@ -279,12 +279,12 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
 
             {/* Max Duration */}
             <div>
-              <label className="text-xs font-semibold text-slate-300 mb-1.5 block flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-700 mb-1.5 block flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-cyan-400" />
                   Durée maximale de l'épreuve
                 </span>
-                <span className="text-cyan-300 font-bold">{Math.round(maxDurationSeconds / 60)} min ({maxDurationSeconds}s)</span>
+                <span className="text-sky-700 font-bold">{Math.round(maxDurationSeconds / 60)} min ({maxDurationSeconds}s)</span>
               </label>
               <input
                 type="range"
@@ -293,18 +293,18 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
                 step="30"
                 value={maxDurationSeconds}
                 onChange={(e) => setMaxDurationSeconds(Number(e.target.value))}
-                className="w-full accent-cyan-500 bg-slate-800"
+                className="w-full accent-cyan-500 bg-[#F8F9FA]"
               />
             </div>
 
             {/* Passing Score */}
             <div>
-              <label className="text-xs font-semibold text-slate-300 mb-1.5 block flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-700 mb-1.5 block flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <Award className="w-3.5 h-3.5 text-emerald-400" />
                   Score Minimal de Réussite
                 </span>
-                <span className="text-emerald-300 font-bold">{passingScore}%</span>
+                <span className="text-emerald-700 font-bold">{passingScore}%</span>
               </label>
               <input
                 type="range"
@@ -313,17 +313,17 @@ export const VoiceSimulationConfigModal: React.FC<VoiceSimulationConfigModalProp
                 step="5"
                 value={passingScore}
                 onChange={(e) => setPassingScore(Number(e.target.value))}
-                className="w-full accent-emerald-500 bg-slate-800"
+                className="w-full accent-emerald-500 bg-[#F8F9FA]"
               />
             </div>
           </div>
 
           {/* Footer Submit */}
-          <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-800">
+          <div className="pt-2 flex items-center justify-end gap-3 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition"
+              className="px-4 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 text-xs font-semibold transition"
             >
               Annuler
             </button>

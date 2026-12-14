@@ -104,29 +104,29 @@ export const AdvancedCourseSettingsModal: React.FC<AdvancedCourseSettingsModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md animate-fadeIn select-none">
-      <div className="relative w-full max-w-xl rounded-3xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white backdrop-blur-md animate-fadeIn select-none">
+      <div className="relative w-full max-w-xl rounded-3xl bg-white border border-[#E2E8F0] shadow-2xl overflow-hidden flex flex-col">
         {/* En-tête */}
-        <div className="px-6 py-4 border-b border-slate-800 bg-slate-950/80 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-[#E2E8F0] bg-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center shadow-inner">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 text-[#1D4ED8] border border-indigo-500/30 flex items-center justify-center shadow-inner">
               <Settings className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-black text-white">Paramètres Avancés &amp; Accès</h3>
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                <h3 className="text-sm font-black text-[#0F172A]">Paramètres Avancés &amp; Accès</h3>
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-indigo-500/20 text-[#1D4ED8] border border-indigo-500/30">
                   Entreprise LMS
                 </span>
               </div>
-              <p className="text-xs text-slate-400 truncate max-w-xs">{courseTitle}</p>
+              <p className="text-xs text-slate-500 truncate max-w-xs">{courseTitle}</p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            className="p-2 rounded-xl text-slate-500 hover:text-[#0F172A] hover:bg-[#F8F9FA] transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -135,15 +135,15 @@ export const AdvancedCourseSettingsModal: React.FC<AdvancedCourseSettingsModalPr
         {/* Corps */}
         <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
           {/* 1. PRÉREQUIS INTER-COURS */}
-          <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-3">
+          <div className="p-4 rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] space-y-3">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-amber-400" />
-                <span className="text-xs font-black text-white uppercase tracking-wider">
+                <span className="text-xs font-black text-[#0F172A] uppercase tracking-wider">
                   Cours Prérequis Obligatoires
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
+              <p className="text-[11px] text-slate-500 leading-relaxed">
                 Les étudiants doivent avoir validé 100% de ces formations avant de pouvoir souscrire à ce cours.
               </p>
             </div>
@@ -156,7 +156,7 @@ export const AdvancedCourseSettingsModal: React.FC<AdvancedCourseSettingsModalPr
                 value={prereqSearch}
                 onChange={e => setPrereqSearch(e.target.value)}
                 placeholder="Rechercher une formation dans le catalogue..."
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                className="w-full bg-white border border-[#E2E8F0] rounded-xl pl-8 pr-3 py-2 text-xs text-[#0F172A] placeholder-slate-500 focus:outline-none focus:border-amber-500"
               />
             </div>
 
@@ -171,18 +171,18 @@ export const AdvancedCourseSettingsModal: React.FC<AdvancedCourseSettingsModalPr
                     className={`p-2.5 rounded-xl border cursor-pointer transition flex items-center justify-between gap-3 ${
                       isSelected
                         ? 'bg-amber-500/10 border-amber-500/80 text-amber-200'
-                        : 'bg-slate-900/80 border-slate-800 hover:border-slate-700 text-slate-300'
+                        : 'bg-white border-[#E2E8F0] hover:border-[#E2E8F0] text-slate-700'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <div className={`w-4 h-4 rounded border flex items-center justify-center ${
-                        isSelected ? 'bg-amber-500 border-amber-400 text-slate-950' : 'border-slate-700'
+                        isSelected ? 'bg-amber-500 border-amber-400 text-slate-950' : 'border-[#E2E8F0]'
                       }`}>
                         {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                       </div>
                       <span className="text-xs font-bold truncate">{c.title}</span>
                     </div>
-                    <span className="text-[10px] uppercase font-mono text-slate-400 shrink-0">
+                    <span className="text-[10px] uppercase font-mono text-slate-500 shrink-0">
                       {c.category}
                     </span>
                   </div>
@@ -198,17 +198,17 @@ export const AdvancedCourseSettingsModal: React.FC<AdvancedCourseSettingsModalPr
           </div>
 
           {/* 2. MOT DE PASSE / CODE PIN D'ACCÈS */}
-          <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-4">
+          <div className="p-4 rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <KeyRound className="w-4 h-4 text-emerald-400" />
-                  <span className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-xs font-black text-[#0F172A] uppercase tracking-wider flex items-center gap-1.5">
                     <span>Protection par Code PIN / DRM</span>
                     {isFreeAccount && <Crown className="w-3.5 h-3.5 text-amber-400 animate-pulse" />}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
+                <p className="text-[11px] text-slate-500 leading-relaxed">
                   Exige un code secret pour autoriser l&apos;inscription (idéal pour les cohortes privées en entreprise).
                 </p>
               </div>
@@ -238,8 +238,8 @@ export const AdvancedCourseSettingsModal: React.FC<AdvancedCourseSettingsModalPr
             </div>
 
             {isPasswordProtected && (
-              <div className="space-y-2 pt-2 border-t border-slate-800/80 animate-fadeIn">
-                <label className="text-xs font-bold text-slate-300">
+              <div className="space-y-2 pt-2 border-t border-[#E2E8F0] animate-fadeIn">
+                <label className="text-xs font-bold text-slate-700">
                   Définir le mot de passe d&apos;inscription :
                 </label>
                 <div className="flex items-center gap-2">
@@ -249,12 +249,12 @@ export const AdvancedCourseSettingsModal: React.FC<AdvancedCourseSettingsModalPr
                       value={accessPassword}
                       onChange={e => setAccessPassword(e.target.value)}
                       placeholder="Ex: NANA-CORP-2026"
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-white border border-[#E2E8F0] rounded-xl px-3.5 py-2 text-xs font-mono text-[#0F172A] placeholder-slate-500 focus:outline-none focus:border-emerald-500"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0F172A]"
                     >
                       {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
@@ -263,7 +263,7 @@ export const AdvancedCourseSettingsModal: React.FC<AdvancedCourseSettingsModalPr
                   <button
                     type="button"
                     onClick={handleCopyPassword}
-                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-bold border border-slate-700 transition flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 hover:text-[#0F172A] text-xs font-bold border border-[#E2E8F0] transition flex items-center gap-1.5 cursor-pointer"
                   >
                     {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copied ? 'Copié' : 'Copier'}</span>
@@ -274,16 +274,16 @@ export const AdvancedCourseSettingsModal: React.FC<AdvancedCourseSettingsModalPr
           </div>
 
           {/* 3. PROGRESSION LINÉAIRE GLOBALE */}
-          <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-3">
+          <div className="p-4 rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-indigo-400" />
-                  <span className="text-xs font-black text-white uppercase tracking-wider">
+                  <ShieldCheck className="w-4 h-4 text-[#1D4ED8]" />
+                  <span className="text-xs font-black text-[#0F172A] uppercase tracking-wider">
                     Parcours Séquentiel Strict Global
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
+                <p className="text-[11px] text-slate-500 leading-relaxed">
                   Applique la progression linéaire obligatoire à l&apos;ensemble des modules du cours.
                 </p>
               </div>
@@ -308,11 +308,11 @@ export const AdvancedCourseSettingsModal: React.FC<AdvancedCourseSettingsModalPr
         </div>
 
         {/* Pied de page */}
-        <div className="px-6 py-4 border-t border-slate-800 bg-slate-950 flex items-center justify-between">
+        <div className="px-6 py-4 border-t border-[#E2E8F0] bg-[#F8F9FA] flex items-center justify-between">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer"
           >
             Annuler
           </button>

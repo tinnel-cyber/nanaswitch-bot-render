@@ -1149,14 +1149,14 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
   const activeEditingNode = nodes.find(n => n.id === activeEditingNodeId);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-140px)] w-full rounded-3xl overflow-hidden bg-slate-950 border border-slate-800 shadow-2xl relative">
+    <div className="flex flex-col h-[calc(100vh-140px)] w-full rounded-3xl overflow-hidden bg-[#F8F9FA] text-[#0F172A] border border-[#E2E8F0] shadow-sm relative antialiased selection:bg-[#1D4ED8] selection:text-white">
       
-      {/* Top Header & Toolbar */}
-      <div className="px-5 py-3.5 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 flex items-center justify-between gap-4 flex-wrap z-10">
+      {/* Top Header & Toolbar — même style propre que le Tableau de Bord Étudiant */}
+      <div className="px-5 py-3.5 bg-white border-b border-[#E2E8F0] flex items-center justify-between gap-4 flex-wrap z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         
         {/* Titre & Statut */}
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-indigo-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
+          <div className="w-9 h-9 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-[#1D4ED8] shadow-2xs">
             <Brain className="w-5 h-5" />
           </div>
           <div>
@@ -1169,55 +1169,55 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                   onBlur={() => setIsEditingTitle(false)}
                   onKeyDown={(e) => { if (e.key === 'Enter') setIsEditingTitle(false); }}
                   autoFocus
-                  className="px-2 py-0.5 rounded-lg bg-slate-800 border border-indigo-500 text-xs font-black text-white focus:outline-none"
+                  className="px-2 py-0.5 rounded-lg bg-[#F8F9FA] border border-[#1D4ED8] text-xs font-black text-[#0F172A] focus:outline-none"
                 />
               ) : (
                 <h2 
                   onClick={() => setIsEditingTitle(true)}
-                  className="text-sm font-black text-white tracking-wide hover:text-indigo-300 transition cursor-pointer flex items-center gap-1.5"
+                  className="text-sm font-extrabold text-[#0F172A] tracking-tight hover:text-[#1D4ED8] transition cursor-pointer flex items-center gap-1.5"
                   title="Cliquer pour modifier le titre du cours"
                 >
                   <span>{activeCourseTitle}</span>
-                  <span className="text-[10px] text-slate-500 hover:text-slate-300 font-normal">✎</span>
+                  <span className="text-[10px] text-slate-400 hover:text-[#1D4ED8] font-normal">✎</span>
                 </h2>
               )}
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-blue-50 text-[#1D4ED8] border border-blue-200">
                 {activeCourseId}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500">
               NaNa Course Forge • Éditeur visuel adaptatif &amp; branching IRT
             </p>
           </div>
         </div>
 
         {/* Compteurs KPI du cours */}
-        <div className="hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-2xl bg-slate-950/70 border border-slate-800 text-[11px]">
-          <span className="flex items-center gap-1 text-slate-300">
-            <Video className="w-3.5 h-3.5 text-indigo-400" />
-            <strong className="text-white">{totalVideoLessons}</strong> vidéos
+        <div className="hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] text-[11px]">
+          <span className="flex items-center gap-1 text-slate-600">
+            <Video className="w-3.5 h-3.5 text-[#1D4ED8]" />
+            <strong className="text-[#0F172A]">{totalVideoLessons}</strong> vidéos
           </span>
-          <span className="text-slate-600">•</span>
-          <span className="flex items-center gap-1 text-slate-300">
-            <Brain className="w-3.5 h-3.5 text-amber-400" />
-            <strong className="text-white">{totalQuizzes}</strong> quiz IRT
+          <span className="text-slate-300">•</span>
+          <span className="flex items-center gap-1 text-slate-600">
+            <Brain className="w-3.5 h-3.5 text-amber-600" />
+            <strong className="text-[#0F172A]">{totalQuizzes}</strong> quiz IRT
           </span>
-          <span className="text-slate-600">•</span>
-          <span className="flex items-center gap-1 text-slate-300">
-            <Radio className="w-3.5 h-3.5 text-emerald-400" />
-            <strong className="text-white">{totalLives}</strong> NaNa live
+          <span className="text-slate-300">•</span>
+          <span className="flex items-center gap-1 text-slate-600">
+            <Radio className="w-3.5 h-3.5 text-emerald-600" />
+            <strong className="text-[#0F172A]">{totalLives}</strong> NaNa live
           </span>
-          <span className="text-slate-600">•</span>
-          <span className="flex items-center gap-1 text-slate-300">
-            <FileText className="w-3.5 h-3.5 text-rose-400" />
-            <strong className="text-white">{totalPdfs}</strong> ressources
+          <span className="text-slate-300">•</span>
+          <span className="flex items-center gap-1 text-slate-600">
+            <FileText className="w-3.5 h-3.5 text-rose-600" />
+            <strong className="text-[#0F172A]">{totalPdfs}</strong> ressources
           </span>
         </div>
 
         {/* Actions Principales */}
         <div className="flex items-center gap-2 flex-wrap">
           {/* Switcher de mode de vue : Graphe Visuel vs Glisser-Déposer */}
-          <div className="flex items-center bg-slate-950/80 p-1 rounded-2xl border border-slate-800 shadow-inner">
+          <div className="flex items-center bg-[#F8F9FA] p-1 rounded-2xl border border-[#E2E8F0]">
             <button
               type="button"
               onClick={() => {
@@ -1227,25 +1227,25 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                 }
                 setViewMode('CANVAS');
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer ${
                 viewMode === 'CANVAS'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#1D4ED8] text-white shadow-xs'
+                  : 'text-slate-500 hover:text-[#0F172A]'
               }`}
               title="Vue visuelle en nœuds & arborescence React Flow (Réservé Pro)"
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               <span>Graphe Visuel</span>
-              {isFree && <Crown className="w-3.5 h-3.5 text-amber-400 animate-pulse ml-0.5" />}
+              {isFree && <Crown className="w-3.5 h-3.5 text-amber-500 animate-pulse ml-0.5" />}
             </button>
 
             <button
               type="button"
               onClick={() => setViewMode('DND_BUILDER')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer ${
                 viewMode === 'DND_BUILDER'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#1D4ED8] text-white shadow-xs'
+                  : 'text-slate-500 hover:text-[#0F172A]'
               }`}
               title="Vue hiérarchique avec réorganisation par glisser-déposer (@dnd-kit)"
             >
@@ -1255,16 +1255,16 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
           </div>
 
           {/* Switch Toggle Masquer le branding YouTube */}
-          <div className="flex items-center gap-2 bg-slate-950/80 px-3 py-1.5 rounded-xl border border-slate-800 shadow-sm">
-            <ShieldCheck className={`w-4 h-4 ${globalHideBranding ? 'text-emerald-400' : 'text-slate-500'}`} />
-            <span className="text-[11px] font-bold text-slate-300 hidden xl:inline">
+          <div className="flex items-center gap-2 bg-[#F8F9FA] px-3 py-1.5 rounded-xl border border-[#E2E8F0]">
+            <ShieldCheck className={`w-4 h-4 ${globalHideBranding ? 'text-emerald-600' : 'text-slate-400'}`} />
+            <span className="text-[11px] font-bold text-slate-600 hidden xl:inline">
               Mode Furtif YouTube
             </span>
             <button
               type="button"
               onClick={handleToggleGlobalBranding}
               className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                globalHideBranding ? 'bg-emerald-500' : 'bg-slate-700'
+                globalHideBranding ? 'bg-[#1D4ED8]' : 'bg-slate-300'
               }`}
               role="switch"
               aria-checked={globalHideBranding}
@@ -1285,10 +1285,10 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
               setTargetLessonForAttachment(null);
               setIsContentBankOpen(true);
             }}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 font-bold text-xs transition border border-indigo-500/30 flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] font-bold text-xs transition border border-blue-200 flex items-center gap-1.5 cursor-pointer"
             title="Ouvrir la banque de médias et fichiers centralisée"
           >
-            <HardDrive className="w-3.5 h-3.5 text-indigo-400" />
+            <HardDrive className="w-3.5 h-3.5 text-[#1D4ED8]" />
             <span className="hidden sm:inline">Banque Contenu</span>
           </button>
 
@@ -1296,10 +1296,10 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
           <button
             type="button"
             onClick={() => setIsAdvancedSettingsOpen(true)}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition border border-slate-700 flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-[#0F172A] font-bold text-xs transition border border-[#E2E8F0] flex items-center gap-1.5 cursor-pointer"
             title="Paramètres du cours, prérequis et code PIN d'accès"
           >
-            <Settings className="w-3.5 h-3.5 text-slate-400" />
+            <Settings className="w-3.5 h-3.5 text-slate-500" />
             <span className="hidden sm:inline">Accès & Règles</span>
           </button>
 
@@ -1308,20 +1308,20 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
             <button
               type="button"
               onClick={handleExportJson}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-medium text-xs transition border border-slate-800 flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] font-semibold text-xs transition border border-[#E2E8F0] flex items-center gap-1.5 cursor-pointer"
               title="Exporter l'arborescence complète du cours au format JSON"
             >
-              <Download className="w-3.5 h-3.5 text-slate-400" />
+              <Download className="w-3.5 h-3.5 text-slate-500" />
               <span className="hidden lg:inline">Export JSON</span>
             </button>
 
             <button
               type="button"
               onClick={() => jsonFileInputRef.current?.click()}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-medium text-xs transition border border-slate-800 flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] font-semibold text-xs transition border border-[#E2E8F0] flex items-center gap-1.5 cursor-pointer"
               title="Importer un cours complet depuis un fichier JSON"
             >
-              <Upload className="w-3.5 h-3.5 text-slate-400" />
+              <Upload className="w-3.5 h-3.5 text-slate-500" />
               <span className="hidden lg:inline">Import JSON</span>
             </button>
             <input
@@ -1336,10 +1336,10 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
               href="/academic/upload?role=professeur"
               target="_blank"
               rel="noreferrer"
-              className="px-2.5 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 font-bold text-xs transition border border-blue-500/30 flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] font-bold text-xs transition border border-blue-200 flex items-center gap-1.5 cursor-pointer"
               title="Téléverser des cours ou supports dans le coffre Cloud souverain (Compression ZIP)"
             >
-              <UploadCloud className="w-3.5 h-3.5 text-blue-400" />
+              <UploadCloud className="w-3.5 h-3.5 text-[#1D4ED8]" />
               <span className="hidden sm:inline">Upload Cloud</span>
             </a>
           </div>
@@ -1348,9 +1348,9 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
           <button
             type="button"
             onClick={() => setIsAiModalOpen(true)}
-            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 via-indigo-600 to-purple-600 hover:opacity-95 text-white font-black text-xs transition shadow-lg shadow-indigo-500/20 flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs transition shadow-xs hover:shadow-md flex items-center gap-1.5 cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
             <span>AI Auto-Build</span>
           </button>
 
@@ -1366,9 +1366,9 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                 alert('Ajoutez d\'abord un nœud Quiz Adaptatif IRT pour tester le simulateur.');
               }
             }}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs transition border border-amber-500/30 flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold text-xs transition border border-amber-200 flex items-center gap-1.5 cursor-pointer"
           >
-            <Brain className="w-3.5 h-3.5 text-amber-400" />
+            <Brain className="w-3.5 h-3.5 text-amber-600" />
             <span className="hidden md:inline">Simulateur IRT</span>
           </button>
 
@@ -1384,7 +1384,7 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
               onSaveSuccess?.(activeCourseId);
               setTimeout(() => setSavedNotification(null), 3500);
             }}
-            className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Sauvegarder</span>
@@ -1397,48 +1397,48 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
               setPublishPrice(String(Number((courseSettings as any)?.price) || 15000));
               setIsPublishPricingOpen(true);
             }}
-            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs transition shadow-md shadow-emerald-600/30 flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs transition shadow-xs hover:shadow-md flex items-center gap-1.5 cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
             <span>Publier (Campus + Vitrine)</span>
           </button>
 
           {/* Modale de Publication & Modèle de Tarification */}
           {isPublishPricingOpen && (
-            <div className="fixed inset-0 z-[125] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="fixed inset-0 z-[125] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
               <form
                 onSubmit={handleConfirmPublishWithPricing}
-                className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-6 space-y-4 shadow-2xl text-slate-100"
+                className="w-full max-w-lg bg-white border border-[#E2E8F0] rounded-3xl p-6 space-y-4 shadow-2xl text-[#0F172A]"
               >
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
                   <div>
-                    <h4 className="text-sm font-black text-white">🚀 Publier le Cours &amp; Choisir la Tarification</h4>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{activeCourseTitle}</p>
+                    <h4 className="text-sm font-black text-[#0F172A]">🚀 Publier le Cours &amp; Choisir la Tarification</h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{activeCourseTitle}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setIsPublishPricingOpen(false)}
-                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                    className="p-1.5 rounded-lg bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-slate-500 hover:text-[#0F172A] cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Prix du cours (FCFA)</label>
+                  <label className="block text-[11px] font-bold text-[#0F172A] mb-1">Prix du cours (FCFA)</label>
                   <input
                     type="number"
                     min={0}
                     required
                     value={publishPrice}
                     onChange={(e) => setPublishPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-black text-emerald-300"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] text-sm font-black text-[#1D4ED8] focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
                   />
                 </div>
 
                 {/* 3 Modèles de Tarification au choix */}
                 <div className="space-y-2">
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-400">
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
                     Modèle d&apos;accès &amp; Facturation
                   </label>
 
@@ -1446,8 +1446,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                   <label
                     className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
                       publishPricingModel === 'lifetime'
-                        ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                        : 'bg-slate-950 border-slate-800 text-slate-300'
+                        ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
+                        : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-600'
                     }`}
                   >
                     <input
@@ -1458,8 +1458,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                       className="mt-1"
                     />
                     <div>
-                      <div className="text-xs font-black">💎 Paiement Direct à Vie</div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-xs font-black text-[#0F172A]">💎 Paiement Direct à Vie</div>
+                      <div className="text-[11px] text-slate-500">
                         Un seul paiement Mobile Money : l&apos;étudiant conserve un accès illimité à vie.
                       </div>
                     </div>
@@ -1469,8 +1469,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                   <label
                     className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
                       publishPricingModel === 'subscription'
-                        ? 'bg-indigo-500/15 border-indigo-400 text-white'
-                        : 'bg-slate-950 border-slate-800 text-slate-300'
+                        ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
+                        : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-600'
                     }`}
                   >
                     <input
@@ -1482,8 +1482,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                     />
                     <div className="flex-1 space-y-2">
                       <div>
-                        <div className="text-xs font-black">🔄 Abonnement Renouvelable (Expiration Serveur)</div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-xs font-black text-[#0F172A]">🔄 Abonnement Renouvelable (Expiration Serveur)</div>
+                        <div className="text-[11px] text-slate-500">
                           L&apos;accès expire automatiquement à l&apos;échéance jusqu&apos;au renouvellement.
                         </div>
                       </div>
@@ -1503,8 +1503,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                               onClick={() => setPublishBillingInterval(opt.id)}
                               className={`py-1.5 rounded-lg text-[11px] font-black border cursor-pointer ${
                                 publishBillingInterval === opt.id
-                                  ? 'bg-indigo-600 border-indigo-400 text-white'
-                                  : 'bg-slate-900 border-slate-700 text-slate-300'
+                                  ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                                  : 'bg-white border-[#E2E8F0] text-slate-600'
                               }`}
                             >
                               {opt.label}
@@ -1519,8 +1519,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                   <label
                     className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
                       publishPricingModel === 'live_event'
-                        ? 'bg-rose-500/15 border-rose-400 text-white'
-                        : 'bg-slate-950 border-slate-800 text-slate-300'
+                        ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
+                        : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-600'
                     }`}
                   >
                     <input
@@ -1532,14 +1532,14 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                     />
                     <div className="flex-1 space-y-2">
                       <div>
-                        <div className="text-xs font-black">🔴 Cours d&apos;Acquisition Directe en Live</div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-xs font-black text-[#0F172A]">🔴 Cours d&apos;Acquisition Directe en Live</div>
+                        <div className="text-[11px] text-slate-500">
                           Accès valable uniquement pendant la session Live : révoqué automatiquement à la fin du cours / Live.
                         </div>
                       </div>
                       {publishPricingModel === 'live_event' && (
                         <div className="space-y-1.5 pt-1">
-                          <label className="block text-[10px] font-bold text-rose-200">
+                          <label className="block text-[10px] font-bold text-rose-700">
                             Date &amp; heure de fin automatique du Live
                           </label>
                           <input
@@ -1547,7 +1547,7 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                             required
                             value={publishLiveEndsAt}
                             onChange={(e) => setPublishLiveEndsAt(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-rose-500/40 text-xs text-white"
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-rose-200 text-xs text-[#0F172A]"
                           />
                         </div>
                       )}
@@ -1555,18 +1555,18 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                   </label>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
                   <button
                     type="button"
                     onClick={() => setIsPublishPricingOpen(false)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-slate-600 text-xs font-bold cursor-pointer"
                   >
                     Annuler
                   </button>
                   <button
                     type="submit"
                     disabled={isPublishingCourse}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs cursor-pointer disabled:opacity-50 shadow-xs"
                   >
                     {isPublishingCourse ? 'Publication...' : 'Confirmer & Publier le Cours'}
                   </button>
@@ -1579,7 +1579,7 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
           <button
             type="button"
             onClick={handleOpenSocialPublish}
-            className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs transition shadow-md shadow-indigo-600/30 flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] border border-blue-200 font-extrabold text-xs transition flex items-center gap-1.5 cursor-pointer"
           >
             <Radio className="w-3.5 h-3.5" />
             <span>Publier Campus Social &amp; VIP</span>
@@ -1589,10 +1589,10 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
           <button
             type="button"
             onClick={() => setIsDestinationsModalOpen(true)}
-            className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/50 font-black text-xs transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-extrabold text-xs transition flex items-center gap-1.5 cursor-pointer"
             title="Choisir les thèmes (y compris thèmes digitaux générés) et lieux reliés, et suivre les clics & conversions"
           >
-            <Globe className="w-3.5 h-3.5 text-amber-300" />
+            <Globe className="w-3.5 h-3.5 text-amber-600" />
             <span>Destinations ({activeDestinationsCount})</span>
           </button>
 
@@ -1608,29 +1608,29 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
 
       {/* Modale de diffusion vers les Salons / Rooms du Campus Social & Salles VIP */}
       {isSocialPublishOpen && (
-        <div className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleConfirmPublishToSocial}
-            className="w-full max-w-xl bg-slate-900 border border-slate-700 rounded-3xl p-6 space-y-4 max-h-[88vh] overflow-y-auto shadow-2xl text-slate-100"
+            className="w-full max-w-xl bg-white border border-[#E2E8F0] rounded-3xl p-6 space-y-4 max-h-[88vh] overflow-y-auto shadow-2xl text-[#0F172A]"
           >
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
               <div>
-                <h4 className="text-sm font-black text-white">📢 Diffuser le Cours dans le Campus Social &amp; Salles VIP</h4>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Cours : <strong className="text-emerald-300">{activeCourseTitle}</strong>
+                <h4 className="text-sm font-black text-[#0F172A]">📢 Diffuser le Cours dans le Campus Social &amp; Salles VIP</h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Cours : <strong className="text-[#1D4ED8]">{activeCourseTitle}</strong>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsSocialPublishOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                className="p-1.5 rounded-lg bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-slate-500 hover:text-[#0F172A] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-300 mb-1">
+              <label className="block text-[11px] font-bold text-[#0F172A] mb-1">
                 Message d&apos;annonce (optionnel)
               </label>
               <textarea
@@ -1638,13 +1638,13 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                 value={socialAnnouncementText}
                 onChange={(e) => setSocialAnnouncementText(e.target.value)}
                 placeholder={`🎓 Nouvelle formation disponible : ${activeCourseTitle} ! Inscrivez-vous dès maintenant...`}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white resize-none"
+                className="w-full px-3 py-2 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] text-xs text-[#0F172A] placeholder:text-slate-400 focus:bg-white focus:border-[#1D4ED8] focus:outline-none resize-none"
               />
             </div>
 
             {/* Salons & Rooms du Campus Social */}
             <div className="space-y-2">
-              <div className="text-[11px] font-black uppercase tracking-wider text-indigo-300">
+              <div className="text-[11px] font-black uppercase tracking-wider text-[#1D4ED8]">
                 Salons &amp; Rooms du Campus Social ({socialTargets.channels.length})
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto">
@@ -1655,8 +1655,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                       key={ch.id}
                       className={`p-2.5 rounded-xl border text-xs flex items-center gap-2 cursor-pointer transition ${
                         checked
-                          ? 'bg-indigo-600/25 border-indigo-400 text-white'
-                          : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                          ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
+                          : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-700 hover:border-blue-200'
                       }`}
                     >
                       <input
@@ -1672,7 +1672,7 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                         <div className="font-bold truncate">
                           {ch.isPremium ? '👑' : '#'} {ch.name}
                         </div>
-                        <div className="text-[10px] text-slate-400 truncate">{ch.groupName}</div>
+                        <div className="text-[10px] text-slate-500 truncate">{ch.groupName}</div>
                       </div>
                     </label>
                   );
@@ -1682,7 +1682,7 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
 
             {/* Salles VIP déjà présentes */}
             <div className="space-y-2">
-              <div className="text-[11px] font-black uppercase tracking-wider text-amber-300">
+              <div className="text-[11px] font-black uppercase tracking-wider text-amber-700">
                 👑 Salles VIP déjà présentes ({socialTargets.vipRooms.length})
               </div>
               <div className="grid grid-cols-1 gap-2 max-h-36 overflow-y-auto">
@@ -1693,8 +1693,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                       key={room.id}
                       className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 cursor-pointer transition ${
                         checked
-                          ? 'bg-amber-500/20 border-amber-400 text-white'
-                          : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                          ? 'bg-amber-50 border-amber-300 text-[#0F172A]'
+                          : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-700 hover:border-amber-200'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -1709,25 +1709,25 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                         />
                         <span className="font-bold truncate">{room.title}</span>
                       </div>
-                      <span className="text-[10px] text-amber-300 shrink-0">{room.category}</span>
+                      <span className="text-[10px] text-amber-700 font-bold shrink-0">{room.category}</span>
                     </label>
                   );
                 })}
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
               <button
                 type="button"
                 onClick={() => setIsSocialPublishOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-slate-600 text-xs font-bold cursor-pointer"
               >
                 Annuler
               </button>
               <button
                 type="submit"
                 disabled={isPublishingToSocial || (selectedSocialChannels.length === 0 && selectedVipRooms.length === 0)}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 text-white font-black text-xs disabled:opacity-40 cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs disabled:opacity-40 cursor-pointer shadow-xs"
               >
                 {isPublishingToSocial ? 'Diffusion...' : 'Diffuser le Cours maintenant'}
               </button>
@@ -1738,8 +1738,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
 
       {/* Barre de notification temporaire */}
       {savedNotification && (
-        <div className="absolute top-16 right-6 z-50 px-4 py-2 rounded-2xl bg-emerald-950/90 border border-emerald-500/50 text-emerald-300 text-xs font-bold shadow-2xl flex items-center gap-2 animate-slideDown">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+        <div className="absolute top-16 right-6 z-50 px-4 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold shadow-lg flex items-center gap-2 animate-slideDown">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           <span>{savedNotification}</span>
         </div>
       )}
@@ -1747,7 +1747,7 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
       {/* Zone Centrale : Canvas React Flow OU Constructeur Drag-and-Drop */}
       <div className="flex-1 w-full h-full relative flex overflow-hidden">
         {viewMode === 'DND_BUILDER' ? (
-          <div className="flex-1 w-full h-full overflow-y-auto overscroll-contain bg-slate-950 p-4 sm:p-6 lg:p-8">
+          <div className="flex-1 w-full h-full overflow-y-auto overscroll-contain bg-[#F8F9FA] p-4 sm:p-6 lg:p-8">
             <CurriculumDndBuilder
               modules={modules}
               onReorderModules={handleReorderModules}
@@ -1766,66 +1766,66 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
         ) : (
           <div className="flex-1 w-full h-full relative flex">
             {/* Palette Flottante d'Ajout de Nœuds */}
-            <div className="absolute top-4 left-4 z-20 flex flex-col gap-2 p-2.5 rounded-2xl bg-slate-900/90 backdrop-blur-md border border-slate-800 shadow-xl max-w-[200px]">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1">
+            <div className="absolute top-4 left-4 z-20 flex flex-col gap-2 p-2.5 rounded-2xl bg-white/95 backdrop-blur-md border border-[#E2E8F0] shadow-md max-w-[205px]">
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 px-1">
                 Ajouter un Nœud
               </span>
 
               <button
                 type="button"
                 onClick={() => handleAddManualNode('videoLesson')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-bold transition flex items-center gap-2 border border-indigo-500/20 cursor-pointer"
+                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] text-xs font-bold transition flex items-center gap-2 border border-blue-200 cursor-pointer"
               >
-                <Video className="w-3.5 h-3.5 text-indigo-400" />
+                <Video className="w-3.5 h-3.5 text-[#1D4ED8]" />
                 <span>Leçon Vidéo</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleAddManualNode('interactiveQuiz')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-bold transition flex items-center gap-2 border border-amber-500/20 cursor-pointer"
+                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold transition flex items-center gap-2 border border-amber-200 cursor-pointer"
               >
-                <Brain className="w-3.5 h-3.5 text-amber-400" />
+                <Brain className="w-3.5 h-3.5 text-amber-600" />
                 <span>Quiz Adaptatif IRT</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleAddManualNode('dailyLive')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-bold transition flex items-center gap-2 border border-emerald-500/20 cursor-pointer"
+                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition flex items-center gap-2 border border-emerald-200 cursor-pointer"
               >
-                <Radio className="w-3.5 h-3.5 text-emerald-400" />
+                <Radio className="w-3.5 h-3.5 text-emerald-600" />
                 <span>NaNa Live</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleAddManualNode('pdfResource')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-bold transition flex items-center gap-2 border border-rose-500/20 cursor-pointer"
+                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition flex items-center gap-2 border border-rose-200 cursor-pointer"
               >
-                <FileText className="w-3.5 h-3.5 text-rose-400" />
+                <FileText className="w-3.5 h-3.5 text-rose-600" />
                 <span>Ressource PDF</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleAddManualNode('voiceSimulation')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-xs font-bold transition flex items-center gap-2 border border-cyan-500/20 cursor-pointer"
+                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold transition flex items-center gap-2 border border-sky-200 cursor-pointer"
               >
-                <Mic className="w-3.5 h-3.5 text-cyan-400" />
+                <Mic className="w-3.5 h-3.5 text-sky-600" />
                 <span>Simulation Vocale IA</span>
               </button>
             </div>
 
             {/* Légende Branching Flottante */}
-            <div className="absolute bottom-4 left-4 z-20 flex items-center gap-4 px-3 py-2 rounded-2xl bg-slate-900/90 backdrop-blur-md border border-slate-800 text-[10.5px] text-slate-400">
+            <div className="absolute bottom-4 left-4 z-20 flex items-center gap-4 px-3 py-2 rounded-2xl bg-white/95 backdrop-blur-md border border-[#E2E8F0] shadow-sm text-[10.5px] text-slate-600">
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                <span className="text-slate-300 font-semibold">Réussite (Score &ge; 70%)</span>
+                <span className="text-[#0F172A] font-semibold">Réussite (Score &ge; 70%)</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                <span className="text-slate-300 font-semibold">Échec (Branche Rattrapage)</span>
+                <span className="text-[#0F172A] font-semibold">Échec (Branche Rattrapage)</span>
               </div>
             </div>
 
@@ -1841,25 +1841,25 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
               fitViewOptions={{ padding: 0.2 }}
               minZoom={0.2}
               maxZoom={1.6}
-              className="bg-slate-950"
+              className="bg-[#F8F9FA]"
             >
               <Background
                 variant={BackgroundVariant.Dots}
                 gap={24}
                 size={1.5}
-                color="#334155"
+                color="#CBD5E1"
               />
-              <Controls className="!bg-slate-900 !border-slate-800 !fill-white !rounded-2xl shadow-xl" />
+              <Controls className="!bg-white !border-[#E2E8F0] !fill-[#0F172A] !rounded-2xl shadow-sm" />
               <MiniMap
                 nodeColor={(n) => {
-                  if (n.type === 'videoLesson') return '#6366f1';
-                  if (n.type === 'interactiveQuiz') return '#f59e0b';
-                  if (n.type === 'dailyLive') return '#10b981';
-                  if (n.type === 'pdfResource') return '#f43f5e';
-                  return '#64748b';
+                  if (n.type === 'videoLesson') return '#1D4ED8';
+                  if (n.type === 'interactiveQuiz') return '#D97706';
+                  if (n.type === 'dailyLive') return '#059669';
+                  if (n.type === 'pdfResource') return '#E11D48';
+                  return '#64748B';
                 }}
-                className="!bg-slate-900/90 !border-slate-800 !rounded-2xl overflow-hidden"
-                maskColor="rgba(15, 23, 42, 0.7)"
+                className="!bg-white/95 !border-[#E2E8F0] !rounded-2xl overflow-hidden shadow-sm"
+                maskColor="rgba(248, 249, 250, 0.72)"
               />
             </ReactFlow>
           </div>
