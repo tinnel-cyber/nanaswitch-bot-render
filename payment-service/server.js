@@ -3700,6 +3700,52 @@ app.use((err, _req, res, _next) => {
   }
 });
 
+// ============================================================================
+// POINT 15 : RÉCONCILIATION AUTOMATIQUE DES TRANSACTIONS "EN ATTENTE" (CRON)
+// ============================================================================
+const { reconcilePendingTransactions } = require('./nana-switch/reconcile-pending');
+
+app.post('/api/payment/reconcile-pending', requireInternalAdminAuth, async (req, res) => {
+  try {
+    const limit = Math.min(100, Math.max(1, Number(req.body?.limit || 25)));
+    const minAgeMs = req.body?.minAgeMs !== undefined ? Math.max(0, Number(req.body.minAgeMs)) : undefined;
+    const summary = await reconcilePendingTransactions(
+      {
+        getSupabaseAdmin,
+        verifySaspayPayment,
+        getSebpayCollection,
+        processWebhookTransaction,
+      },
+      { limit, minAgeMs }
+    );
+    return res.json({ success: true, ...summary });
+  } catch (err) {
+    console.error('[RECONCILE PENDING ERROR]', err?.message || err);
+    return res.status(500).json({ success: false, error: err?.message || 'Erreur réconciliation.' });
+  }
+});
+
+const RECONCILE_INTERVAL_MS = Math.max(30_000, Number(process.env.RECONCILE_INTERVAL_MS || 120_000));
+if (process.env.DISABLE_RECONCILE_CRON !== 'true') {
+  setInterval(async () => {
+    try {
+      const result = await reconcilePendingTransactions({
+        getSupabaseAdmin,
+        verifySaspayPayment,
+        getSebpayCollection,
+        processWebhookTransaction,
+      });
+      if (result && (result.settled > 0 || result.failed > 0 || result.expired > 0)) {
+        console.log(
+          `[RECONCILE CRON] Vérifiées: ${result.checked} | Validées: ${result.settled} | Échouées: ${result.failed} | Expirées: ${result.expired}`
+        );
+      }
+    } catch (cronErr) {
+      console.warn('[RECONCILE CRON WARN]', cronErr?.message || cronErr);
+    }
+  }, RECONCILE_INTERVAL_MS).unref();
+}
+
 // Démarrage du serveur et initialisation WebSocket
 const PORT = process.env.PORT || 10000;
 const server = app.listen(PORT, '0.0.0.0', () => {
