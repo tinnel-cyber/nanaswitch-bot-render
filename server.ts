@@ -4181,6 +4181,212 @@ async function startServer() {
     return record;
   };
 
+  // ============================================================================
+  // POINTS 22 & 23 : ONBOARDING 90 JOURS (4 JALONS) & PRIMES AMBASSADEUR (50% CASH + 20% RÉCURRENTS)
+  // ============================================================================
+  const AMBASSADOR_MILESTONES_FILE = path.join(DATA_DIR, 'ambassador_onboarding_milestones.json');
+  const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+  const AMBASSADOR_MIN_WITHDRAWAL_XOF = 5000;
+
+  const getStoredAmbassadorMilestones = (): any[] => readJsonArrayFile(AMBASSADOR_MILESTONES_FILE);
+  const saveStoredAmbassadorMilestones = (list: any[]) => writeJsonArrayFile(AMBASSADOR_MILESTONES_FILE, list.slice(0, 5000));
+
+  const isAmbassadorCurrentlyActive = (ambassadorCode: string): { active: boolean; activeStoresCount: number; completedMilestonesCount: number } => {
+    const cleanCode = normalizeAffiliateKey(ambassadorCode);
+    const now = Date.now();
+    const milestones = getStoredAmbassadorMilestones().filter(
+      (m: any) => normalizeAffiliateKey(m.ambassadorCode || m.ambassadorId || '') === cleanCode
+    );
+    const recentMilestones = milestones.filter((m: any) => {
+      const updatedMs = m.updatedAt ? Date.parse(m.updatedAt) : 0;
+      return updatedMs > 0 && now - updatedMs <= NINETY_DAYS_MS;
+    });
+    const referrals = getStoredAffiliateReferrals().filter(
+      (r: any) => normalizeAffiliateKey(r.referrerCode || '') === cleanCode
+    );
+    const activeReferrals = referrals.filter((r: any) => {
+      const regMs = Number(r.registeredAt) || 0;
+      return String(r.status || '').toUpperCase() === 'ACTIVE' || (regMs > 0 && now - regMs <= NINETY_DAYS_MS);
+    });
+    const completedMilestonesCount = milestones.reduce((acc: number, m: any) => {
+      const steps = m.steps || {};
+      return acc + ['catalog_ready', 'first_sale', 'wallet_checked', 'first_withdrawal'].filter((k) => Boolean(steps[k])).length;
+    }, 0);
+    const activeStoresCount = Math.max(activeReferrals.length, recentMilestones.length);
+    return {
+      active: activeStoresCount > 0,
+      activeStoresCount,
+      completedMilestonesCount,
+    };
+  };
+
+  // GET /api/ambassador/onboarding-milestones — Liste les 4 étapes de maîtrise (90 jours) par boutique
+  app.get('/api/ambassador/onboarding-milestones', requireAuthenticatedUser, (req, res) => {
+    const rawCode = String(req.query.ambassadorCode || req.query.ambassadorId || (req as any).authUser?.id || '').trim();
+    const cleanCode = normalizeAffiliateKey(rawCode);
+    const all = getStoredAmbassadorMilestones().filter(
+      (m: any) => normalizeAffiliateKey(m.ambassadorCode || m.ambassadorId || '') === cleanCode
+    );
+    const statusInfo = isAmbassadorCurrentlyActive(cleanCode);
+    return res.json({
+      success: true,
+      ambassadorCode: cleanCode,
+      isAmbassadorActive: statusInfo.active,
+      activeStoresCount: statusInfo.activeStoresCount,
+      rates: {
+        firstPaymentCashPercent: 50,
+        recurringMonthlyPercent: 20,
+        minWithdrawalXof: AMBASSADOR_MIN_WITHDRAWAL_XOF,
+      },
+      milestones: all.map((m: any) => {
+        const startedMs = m.startedAt ? Date.parse(m.startedAt) : Date.now();
+        const elapsedDays = Math.floor((Date.now() - startedMs) / (24 * 60 * 60 * 1000));
+        const daysRemaining = Math.max(0, 90 - elapsedDays);
+        const steps = m.steps || {};
+        const completedCount = ['catalog_ready', 'first_sale', 'wallet_checked', 'first_withdrawal'].filter((k) => Boolean(steps[k])).length;
+        return {
+          ...m,
+          completedCount,
+          totalSteps: 4,
+          masteryCompleted: completedCount === 4,
+          daysRemaining,
+          mandateEligible: elapsedDays >= 90 || completedCount === 4,
+        };
+      }),
+    });
+  });
+
+  // POST /api/ambassador/onboarding-milestones — Valide l'une des 4 étapes de maîtrise (catalogue, 1re vente, solde, 1er retrait)
+  app.post('/api/ambassador/onboarding-milestones', requireAuthenticatedUser, (req, res) => {
+    const {
+      ambassadorCode = '',
+      storeId = '',
+      storeName = 'Boutique accompagnée',
+      stepKey = '',
+      completed = true,
+    } = req.body || {};
+
+    const cleanStoreId = String(storeId || '').trim();
+    const cleanCode = normalizeAffiliateKey(String(ambassadorCode || (req as any).authUser?.id || ''));
+    const allowedSteps = new Set(['catalog_ready', 'first_sale', 'wallet_checked', 'first_withdrawal']);
+
+    if (!cleanStoreId || !allowedSteps.has(String(stepKey))) {
+      return res.status(400).json({
+        success: false,
+        error: 'storeId et stepKey valide (catalog_ready | first_sale | wallet_checked | first_withdrawal) requis.',
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    const all = getStoredAmbassadorMilestones();
+    const idx = all.findIndex(
+      (m: any) =>
+        String(m.storeId) === cleanStoreId &&
+        normalizeAffiliateKey(m.ambassadorCode || m.ambassadorId || '') === cleanCode
+    );
+
+    let entry: any;
+    if (idx >= 0) {
+      entry = {
+        ...all[idx],
+        storeName: String(storeName || all[idx].storeName || 'Boutique'),
+        steps: {
+          ...(all[idx].steps || {}),
+          [stepKey]: Boolean(completed),
+        },
+        updatedAt: nowIso,
+      };
+      all[idx] = entry;
+    } else {
+      entry = {
+        ambassadorCode: cleanCode,
+        storeId: cleanStoreId,
+        storeName: String(storeName || 'Boutique'),
+        steps: {
+          catalog_ready: false,
+          first_sale: false,
+          wallet_checked: false,
+          first_withdrawal: false,
+          [stepKey]: Boolean(completed),
+        },
+        startedAt: nowIso,
+        updatedAt: nowIso,
+      };
+      all.unshift(entry);
+    }
+
+    saveStoredAmbassadorMilestones(all);
+    const completedCount = ['catalog_ready', 'first_sale', 'wallet_checked', 'first_withdrawal'].filter((k) => Boolean(entry.steps[k])).length;
+
+    return res.json({
+      success: true,
+      milestone: {
+        ...entry,
+        completedCount,
+        totalSteps: 4,
+        masteryCompleted: completedCount === 4,
+      },
+    });
+  });
+
+  // POST /api/ambassador/commission/record — Point 23 : 50 % cash sur 1er encaissement réel + 20 % récurrents conditionnés au statut Ambassadeur Actif
+  app.post('/api/ambassador/commission/record', requireAuthenticatedUser, (req, res) => {
+    const {
+      ambassadorCode = '',
+      orderRef = '',
+      orderTotal = 0,
+      isFirstPayment = true,
+      tenantId = '',
+      productName = 'Abonnement Boutique Nanasore',
+      customerName = 'Commerçant',
+      operator = 'MOBILE_MONEY',
+    } = req.body || {};
+
+    const cleanCode = normalizeAffiliateKey(String(ambassadorCode || ''));
+    const cleanOrderRef = String(orderRef || '').trim();
+    const cleanTotal = Math.round(Number(orderTotal) || 0);
+
+    if (!cleanCode || !cleanOrderRef || cleanTotal <= 0) {
+      return res.status(400).json({ success: false, error: 'ambassadorCode, orderRef et orderTotal (> 0) requis.' });
+    }
+
+    const firstPay = Boolean(isFirstPayment);
+    if (!firstPay) {
+      const activity = isAmbassadorCurrentlyActive(cleanCode);
+      if (!activity.active) {
+        return res.status(403).json({
+          success: false,
+          code: 'AMBASSADOR_INACTIVE',
+          error: 'Commission récurrente de 20 % suspendue : le statut Ambassadeur Actif (suivi actif sur 90 jours) est requis.',
+        });
+      }
+    }
+
+    const appliedRate = firstPay ? 50 : 20;
+    const record = creditAffiliateCommissionIdempotent({
+      affiliateHandle: cleanCode,
+      orderRef: cleanOrderRef,
+      orderTotal: cleanTotal,
+      commissionRate: appliedRate,
+      channel: 'SAAS',
+      productName: firstPay
+        ? `[PRIME 50% CASH] ${productName}`
+        : `[RÉCURRENT 20%] ${productName}`,
+      tenantId: String(tenantId || ''),
+      customerName: String(customerName || 'Commerçant'),
+      operator: String(operator || 'MOBILE_MONEY'),
+    });
+
+    return res.json({
+      success: true,
+      primeType: firstPay ? 'FIRST_PAYMENT_50_CASH' : 'RECURRING_20_ACTIVE',
+      commissionRatePercent: appliedRate,
+      commissionAmountXof: record?.commissionAmount || Math.round((cleanTotal * appliedRate) / 100),
+      minWithdrawalXof: AMBASSADOR_MIN_WITHDRAWAL_XOF,
+      record,
+    });
+  });
+
   const loadUnifiedAffiliateHubData = async (rawCode: string) => {
     const cleanUpper = normalizeAffiliateKey(rawCode);
     const cleanLower = cleanUpper.toLowerCase();

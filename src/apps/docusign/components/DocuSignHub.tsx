@@ -1166,7 +1166,7 @@ export default function DocuSignHub({
   };
 
   // --- 3. MODÈLES DE DOCUMENTS RAPIDES ET JURIDIQUES INTÉGRÉS ---
-  const handleCreateTemplate = (type: 'CONTRAT_PRESTATION' | 'CONTRAT_BAIL' | 'DECHARGE_RESPONSABILITE' | 'RECU' | 'FACTURE') => {
+  const handleCreateTemplate = (type: 'CONTRAT_PRESTATION' | 'CONTRAT_BAIL' | 'DECHARGE_RESPONSABILITE' | 'MANDAT_GESTION_AMBASSADEUR' | 'RECU' | 'FACTURE') => {
     const canvas = document.createElement('canvas');
     canvas.width = 800;
     canvas.height = 1130;
@@ -1208,6 +1208,9 @@ export default function DocuSignHub({
     } else if (type === 'DECHARGE_RESPONSABILITE') {
       title = `Décharge Responsabilité • ${docNum}`;
       ctx.fillText(`BON DE DÉCHARGE DE RESPONSABILITÉ & QUITTANCE • N° ${docNum}`, 40, 115);
+    } else if (type === 'MANDAT_GESTION_AMBASSADEUR') {
+      title = `Mandat Gestion Déléguée (Post-90j) • ${docNum}`;
+      ctx.fillText(`MANDAT DE GESTION DÉLÉGUÉE (POST-90 JOURS) • N° ${docNum}`, 40, 115);
     } else if (type === 'RECU') {
       title = `Reçu Caisse • ${docNum}`;
       ctx.fillText(`REÇU DE CAISSE & TRANSACTION • N° ${docNum}`, 40, 115);
@@ -1340,6 +1343,39 @@ export default function DocuSignHub({
       ctx.font = '11px sans-serif';
       ctx.fillText('L\'émargement tactile horodaté certifié par Nanasore Pro vaut preuve littérale pleine et entière au sens légal.', 40, 480);
       ctx.fillText('Le document est scellé numériquement et horodaté de manière infalsifiable.', 40, 497);
+
+    } else if (type === 'MANDAT_GESTION_AMBASSADEUR') {
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('ARTICLE 1 - OBJET DU MANDAT DE GESTION DÉLÉGUÉE (POST-90 JOURS)', 40, 235);
+      ctx.fillStyle = '#334155';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('À l\'issue de la période d\'accompagnement initial de 90 jours (4 étapes de maîtrise validées),', 40, 255);
+      ctx.fillText('le Commerçant/Producteur confie à l\'Ambassadeur le rôle de Gestionnaire Délégué sur Nanasore.', 40, 272);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('ARTICLE 2 - PÉRIMÈTRE AUTORISÉ & PROTECTION ABSOLUE DU NANA WALLET', 40, 310);
+      ctx.fillStyle = '#334155';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('Le Gestionnaire Délégué peut gérer le catalogue, les thèmes, les packs et les commandes clients.', 40, 330);
+      ctx.fillText('EXCLUSION STRICTE : Le NaNa Wallet, les retraits Mobile Money, le Master PIN et la suppression', 40, 347);
+      ctx.fillText('de boutique restent verrouillés et exclusivement réservés au Propriétaire.', 40, 364);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('ARTICLE 3 - RÉVOCATION INSTANTANÉE EN 1 CLIC PAR LE PROPRIÉTAIRE', 40, 402);
+      ctx.fillStyle = '#334155';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('Le Propriétaire peut révoquer le présent mandat à tout moment, sans préavis et en 1 clic', 40, 422);
+      ctx.fillText('depuis son espace « Gestion Déléguée », entraînant la coupure immédiate des accès.', 40, 439);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('ARTICLE 4 - SIGNATURE ÉLECTRONIQUE CERTIFIÉE (DROIT OHADA)', 40, 477);
+      ctx.fillStyle = '#334155';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('Signé électroniquement via Nanasore DocuSign Hub avec horodatage et empreinte cryptographique.', 40, 497);
 
     } else {
       // Tableau standard (RECU / FACTURE)
@@ -1985,7 +2021,7 @@ export default function DocuSignHub({
                 <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wide">
                   Modèles juridiques prêts à l'emploi :
                 </span>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <button
                     type="button"
                     onClick={() => handleCreateTemplate('CONTRAT_PRESTATION')}
@@ -2012,6 +2048,15 @@ export default function DocuSignHub({
                   >
                     <FileCheck className="w-4 h-4 text-amber-400" />
                     <span className="text-[10px] font-bold text-slate-200">Décharge</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCreateTemplate('MANDAT_GESTION_AMBASSADEUR')}
+                    className="p-2.5 rounded-xl bg-blue-950/80 hover:bg-blue-900/80 border border-blue-500/40 text-center flex flex-col items-center gap-1 transition cursor-pointer active:scale-95"
+                    title="Mandat de gestion déléguée post-90 jours (Commerçant / Ambassadeur, Wallet verrouillé, révocation 1 clic)"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-blue-400" />
+                    <span className="text-[10px] font-bold text-blue-200">Mandat 3 mois</span>
                   </button>
                 </div>
               </div>
