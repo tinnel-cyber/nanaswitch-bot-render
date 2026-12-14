@@ -7166,6 +7166,75 @@ async function startServer() {
   });
 
   // 2H.6 Support Tickets + Escalade WhatsApp Officielle (+22666782920)
+  // + Point 31 : Page de statut publique & bandeau de maintenance programmable
+  const MAINTENANCE_STATUS_FILE = path.join(DATA_DIR, 'system_maintenance_status.json');
+
+  const readMaintenanceStatus = () => {
+    try {
+      if (fs.existsSync(MAINTENANCE_STATUS_FILE)) {
+        return JSON.parse(fs.readFileSync(MAINTENANCE_STATUS_FILE, 'utf-8'));
+      }
+    } catch {}
+    return {
+      active: false,
+      severity: 'info',
+      message: '',
+      scheduledStart: null,
+      scheduledEnd: null,
+      updatedAt: null,
+    };
+  };
+
+  app.get('/api/system/status', (_req, res) => {
+    const maintenance = readMaintenanceStatus();
+    return res.json({
+      success: true,
+      operational: !maintenance.active,
+      supportWhatsapp: `+${SUPPORT_WHATSAPP_NUMBER}`,
+      supportWhatsappLink: `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}`,
+      escalationProcedures: {
+        posBlocking: `Escalade prioritaire Caisse POS : WhatsApp +${SUPPORT_WHATSAPP_NUMBER} (joindre l'export diagnostic JSON).`,
+        withdrawalBlocking: `Escalade prioritaire Retrait NaNa Wallet : WhatsApp +${SUPPORT_WHATSAPP_NUMBER} avec référence PAYOUT.`,
+      },
+      maintenance,
+      checkedAt: new Date().toISOString(),
+    });
+  });
+
+  app.post('/api/admin/system/maintenance', requireAuthenticatedUser, async (req, res) => {
+    const authUser = (req as any).authUser;
+    const isAdmin = (req as any).isInternalAdmin || (authUser ? await isVerifiedSuperAdminUser(authUser) : false);
+    if (!isAdmin) {
+      return res.status(403).json({ success: false, error: 'Accès réservé au Super Admin.' });
+    }
+    const {
+      active = false,
+      severity = 'warning',
+      message = '',
+      scheduledStart = null,
+      scheduledEnd = null,
+    } = req.body || {};
+
+    const nextState = {
+      active: Boolean(active),
+      severity: ['info', 'warning', 'critical'].includes(String(severity)) ? String(severity) : 'warning',
+      message: String(message || '').trim().slice(0, 400),
+      scheduledStart: scheduledStart ? String(scheduledStart) : null,
+      scheduledEnd: scheduledEnd ? String(scheduledEnd) : null,
+      updatedAt: new Date().toISOString(),
+    };
+    writePersistentJsonFile(MAINTENANCE_STATUS_FILE, nextState);
+
+    await recordSecurityAuditLog(req, {
+      tenantId: 'platform',
+      action: nextState.active ? 'SYSTEM_MAINTENANCE_ENABLED' : 'SYSTEM_MAINTENANCE_DISABLED',
+      severity: 'warning',
+      metadata: nextState,
+    });
+
+    return res.json({ success: true, maintenance: nextState });
+  });
+
   app.get('/api/merchant/support/tickets', (req, res) => {
     const tenantId = String(req.query.tenantId || '').trim();
     let list = readJsonArrayFile(SUPPORT_TICKETS_FILE);
