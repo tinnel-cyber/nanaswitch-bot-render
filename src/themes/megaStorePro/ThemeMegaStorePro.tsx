@@ -253,13 +253,12 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
     return () => clearInterval(socialInterval);
   }, []);
 
-  // Synchronisation des produits réels de la vitrine
+  // Synchronisation des produits réels de la vitrine (ZÉRO MOCK)
   const displayProducts = useMemo(() => {
     if (filteredProducts && filteredProducts.length > 0) return filteredProducts;
     if (allProducts && allProducts.length > 0) return allProducts;
-    if (isPublicView) return [];
-    return DEMO_FLASH_SALE_PRODUCTS;
-  }, [filteredProducts, allProducts, isPublicView]);
+    return [];
+  }, [filteredProducts, allProducts]);
 
   // Détection du prix maximal et des marques disponibles pour les filtres
   const maxPossiblePrice = useMemo(() => {
@@ -1366,9 +1365,9 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
                 </span>
               </div>
 
-              {/* Carrousel Horizontal Fluide */}
+              {/* Carrousel Horizontal Fluide (produits réels uniquement) */}
               <div className="flex gap-3.5 overflow-x-auto pb-3 pt-1 px-0.5 scrollbar-thin scrollbar-thumb-blue-400/30 scrollbar-track-transparent">
-                {DEMO_FLASH_SALE_PRODUCTS.map((prod) => (
+                {displayProducts.slice(0, 8).map((prod) => (
                   <div key={prod.id} className="min-w-[215px] sm:min-w-[235px] max-w-[235px] shrink-0">
                     <MegaStoreProductCard
                       product={prod}
@@ -1803,39 +1802,42 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
       )}
 
       {/* =========================================================================
-          7. POPUP DE PREUVE SOCIALE FLOTTANTE (NOTIFICATION HAUTE CONVERSION)
+          7. POPUP DE PREUVE SOCIALE (UNIQUEMENT SUR VRAIS PRODUITS DE LA BOUTIQUE)
          ========================================================================= */}
-      {showSocialProof && customConfig?.enableLiveSalesPopup !== false && DEMO_FLASH_SALE_PRODUCTS[socialProofIndex] && (
-        <div className="mega-social-popup">
-          <div className="w-12 h-12 rounded bg-slate-50 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center p-1">
-            <img 
-              src={DEMO_FLASH_SALE_PRODUCTS[socialProofIndex].image} 
-              alt={DEMO_FLASH_SALE_PRODUCTS[socialProofIndex].name}
-              className="w-full h-full object-contain"
-            />
-          </div>
-          <div className="flex-1 min-w-0 pr-1">
-            <div className="flex items-center gap-1.5 text-[9.5px] font-bold text-slate-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Consulté à l'instant ({['Dakar', 'Abidjan', 'Lomé', 'Cotonou'][socialProofIndex % 4]})</span>
+      {showSocialProof && customConfig?.enableLiveSalesPopup !== false && displayProducts.length > 0 && displayProducts[socialProofIndex % displayProducts.length] && (() => {
+        const popupProd = displayProducts[socialProofIndex % displayProducts.length];
+        return (
+          <div className="mega-social-popup">
+            <div className="w-12 h-12 rounded bg-slate-50 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center p-1">
+              <img
+                src={popupProd.image}
+                alt={popupProd.name}
+                className="w-full h-full object-contain"
+              />
             </div>
-            <h5 className="text-[11px] font-extrabold text-slate-900 truncate">
-              {DEMO_FLASH_SALE_PRODUCTS[socialProofIndex].name}
-            </h5>
-            <div className="text-[11px] font-black text-[#0056D2]">
-              {formatCFA(DEMO_FLASH_SALE_PRODUCTS[socialProofIndex].price)}
+            <div className="flex-1 min-w-0 pr-1">
+              <div className="flex items-center gap-1.5 text-[9.5px] font-bold text-slate-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Offre populaire</span>
+              </div>
+              <h5 className="text-[11px] font-extrabold text-slate-900 truncate">
+                {popupProd.name}
+              </h5>
+              <div className="text-[11px] font-black text-[#0056D2]">
+                {formatCFA(popupProd.price)}
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowSocialProof(false)}
+              className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              title="Fermer la notification"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowSocialProof(false)}
-            className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-            title="Fermer la notification"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+        );
+      })()}
 
       {/* =========================================================================
           8. GRAND FOOTER RETAIL HAUTE CONVERSION OU ADAPTATIF

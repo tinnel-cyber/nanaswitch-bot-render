@@ -26,73 +26,9 @@ const LazyPlrCoursePlayer = lazy(() => import('../../apps/packs/student/PlrCours
 const LazyPlrPackManager = lazy(() => import('../../apps/packs/merchant/PlrPackManager'));
 
 
-import { SHOPIFY_BANNER_PLACEHOLDER_LIGHT } from '../../utils/shopifyPlaceholder';
+import { SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../utils/shopifyPlaceholder';
 
-// Placeholders gris épurés façon Shopify (remplace les couvertures SVG cartoon)
-const EBOOK_COVER_SVG = SHOPIFY_BANNER_PLACEHOLDER_LIGHT;
-const MASTERCLASS_COVER_SVG = SHOPIFY_BANNER_PLACEHOLDER_LIGHT;
-const CANVA_COVER_SVG = SHOPIFY_BANNER_PLACEHOLDER_LIGHT;
-const GUIDE_COVER_SVG = SHOPIFY_BANNER_PLACEHOLDER_LIGHT;
-
-// Produits de démonstration par défaut fidèles à l'Image 1
-const DEMO_DIGITAL_PRODUCTS: StoreProductItem[] = [
-  {
-    id: 'demo-ebook-business-afrique',
-    name: 'E-book : Réussir son Business en Afrique',
-    price: 5000,
-    originalPrice: 12000,
-    category: 'E-books',
-    badge: 'Téléchargement immédiat',
-    stock: 999,
-    rating: 4.9,
-    reviewCount: 36,
-    salesCount: 285,
-    image: EBOOK_COVER_SVG,
-    description: 'Le guide stratégique de 180 pages décryptant les modèles économiques les plus rentables du continent africain avec cas pratiques et contrats prêts à l\'emploi.'
-  },
-  {
-    id: 'demo-masterclass-ecommerce',
-    name: 'Formation : Masterclass E-commerce',
-    price: 15000,
-    originalPrice: 35000,
-    category: 'Nos Formations',
-    badge: 'Accès à vie',
-    stock: 999,
-    rating: 5.0,
-    reviewCount: 48,
-    salesCount: 142,
-    image: MASTERCLASS_COVER_SVG,
-    description: 'Programme complet pas-à-pas pour lancer et scaler votre boutique en ligne en Afrique avec paiement Mobile Money automatisé et tunnels de conversion sans friction.'
-  },
-  {
-    id: 'demo-templates-canva-pro',
-    name: 'Pack de Templates Canva Pro',
-    price: 2500,
-    originalPrice: 7500,
-    category: 'Templates',
-    badge: 'Fichiers inclus',
-    stock: 999,
-    rating: 4.8,
-    reviewCount: 52,
-    salesCount: 310,
-    image: CANVA_COVER_SVG,
-    description: '+300 visuels prêts à l\'emploi pour vos réseaux sociaux, stories Instagram, affiches promotionnelles et carrousels publicitaires à fort taux de clic.'
-  },
-  {
-    id: 'demo-guide-marketing-digital',
-    name: 'Guide : Stratégie Marketing Digital',
-    price: 4000,
-    originalPrice: 10000,
-    category: 'Guides',
-    badge: 'PDF inclus',
-    stock: 999,
-    rating: 4.9,
-    reviewCount: 29,
-    salesCount: 174,
-    image: GUIDE_COVER_SVG,
-    description: 'Méthode pas-à-pas pour acquérir des prospects qualifiés à coût réduit grâce aux publicités Facebook, TikTok et WhatsApp Business.'
-  }
-];
+const DIGITAL_FALLBACK_COVER = SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT;
 
 export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
   // S'assurer que isAdminPreview est défini (par défaut false si non fourni)
@@ -215,7 +151,7 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
           rating: 5.0,
           reviewCount: 0,
           salesCount: 0,
-          image: p.image || MASTERCLASS_COVER_SVG,
+          image: p.image || DIGITAL_FALLBACK_COVER,
           description: p.description || '',
           metadata: p.metadata || {
             course_id: p.courseId || String(p.id).replace(/^course_prod_/, ''),
@@ -247,7 +183,7 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
             rating: 5.0,
             reviewCount: 0,
             salesCount: 0,
-            image: c.thumbnail_url || MASTERCLASS_COVER_SVG,
+            image: c.thumbnail_url || DIGITAL_FALLBACK_COVER,
             description: c.description || '',
             metadata: {
               plr_course_id: c.id,
@@ -274,7 +210,7 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
     return () => { active = false; };
   }, [resolvedTenantId]);
 
-  // Fusion temps réel : produits numériques + formations Packs PLR + cours publiés du Campus Privé
+  // Fusion temps réel : produits numériques + formations Packs PLR + cours publiés du Campus Privé (ZÉRO MOCK)
   const displayProducts = useMemo(() => {
     const base = allProducts && allProducts.length > 0
       ? (filteredProducts.length > 0 ? filteredProducts : allProducts)
@@ -296,9 +232,8 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
         return prod;
       });
     }
-    if (isPublicView) return [];
-    return DEMO_DIGITAL_PRODUCTS;
-  }, [allProducts, filteredProducts, publishedPlrProducts, publishedCampusProducts, enrolledCourseIds, isPublicView]);
+    return [];
+  }, [allProducts, filteredProducts, publishedPlrProducts, publishedCampusProducts, enrolledCourseIds]);
 
   // Détermination intelligente du badge dynamique anti-débordement
   const getProductBadge = (prod: StoreProductItem): string => {
@@ -338,13 +273,14 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
     onSelectProduct(null as any);
   };
 
-  // Produit Vedette / Offre Numérique Spéciale (customConfig.specialOfferProductId)
+  // Premier produit mis en avant (Offre Numérique Phare) : uniquement sur un vrai produit du catalogue
   const specialOfferProduct = useMemo(() => {
+    if (displayProducts.length === 0) return null;
     if (customConfig?.specialOfferProductId) {
       const picked = displayProducts.find(p => p.id === customConfig.specialOfferProductId);
       if (picked) return picked;
     }
-    return displayProducts.find(p => p.originalPrice && p.originalPrice > p.price) || null;
+    return displayProducts.find(p => p.originalPrice && p.originalPrice > p.price) || displayProducts[0] || null;
   }, [displayProducts, customConfig?.specialOfferProductId]);
 
   const handleExecuteBuyNow = (prod: StoreProductItem, qty: number = 1) => {
@@ -458,14 +394,79 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
           text-overflow: ellipsis !important;
           line-height: 1.35 !important;
         }
-        @keyframes digitalFloat {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-8px); }
+        @keyframes digitalTickerScroll {
+          0% { transform: translateX(0); }
+          100% { transform: translateX(-50%); }
         }
-        .digital-float {
-          animation: digitalFloat 5s ease-in-out infinite;
+        .digital-ticker-track {
+          display: inline-flex;
+          white-space: nowrap;
+          animation: digitalTickerScroll 24s linear infinite;
+          will-change: transform;
+        }
+        .digital-ticker-track:hover {
+          animation-play-state: paused;
         }
       `}</style>
+
+      {/* MINCE BANDEAU DÉFILANT ÉLÉGANT (Configurable par le marchand) */}
+      {(() => {
+        const tickerText = String(
+          customConfig?.announcementBarText ||
+            (storeConfig as any)?.promoTickerText ||
+            ''
+        ).trim();
+        const showTicker = (customConfig?.announcementBarEnabled ?? true) && Boolean(tickerText);
+        if (!showTicker && !isAdminPreview && !isStoreAdmin) return null;
+        return (
+          <div
+            className="w-full h-8 overflow-hidden flex items-center relative text-white text-[11px] font-bold tracking-wide"
+            style={{ backgroundColor: customConfig?.primaryAccentColor || '#0056D2' }}
+          >
+            {showTicker ? (
+              <div className="digital-ticker-track flex items-center gap-10 px-4">
+                {[0, 1, 2, 3].map((i) => (
+                  <span key={i} className="inline-flex items-center gap-2 shrink-0">
+                    <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
+                    <span>{tickerText}</span>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <div className="w-full px-4 flex items-center justify-center gap-2 text-white/90 text-[11px]">
+                <span>Bandeau défilant désactivé</span>
+                {(props.onOpenTickerModal || onSelectCustomizerSection) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      if (props.onOpenTickerModal) props.onOpenTickerModal();
+                      else onSelectCustomizerSection?.(1);
+                    }}
+                    className="underline font-black hover:text-amber-200 cursor-pointer"
+                  >
+                    + Coller une annonce défilante
+                  </button>
+                )}
+              </div>
+            )}
+            {showTicker && !isPublicView && (props.onOpenTickerModal || onSelectCustomizerSection) && (
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  if (props.onOpenTickerModal) props.onOpenTickerModal();
+                  else onSelectCustomizerSection?.(1);
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded bg-black/30 hover:bg-black/50 text-[10px] font-bold text-white cursor-pointer"
+                title="Modifier le bandeau défilant"
+              >
+                ✏️ Bandeau
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {/* =========================================================================
           1. NAVIGATION HEADER ADAPTATIF OU ÉPURÉE
@@ -499,14 +500,6 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
         </div>
       ) : (
         <>
-          {(customConfig?.announcementBarEnabled ?? true) && customConfig?.announcementBarText && (
-            <div
-              className="w-full py-2 px-4 text-center text-[11px] font-extrabold uppercase tracking-wider text-white"
-              style={{ backgroundColor: customConfig?.primaryAccentColor || '#0056D2' }}
-            >
-              {customConfig.announcementBarText}
-            </div>
-          )}
           <div className="relative group">
         <AdminSectionEditTrigger
           label="✏️ Modifier l'En-Tête & Navigation ⚡"
@@ -742,18 +735,17 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
       ) : (
 
         /* =========================================================================
-            VUE 2 : PAGE D'ACCUEIL & CATALOGUE "INDESTRUCTIBLE"
+            VUE 2 : PAGE D'ACCUEIL & CATALOGUE COMPACT (PRODUITS DÈS LE 1ER ÉCRAN)
            ========================================================================= */
-        <main className="flex-1 w-full flex flex-col space-y-12">
-          
+        <main className="flex-1 w-full flex flex-col space-y-6 pb-8">
+
           {/* -----------------------------------------------------------------------
-              2. LE HERO HEADER (50/50 Desktop, 100% Mobile)
-              Fond : Subtil dégradé radial bleu très clair (#F0F7FF) vers blanc (#FFFFFF)
+              2. HERO COMPACT + PROMO DU 1ER VRAI PRODUIT (SANS MOCKUP FLOTTANT)
              ----------------------------------------------------------------------- */}
-          <section 
-            className="w-full relative overflow-hidden py-12 sm:py-20 px-4 sm:px-6 lg:px-8 group"
+          <section
+            className="w-full relative overflow-hidden py-5 sm:py-7 px-4 sm:px-6 lg:px-8 border-b border-slate-100 group"
             style={{
-              background: 'radial-gradient(circle at 75% 30%, #F0F7FF 0%, #FFFFFF 70%)'
+              background: 'radial-gradient(circle at 80% 25%, #F0F7FF 0%, #FFFFFF 70%)'
             }}
           >
             <AdminSectionEditTrigger
@@ -764,77 +756,60 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
               isAdminPreview={isAdminPreview}
               position="top-right"
             />
-            <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-              
-              {/* Colonne Gauche (50%) : Titre Massif, Sous-Titre & Barre de Recherche */}
-              <div className="lg:col-span-6 space-y-6 text-left">
-                
-                <LiveEditable
-                  label="Badge Hero"
-                  field="heroSubtitle"
-                  value={customConfig?.heroSubtitle || 'E-learning & Produits Digitaux'}
-                  targetAccordion={2}
-                  isAdminPreview={isAdminPreview}
-                  isInline={true}
-                >
-                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#EBF3FC] text-[#0056D2] text-xs font-black uppercase tracking-wider">
-                    <GraduationCap className="w-3.5 h-3.5" />
-                    <span>{customConfig?.heroSubtitle || 'E-learning & Produits Digitaux'}</span>
-                  </div>
-                </LiveEditable>
+            <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
 
+              {/* Colonne Gauche : Titre dégradé animé + Recherche compacte */}
+              <div className={`${specialOfferProduct ? 'lg:col-span-6' : 'lg:col-span-12 max-w-3xl'} space-y-3.5 text-left`}>
                 <LiveEditable
                   label="Titre Principal Hero"
                   field="heroTitle"
-                  value={customConfig?.heroTitle || (storeConfig.welcomeText && storeConfig.welcomeText.length > 5 ? storeConfig.welcomeText : 'Boostez vos compétences avec nos ressources digitales.')}
+                  value={customConfig?.heroTitle || (storeConfig.welcomeText && storeConfig.welcomeText.length > 5 ? storeConfig.welcomeText : (customConfig?.storeName || storeConfig.storeName || 'Nos Ressources & Formations'))}
                   targetAccordion={2}
                   isAdminPreview={isAdminPreview}
                 >
-                  <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#0F172A] tracking-tight leading-[1.15]">
+                  <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#0F172A] tracking-tight leading-[1.15]">
                     {customConfig?.heroTitle ||
                       (storeConfig.welcomeText && storeConfig.welcomeText.length > 5
                         ? storeConfig.welcomeText
-                        : 'Boostez vos compétences avec nos ressources digitales.')}
+                        : (customConfig?.storeName || storeConfig.storeName || 'Nos Ressources & Formations'))}
                   </h1>
                 </LiveEditable>
 
-                <LiveEditable
-                  label="Description Hero"
-                  field="heroDescription"
-                  value={customConfig?.heroDescription || 'Accédez instantanément à nos meilleures formations, e-books et outils indispensables pour accélérer votre business.'}
-                  type="textarea"
-                  targetAccordion={2}
-                  isAdminPreview={isAdminPreview}
-                >
-                  <p className="text-sm sm:text-base text-slate-600 font-normal leading-relaxed max-w-xl">
-                    {customConfig?.heroDescription ||
-                      'Accédez instantanément à nos meilleures formations, e-books et outils indispensables pour accélérer votre business.'}
-                  </p>
-                </LiveEditable>
+                {customConfig?.heroDescription && (
+                  <LiveEditable
+                    label="Description Hero"
+                    field="heroDescription"
+                    value={customConfig.heroDescription}
+                    type="textarea"
+                    targetAccordion={2}
+                    isAdminPreview={isAdminPreview}
+                  >
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-xl">
+                      {customConfig.heroDescription}
+                    </p>
+                  </LiveEditable>
+                )}
 
-                {/* Barre de Recherche Intuitive avec gros bouton bleu */}
-                <div 
+                {/* Barre de Recherche compacte */}
+                <div
                   id="digital-search-bar"
-                  className="p-1.5 sm:p-2 rounded-2xl bg-white flex flex-col sm:flex-row items-stretch sm:items-center gap-2 max-w-xl transition-all"
-                  style={{
-                    boxShadow: '0 10px 30px -5px rgba(0, 0, 0, 0.06)'
-                  }}
+                  className="p-1.5 rounded-2xl bg-white border border-slate-200/80 flex items-center gap-2 max-w-xl shadow-xs"
                 >
-                  <div className="relative flex-1 flex items-center pl-3">
-                    <Search className="w-5 h-5 text-slate-400 shrink-0" />
-                    <input 
+                  <div className="relative flex-1 flex items-center pl-2.5">
+                    <Search className="w-4 h-4 text-slate-400 shrink-0" />
+                    <input
                       ref={searchInputRef}
-                      type="text" 
+                      type="text"
                       value={searchQuery}
                       onChange={(e) => onSearchChange(e.target.value)}
-                      placeholder="Recherche..."
-                      className="w-full bg-transparent border-none py-2.5 px-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                      placeholder="Rechercher une formation, un e-book..."
+                      className="w-full bg-transparent border-none py-2 px-2.5 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
                     />
                     {searchQuery && (
                       <button
                         type="button"
                         onClick={onClearSearch}
-                        className="p-1 text-slate-400 hover:text-slate-600 mr-2 cursor-pointer"
+                        className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
                         title="Effacer la recherche"
                       >
                         <X className="w-4 h-4" />
@@ -842,343 +817,95 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
                     )}
                   </div>
 
-                  <LiveEditable
-                    label="Bouton CTA Hero"
-                    field="heroCtaText"
-                    value={customConfig?.heroCtaText || 'Découvrir la sélection'}
-                    targetAccordion={2}
-                    isAdminPreview={isAdminPreview}
-                    isInline={true}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      const gridEl = document.getElementById('digital-products-grid');
+                      if (gridEl) gridEl.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="bg-[#0056D2] hover:bg-[#0046AB] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition cursor-pointer shrink-0"
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playTapBeep();
-                        if (customConfig?.heroLinkedProductId) {
-                          const targetProd = displayProducts.find(p => p.id === customConfig.heroLinkedProductId);
-                          if (targetProd) {
-                            handleOpenTunnel(targetProd);
-                            return;
-                          }
-                        }
-                        const gridEl = document.getElementById('digital-products-grid');
-                        if (gridEl) gridEl.scrollIntoView({ behavior: 'smooth' });
-                      }}
-                      className="bg-[#0056D2] hover:bg-[#0046AB] text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-xl transition shadow-md hover:shadow-lg cursor-pointer shrink-0"
+                    Explorer
+                  </button>
+                </div>
+              </div>
+
+              {/* Colonne Droite : UNIQUEMENT la promo du 1er vrai produit du catalogue (zéro mock flottant) */}
+              {specialOfferProduct && (
+                <div className="lg:col-span-6">
+                  <div className="rounded-2xl border border-blue-200/80 bg-white/95 p-3.5 sm:p-4 flex flex-col sm:flex-row items-center gap-4 shadow-md hover:shadow-lg transition">
+                    <div
+                      onClick={() => handleOpenTunnel(specialOfferProduct)}
+                      className="w-full sm:w-28 h-40 sm:h-28 rounded-xl bg-slate-100 overflow-hidden shrink-0 cursor-pointer"
                     >
-                      {customConfig?.heroCtaText || 'Découvrir la sélection'}
-                    </button>
-                  </LiveEditable>
-                </div>
-
-                {/* Preuves de Confiance sous la recherche */}
-                <div className="flex items-center gap-5 pt-2 text-xs text-slate-500 font-medium">
-                  <LiveEditable
-                    label="Garantie 1"
-                    field="reassurance1Title"
-                    value={customConfig?.reassurance1Title || 'Téléchargement immédiat'}
-                    targetAccordion={4}
-                    isAdminPreview={isAdminPreview}
-                    isInline={true}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-[#0056D2]" />
-                      <span>{customConfig?.reassurance1Title || 'Téléchargement immédiat'}</span>
-                    </div>
-                  </LiveEditable>
-                  <LiveEditable
-                    label="Garantie 2"
-                    field="reassurance2Title"
-                    value={customConfig?.reassurance2Title || 'Paiement Mobile Money'}
-                    targetAccordion={4}
-                    isAdminPreview={isAdminPreview}
-                    isInline={true}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-[#0056D2]" />
-                      <span>{customConfig?.reassurance2Title || 'Paiement Mobile Money'}</span>
-                    </div>
-                  </LiveEditable>
-                </div>
-
-              </div>
-
-              {/* Colonne Droite (50%) : Couverture Vendeur Flottante avec Drop-Shadow */}
-              <div className="lg:col-span-6 flex justify-center lg:justify-end">
-                <div 
-                  className="digital-float relative max-w-lg w-full"
-                  style={{
-                    filter: 'drop-shadow(0 20px 35px rgba(0, 86, 210, 0.12))'
-                  }}
-                >
-                  {/* Visuel 3D immersif ou image de couverture du commerçant */}
-                  {customConfig?.heroVideoUrl ? (
-                    <div className="rounded-3xl overflow-hidden bg-white p-3 shadow-2xl">
-                      <video
-                        src={customConfig.heroVideoUrl}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                        poster={customConfig?.heroBannerImageUrl || storeConfig.bannerImage}
-                        className="w-full h-auto aspect-[16/10] object-cover rounded-2xl"
+                      <img
+                        src={specialOfferProduct.image || DIGITAL_FALLBACK_COVER}
+                        alt={specialOfferProduct.name}
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src = DIGITAL_FALLBACK_COVER;
+                        }}
+                        className="w-full h-full object-cover"
                       />
                     </div>
-                  ) : (customConfig?.heroBannerImageUrl || storeConfig.bannerImage) ? (
-                    <div className="rounded-3xl overflow-hidden bg-white p-3 shadow-2xl">
-                      <img 
-                        src={customConfig?.heroBannerImageUrl || storeConfig.bannerImage} 
-                        alt={customConfig?.storeName || storeConfig.storeName}
-                        className="w-full h-auto aspect-[16/10] object-cover rounded-2xl"
-                      />
-                    </div>
-                  ) : (
-                    /* Mockup Digital Pro Référence (Exacte composition de l'Image 1) */
-                    <div className="relative w-full aspect-[16/10] flex items-center justify-center select-none">
-                      
-                      {/* Écran Central Desktop / iMac Style */}
-                      <div className="relative w-[78%] h-[82%] rounded-2xl bg-slate-900 border-2 border-slate-700/80 p-2 shadow-2xl flex flex-col justify-between overflow-hidden z-10">
-                        {/* Caméra & barre supérieure */}
-                        <div className="flex items-center justify-between pb-1 px-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-rose-500/80" />
-                            <span className="w-2 h-2 rounded-full bg-amber-500/80" />
-                            <span className="w-2 h-2 rounded-full bg-emerald-500/80" />
-                          </div>
-                          <span className="text-[9px] font-black uppercase text-blue-300">
-                            Masterclass E-Formation
+                    <div className="flex-1 min-w-0 w-full space-y-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#0056D2] font-black text-[10px] uppercase tracking-wider inline-flex items-center gap-1">
+                          <Flame className="w-3 h-3 fill-blue-500 text-blue-500" />
+                          <span>À la une</span>
+                        </span>
+                        {specialOfferProduct.originalPrice && specialOfferProduct.originalPrice > specialOfferProduct.price && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-black text-[10px]">
+                            -{Math.round(((specialOfferProduct.originalPrice - specialOfferProduct.price) / specialOfferProduct.originalPrice) * 100)}%
                           </span>
-                        </div>
-
-                        {/* Écran avec Formateur et cours */}
-                        <div className="flex-1 rounded-xl bg-gradient-to-tr from-slate-950 via-slate-900 to-blue-950/80 p-3 flex flex-col justify-center items-center text-center relative overflow-hidden">
-                          <div className="w-12 h-12 rounded-full bg-blue-600/30 border border-blue-400/50 flex items-center justify-center mb-2 shadow-lg">
-                            <Play className="w-5 h-5 ml-0.5 fill-[#38BDF8] text-[#38BDF8]" />
-                          </div>
-                          <div className="text-xs sm:text-sm font-black text-white">
-                            Masterclass E-Formation
-                          </div>
-                          <div className="text-[10px] text-blue-200 mt-0.5">
-                            Vidéos • E-books • Templates Inclus
-                          </div>
-                          <div className="absolute top-2 right-2 bg-emerald-500 text-slate-950 font-black text-[8px] px-2 py-0.5 rounded-full">
-                            100% Validé
-                          </div>
-                        </div>
-
-                        {/* Pied Aluminium Stand */}
-                        <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 w-20 h-5 bg-slate-400/60 rounded-b-md" />
+                        )}
                       </div>
-
-                      {/* 3D E-book "Réussir son Business en Afrique" à Gauche */}
-                      <div 
-                        className="absolute left-0 bottom-4 w-[34%] h-[74%] rounded-xl bg-gradient-to-br from-blue-900 to-indigo-950 border border-blue-400/40 p-2 shadow-2xl z-20 transition-transform hover:scale-105"
-                        style={{
-                          transform: 'rotate(-6deg)'
-                        }}
+                      <h3
+                        onClick={() => handleOpenTunnel(specialOfferProduct)}
+                        className="text-sm sm:text-base font-black text-[#0F172A] leading-snug line-clamp-2 cursor-pointer hover:text-[#0056D2] transition"
                       >
-                        <div className="w-full h-full rounded-lg bg-blue-800 p-2 flex flex-col justify-between text-white">
-                          <div className="text-[8px] font-black tracking-wider text-amber-300 uppercase">
-                            E-book
-                          </div>
-                          <div className="text-[10px] font-black leading-tight">
-                            Réussir son Business en Afrique
-                          </div>
-                          <div className="text-[7.5px] text-blue-200 bg-blue-950/60 p-1 rounded font-bold">
-                            PDF Téléchargeable
-                          </div>
+                        {specialOfferProduct.name}
+                      </h3>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-lg sm:text-xl font-black text-[#0056D2]">
+                            {formatCFA(specialOfferProduct.price)}
+                          </span>
+                          {specialOfferProduct.originalPrice && specialOfferProduct.originalPrice > specialOfferProduct.price && (
+                            <span className="text-[11px] text-slate-400 line-through">
+                              {formatCFA(specialOfferProduct.originalPrice)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenTunnel(specialOfferProduct)}
+                            className="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition cursor-pointer"
+                          >
+                            Voir
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleExecuteBuyNow(specialOfferProduct, 1)}
+                            className="px-3.5 py-2 rounded-xl bg-[#0056D2] hover:bg-[#0046AB] text-white font-bold text-xs transition cursor-pointer shadow-xs"
+                          >
+                            Acheter
+                          </button>
                         </div>
                       </div>
-
-                      {/* 3D Guide "Stratégie Marketing Digital" à Droite */}
-                      <div 
-                        className="absolute right-0 bottom-4 w-[32%] h-[72%] rounded-xl bg-white border border-slate-200 p-2 shadow-2xl z-20 transition-transform hover:scale-105"
-                        style={{
-                          transform: 'rotate(6deg)'
-                        }}
-                      >
-                        <div className="w-full h-full rounded-lg bg-slate-50 p-2 flex flex-col justify-between text-slate-900">
-                          <div className="text-[8px] font-black tracking-wider text-[#0056D2] uppercase">
-                            Guide
-                          </div>
-                          <div className="text-[10px] font-black leading-tight">
-                            Stratégie Marketing Digital
-                          </div>
-                          <div className="text-[7.5px] text-slate-500 bg-white p-1 rounded font-bold border border-slate-100">
-                            Fichiers Inclus
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Badge Canva Pro Flottant en haut */}
-                      <div className="absolute -top-3 left-10 z-30 bg-[#00C4CC] text-white p-2 rounded-2xl shadow-xl flex items-center gap-1.5 animate-bounce">
-                        <span className="font-serif font-black text-xs">C</span>
-                        <span className="text-[9px] font-black tracking-tight">Canva Pro</span>
-                      </div>
-
                     </div>
-                  )}
+                  </div>
                 </div>
-              </div>
+              )}
 
             </div>
           </section>
 
-          {/* =======================================================================
-              SOUS-BANNIÈRES SECONDAIRES FORMATIONS & RESSOURCES (subBanner1 & subBanner2)
-             ======================================================================= */}
-          {(customConfig?.subBanner1Title || customConfig?.subBanner1Image || customConfig?.subBanner2Title || customConfig?.subBanner2Image) && (
-            <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {(customConfig?.subBanner1Title || customConfig?.subBanner1Image) && (
-                  <div
-                    onClick={() => {
-                      playTapBeep();
-                      const gridEl = document.getElementById('digital-products-grid');
-                      if (gridEl) gridEl.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-900 to-indigo-950 text-white p-6 sm:p-7 flex items-center justify-between gap-4 cursor-pointer hover:shadow-xl transition-all group"
-                  >
-                    <div className="space-y-2 z-10">
-                      {customConfig?.subBanner1Badge && (
-                        <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded bg-blue-500 text-white inline-block">
-                          {customConfig.subBanner1Badge}
-                        </span>
-                      )}
-                      <h3 className="text-xl sm:text-2xl font-black leading-tight text-white group-hover:text-blue-300 transition-colors">
-                        {customConfig.subBanner1Title}
-                      </h3>
-                      {customConfig?.subBanner1Subtitle && (
-                        <p className="text-xs text-blue-100 max-w-xs">{customConfig.subBanner1Subtitle}</p>
-                      )}
-                      {customConfig?.subBanner1CtaText && (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-300 pt-1">
-                          <span>{customConfig.subBanner1CtaText}</span>
-                          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                        </span>
-                      )}
-                    </div>
-                    {customConfig?.subBanner1Image && (
-                      <img
-                        src={customConfig.subBanner1Image}
-                        alt={customConfig.subBanner1Title || 'Bannière'}
-                        className="w-24 sm:w-32 h-auto object-contain group-hover:scale-105 transition-transform shrink-0"
-                      />
-                    )}
-                  </div>
-                )}
-                {(customConfig?.subBanner2Title || customConfig?.subBanner2Image) && (
-                  <div
-                    onClick={() => {
-                      playTapBeep();
-                      const gridEl = document.getElementById('digital-products-grid');
-                      if (gridEl) gridEl.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 text-white p-6 sm:p-7 flex items-center justify-between gap-4 cursor-pointer hover:shadow-xl transition-all group"
-                  >
-                    <div className="space-y-2 z-10">
-                      {customConfig?.subBanner2Badge && (
-                        <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded bg-amber-400 text-slate-950 inline-block">
-                          {customConfig.subBanner2Badge}
-                        </span>
-                      )}
-                      <h3 className="text-xl sm:text-2xl font-black leading-tight text-white group-hover:text-amber-300 transition-colors">
-                        {customConfig.subBanner2Title}
-                      </h3>
-                      {customConfig?.subBanner2Subtitle && (
-                        <p className="text-xs text-slate-300 max-w-xs">{customConfig.subBanner2Subtitle}</p>
-                      )}
-                      {customConfig?.subBanner2CtaText && (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 pt-1">
-                          <span>{customConfig.subBanner2CtaText}</span>
-                          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                        </span>
-                      )}
-                    </div>
-                    {customConfig?.subBanner2Image && (
-                      <img
-                        src={customConfig.subBanner2Image}
-                        alt={customConfig.subBanner2Title || 'Bannière'}
-                        className="w-24 sm:w-32 h-auto object-contain group-hover:scale-105 transition-transform shrink-0"
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
-            </section>
-          )}
-
-          {/* =======================================================================
-              OFFRE SPÉCIALE NUMÉRIQUE VEDETTE (specialOfferProductId)
-             ======================================================================= */}
-          {specialOfferProduct && (
-            <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
-              <div className="rounded-2xl border-2 border-blue-500/30 bg-gradient-to-r from-blue-50/60 via-white to-indigo-50/50 p-6 sm:p-7 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
-                <div className="flex items-center gap-5">
-                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl bg-white border border-slate-200/80 p-2 flex items-center justify-center shrink-0">
-                    <img
-                      src={specialOfferProduct.image || EBOOK_COVER_SVG}
-                      alt={specialOfferProduct.name}
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#0056D2] font-black text-[10px] uppercase tracking-wider flex items-center gap-1">
-                        <Flame className="w-3 h-3 fill-blue-500 text-blue-500" />
-                        <span>Offre Numérique Phare</span>
-                      </span>
-                      {specialOfferProduct.originalPrice && specialOfferProduct.originalPrice > specialOfferProduct.price && (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-black text-[10px]">
-                          -{Math.round(((specialOfferProduct.originalPrice - specialOfferProduct.price) / specialOfferProduct.originalPrice) * 100)}%
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="text-lg sm:text-xl font-black text-[#0F172A] tracking-tight">
-                      {specialOfferProduct.name}
-                    </h3>
-                    <div className="flex items-baseline gap-3">
-                      <span className="text-2xl font-black text-[#0056D2]">
-                        {formatCFA(specialOfferProduct.price)}
-                      </span>
-                      {specialOfferProduct.originalPrice && specialOfferProduct.originalPrice > specialOfferProduct.price && (
-                        <span className="text-xs text-slate-400 line-through">
-                          {formatCFA(specialOfferProduct.originalPrice)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 w-full md:w-auto">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenTunnel(specialOfferProduct)}
-                    className="flex-1 md:flex-initial px-5 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition cursor-pointer shadow-xs"
-                  >
-                    Voir le programme
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExecuteBuyNow(specialOfferProduct, 1)}
-                    className="flex-1 md:flex-initial px-6 py-3 rounded-xl bg-[#0056D2] hover:bg-[#0046AB] text-white font-bold text-xs transition cursor-pointer shadow-md"
-                  >
-                    Acheter
-                  </button>
-                </div>
-              </div>
-            </section>
-          )}
-
           {/* -----------------------------------------------------------------------
-              3. LES CARTES PRODUITS "INDESTRUCTIBLES" (LE CŒUR DU THÈME)
-              Design System Contraint : 
-              - Format carré 1:1 Facebook/Instagram Ads (1080x1080)
-              - object-fit: cover (anti-déformation strict)
-              - display: -webkit-box; -webkit-line-clamp: 2 (anti-débordement)
-              - border-radius: 12px 12px 0 0 sur le conteneur d'image, 16px sur la carte
-              - box-shadow douce, aucune bordure dure
+              3. LES VRAIES AFFICHES PRODUITS (REMONTÉES IMMÉDIATEMENT SOUS LE HERO)
              ----------------------------------------------------------------------- */}
-          <section id="digital-products-grid" className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 space-y-6 relative group">
+          <section id="digital-products-grid" className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 space-y-5 relative group">
             <AdminSectionEditTrigger
               label="✏️ Modifier la Grille & Titres ⚡"
               targetAccordion={3}
@@ -1189,14 +916,16 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
             />
             
             {/* En-tête de section avec Titre et Filtres par Catégories */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
-                  {customConfig?.catalogTitle || "Produits populaires (Prêt à l'achat)"}
+                  {customConfig?.catalogTitle || "Catalogue & Formations"}
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                  {customConfig?.catalogSubtitle || "Sélectionnez un article pour ouvrir son tunnel de vente ou achetez directement."}
-                </p>
+                {customConfig?.catalogSubtitle && (
+                  <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                    {customConfig.catalogSubtitle}
+                  </p>
+                )}
               </div>
 
               {/* Pilules de Filtrage */}
@@ -1236,16 +965,38 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
               </div>
             </div>
 
-            {/* Grille de Produits Indestructible (1 col mobile, 2 sm, 4 lg) */}
+            {/* Grille de Produits Réels (ZÉRO MOCK) */}
             {isPublicView && props.isLoadingProducts && displayProducts.length === 0 ? (
               <ProductGridSkeleton count={4} />
+            ) : displayProducts.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-8 text-center space-y-3">
+                <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-200/70 text-slate-500 flex items-center justify-center">
+                  <BookOpen className="w-6 h-6" />
+                </div>
+                <p className="text-sm font-bold text-slate-800">
+                  Aucun produit numérique ou formation publié pour le moment
+                </p>
+                {!isPublicView && onOpenAddProduct && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      onOpenAddProduct();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0056D2] hover:bg-[#0046AB] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Publier mon premier produit</span>
+                  </button>
+                )}
+              </div>
             ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {displayProducts.map((prod, idx) => {
                 const badgeText = getProductBadge(prod);
 
                 return (
-                  <div
+                  <article
                     key={`${prod.id}-${idx}`}
                     className="digital-card overflow-hidden rounded-2xl flex flex-col justify-between group cursor-pointer bg-white border border-slate-100/80 hover:border-blue-500/20 shadow-sm hover:shadow-xl transition-all relative"
                     onClick={() => handleOpenTunnel(prod)}
@@ -1261,11 +1012,11 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
                     <div>
                       {/* 1. Conteneur d'Image Strict Carré 1:1 (Facebook/Insta Ads 1080x1080) */}
                       <div className="product-image-container relative">
-                        <img 
-                          src={prod.image || EBOOK_COVER_SVG} 
+                        <img
+                          src={prod.image || DIGITAL_FALLBACK_COVER}
                           alt={prod.name}
                           onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).src = EBOOK_COVER_SVG;
+                            (e.currentTarget as HTMLImageElement).src = DIGITAL_FALLBACK_COVER;
                           }}
                           className="transition-transform duration-500 group-hover:scale-105"
                           loading="lazy"
@@ -1366,7 +1117,7 @@ export const ThemeDigitalPro: React.FC<StoreThemeProps> = (props) => {
                       </div>
                     </div>
 
-                  </div>
+                  </article>
                 );
               })}
             </div>

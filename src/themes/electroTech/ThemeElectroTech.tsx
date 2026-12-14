@@ -261,12 +261,8 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
     if (allProducts && allProducts.length > 0) {
       return allProducts;
     }
-    if (isPublicView) {
-      return [];
-    }
-    // Si aucun produit en base en aperçu Studio, affichage des 4 produits phares de démo
-    return DEMO_TECH_PRODUCTS;
-  }, [filteredProducts, allProducts, isDemoTechMode, searchQuery, selectedCategory, isPublicView]);
+    return [];
+  }, [filteredProducts, allProducts, isDemoTechMode, searchQuery, selectedCategory]);
 
   // Données enrichies pour la fiche produit active (PDP)
   const currentPdpProduct = useMemo(() => {
