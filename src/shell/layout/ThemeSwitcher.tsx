@@ -4,7 +4,7 @@ import { useTheme, ThemeMode } from '../../context/ThemeContext';
 import { playTapBeep } from '../../utils/audio';
 
 export interface ThemeSwitcherProps {
-  variant?: 'dropdown' | 'pills' | 'icon-only' | 'slider';
+  variant?: 'dropdown' | 'pills' | 'icon-only';
   className?: string;
   showLabels?: boolean;
 }
@@ -20,20 +20,20 @@ interface ThemeOption {
 
 const THEME_OPTIONS: ThemeOption[] = [
   {
-    id: 'light',
-    name: 'Royal Porcelaine',
-    description: 'Vrai Bleu Royal & Blanc Cassé Brillant',
-    icon: Sun,
-    colorPreview: 'bg-[#F7F6F1] border-[#1A42A8]/35 text-[#1A42A8]',
-    badgeColor: 'text-[#C88A2E] bg-[#C88A2E]/15 border-[#C88A2E]/30',
+    id: 'dark',
+    name: 'Sombre',
+    description: 'Ambiance Nuit & OLED',
+    icon: Moon,
+    colorPreview: 'bg-[#070b14] border-slate-700 text-white',
+    badgeColor: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
   },
   {
-    id: 'dark',
-    name: 'Bleu Saphir Nuit',
-    description: 'Bleu Royal Saphir & Or (Zéro Noir)',
-    icon: Moon,
-    colorPreview: 'bg-[#0F2147] border-[#E5A94C]/45 text-[#F6C976]',
-    badgeColor: 'text-blue-400 bg-blue-500/15 border-blue-500/25',
+    id: 'light',
+    name: 'Pur Blanc',
+    description: 'Contraste net & Moderne',
+    icon: Sun,
+    colorPreview: 'bg-white border-slate-300 text-slate-900',
+    badgeColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
   },
   {
     id: 'blue',
@@ -45,45 +45,12 @@ const THEME_OPTIONS: ThemeOption[] = [
   },
 ];
 
-/**
- * Bouton glissière flottant discret Soleil ☀ / Nuit ☾
- * Placé en bas à gauche pour ne jamais chevaucher le widget Sarah (en bas à droite).
- * Masqué automatiquement sur les boutiques publiques marchands ([data-nr-storefront="true"]) et à l'impression.
- */
-export const RoyalFloatingThemeToggle: React.FC = () => {
-  const { isLight, toggleTheme } = useTheme();
-
-  return (
-    <div className="nr-floating-toggle" data-nr-ignore="true">
-      <button
-        type="button"
-        onClick={() => {
-          playTapBeep();
-          toggleTheme();
-        }}
-        className="nr-slide-switch"
-        title={
-          isLight
-            ? 'Passer en Studio Sombre (Nuit ☾)'
-            : 'Passer en Royal Porcelaine (Soleil ☀)'
-        }
-        aria-label="Basculer entre le thème Soleil Royal Porcelaine et le thème Nuit Studio Sombre"
-        aria-pressed={!isLight}
-      >
-        <span className="nr-slide-knob" aria-hidden="true">
-          {isLight ? '☀' : '☾'}
-        </span>
-      </button>
-    </div>
-  );
-};
-
 export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
   variant = 'dropdown',
   className = '',
   showLabels = true,
 }) => {
-  const { theme, isLight, setTheme, toggleTheme } = useTheme();
+  const { theme, setTheme, toggleTheme } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -107,31 +74,6 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
     setTheme(newTheme);
     setIsOpen(false);
   };
-
-  // 0. Variante "slider" : Glissière Soleil ☀ / Nuit ☾ Royal Porcelain Pro
-  if (variant === 'slider') {
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          playTapBeep();
-          toggleTheme();
-        }}
-        className={`nr-slide-switch ${className}`}
-        title={
-          isLight
-            ? 'Thème Royal Porcelaine — Cliquer pour passer en mode Nuit ☾'
-            : 'Thème Studio Sombre — Cliquer pour passer en mode Soleil ☀'
-        }
-        aria-label="Basculer thème Soleil / Nuit"
-        aria-pressed={!isLight}
-      >
-        <span className="nr-slide-knob" aria-hidden="true">
-          {isLight ? '☀' : '☾'}
-        </span>
-      </button>
-    );
-  }
 
   // 1. Variante "pills" : 3 boutons segmented côte à côte
   if (variant === 'pills') {
@@ -169,7 +111,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
     );
   }
 
-  // 2. Variante "icon-only" : bouton rapide qui bascule Soleil ☀ / Nuit ☾ au clic
+  // 2. Variante "icon-only" : bouton rapide qui cycle entre les 3 thèmes au clic
   if (variant === 'icon-only') {
     return (
       <button
