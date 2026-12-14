@@ -65,6 +65,7 @@ interface LiveStudioConfigModalProps {
   onOpenBookingModal: () => void;
   onOpenShareModal: () => void;
   onOpenMultistreamModal: () => void;
+  onOpenPackSlides?: () => void;
   onOpenChatTab: (tab: 'chat' | 'qa' | 'quiz' | 'assignment') => void;
   onBackToStore: () => void;
 }
@@ -105,6 +106,7 @@ export const LiveStudioConfigModal: React.FC<LiveStudioConfigModalProps> = ({
   onOpenBookingModal,
   onOpenShareModal,
   onOpenMultistreamModal,
+  onOpenPackSlides,
   onOpenChatTab,
   onBackToStore,
 }) => {
@@ -372,6 +374,18 @@ export const LiveStudioConfigModal: React.FC<LiveStudioConfigModalProps> = ({
                   Ressources &amp; Devoirs PDF
                 </button>
               </div>
+              {onOpenPackSlides && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenPackSlides();
+                  }}
+                  className="nlp-btn nlp-btn-primary w-full py-2.5"
+                >
+                  <span>📦 Ouvrir Packs PLR &amp; Slides de Cours Défilantes</span>
+                </button>
+              )}
             </div>
           )}
 
