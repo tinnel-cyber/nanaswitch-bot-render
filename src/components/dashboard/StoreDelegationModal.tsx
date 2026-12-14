@@ -638,30 +638,39 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
             return (
               <div className="space-y-4">
                 <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-50 via-orange-50/60 to-emerald-50 border border-amber-200 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
-                      <Award className="w-4 h-4" />
-                    </span>
-                    <div>
-                      <h3 className="text-sm font-black text-slate-900">
-                        Programme Ambassadeurs &amp; Agences Locales
-                      </h3>
-                      <p className="text-[11px] text-slate-600">
-                        Créez des boutiques pour les commerçants et prestataires de votre ville et touchez <strong>20% de commission récurrente</strong> sur leurs abonnements Pro.
-                      </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
+                        <Award className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-black text-slate-900">
+                          Programme Ambassadeurs &amp; Agences Locales
+                        </h3>
+                        <p className="text-[11px] text-slate-600">
+                          <strong>50 % cash</strong> sur le 1er encaissement réel + <strong>20 % récurrents mensuels</strong> (statut Ambassadeur Actif) • Seuil retrait : <strong>5 000 F CFA</strong>.
+                        </p>
+                      </div>
                     </div>
+                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase shrink-0 border ${
+                      activeManagedCount > 0
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                        : 'bg-slate-100 text-slate-600 border-slate-300'
+                    }`}>
+                      {activeManagedCount > 0 ? '● Ambassadeur Actif' : '○ Inactif'}
+                    </span>
                   </div>
                 </div>
 
                 {/* KPIs */}
                 <div className="grid grid-cols-3 gap-2.5">
                   <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                    <div className="text-lg font-black text-slate-900">{activeManagedCount}</div>
-                    <div className="text-[10px] font-bold text-slate-500 uppercase">Boutiques créées</div>
+                    <div className="text-lg font-black text-slate-900">50%</div>
+                    <div className="text-[10px] font-bold text-slate-500 uppercase">Prime 1er Cash</div>
                   </div>
                   <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-center">
                     <div className="text-lg font-black text-emerald-700">20%</div>
-                    <div className="text-[10px] font-bold text-emerald-700/80 uppercase">Commission</div>
+                    <div className="text-[10px] font-bold text-emerald-700/80 uppercase">Récurrent Actif</div>
                   </div>
                   <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-center">
                     <div className="text-lg font-black text-amber-700">
@@ -669,6 +678,61 @@ export const StoreDelegationModal: React.FC<StoreDelegationModalProps> = ({
                     </div>
                     <div className="text-[10px] font-bold text-amber-700/80 uppercase">Potentiel / mois</div>
                   </div>
+                </div>
+
+                {/* Point 22 : Suivi des 4 étapes de maîtrise (Onboarding 90 jours) */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-black text-slate-900">
+                      Suivi des 4 étapes de maîtrise (Onboarding 90 jours)
+                    </div>
+                    <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+                      Mandat DocuSign après 3 mois
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                    {[
+                      { key: 'catalog_ready', label: '1. Catalogue' },
+                      { key: 'first_sale', label: '2. 1re vente' },
+                      { key: 'wallet_checked', label: '3. Solde Wallet' },
+                      { key: 'first_withdrawal', label: '4. 1er retrait' },
+                    ].map((step) => (
+                      <button
+                        key={step.key}
+                        type="button"
+                        onClick={async () => {
+                          if (!currentStoreId) return;
+                          try {
+                            const { supabase } = await import('../../lib/supabase');
+                            const { data: s } = await supabase.auth.getSession();
+                            const tok = s?.session?.access_token || '';
+                            await fetch('/api/ambassador/onboarding-milestones', {
+                              method: 'POST',
+                              headers: {
+                                'Content-Type': 'application/json',
+                                ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
+                              },
+                              body: JSON.stringify({
+                                ambassadorCode: `amb_${shortCode}`,
+                                storeId: currentStoreId,
+                                storeName: currentStoreName,
+                                stepKey: step.key,
+                                completed: true,
+                              }),
+                            });
+                            setSuccessMsg(`Jalon « ${step.label} » validé pour ${currentStoreName} !`);
+                          } catch {}
+                        }}
+                        className="px-2.5 py-2 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-slate-800 font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span className="truncate">{step.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[10.5px] text-slate-500">
+                    Validez chaque jalon accompagné. Après 90 jours, formalisez le <strong>Mandat de gestion déléguée</strong> via <strong>DocuSign Hub</strong> (révocable en 1 clic).
+                  </p>
                 </div>
 
                 {/* Lien de parrainage Ambassadeur */}
