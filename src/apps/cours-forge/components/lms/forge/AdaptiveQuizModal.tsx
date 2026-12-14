@@ -315,13 +315,13 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-5xl max-h-[92vh] flex flex-col rounded-3xl bg-white border border-[#E2E8F0] shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
+      <div className="relative w-full max-w-5xl max-h-[92vh] flex flex-col rounded-3xl bg-white border border-[#E2E8F0] shadow-2xl overflow-hidden text-[#0F172A]">
         
         {/* En-tête de la Modal */}
         <div className="px-6 py-4 border-b border-[#E2E8F0] bg-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-inner">
+            <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shadow-2xs">
               <Brain className="w-5 h-5" />
             </div>
             <div>
@@ -329,7 +329,7 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                 <h3 className="text-base font-black text-[#0F172A]">
                   Moteur Quiz Adaptatif IRT & Devoirs
                 </h3>
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 text-[10px] font-bold border border-amber-500/30">
+                <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold border border-amber-200">
                   Item Response Theory (N1 - N5)
                 </span>
               </div>
@@ -341,14 +341,14 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
 
           {/* Onglets Questions / Simulateur Live */}
           <div className="flex items-center gap-2">
-            <div className="flex p-1 bg-white border border-[#E2E8F0] rounded-xl">
+            <div className="flex p-1 bg-[#F8F9FA] border border-[#E2E8F0] rounded-xl">
               <button
                 type="button"
                 onClick={() => setActiveTab('QUESTIONS')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   activeTab === 'QUESTIONS'
-                    ? 'bg-amber-500 text-slate-950 shadow-md'
-                    : 'text-slate-500 hover:text-white'
+                    ? 'bg-[#1D4ED8] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-[#0F172A]'
                 }`}
               >
                 <Layers className="w-3.5 h-3.5" />
@@ -359,8 +359,8 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                 onClick={() => setActiveTab('SIMULATOR')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   activeTab === 'SIMULATOR'
-                    ? 'bg-amber-500 text-slate-950 shadow-md'
-                    : 'text-slate-500 hover:text-white'
+                    ? 'bg-[#1D4ED8] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-[#0F172A]'
                 }`}
               >
                 <Play className="w-3.5 h-3.5" />
@@ -379,14 +379,14 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
         </div>
 
         {/* Corps de la Modal */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-[#F8F9FA]">
           {activeTab === 'QUESTIONS' ? (
             <>
               {/* Configuration Mode IA Elite 👑 */}
-              <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950/20 p-4 rounded-2xl border border-amber-500/30 space-y-3">
+              <div className="bg-amber-50/70 p-4 rounded-2xl border border-amber-200 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                    <div className="w-8 h-8 rounded-xl bg-white border border-amber-200 flex items-center justify-center text-amber-600">
                       <Crown className="w-4 h-4" />
                     </div>
                     <div>
@@ -394,11 +394,11 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                         <h4 className="text-xs font-black text-[#0F172A] flex items-center gap-1.5">
                           Mode IA Elite 👑
                         </h4>
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 text-[9.5px] font-bold border border-amber-500/30">
+                        <span className="px-2 py-0.5 rounded-full bg-white text-amber-700 text-[9.5px] font-bold border border-amber-200">
                           Google AI Studio Powered
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-slate-600">
                         Correction et évaluation automatique continue des devoirs et quiz par IA selon vos critères
                       </p>
                     </div>
@@ -653,7 +653,7 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
             /* SIMULATEUR D'EXPÉRIENCE ÉTUDIANT IRT */
             <div className="space-y-6">
               {/* Tableau de bord de l'aptitude θ en temps réel */}
-              <div className="bg-gradient-to-br from-slate-950 to-slate-900 p-5 rounded-2xl border border-[#E2E8F0] space-y-4">
+              <div className="bg-white p-5 rounded-2xl border border-[#E2E8F0] shadow-xs space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-3">
                   <div>
                     <span className="text-[10px] font-black uppercase tracking-wider text-amber-400">

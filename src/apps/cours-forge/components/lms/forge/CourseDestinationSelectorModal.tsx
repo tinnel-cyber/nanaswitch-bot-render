@@ -182,7 +182,7 @@ export const CourseDestinationSelectorModal: React.FC<CourseDestinationSelectorM
   };
 
   return (
-    <div className="fixed inset-0 z-[130] bg-white backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[130] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="w-full max-w-3xl bg-white border border-[#E2E8F0] rounded-3xl overflow-hidden shadow-2xl text-[#0F172A] flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 bg-[#F8F9FA] border-b border-[#E2E8F0] flex items-center justify-between gap-3">

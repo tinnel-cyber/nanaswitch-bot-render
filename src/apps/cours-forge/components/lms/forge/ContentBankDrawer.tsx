@@ -120,7 +120,7 @@ export const ContentBankDrawer: React.FC<ContentBankDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden flex justify-end bg-white backdrop-blur-sm animate-fadeIn select-none">
+    <div className="fixed inset-0 z-50 overflow-hidden flex justify-end bg-slate-900/50 backdrop-blur-sm animate-fadeIn select-none">
       <div 
         className="w-full max-w-lg bg-white border-l border-[#E2E8F0] h-full flex flex-col shadow-2xl animate-slideLeft"
         onClick={e => e.stopPropagation()}

@@ -767,12 +767,19 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
         {activeTab === 'STUDIO_FORGE' && (
           <div className="space-y-4">
             <React.Suspense fallback={
-              <div className="w-full h-[600px] rounded-3xl bg-slate-900/80 border border-slate-800 flex flex-col items-center justify-center gap-3">
-                <div className="w-9 h-9 border-3 border-emerald-500/30 border-t-emerald-400 rounded-full animate-spin" />
-                <span className="text-xs font-bold text-slate-400">Chargement de l'atelier visuel Course Forge...</span>
+              <div className="w-full h-[600px] rounded-3xl bg-white border border-[#E2E8F0] flex flex-col items-center justify-center gap-3">
+                <div className="w-9 h-9 border-3 border-blue-200 border-t-[#1D4ED8] rounded-full animate-spin" />
+                <span className="text-xs font-bold text-slate-600">Chargement de l'atelier visuel Course Forge...</span>
               </div>
             }>
-              <CourseForgeCanvas currentUser={currentUser} subscription={subscription} />
+              <CourseForgeCanvas
+                currentUser={currentUser}
+                subscription={subscription}
+                onBack={() => {
+                  playTapBeep();
+                  setActiveTab('GRADING_INBOX');
+                }}
+              />
             </React.Suspense>
           </div>
         )}

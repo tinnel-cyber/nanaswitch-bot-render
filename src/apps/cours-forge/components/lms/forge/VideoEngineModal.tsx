@@ -296,7 +296,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/50 backdrop-blur-md animate-fadeIn">
       <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-3xl bg-white border border-[#E2E8F0] shadow-2xl overflow-hidden">
         
         {/* En-tête de la Modal */}
@@ -408,7 +408,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
           {/* ======================================================== */}
           {/* PARAMÈTRE GLOBAL : MASQUER LE BRANDING YOUTUBE */}
           {/* ======================================================== */}
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950/90 via-slate-900/90 to-indigo-950/40 border border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
+          <div className="p-4 rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
             <div className="space-y-1 max-w-xl">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />

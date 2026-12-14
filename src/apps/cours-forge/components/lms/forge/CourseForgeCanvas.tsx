@@ -49,7 +49,11 @@ import {
   Crown,
   UploadCloud,
   Globe,
-  X
+  X,
+  Menu,
+  ArrowLeft,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 
 import { CourseNodeData, CourseNodeType, AdaptiveQuizQuestion, VideoLessonNodeConfig, CourseModule, CourseLesson, LessonResource, LiveSessionConfig, StoreSubscription, StoreUser } from '../../../../../types';
@@ -352,6 +356,7 @@ export interface CourseForgeCanvasProps {
   subscription?: StoreSubscription | null;
   isFreeAccount?: boolean;
   onSaveSuccess?: (courseId: string) => void;
+  onBack?: () => void;
 }
 
 export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
@@ -360,9 +365,12 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
   currentUser,
   subscription,
   isFreeAccount = false,
-  onSaveSuccess
+  onSaveSuccess,
+  onBack
 }) => {
   const isFree = isFreeAccount || isFreePlan(subscription || currentUser);
+  const [isFullscreen, setIsFullscreen] = useState(true);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [activeCourseId, setActiveCourseId] = useState<string>(() => {
     return courseId || `course_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   });
@@ -1149,230 +1157,105 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
   const activeEditingNode = nodes.find(n => n.id === activeEditingNodeId);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-140px)] w-full rounded-3xl overflow-hidden bg-[#F8F9FA] text-[#0F172A] border border-[#E2E8F0] shadow-sm relative antialiased selection:bg-[#1D4ED8] selection:text-white">
-      
-      {/* Top Header & Toolbar — même style propre que le Tableau de Bord Étudiant */}
-      <div className="px-5 py-3.5 bg-white border-b border-[#E2E8F0] flex items-center justify-between gap-4 flex-wrap z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-        
-        {/* Titre & Statut */}
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-[#1D4ED8] shadow-2xs">
-            <Brain className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              {isEditingTitle ? (
-                <input
-                  type="text"
-                  value={activeCourseTitle}
-                  onChange={(e) => setActiveCourseTitle(e.target.value)}
-                  onBlur={() => setIsEditingTitle(false)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') setIsEditingTitle(false); }}
-                  autoFocus
-                  className="px-2 py-0.5 rounded-lg bg-[#F8F9FA] border border-[#1D4ED8] text-xs font-black text-[#0F172A] focus:outline-none"
-                />
-              ) : (
-                <h2 
-                  onClick={() => setIsEditingTitle(true)}
-                  className="text-sm font-extrabold text-[#0F172A] tracking-tight hover:text-[#1D4ED8] transition cursor-pointer flex items-center gap-1.5"
-                  title="Cliquer pour modifier le titre du cours"
-                >
-                  <span>{activeCourseTitle}</span>
-                  <span className="text-[10px] text-slate-400 hover:text-[#1D4ED8] font-normal">✎</span>
-                </h2>
-              )}
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-blue-50 text-[#1D4ED8] border border-blue-200">
-                {activeCourseId}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              NaNa Course Forge • Éditeur visuel adaptatif &amp; branching IRT
-            </p>
-          </div>
-        </div>
+    <div
+      className={`${
+        isFullscreen
+          ? 'fixed inset-0 z-[80] h-[100dvh] w-screen rounded-none border-0'
+          : 'flex flex-col h-[calc(100vh-110px)] w-full rounded-3xl border border-[#E2E8F0] shadow-sm relative'
+      } flex flex-col overflow-hidden bg-[#F8F9FA] text-[#0F172A] antialiased selection:bg-[#1D4ED8] selection:text-white`}
+    >
+      {/* Input caché pour l'import JSON */}
+      <input
+        type="file"
+        ref={jsonFileInputRef}
+        onChange={handleImportJsonFile}
+        accept=".json"
+        className="hidden"
+      />
 
-        {/* Compteurs KPI du cours */}
-        <div className="hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] text-[11px]">
-          <span className="flex items-center gap-1 text-slate-600">
-            <Video className="w-3.5 h-3.5 text-[#1D4ED8]" />
-            <strong className="text-[#0F172A]">{totalVideoLessons}</strong> vidéos
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="flex items-center gap-1 text-slate-600">
-            <Brain className="w-3.5 h-3.5 text-amber-600" />
-            <strong className="text-[#0F172A]">{totalQuizzes}</strong> quiz IRT
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="flex items-center gap-1 text-slate-600">
-            <Radio className="w-3.5 h-3.5 text-emerald-600" />
-            <strong className="text-[#0F172A]">{totalLives}</strong> NaNa live
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="flex items-center gap-1 text-slate-600">
-            <FileText className="w-3.5 h-3.5 text-rose-600" />
-            <strong className="text-[#0F172A]">{totalPdfs}</strong> ressources
-          </span>
-        </div>
+      {/* ========================================================= */}
+      {/* 1. HEADER SUPÉRIEUR COMPACT (NOM DU MODULE EN HAUT)       */}
+      {/* ========================================================= */}
+      <header className="h-14 shrink-0 px-3 sm:px-5 bg-white border-b border-[#E2E8F0] flex items-center justify-between gap-3 z-30 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        {/* Gauche : Menu mobile + Retour + Nom du module/cours */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => setIsMobileSidebarOpen((v) => !v)}
+            className="lg:hidden p-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] border border-[#E2E8F0] transition cursor-pointer shrink-0"
+            aria-label="Ouvrir le menu des outils"
+          >
+            {isMobileSidebarOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          </button>
 
-        {/* Actions Principales */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Switcher de mode de vue : Graphe Visuel vs Glisser-Déposer */}
-          <div className="flex items-center bg-[#F8F9FA] p-1 rounded-2xl border border-[#E2E8F0]">
+          {onBack && (
             <button
               type="button"
-              onClick={() => {
-                if (isFree) {
-                  triggerProFeatureUpsell('COURSE_NODE_GRAPH');
-                  return;
-                }
-                setViewMode('CANVAS');
-              }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'CANVAS'
-                  ? 'bg-[#1D4ED8] text-white shadow-xs'
-                  : 'text-slate-500 hover:text-[#0F172A]'
-              }`}
-              title="Vue visuelle en nœuds & arborescence React Flow (Réservé Pro)"
+              onClick={onBack}
+              className="px-2.5 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] border border-[#E2E8F0] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0"
+              title="Retour au Tableau de Bord Formateur"
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Graphe Visuel</span>
-              {isFree && <Crown className="w-3.5 h-3.5 text-amber-500 animate-pulse ml-0.5" />}
+              <ArrowLeft className="w-3.5 h-3.5 text-[#1D4ED8]" />
+              <span className="hidden sm:inline">Retour</span>
             </button>
+          )}
 
-            <button
-              type="button"
-              onClick={() => setViewMode('DND_BUILDER')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'DND_BUILDER'
-                  ? 'bg-[#1D4ED8] text-white shadow-xs'
-                  : 'text-slate-500 hover:text-[#0F172A]'
-              }`}
-              title="Vue hiérarchique avec réorganisation par glisser-déposer (@dnd-kit)"
-            >
-              <ListOrdered className="w-3.5 h-3.5" />
-              <span>Glisser-Déposer</span>
-            </button>
+          <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-[#1D4ED8] shrink-0">
+            <Brain className="w-4 h-4" />
           </div>
 
-          {/* Switch Toggle Masquer le branding YouTube */}
-          <div className="flex items-center gap-2 bg-[#F8F9FA] px-3 py-1.5 rounded-xl border border-[#E2E8F0]">
-            <ShieldCheck className={`w-4 h-4 ${globalHideBranding ? 'text-emerald-600' : 'text-slate-400'}`} />
-            <span className="text-[11px] font-bold text-slate-600 hidden xl:inline">
-              Mode Furtif YouTube
-            </span>
-            <button
-              type="button"
-              onClick={handleToggleGlobalBranding}
-              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                globalHideBranding ? 'bg-[#1D4ED8]' : 'bg-slate-300'
-              }`}
-              role="switch"
-              aria-checked={globalHideBranding}
-              title="Masquer le logo et le branding YouTube lors de la lecture"
-            >
-              <span
-                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  globalHideBranding ? 'translate-x-4' : 'translate-x-0'
-                }`}
+          <div className="min-w-0 flex items-center gap-2 flex-wrap">
+            {isEditingTitle ? (
+              <input
+                type="text"
+                value={activeCourseTitle}
+                onChange={(e) => setActiveCourseTitle(e.target.value)}
+                onBlur={() => setIsEditingTitle(false)}
+                onKeyDown={(e) => { if (e.key === 'Enter') setIsEditingTitle(false); }}
+                autoFocus
+                className="px-2.5 py-1 rounded-lg bg-[#F8F9FA] border border-[#1D4ED8] text-xs sm:text-sm font-black text-[#0F172A] focus:outline-none w-56 sm:w-80"
               />
-            </button>
+            ) : (
+              <h2
+                onClick={() => setIsEditingTitle(true)}
+                className="text-xs sm:text-sm font-extrabold text-[#0F172A] tracking-tight hover:text-[#1D4ED8] transition cursor-pointer flex items-center gap-1.5 truncate max-w-[180px] sm:max-w-md"
+                title="Cliquer pour modifier le nom du cours / module"
+              >
+                <span className="truncate">{activeCourseTitle}</span>
+                <span className="text-[10px] text-slate-400 hover:text-[#1D4ED8] font-normal shrink-0">✎</span>
+              </h2>
+            )}
+
+            <span className="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-50 text-[#1D4ED8] border border-blue-200 shrink-0">
+              Course Forge
+            </span>
+          </div>
+        </div>
+
+        {/* Droite : Compteurs compacts + Sauvegarder + Publier + Plein écran */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden xl:flex items-center gap-2.5 px-3 py-1 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] text-[11px]">
+            <span className="flex items-center gap-1 text-slate-600">
+              <Video className="w-3.5 h-3.5 text-[#1D4ED8]" />
+              <strong className="text-[#0F172A]">{totalVideoLessons}</strong>
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="flex items-center gap-1 text-slate-600">
+              <Brain className="w-3.5 h-3.5 text-amber-600" />
+              <strong className="text-[#0F172A]">{totalQuizzes}</strong>
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="flex items-center gap-1 text-slate-600">
+              <Radio className="w-3.5 h-3.5 text-emerald-600" />
+              <strong className="text-[#0F172A]">{totalLives}</strong>
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="flex items-center gap-1 text-slate-600">
+              <FileText className="w-3.5 h-3.5 text-rose-600" />
+              <strong className="text-[#0F172A]">{totalPdfs}</strong>
+            </span>
           </div>
 
-          {/* Bouton Banque de Contenu & Ressources */}
-          <button
-            type="button"
-            onClick={() => {
-              setTargetLessonForAttachment(null);
-              setIsContentBankOpen(true);
-            }}
-            className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] font-bold text-xs transition border border-blue-200 flex items-center gap-1.5 cursor-pointer"
-            title="Ouvrir la banque de médias et fichiers centralisée"
-          >
-            <HardDrive className="w-3.5 h-3.5 text-[#1D4ED8]" />
-            <span className="hidden sm:inline">Banque Contenu</span>
-          </button>
-
-          {/* Bouton Paramètres Avancés & Accès (PIN / Prérequis) */}
-          <button
-            type="button"
-            onClick={() => setIsAdvancedSettingsOpen(true)}
-            className="px-3 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-[#0F172A] font-bold text-xs transition border border-[#E2E8F0] flex items-center gap-1.5 cursor-pointer"
-            title="Paramètres du cours, prérequis et code PIN d'accès"
-          >
-            <Settings className="w-3.5 h-3.5 text-slate-500" />
-            <span className="hidden sm:inline">Accès & Règles</span>
-          </button>
-
-          {/* Boutons Export / Import JSON */}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={handleExportJson}
-              className="px-2.5 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] font-semibold text-xs transition border border-[#E2E8F0] flex items-center gap-1.5 cursor-pointer"
-              title="Exporter l'arborescence complète du cours au format JSON"
-            >
-              <Download className="w-3.5 h-3.5 text-slate-500" />
-              <span className="hidden lg:inline">Export JSON</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => jsonFileInputRef.current?.click()}
-              className="px-2.5 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] font-semibold text-xs transition border border-[#E2E8F0] flex items-center gap-1.5 cursor-pointer"
-              title="Importer un cours complet depuis un fichier JSON"
-            >
-              <Upload className="w-3.5 h-3.5 text-slate-500" />
-              <span className="hidden lg:inline">Import JSON</span>
-            </button>
-            <input
-              type="file"
-              ref={jsonFileInputRef}
-              onChange={handleImportJsonFile}
-              accept=".json"
-              className="hidden"
-            />
-
-            <a
-              href="/academic/upload?role=professeur"
-              target="_blank"
-              rel="noreferrer"
-              className="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] font-bold text-xs transition border border-blue-200 flex items-center gap-1.5 cursor-pointer"
-              title="Téléverser des cours ou supports dans le coffre Cloud souverain (Compression ZIP)"
-            >
-              <UploadCloud className="w-3.5 h-3.5 text-[#1D4ED8]" />
-              <span className="hidden sm:inline">Upload Cloud</span>
-            </a>
-          </div>
-
-          {/* Bouton IA Auto-Build */}
-          <button
-            type="button"
-            onClick={() => setIsAiModalOpen(true)}
-            className="px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs transition shadow-xs hover:shadow-md flex items-center gap-1.5 cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-            <span>AI Auto-Build</span>
-          </button>
-
-          {/* Bouton Simulateur IRT direct */}
-          <button
-            type="button"
-            onClick={() => {
-              const firstQuiz = nodes.find(n => n.type === 'interactiveQuiz');
-              if (firstQuiz) {
-                setActiveEditingNodeId(firstQuiz.id);
-                setIsQuizModalOpen(true);
-              } else {
-                alert('Ajoutez d\'abord un nœud Quiz Adaptatif IRT pour tester le simulateur.');
-              }
-            }}
-            className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold text-xs transition border border-amber-200 flex items-center gap-1.5 cursor-pointer"
-          >
-            <Brain className="w-3.5 h-3.5 text-amber-600" />
-            <span className="hidden md:inline">Simulateur IRT</span>
-          </button>
-
-          {/* Sauvegarde */}
           <button
             type="button"
             onClick={() => {
@@ -1384,13 +1267,12 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
               onSaveSuccess?.(activeCourseId);
               setTimeout(() => setSavedNotification(null), 3500);
             }}
-            className="px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>Sauvegarder</span>
+            <span className="hidden sm:inline">Sauvegarder</span>
           </button>
 
-          {/* Publication directe Campus + Vitrine Digital Pro avec choix du modèle de tarification */}
           <button
             type="button"
             onClick={() => {
@@ -1400,211 +1282,554 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
             className="px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs transition shadow-xs hover:shadow-md flex items-center gap-1.5 cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>Publier (Campus + Vitrine)</span>
+            <span>Publier</span>
           </button>
 
-          {/* Modale de Publication & Modèle de Tarification */}
-          {isPublishPricingOpen && (
-            <div className="fixed inset-0 z-[125] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-              <form
-                onSubmit={handleConfirmPublishWithPricing}
-                className="w-full max-w-lg bg-white border border-[#E2E8F0] rounded-3xl p-6 space-y-4 shadow-2xl text-[#0F172A]"
+          <button
+            type="button"
+            onClick={() => setIsFullscreen((v) => !v)}
+            className="p-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] border border-[#E2E8F0] transition cursor-pointer"
+            title={isFullscreen ? 'Réduire la fenêtre' : 'Afficher en plein écran'}
+          >
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
+        </div>
+      </header>
+
+      {/* ========================================================= */}
+      {/* 2. CORPS PRINCIPAL : SIDEBAR GAUCHE + GRAND ESPACE TRAVAIL */}
+      {/* ========================================================= */}
+      <div className="flex-1 min-h-0 w-full flex relative overflow-hidden">
+        {/* Overlay mobile pour la sidebar */}
+        {isMobileSidebarOpen && (
+          <div
+            onClick={() => setIsMobileSidebarOpen(false)}
+            className="lg:hidden fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-xs"
+          />
+        )}
+
+        {/* SIDEBAR GAUCHE — STYLE TABLEAU DE BORD ÉTUDIANT */}
+        <aside
+          className={`${
+            isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          } fixed lg:static inset-y-0 left-0 z-40 w-64 shrink-0 bg-white border-r border-[#E2E8F0] flex flex-col transition-transform duration-200 ease-out pt-14 lg:pt-0`}
+        >
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-5 custom-scrollbar">
+            {/* Section 1 : Mode d'affichage */}
+            <div className="space-y-1.5">
+              <span className="px-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                Vue de l&apos;Atelier
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isFree) {
+                    triggerProFeatureUpsell('COURSE_NODE_GRAPH');
+                    return;
+                  }
+                  setViewMode('CANVAS');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                  viewMode === 'CANVAS'
+                    ? 'bg-blue-50 text-[#1D4ED8] border border-blue-200 shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-[#0F172A] border border-transparent'
+                }`}
               >
-                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
-                  <div>
-                    <h4 className="text-sm font-black text-[#0F172A]">🚀 Publier le Cours &amp; Choisir la Tarification</h4>
-                    <p className="text-[11px] text-slate-500 mt-0.5">{activeCourseTitle}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsPublishPricingOpen(false)}
-                    className="p-1.5 rounded-lg bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-slate-500 hover:text-[#0F172A] cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
+                <span className="flex items-center gap-2.5">
+                  <LayoutGrid className="w-4 h-4" />
+                  <span>Graphe Visuel</span>
+                </span>
+                {isFree && <Crown className="w-3.5 h-3.5 text-amber-500" />}
+              </button>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-[#0F172A] mb-1">Prix du cours (FCFA)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    required
-                    value={publishPrice}
-                    onChange={(e) => setPublishPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] text-sm font-black text-[#1D4ED8] focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('DND_BUILDER');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition cursor-pointer ${
+                  viewMode === 'DND_BUILDER'
+                    ? 'bg-blue-50 text-[#1D4ED8] border border-blue-200 shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-[#0F172A] border border-transparent'
+                }`}
+              >
+                <ListOrdered className="w-4 h-4" />
+                <span>Glisser-Déposer</span>
+              </button>
+            </div>
+
+            {/* Section 2 : Ajouter un Nœud */}
+            <div className="space-y-1.5">
+              <span className="px-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                Ajouter un Contenu
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddManualNode('videoLesson');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#1D4ED8] flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Video className="w-4 h-4 text-[#1D4ED8]" />
+                <span>Leçon Vidéo</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddManualNode('interactiveQuiz');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Brain className="w-4 h-4 text-amber-600" />
+                <span>Quiz Adaptatif IRT</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddManualNode('dailyLive');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Radio className="w-4 h-4 text-emerald-600" />
+                <span>NaNa Live</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddManualNode('pdfResource');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <FileText className="w-4 h-4 text-rose-600" />
+                <span>Ressource PDF</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddManualNode('voiceSimulation');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700 flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Mic className="w-4 h-4 text-sky-600" />
+                <span>Simulation Vocale IA</span>
+              </button>
+            </div>
+
+            {/* Section 3 : Outils IA & Ressources */}
+            <div className="space-y-1.5">
+              <span className="px-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                Outils IA &amp; Ressources
+              </span>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAiModalOpen(true);
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs flex items-center gap-2.5 transition shadow-xs cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-amber-300" />
+                <span>AI Auto-Build</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const firstQuiz = nodes.find(n => n.type === 'interactiveQuiz');
+                  if (firstQuiz) {
+                    setActiveEditingNodeId(firstQuiz.id);
+                    setIsQuizModalOpen(true);
+                    setIsMobileSidebarOpen(false);
+                  } else {
+                    alert('Ajoutez d\'abord un nœud Quiz Adaptatif IRT pour tester le simulateur.');
+                  }
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <HelpCircle className="w-4 h-4 text-amber-600" />
+                <span>Simulateur IRT</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetLessonForAttachment(null);
+                  setIsContentBankOpen(true);
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#1D4ED8] flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <HardDrive className="w-4 h-4 text-[#1D4ED8]" />
+                <span>Banque Contenu</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAdvancedSettingsOpen(true);
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-[#0F172A] flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Settings className="w-4 h-4 text-slate-500" />
+                <span>Accès &amp; Règles</span>
+              </button>
+
+              <a
+                href="/academic/upload?role=professeur"
+                target="_blank"
+                rel="noreferrer"
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#1D4ED8] flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <UploadCloud className="w-4 h-4 text-[#1D4ED8]" />
+                <span>Upload Cloud R2</span>
+              </a>
+            </div>
+
+            {/* Section 4 : Diffusion & Export */}
+            <div className="space-y-1.5">
+              <span className="px-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                Diffusion &amp; Export
+              </span>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleOpenSocialPublish();
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#1D4ED8] flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Radio className="w-4 h-4 text-[#1D4ED8]" />
+                <span>Campus Social &amp; VIP</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDestinationsModalOpen(true);
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 flex items-center justify-between transition cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Globe className="w-4 h-4 text-amber-600" />
+                  <span>Destinations</span>
+                </span>
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200">
+                  {activeDestinationsCount}
+                </span>
+              </button>
+
+              {/* Toggle Mode Furtif YouTube */}
+              <div className="px-3 py-2 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-[11px] font-bold text-slate-700">
+                  <ShieldCheck className={`w-3.5 h-3.5 ${globalHideBranding ? 'text-emerald-600' : 'text-slate-400'}`} />
+                  <span>Furtif YouTube</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleToggleGlobalBranding}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    globalHideBranding ? 'bg-[#1D4ED8]' : 'bg-slate-300'
+                  }`}
+                  role="switch"
+                  aria-checked={globalHideBranding}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      globalHideBranding ? 'translate-x-4' : 'translate-x-0'
+                    }`}
                   />
-                </div>
+                </button>
+              </div>
 
-                {/* 3 Modèles de Tarification au choix */}
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
-                    Modèle d&apos;accès &amp; Facturation
-                  </label>
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] font-semibold text-[11px] transition border border-[#E2E8F0] flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => jsonFileInputRef.current?.click()}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] font-semibold text-[11px] transition border border-[#E2E8F0] flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Import</span>
+                </button>
+              </div>
+            </div>
+          </div>
 
-                  {/* 1. Paiement direct à vie */}
-                  <label
-                    className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
-                      publishPricingModel === 'lifetime'
-                        ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
-                        : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-600'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="pricingModel"
-                      checked={publishPricingModel === 'lifetime'}
-                      onChange={() => setPublishPricingModel('lifetime')}
-                      className="mt-1"
-                    />
-                    <div>
-                      <div className="text-xs font-black text-[#0F172A]">💎 Paiement Direct à Vie</div>
-                      <div className="text-[11px] text-slate-500">
-                        Un seul paiement Mobile Money : l&apos;étudiant conserve un accès illimité à vie.
-                      </div>
-                    </div>
-                  </label>
+          <div className="p-3 border-t border-[#E2E8F0] bg-[#F8F9FA] text-[10px] text-slate-500 flex items-center justify-between">
+            <span className="font-mono truncate max-w-[140px]">{activeCourseId}</span>
+            <span className="font-bold text-[#1D4ED8]">NaNa Forge</span>
+          </div>
+        </aside>
 
-                  {/* 2. Abonnement renouvelable */}
-                  <label
-                    className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
-                      publishPricingModel === 'subscription'
-                        ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
-                        : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-600'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="pricingModel"
-                      checked={publishPricingModel === 'subscription'}
-                      onChange={() => setPublishPricingModel('subscription')}
-                      className="mt-1"
-                    />
-                    <div className="flex-1 space-y-2">
-                      <div>
-                        <div className="text-xs font-black text-[#0F172A]">🔄 Abonnement Renouvelable (Expiration Serveur)</div>
-                        <div className="text-[11px] text-slate-500">
-                          L&apos;accès expire automatiquement à l&apos;échéance jusqu&apos;au renouvellement.
-                        </div>
-                      </div>
-                      {publishPricingModel === 'subscription' && (
-                        <div className="grid grid-cols-4 gap-1.5 pt-1">
-                          {(
-                            [
-                              { id: 'day', label: 'Jour' },
-                              { id: 'week', label: 'Semaine' },
-                              { id: 'month', label: 'Mois' },
-                              { id: 'year', label: 'Année' },
-                            ] as const
-                          ).map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => setPublishBillingInterval(opt.id)}
-                              className={`py-1.5 rounded-lg text-[11px] font-black border cursor-pointer ${
-                                publishBillingInterval === opt.id
-                                  ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
-                                  : 'bg-white border-[#E2E8F0] text-slate-600'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </label>
-
-                  {/* 3. Cours d'acquisition directe en Live */}
-                  <label
-                    className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
-                      publishPricingModel === 'live_event'
-                        ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
-                        : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-600'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="pricingModel"
-                      checked={publishPricingModel === 'live_event'}
-                      onChange={() => setPublishPricingModel('live_event')}
-                      className="mt-1"
-                    />
-                    <div className="flex-1 space-y-2">
-                      <div>
-                        <div className="text-xs font-black text-[#0F172A]">🔴 Cours d&apos;Acquisition Directe en Live</div>
-                        <div className="text-[11px] text-slate-500">
-                          Accès valable uniquement pendant la session Live : révoqué automatiquement à la fin du cours / Live.
-                        </div>
-                      </div>
-                      {publishPricingModel === 'live_event' && (
-                        <div className="space-y-1.5 pt-1">
-                          <label className="block text-[10px] font-bold text-rose-700">
-                            Date &amp; heure de fin automatique du Live
-                          </label>
-                          <input
-                            type="datetime-local"
-                            required
-                            value={publishLiveEndsAt}
-                            onChange={(e) => setPublishLiveEndsAt(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl bg-white border border-rose-200 text-xs text-[#0F172A]"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </label>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
-                  <button
-                    type="button"
-                    onClick={() => setIsPublishPricingOpen(false)}
-                    className="px-4 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-slate-600 text-xs font-bold cursor-pointer"
-                  >
-                    Annuler
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isPublishingCourse}
-                    className="px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs cursor-pointer disabled:opacity-50 shadow-xs"
-                  >
-                    {isPublishingCourse ? 'Publication...' : 'Confirmer & Publier le Cours'}
-                  </button>
-                </div>
-              </form>
+        {/* GRAND ESPACE DE TRAVAIL CENTRAL */}
+        <main className="flex-1 min-w-0 h-full relative flex overflow-hidden bg-[#F8F9FA]">
+          {/* Barre de notification temporaire */}
+          {savedNotification && (
+            <div className="absolute top-4 right-4 z-50 px-4 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold shadow-lg flex items-center gap-2 animate-slideDown">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <span>{savedNotification}</span>
             </div>
           )}
 
-          {/* Diffusion directe vers Campus Social (Salons/Rooms) & Salles VIP */}
-          <button
-            type="button"
-            onClick={handleOpenSocialPublish}
-            className="px-3.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] border border-blue-200 font-extrabold text-xs transition flex items-center gap-1.5 cursor-pointer"
-          >
-            <Radio className="w-3.5 h-3.5" />
-            <span>Publier Campus Social &amp; VIP</span>
-          </button>
+          {viewMode === 'DND_BUILDER' ? (
+            <div className="flex-1 w-full h-full overflow-y-auto overscroll-contain bg-[#F8F9FA] p-4 sm:p-6 lg:p-8">
+              <CurriculumDndBuilder
+                modules={modules}
+                onReorderModules={handleReorderModules}
+                onEditModuleDelivery={(mod) => setSelectedModuleForDelivery(mod)}
+                onAddModule={handleAddModule}
+                onAddLessonToModule={handleAddLessonToModule}
+                onEditLesson={(lesson) => handleEditLessonFromDnd(lesson)}
+                onDeleteLesson={handleDeleteLessonFromDnd}
+                onDeleteModule={handleDeleteModule}
+                onOpenAttachments={(lesson) => {
+                  setTargetLessonForAttachment(lesson);
+                  setIsContentBankOpen(true);
+                }}
+              />
+            </div>
+          ) : (
+            <div className="flex-1 w-full h-full relative flex">
+              {/* Légende Branching Flottante compacte en bas à gauche */}
+              <div className="absolute bottom-4 left-4 z-20 flex items-center gap-4 px-3 py-2 rounded-2xl bg-white/95 backdrop-blur-md border border-[#E2E8F0] shadow-sm text-[10.5px] text-slate-600">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <span className="text-[#0F172A] font-semibold">Réussite (Score &ge; 70%)</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                  <span className="text-[#0F172A] font-semibold">Échec (Rattrapage)</span>
+                </div>
+              </div>
 
-          {/* Sélecteur Persistant de Destinations, Thèmes Digitaux Générés & Analytique */}
-          <button
-            type="button"
-            onClick={() => setIsDestinationsModalOpen(true)}
-            className="px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-extrabold text-xs transition flex items-center gap-1.5 cursor-pointer"
-            title="Choisir les thèmes (y compris thèmes digitaux générés) et lieux reliés, et suivre les clics & conversions"
-          >
-            <Globe className="w-3.5 h-3.5 text-amber-600" />
-            <span>Destinations ({activeDestinationsCount})</span>
-          </button>
-
-          <CourseDestinationSelectorModal
-            isOpen={isDestinationsModalOpen}
-            courseId={activeCourseId}
-            courseTitle={activeCourseTitle}
-            onClose={() => setIsDestinationsModalOpen(false)}
-            onDestinationsUpdated={(cnt) => setActiveDestinationsCount(cnt)}
-          />
-        </div>
+              {/* Canvas React Flow Plein Espace */}
+              <ReactFlow
+                nodes={enrichedNodes}
+                edges={edges}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChange}
+                onConnect={onConnect}
+                nodeTypes={nodeTypes}
+                fitView
+                fitViewOptions={{ padding: 0.2 }}
+                minZoom={0.2}
+                maxZoom={1.6}
+                className="bg-[#F8F9FA]"
+              >
+                <Background
+                  variant={BackgroundVariant.Dots}
+                  gap={24}
+                  size={1.5}
+                  color="#CBD5E1"
+                />
+                <Controls className="!bg-white !border-[#E2E8F0] !fill-[#0F172A] !rounded-2xl shadow-sm" />
+                <MiniMap
+                  nodeColor={(n) => {
+                    if (n.type === 'videoLesson') return '#1D4ED8';
+                    if (n.type === 'interactiveQuiz') return '#D97706';
+                    if (n.type === 'dailyLive') return '#059669';
+                    if (n.type === 'pdfResource') return '#E11D48';
+                    return '#64748B';
+                  }}
+                  className="!bg-white/95 !border-[#E2E8F0] !rounded-2xl overflow-hidden shadow-sm"
+                  maskColor="rgba(248, 249, 250, 0.72)"
+                />
+              </ReactFlow>
+            </div>
+          )}
+        </main>
       </div>
+
+      {/* Modale de Publication & Modèle de Tarification */}
+      {isPublishPricingOpen && (
+        <div className="fixed inset-0 z-[125] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmPublishWithPricing}
+            className="w-full max-w-lg bg-white border border-[#E2E8F0] rounded-3xl p-6 space-y-4 shadow-2xl text-[#0F172A]"
+          >
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+              <div>
+                <h4 className="text-sm font-black text-[#0F172A]">🚀 Publier le Cours &amp; Choisir la Tarification</h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">{activeCourseTitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPublishPricingOpen(false)}
+                className="p-1.5 rounded-lg bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-slate-500 hover:text-[#0F172A] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#0F172A] mb-1">Prix du cours (FCFA)</label>
+              <input
+                type="number"
+                min={0}
+                required
+                value={publishPrice}
+                onChange={(e) => setPublishPrice(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] text-sm font-black text-[#1D4ED8] focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+              />
+            </div>
+
+            {/* 3 Modèles de Tarification au choix */}
+            <div className="space-y-2">
+              <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
+                Modèle d&apos;accès &amp; Facturation
+              </label>
+
+              <label
+                className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
+                  publishPricingModel === 'lifetime'
+                    ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
+                    : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-600'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="pricingModel"
+                  checked={publishPricingModel === 'lifetime'}
+                  onChange={() => setPublishPricingModel('lifetime')}
+                  className="mt-1"
+                />
+                <div>
+                  <div className="text-xs font-black text-[#0F172A]">💎 Paiement Direct à Vie</div>
+                  <div className="text-[11px] text-slate-500">
+                    Un seul paiement Mobile Money : l&apos;étudiant conserve un accès illimité à vie.
+                  </div>
+                </div>
+              </label>
+
+              <label
+                className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
+                  publishPricingModel === 'subscription'
+                    ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
+                    : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-600'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="pricingModel"
+                  checked={publishPricingModel === 'subscription'}
+                  onChange={() => setPublishPricingModel('subscription')}
+                  className="mt-1"
+                />
+                <div className="flex-1 space-y-2">
+                  <div>
+                    <div className="text-xs font-black text-[#0F172A]">🔄 Abonnement Renouvelable (Expiration Serveur)</div>
+                    <div className="text-[11px] text-slate-500">
+                      L&apos;accès expire automatiquement à l&apos;échéance jusqu&apos;au renouvellement.
+                    </div>
+                  </div>
+                  {publishPricingModel === 'subscription' && (
+                    <div className="grid grid-cols-4 gap-1.5 pt-1">
+                      {(
+                        [
+                          { id: 'day', label: 'Jour' },
+                          { id: 'week', label: 'Semaine' },
+                          { id: 'month', label: 'Mois' },
+                          { id: 'year', label: 'Année' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setPublishBillingInterval(opt.id)}
+                          className={`py-1.5 rounded-lg text-[11px] font-black border cursor-pointer ${
+                            publishBillingInterval === opt.id
+                              ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                              : 'bg-white border-[#E2E8F0] text-slate-600'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </label>
+
+              <label
+                className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
+                  publishPricingModel === 'live_event'
+                    ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
+                    : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-600'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="pricingModel"
+                  checked={publishPricingModel === 'live_event'}
+                  onChange={() => setPublishPricingModel('live_event')}
+                  className="mt-1"
+                />
+                <div className="flex-1 space-y-2">
+                  <div>
+                    <div className="text-xs font-black text-[#0F172A]">🔴 Cours d&apos;Acquisition Directe en Live</div>
+                    <div className="text-[11px] text-slate-500">
+                      Accès valable uniquement pendant la session Live : révoqué automatiquement à la fin du cours / Live.
+                    </div>
+                  </div>
+                  {publishPricingModel === 'live_event' && (
+                    <div className="space-y-1.5 pt-1">
+                      <label className="block text-[10px] font-bold text-rose-700">
+                        Date &amp; heure de fin automatique du Live
+                      </label>
+                      <input
+                        type="datetime-local"
+                        required
+                        value={publishLiveEndsAt}
+                        onChange={(e) => setPublishLiveEndsAt(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-rose-200 text-xs text-[#0F172A]"
+                      />
+                    </div>
+                  )}
+                </div>
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+              <button
+                type="button"
+                onClick={() => setIsPublishPricingOpen(false)}
+                className="px-4 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-slate-600 text-xs font-bold cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={isPublishingCourse}
+                className="px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs cursor-pointer disabled:opacity-50 shadow-xs"
+              >
+                {isPublishingCourse ? 'Publication...' : 'Confirmer & Publier le Cours'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Modale de diffusion vers les Salons / Rooms du Campus Social & Salles VIP */}
       {isSocialPublishOpen && (
@@ -1642,7 +1867,6 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
               />
             </div>
 
-            {/* Salons & Rooms du Campus Social */}
             <div className="space-y-2">
               <div className="text-[11px] font-black uppercase tracking-wider text-[#1D4ED8]">
                 Salons &amp; Rooms du Campus Social ({socialTargets.channels.length})
@@ -1680,7 +1904,6 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
               </div>
             </div>
 
-            {/* Salles VIP déjà présentes */}
             <div className="space-y-2">
               <div className="text-[11px] font-black uppercase tracking-wider text-amber-700">
                 👑 Salles VIP déjà présentes ({socialTargets.vipRooms.length})
@@ -1736,135 +1959,13 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
         </div>
       )}
 
-      {/* Barre de notification temporaire */}
-      {savedNotification && (
-        <div className="absolute top-16 right-6 z-50 px-4 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold shadow-lg flex items-center gap-2 animate-slideDown">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          <span>{savedNotification}</span>
-        </div>
-      )}
-
-      {/* Zone Centrale : Canvas React Flow OU Constructeur Drag-and-Drop */}
-      <div className="flex-1 w-full h-full relative flex overflow-hidden">
-        {viewMode === 'DND_BUILDER' ? (
-          <div className="flex-1 w-full h-full overflow-y-auto overscroll-contain bg-[#F8F9FA] p-4 sm:p-6 lg:p-8">
-            <CurriculumDndBuilder
-              modules={modules}
-              onReorderModules={handleReorderModules}
-              onEditModuleDelivery={(mod) => setSelectedModuleForDelivery(mod)}
-              onAddModule={handleAddModule}
-              onAddLessonToModule={handleAddLessonToModule}
-              onEditLesson={(lesson) => handleEditLessonFromDnd(lesson)}
-              onDeleteLesson={handleDeleteLessonFromDnd}
-              onDeleteModule={handleDeleteModule}
-              onOpenAttachments={(lesson) => {
-                setTargetLessonForAttachment(lesson);
-                setIsContentBankOpen(true);
-              }}
-            />
-          </div>
-        ) : (
-          <div className="flex-1 w-full h-full relative flex">
-            {/* Palette Flottante d'Ajout de Nœuds */}
-            <div className="absolute top-4 left-4 z-20 flex flex-col gap-2 p-2.5 rounded-2xl bg-white/95 backdrop-blur-md border border-[#E2E8F0] shadow-md max-w-[205px]">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 px-1">
-                Ajouter un Nœud
-              </span>
-
-              <button
-                type="button"
-                onClick={() => handleAddManualNode('videoLesson')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] text-xs font-bold transition flex items-center gap-2 border border-blue-200 cursor-pointer"
-              >
-                <Video className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                <span>Leçon Vidéo</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAddManualNode('interactiveQuiz')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold transition flex items-center gap-2 border border-amber-200 cursor-pointer"
-              >
-                <Brain className="w-3.5 h-3.5 text-amber-600" />
-                <span>Quiz Adaptatif IRT</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAddManualNode('dailyLive')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition flex items-center gap-2 border border-emerald-200 cursor-pointer"
-              >
-                <Radio className="w-3.5 h-3.5 text-emerald-600" />
-                <span>NaNa Live</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAddManualNode('pdfResource')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition flex items-center gap-2 border border-rose-200 cursor-pointer"
-              >
-                <FileText className="w-3.5 h-3.5 text-rose-600" />
-                <span>Ressource PDF</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAddManualNode('voiceSimulation')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold transition flex items-center gap-2 border border-sky-200 cursor-pointer"
-              >
-                <Mic className="w-3.5 h-3.5 text-sky-600" />
-                <span>Simulation Vocale IA</span>
-              </button>
-            </div>
-
-            {/* Légende Branching Flottante */}
-            <div className="absolute bottom-4 left-4 z-20 flex items-center gap-4 px-3 py-2 rounded-2xl bg-white/95 backdrop-blur-md border border-[#E2E8F0] shadow-sm text-[10.5px] text-slate-600">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                <span className="text-[#0F172A] font-semibold">Réussite (Score &ge; 70%)</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                <span className="text-[#0F172A] font-semibold">Échec (Branche Rattrapage)</span>
-              </div>
-            </div>
-
-            {/* Canvas React Flow Principal */}
-            <ReactFlow
-              nodes={enrichedNodes}
-              edges={edges}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onConnect={onConnect}
-              nodeTypes={nodeTypes}
-              fitView
-              fitViewOptions={{ padding: 0.2 }}
-              minZoom={0.2}
-              maxZoom={1.6}
-              className="bg-[#F8F9FA]"
-            >
-              <Background
-                variant={BackgroundVariant.Dots}
-                gap={24}
-                size={1.5}
-                color="#CBD5E1"
-              />
-              <Controls className="!bg-white !border-[#E2E8F0] !fill-[#0F172A] !rounded-2xl shadow-sm" />
-              <MiniMap
-                nodeColor={(n) => {
-                  if (n.type === 'videoLesson') return '#1D4ED8';
-                  if (n.type === 'interactiveQuiz') return '#D97706';
-                  if (n.type === 'dailyLive') return '#059669';
-                  if (n.type === 'pdfResource') return '#E11D48';
-                  return '#64748B';
-                }}
-                className="!bg-white/95 !border-[#E2E8F0] !rounded-2xl overflow-hidden shadow-sm"
-                maskColor="rgba(248, 249, 250, 0.72)"
-              />
-            </ReactFlow>
-          </div>
-        )}
-      </div>
+      <CourseDestinationSelectorModal
+        isOpen={isDestinationsModalOpen}
+        courseId={activeCourseId}
+        courseTitle={activeCourseTitle}
+        onClose={() => setIsDestinationsModalOpen(false)}
+        onDestinationsUpdated={(cnt) => setActiveDestinationsCount(cnt)}
+      />
 
       {/* ======================================================== */}
       {/* MODALES D'ORCHESTRATION DU STUDIO FORGE */}
