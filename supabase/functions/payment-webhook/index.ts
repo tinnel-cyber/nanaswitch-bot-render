@@ -192,6 +192,12 @@ Deno.serve(async (req: Request) => {
       });
 
       if (logError) {
+        if ((logError as any).code === "23505") {
+          return new Response(
+            JSON.stringify({ success: true, already_processed: true, order_id, transaction_id }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
         console.error("[PAYMENT-WEBHOOK] Erreur insertion payment_logs:", logError.message);
       }
 

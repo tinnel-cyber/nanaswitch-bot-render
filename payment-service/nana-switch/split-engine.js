@@ -2,7 +2,7 @@
  * ==============================================================================
  * NaNaSwitch : Moteur de "Split" Financier Automatisé — 100 % SUPABASE (ACID)
  * ==============================================================================
- * - Calcule la commission plateforme Nanasore (5 % par défaut)
+ * - Calcule la commission plateforme Nanasore (14 % par défaut)
  * - Exécute le split de manière atomique via RPC PostgreSQL `execute_nanaswitch_split_atomic`
  *   (idempotence stricte + incrément atomique des soldes sans race condition)
  * - Échoue explicitement si Supabase Service Role n'est pas configuré (fail-closed)
@@ -10,7 +10,7 @@
 
 const { getSupabaseAdmin } = require('../supabase-admin');
 
-const DEFAULT_PLATFORM_COMMISSION_PERCENT = Number(process.env.PLATFORM_COMMISSION_PERCENT || 5);
+const DEFAULT_PLATFORM_COMMISSION_PERCENT = Number(process.env.PLATFORM_COMMISSION_PERCENT || 14);
 const CENTRAL_WALLET_ID = 'nanasore_central';
 
 /**

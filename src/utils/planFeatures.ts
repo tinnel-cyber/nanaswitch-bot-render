@@ -1026,8 +1026,8 @@ export const MODULAR_PILLARS: ModularPillarOption[] = [
   },
   {
     id: 'formateur_lms',
-    title: 'Formateur et ses modules uniquement',
-    shortDesc: 'Cours vidéo privés, hébergement PDF, examens interactifs, diplômes QR-Code et masterclasses Wameet.',
+    title: 'Formateur Pro, Marketplace Perso & Site Complet',
+    shortDesc: 'Académie LMS (cours vidéo, examens, diplômes QR, Wameet), Marketplace personnelle grand entrepôt ou site complet Entreprise/Institution (clinique, hôtel, fintech...).',
     starterPrice: 10000,
     businessPrice: 20000,
     enterprisePrice: 40000,
