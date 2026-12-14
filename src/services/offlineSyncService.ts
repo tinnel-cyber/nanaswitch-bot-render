@@ -857,3 +857,81 @@ export function initOfflineSyncListeners(): () => void {
     window.removeEventListener('offline', handleOffline);
   };
 }
+
+/**
+ * Lecture seule intégrale de la file d'attente hors-ligne (pending + failed)
+ * Ne modifie et n'efface JAMAIS le cache local du marchand.
+ */
+export async function getAllOfflineQueueItems(): Promise<{
+  source: 'indexeddb' | 'localstorage';
+  items: OfflineSyncItem[];
+}> {
+  try {
+    const db = await openOfflineDB();
+    const items = await new Promise<OfflineSyncItem[]>((resolve, reject) => {
+      const tx = db.transaction('offlineSyncQueue', 'readonly');
+      const store = tx.objectStore('offlineSyncQueue');
+      const req = store.getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+    return { source: 'indexeddb', items };
+  } catch {
+    try {
+      const raw = localStorage.getItem('nana_offline_sync_queue');
+      const items: OfflineSyncItem[] = raw ? JSON.parse(raw) : [];
+      return { source: 'localstorage', items };
+    } catch {
+      return { source: 'localstorage', items: [] };
+    }
+  }
+}
+
+/**
+ * Point 10 : Exporte en JSON les transactions locales non synchronisées
+ * pour dépannage support sans JAMAIS effacer le cache de l'appareil.
+ */
+export async function exportOfflineDiagnosticJson(): Promise<{
+  filename: string;
+  json: string;
+  pendingCount: number;
+  failedCount: number;
+}> {
+  const { source, items } = await getAllOfflineQueueItems();
+  const pendingCount = items.filter((i) => i.status === 'pending' || i.status === 'syncing').length;
+  const failedCount = items.filter((i) => i.status === 'failed').length;
+
+  const diagnosticPayload = {
+    schema: 'nanasore-offline-diagnostic-v1',
+    exportedAt: new Date().toISOString(),
+    storageSource: source,
+    navigatorOnline: typeof navigator !== 'undefined' ? navigator.onLine : null,
+    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
+    counts: {
+      total: items.length,
+      pending: pendingCount,
+      failed: failedCount,
+    },
+    items,
+  };
+
+  const json = JSON.stringify(diagnosticPayload, null, 2);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const filename = `nanasore-offline-diagnostic-${stamp}.json`;
+
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    try {
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {}
+  }
+
+  return { filename, json, pendingCount, failedCount };
+}
