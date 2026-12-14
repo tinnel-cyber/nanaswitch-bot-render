@@ -49,7 +49,7 @@ export const DirectMessagingDrawer: React.FC<DirectMessagingDrawerProps> = ({
   useEffect(() => {
     if (!isOpen || !targetUserId || !currentUserId) return;
 
-    // Real-time Firestore subscription to direct messages between these two users
+    // Real-time Supabase subscription to direct messages between these two users
     const unsubscribe = subscribeToDirectMessages(
       currentUserId,
       targetUserId,

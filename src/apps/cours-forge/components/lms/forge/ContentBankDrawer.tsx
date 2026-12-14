@@ -135,7 +135,7 @@ export const ContentBankDrawer: React.FC<ContentBankDrawerProps> = ({
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-black text-[#0F172A]">Banque de Contenu &amp; Médias</h3>
                 <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-indigo-500/20 text-[#1D4ED8] border border-indigo-500/30">
-                  Firebase Storage
+                  Cloud R2 Storage
                 </span>
               </div>
               <p className="text-xs text-slate-500">
@@ -178,7 +178,7 @@ export const ContentBankDrawer: React.FC<ContentBankDrawerProps> = ({
             </div>
             <div>
               <span className="text-xs font-bold text-[#0F172A] group-hover:text-[#1D4ED8] transition">
-                {isUploading ? "Téléversement vers Firebase Storage..." : "Téléverser un nouveau document ou pack"}
+                {isUploading ? "Téléversement vers Cloud R2 Storage..." : "Téléverser un nouveau document ou pack"}
               </span>
               <p className="text-[11px] text-slate-500 mt-0.5">
                 PDF, ZIP, Excel, Code source jusqu&apos;à 100 Mo

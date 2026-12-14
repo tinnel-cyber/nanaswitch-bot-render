@@ -237,10 +237,10 @@ export const ModuleDeliverySettingsModal: React.FC<ModuleDeliverySettingsModalPr
             </div>
 
             {strictLinear && (
-              <div className="p-3 rounded-xl bg-indigo-950/40 border border-indigo-500/30 text-[11px] text-[#1D4ED8] flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-[#1D4ED8] flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-[#1D4ED8] shrink-0" />
                 <span>
-                  La règle Firebase verrouillera l&apos;accès à ce module jusqu&apos;à ce que le document de progression valide le module antérieur.
+                  La règle Supabase verrouillera l&apos;accès à ce module jusqu&apos;à ce que la progression valide le module antérieur.
                 </span>
               </div>
             )}

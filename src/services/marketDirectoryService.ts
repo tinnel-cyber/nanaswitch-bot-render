@@ -73,7 +73,7 @@ export function sortStoresWithProFirst(stores: MarketDirectoryStore[]): MarketDi
 }
 
 // ============================================================================
-// 4. RÉCUPÉRATION DES BOUTIQUES DEPUIS FIRESTORE ET DU CACHE
+// 4. RÉCUPÉRATION DES BOUTIQUES DEPUIS SUPABASE ET DU CACHE
 // ============================================================================
 
 const CACHE_KEY = 'nana_market_directory_cache_v2';

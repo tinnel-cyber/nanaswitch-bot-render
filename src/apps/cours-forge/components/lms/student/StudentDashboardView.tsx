@@ -238,7 +238,7 @@ export const DEFAULT_STUDENT_QUIZZES: StudentQuiz[] = [
       },
       {
         id: 'pos-q2',
-        question: 'Lors de la synchronisation delta avec Firestore après 3 jours hors ligne, comment résoudre un conflit d\'inventaire ?',
+        question: 'Lors de la synchronisation delta avec Supabase après 3 jours hors ligne, comment résoudre un conflit d\'inventaire ?',
         options: [
           'Écraser systématiquement la base centrale sans journal d\'audit',
           'Appliquer une réconciliation vectorielle basée sur le journal d\'événements (Event Sourcing) et ticket de régularisation',
