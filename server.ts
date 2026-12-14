@@ -7436,6 +7436,7 @@ async function startServer() {
       modules = [],
       nodes = [],
       edges = [],
+      v2Meta = null,
     } = req.body || {};
 
     const cleanId = String(courseId || '').trim();
@@ -7476,10 +7477,10 @@ async function startServer() {
       id: cleanId,
       title: String(title).trim(),
       slug,
-      description: String(description || '').trim(),
+      description: String(description || v2Meta?.descriptionHtml || '').trim(),
       price: cleanPrice,
-      thumbnail_url: String(thumbnailUrl || ''),
-      category: String(category || 'Formation'),
+      thumbnail_url: String(thumbnailUrl || v2Meta?.bannerUrl || ''),
+      category: String(category || v2Meta?.category || 'Formation'),
       tenant_id: String(tenantId || ''),
       pricingModel: validModel,
       billingInterval: validModel === 'subscription' ? validInterval : null,
@@ -7490,6 +7491,7 @@ async function startServer() {
       modules,
       nodes,
       edges,
+      v2Meta: v2Meta || undefined,
       storefrontProductId: `course_prod_${cleanId}`,
       updated_at: nowIso,
     };
@@ -7520,6 +7522,7 @@ async function startServer() {
             modules,
             nodes,
             edges,
+            ...(v2Meta ? { v2Meta } : {}),
             pricingModel: record.pricingModel,
             billingInterval: record.billingInterval,
             liveEndsAt: record.liveEndsAt,

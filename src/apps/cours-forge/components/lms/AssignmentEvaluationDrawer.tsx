@@ -476,7 +476,7 @@ export const AssignmentEvaluationDrawer: React.FC<AssignmentEvaluationDrawerProp
           {isSubmitting ? (
             <>
               <RefreshCw className="w-4 h-4 animate-spin" />
-              <span>Mise à jour Firestore...</span>
+              <span>Mise à jour Supabase...</span>
             </>
           ) : (
             <>

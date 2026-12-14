@@ -290,12 +290,23 @@ export async function saveCourseStructure(
   modules: CourseModule[], 
   nodes?: any[], 
   edges?: any[],
-  courseMeta?: { title?: string; slug?: string; description?: string; price?: number; thumbnailUrl?: string; tenantId?: string; status?: string }
+  courseMeta?: {
+    title?: string;
+    slug?: string;
+    description?: string;
+    price?: number;
+    thumbnailUrl?: string;
+    tenantId?: string;
+    status?: string;
+    v2Meta?: import('../types').CourseBuilderV2Metadata;
+  }
 ): Promise<boolean> {
   const nowIso = new Date().toISOString();
+  const v2 = courseMeta?.v2Meta;
   try {
     const payloadSettings: any = {
       modules: modules.map((m, idx) => ({ ...m, order: idx })),
+      ...(v2 ? { v2Meta: v2 } : {}),
       updatedAt: Date.now()
     };
     if (nodes) payloadSettings.nodes = nodes;
@@ -314,14 +325,20 @@ export async function saveCourseStructure(
       };
       if (courseMeta?.title) courseUpsert.title = courseMeta.title;
       if (courseMeta?.slug) courseUpsert.slug = courseMeta.slug.toLowerCase();
-      if (courseMeta?.description) courseUpsert.description = courseMeta.description;
-      if (courseMeta?.price != null) courseUpsert.price = courseMeta.price;
-      if (courseMeta?.thumbnailUrl) courseUpsert.thumbnail_url = courseMeta.thumbnailUrl;
+      if (courseMeta?.description || v2?.descriptionHtml) {
+        courseUpsert.description = courseMeta?.description || v2?.descriptionHtml;
+      }
+      if (courseMeta?.price != null || v2?.priceXof != null) {
+        courseUpsert.price = courseMeta?.price ?? v2?.priceXof;
+      }
+      if (courseMeta?.thumbnailUrl || v2?.bannerUrl) {
+        courseUpsert.thumbnail_url = courseMeta?.thumbnailUrl || v2?.bannerUrl;
+      }
       if (courseMeta?.tenantId) courseUpsert.tenant_id = courseMeta.tenantId;
 
       await supabase.from('courses').upsert(courseUpsert);
 
-      // Synchronisation optionnelle des leçons individuelles dans public.lessons pour Next.js SSR
+      // Synchronisation optionnelle des leçons individuelles dans public.lessons pour Next.js SSR & Campus Privé
       try {
         const flatLessons: any[] = [];
         let pos = 1;
@@ -335,6 +352,14 @@ export async function saveCourseStructure(
               content: l.description || l.summary || '',
               position: pos++,
               is_free_preview: Boolean(l.isFreePreview),
+              lesson_type: String(l.type || (l.quiz ? 'quiz' : l.assignment ? 'assignment' : 'video')).toLowerCase(),
+              duration_min: l.durationMinutes || 10,
+              is_stealth: Boolean(l.hideBranding),
+              content_blocks: l.contentBlocks || [],
+              video_chapters: l.videoChapters || [],
+              attachments: l.attachments || [],
+              quiz_config: l.quiz || {},
+              assignment_config: l.assignment || {},
               ...(courseMeta?.tenantId ? { tenant_id: courseMeta.tenantId } : {})
             });
           });
@@ -352,6 +377,7 @@ export async function saveCourseStructure(
       modules,
       nodes,
       edges,
+      v2Meta: v2,
       updatedAt: Date.now()
     }));
     return true;
@@ -361,6 +387,7 @@ export async function saveCourseStructure(
       modules,
       nodes,
       edges,
+      v2Meta: v2,
       updatedAt: Date.now()
     }));
     return true;
@@ -382,6 +409,7 @@ export async function publishCourseToStorefront(params: {
   pricingModel?: 'lifetime' | 'subscription' | 'live_event';
   billingInterval?: 'day' | 'week' | 'month' | 'year';
   liveEndsAt?: string;
+  v2Meta?: import('../types').CourseBuilderV2Metadata;
   modules?: CourseModule[];
   nodes?: any[];
   edges?: any[];
@@ -394,11 +422,12 @@ export async function publishCourseToStorefront(params: {
       params.edges || [],
       {
         title: params.title,
-        description: params.description,
-        price: params.price,
-        thumbnailUrl: params.thumbnailUrl,
+        description: params.description || params.v2Meta?.descriptionHtml,
+        price: params.price ?? params.v2Meta?.priceXof,
+        thumbnailUrl: params.thumbnailUrl || params.v2Meta?.bannerUrl,
         tenantId: params.tenantId,
         status: 'published',
+        v2Meta: params.v2Meta,
       }
     );
 
@@ -416,11 +445,11 @@ export async function publishCourseToStorefront(params: {
         id: productId,
         title: params.title,
         name: params.title,
-        description: params.description || `Accès complet au Campus Privé : ${params.title}`,
-        price: Math.max(0, Number(params.price) || 0),
-        category: params.category || 'Formation',
-        thumbnail_url: params.thumbnailUrl || null,
-        image_url: params.thumbnailUrl || null,
+        description: params.description || params.v2Meta?.descriptionHtml || `Accès complet au Campus Privé : ${params.title}`,
+        price: Math.max(0, Number(params.price ?? params.v2Meta?.priceXof) || 0),
+        category: params.category || params.v2Meta?.category || 'Formation',
+        thumbnail_url: params.thumbnailUrl || params.v2Meta?.bannerUrl || null,
+        image_url: params.thumbnailUrl || params.v2Meta?.bannerUrl || null,
         stock: 9999,
         is_digital: true,
         ...(params.tenantId ? { tenant_id: params.tenantId } : {}),

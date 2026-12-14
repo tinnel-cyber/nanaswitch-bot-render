@@ -211,7 +211,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
     }
   };
 
-  // Pipeline de Synthèse Avatar IA connecté à la Callable Function Firebase & Replicate
+  // Pipeline de Synthèse Avatar IA connecté à l'API Nanasore & Replicate
   const handleStartAiGeneration = async () => {
     if (!aiScript.trim()) {
       alert("Veuillez saisir le texte ou script que l'avatar vidéo doit énoncer.");
@@ -286,9 +286,9 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
       aiErrorMessage: aiErrorMessage || undefined,
     };
 
-    // Sauvegarde asynchrone dans Firestore (sans bloquer la fermeture)
+    // Sauvegarde asynchrone dans Supabase (sans bloquer la fermeture)
     updateLessonBranding(courseId, nodeId, hideBranding, youtubeUrl).catch(err => {
-      console.warn("Mise à jour Firestore en tâche de fond:", err);
+      console.warn("Mise à jour Supabase en tâche de fond:", err);
     });
 
     onSave(nodeId, config);
@@ -521,7 +521,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
           )}
 
           {/* ======================================================== */}
-          {/* OPTION 1 : UPLOAD MANUEL (Firebase Storage Chunked) */}
+          {/* OPTION 1 : UPLOAD MANUEL (Cloud R2 Storage Chunked) */}
           {/* ======================================================== */}
           {activeTab === 'MANUAL_UPLOAD' && (
             <div className="space-y-5">
@@ -599,7 +599,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                       {manualFileName || 'video_formation_module.mp4'}
                     </h5>
                     <p className="text-xs text-slate-500">
-                      Envoi par chunks de 5MB vers Firebase Cloud Storage...
+                      Envoi par chunks de 5MB vers Cloud R2 Storage...
                     </p>
                   </div>
                 </div>

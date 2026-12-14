@@ -76,102 +76,29 @@ import { exportCourseToJson, parseAndValidateCourseJson } from '../../../../../s
 import { updateModuleBranding, saveCourseStructure, saveCourseGlobalSettings, publishCourseToStorefront } from '../../../../../services/lmsService';
 import { CourseDestinationSelectorModal } from './CourseDestinationSelectorModal';
 
-// Modules initiaux structurés pour le Drag-and-Drop & Drip
+// Module initial propre sans données fictives (prêt à être complété ou généré par l'IA)
 const INITIAL_MODULES: CourseModule[] = [
   {
     id: 'mod-1',
-    title: 'Module 1 : Introduction aux Systèmes Hybrides & Sync Offline',
+    title: 'Module 1 : Démarrage de la formation',
+    sectionTitle: 'Phase 1 — Fondations',
     order: 0,
     hideBranding: true,
     dripSettings: { enabled: false, type: 'DAYS_AFTER_ENROLLMENT', unlockDays: 0 },
     strictLinearProgression: false,
+    prerequisiteType: 'none',
     lessons: [
       {
         id: 'node-intro-video',
         moduleId: 'mod-1',
-        title: 'Introduction aux Systèmes Hybrides',
-        durationMinutes: 14,
-        videoUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
+        title: 'Bienvenue & Objectifs du programme',
+        durationMinutes: 10,
+        type: 'VIDEO',
         hideBranding: true,
         isFreePreview: true,
-        attachments: [
-          {
-            id: 'res-default-1',
-            title: 'Architecture_POS_Transactions_Offline.pdf',
-            fileType: 'PDF',
-            fileSize: '4.8 MB',
-            downloadUrl: 'https://example.com/spec_pos.pdf'
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'mod-2',
-    title: 'Module 2 : Architecture POS & Transactions Offline',
-    order: 1,
-    hideBranding: true,
-    dripSettings: { enabled: true, type: 'DAYS_AFTER_ENROLLMENT', unlockDays: 3 },
-    strictLinearProgression: true,
-    lessons: [
-      {
-        id: 'node-arch-video',
-        moduleId: 'mod-2',
-        title: 'Architecture POS & Transactions Offline',
-        durationMinutes: 22,
-        videoUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
-        hideBranding: true,
-        attachments: [
-          {
-            id: 'res-default-2',
-            title: 'Pack_Code_Source_Sync_IndexedDB.zip',
-            fileType: 'ZIP',
-            fileSize: '12.4 MB',
-            downloadUrl: 'https://example.com/starter_code.zip'
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'mod-3',
-    title: 'Module 3 : Évaluation Adaptative IRT & Certification',
-    order: 2,
-    hideBranding: true,
-    dripSettings: { enabled: false, type: 'DAYS_AFTER_ENROLLMENT', unlockDays: 7 },
-    strictLinearProgression: true,
-    lessons: [
-      {
-        id: 'node-quiz-checkpoint',
-        moduleId: 'mod-3',
-        title: 'Évaluation Adaptative IRT : Protocoles & Résilience',
-        durationMinutes: 25,
-        quiz: {
-          id: 'quiz-irt-1',
-          title: 'Quiz Adaptatif IRT',
-          passingScorePercentage: 70,
-          questions: []
-        }
-      },
-      {
-        id: 'node-remedial-video',
-        moduleId: 'mod-3',
-        title: 'Remédiation : Consolidation des Notions Fondamentales',
-        durationMinutes: 10,
-        videoUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
-        hideBranding: true
-      },
-      {
-        id: 'node-daily-live',
-        moduleId: 'mod-3',
-        title: 'Atelier Direct NaNa Live : Pratique Caisse POS & Q&A',
-        durationMinutes: 60
-      },
-      {
-        id: 'node-pdf-guide',
-        moduleId: 'mod-3',
-        title: 'Manuel Technique & Spécifications API Télécom',
-        durationMinutes: 30
+        contentBlocks: [],
+        videoChapters: [],
+        attachments: [],
       }
     ]
   }
@@ -385,6 +312,23 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
 
   // Modules hiérarchiques pour le Drag-and-Drop & Drip
   const [modules, setModules] = useState<CourseModule[]>(INITIAL_MODULES);
+  const [courseBuilderMeta, setCourseBuilderMeta] = useState<import('../../../../../types').CourseBuilderV2Metadata>({
+    category: 'Formation Professionnelle',
+    difficultyLevel: 'Tous niveaux',
+    pricingType: 'one_time',
+    priceXof: 15000,
+    enableQa: true,
+    enableNotebook: true,
+    enableGamification: true,
+    xpPerLesson: 50,
+    xpPerQuiz: 120,
+    certificateConfig: {
+      enabled: true,
+      minCompletion: 80,
+      signatureName: currentUser?.name || '',
+      organizationName: 'Nanasore Académie',
+    },
+  });
 
   // Modales et Tiroirs Avancés
   const [isContentBankOpen, setIsContentBankOpen] = useState(false);
@@ -509,13 +453,15 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
       const res = await publishCourseToStorefront({
         courseId: activeCourseId,
         title: activeCourseTitle,
-        price: Math.max(0, Number(publishPrice) || 0),
-        description: (courseSettings as any)?.description || '',
-        thumbnailUrl: (courseSettings as any)?.coverImage || '',
+        price: Math.max(0, Number(publishPrice ?? courseBuilderMeta.priceXof) || 0),
+        description: courseBuilderMeta.descriptionHtml || (courseSettings as any)?.description || '',
+        thumbnailUrl: courseBuilderMeta.bannerUrl || (courseSettings as any)?.coverImage || '',
+        category: courseBuilderMeta.category || 'Formation',
         tenantId: currentUser?.storeId || '',
         pricingModel: publishPricingModel,
         billingInterval: publishPricingModel === 'subscription' ? publishBillingInterval : undefined,
         liveEndsAt: publishPricingModel === 'live_event' ? publishLiveEndsAt : undefined,
+        v2Meta: courseBuilderMeta,
         modules,
         nodes,
         edges,
@@ -559,7 +505,7 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
       }
       return n;
     }));
-    // Persistance Firestore du module
+    // Persistance Supabase du module
     updateModuleBranding(activeCourseId, 'module-core', nextVal);
     setSavedNotification(nextVal 
       ? 'Mode Furtif YouTube activé sur tous les modules (Cloud synchronisé)' 
@@ -571,43 +517,132 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
   // Réorganisation Dnd-Kit des modules & leçons
   const handleReorderModules = (newModules: CourseModule[]) => {
     setModules(newModules);
-    saveCourseStructure(activeCourseId, newModules, nodes, edges);
+    saveCourseStructure(activeCourseId, newModules, nodes, edges, {
+      title: activeCourseTitle,
+      v2Meta: courseBuilderMeta,
+    });
     setSavedNotification('Ordre hiérarchique enregistré dans le Cloud !');
     setTimeout(() => setSavedNotification(null), 3000);
   };
 
+  // Mise à jour d'un module depuis le Dnd Builder Pro v2
+  const handleUpdateModuleFromDnd = (moduleId: string, patch: Partial<CourseModule>) => {
+    const updated = modules.map(m => (m.id === moduleId ? { ...m, ...patch } : m));
+    setModules(updated);
+    saveCourseStructure(activeCourseId, updated, nodes, edges, {
+      title: activeCourseTitle,
+      v2Meta: courseBuilderMeta,
+    });
+    setSavedNotification('Module mis à jour et synchronisé !');
+    setTimeout(() => setSavedNotification(null), 2500);
+  };
+
+  // Mise à jour d'une leçon depuis le Dnd Builder Pro v2 (synchronise aussi le graphe de nœuds)
+  const handleUpdateLessonFromDnd = (moduleId: string, lessonId: string, patch: Partial<CourseLesson>) => {
+    const updated = modules.map(m =>
+      m.id === moduleId
+        ? { ...m, lessons: (m.lessons || []).map(l => (l.id === lessonId ? { ...l, ...patch } : l)) }
+        : m
+    );
+    const nextNodes = nodes.map(n => {
+      if (n.id !== lessonId) return n;
+      return {
+        ...n,
+        data: {
+          ...(n.data as any),
+          title: patch.title ?? (n.data as any).title,
+          durationMinutes: patch.durationMinutes ?? (n.data as any).durationMinutes,
+          quizQuestions: patch.quiz?.questions ?? (n.data as any).quizQuestions,
+          quizPassingScore: patch.quiz?.passingScorePercentage ?? (n.data as any).quizPassingScore,
+          videoConfig: {
+            ...((n.data as any).videoConfig || {}),
+            title: patch.title ?? (n.data as any).videoConfig?.title,
+            youtubeUrl: patch.videoUrl ?? patch.youtubeUrl ?? (n.data as any).videoConfig?.youtubeUrl,
+            hideBranding: patch.hideBranding ?? (n.data as any).videoConfig?.hideBranding,
+          },
+        },
+      };
+    });
+    setModules(updated);
+    setNodes(nextNodes);
+    saveCourseStructure(activeCourseId, updated, nextNodes, edges, {
+      title: activeCourseTitle,
+      v2Meta: courseBuilderMeta,
+    });
+    setSavedNotification('Leçon enregistrée et synchronisée !');
+    setTimeout(() => setSavedNotification(null), 2500);
+  };
+
   // Ajout de module depuis le Dnd Builder
-  const handleAddModule = () => {
+  const handleAddModule = (sectionTitle?: string) => {
     const num = modules.length + 1;
     const newMod: CourseModule = {
       id: `mod-${Date.now()}`,
       title: `Module ${num} : Nouveau Module de Formation`,
+      sectionTitle: sectionTitle || undefined,
       order: modules.length,
       hideBranding: globalHideBranding,
       dripSettings: { enabled: false, type: 'DAYS_AFTER_ENROLLMENT', unlockDays: 0 },
       strictLinearProgression: false,
+      prerequisiteType: 'none',
       lessons: []
     };
     const updated = [...modules, newMod];
     setModules(updated);
-    saveCourseStructure(activeCourseId, updated, nodes, edges);
+    saveCourseStructure(activeCourseId, updated, nodes, edges, {
+      title: activeCourseTitle,
+      v2Meta: courseBuilderMeta,
+    });
     setSavedNotification(`Module ${num} ajouté !`);
     setTimeout(() => setSavedNotification(null), 3000);
   };
 
-  // Ajout de leçon depuis le Dnd Builder : synchronise modules ET nodes
-  const handleAddLessonToModule = (moduleId: string) => {
-    const title = window.prompt('Titre de la nouvelle leçon :');
-    if (!title || !title.trim()) return;
+  // Ajout de leçon depuis le Dnd Builder Pro v2 : synchronise modules ET nodes (zéro mock)
+  const handleAddLessonToModule = (
+    moduleId: string,
+    lessonType: 'VIDEO' | 'QUIZ' | 'LIVE' | 'ASSIGNMENT' = 'VIDEO'
+  ) => {
+    const defaultLabel =
+      lessonType === 'QUIZ'
+        ? 'Nouveau Quiz Pro'
+        : lessonType === 'ASSIGNMENT'
+        ? 'Nouveau Devoir TP'
+        : lessonType === 'LIVE'
+        ? 'Nouvelle Session Live'
+        : 'Nouvelle Leçon Riche';
 
     const lessonId = `lesson-${Date.now()}`;
     const newLesson: CourseLesson = {
       id: lessonId,
       moduleId,
-      title: title.trim(),
-      durationMinutes: 15,
-      videoUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
-      hideBranding: globalHideBranding
+      title: defaultLabel,
+      type: lessonType,
+      durationMinutes: lessonType === 'LIVE' ? 45 : 15,
+      hideBranding: globalHideBranding,
+      contentBlocks: [],
+      videoChapters: [],
+      attachments: [],
+      ...(lessonType === 'QUIZ'
+        ? {
+            quiz: {
+              id: `quiz_${Date.now()}`,
+              title: defaultLabel,
+              passingScorePercentage: 70,
+              questions: [],
+            },
+          }
+        : {}),
+      ...(lessonType === 'ASSIGNMENT'
+        ? {
+            assignment: {
+              id: `asg_${Date.now()}`,
+              title: defaultLabel,
+              instructions: '',
+              maxScore: 100,
+              allowFileUpload: true,
+            },
+          }
+        : {}),
     };
 
     const updated = modules.map(m => {
@@ -617,29 +652,45 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
       return m;
     });
 
+    const nodeType: CourseNodeType =
+      lessonType === 'QUIZ'
+        ? 'interactiveQuiz'
+        : lessonType === 'LIVE'
+        ? 'dailyLive'
+        : lessonType === 'ASSIGNMENT'
+        ? 'pdfResource'
+        : 'videoLesson';
+
     const newNode: Node = {
       id: lessonId,
-      type: 'videoLesson',
+      type: nodeType,
       position: { x: 250 + (nodes.length % 3) * 60, y: 120 + nodes.length * 90 },
       data: {
         id: lessonId,
-        type: 'videoLesson',
-        title: title.trim(),
-        durationMinutes: 15,
-        videoConfig: {
-          mode: 'YOUTUBE_EMBED',
-          title: title.trim(),
-          durationMinutes: 15,
-          youtubeUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk'
-        }
+        type: nodeType,
+        title: defaultLabel,
+        durationMinutes: newLesson.durationMinutes,
+        ...(lessonType === 'VIDEO'
+          ? {
+              videoConfig: {
+                mode: 'YOUTUBE_EMBED',
+                title: defaultLabel,
+                durationMinutes: newLesson.durationMinutes,
+                hideBranding: globalHideBranding,
+              },
+            }
+          : {}),
       }
     };
 
     const nextNodes = [...nodes, newNode];
     setModules(updated);
     setNodes(nextNodes);
-    saveCourseStructure(activeCourseId, updated, nextNodes, edges);
-    setSavedNotification(`Leçon "${title}" créée et synchronisée !`);
+    saveCourseStructure(activeCourseId, updated, nextNodes, edges, {
+      title: activeCourseTitle,
+      v2Meta: courseBuilderMeta,
+    });
+    setSavedNotification(`"${defaultLabel}" ajoutée et synchronisée !`);
     setTimeout(() => setSavedNotification(null), 3000);
   };
 
@@ -1597,7 +1648,25 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
             <div className="flex-1 w-full h-full overflow-y-auto overscroll-contain bg-[#F8F9FA] p-4 sm:p-6 lg:p-8">
               <CurriculumDndBuilder
                 modules={modules}
+                courseTitle={activeCourseTitle}
+                onCourseTitleChange={(nextTitle) => setActiveCourseTitle(nextTitle)}
+                courseMeta={courseBuilderMeta}
+                onCourseMetaChange={(nextMeta) => {
+                  setCourseBuilderMeta(nextMeta);
+                  if (typeof nextMeta.priceXof === 'number') {
+                    setPublishPrice(nextMeta.priceXof);
+                  }
+                  saveCourseStructure(activeCourseId, modules, nodes, edges, {
+                    title: activeCourseTitle,
+                    description: nextMeta.descriptionHtml,
+                    price: nextMeta.priceXof,
+                    thumbnailUrl: nextMeta.bannerUrl,
+                    v2Meta: nextMeta,
+                  });
+                }}
                 onReorderModules={handleReorderModules}
+                onUpdateModule={handleUpdateModuleFromDnd}
+                onUpdateLesson={handleUpdateLessonFromDnd}
                 onEditModuleDelivery={(mod) => setSelectedModuleForDelivery(mod)}
                 onAddModule={handleAddModule}
                 onAddLessonToModule={handleAddLessonToModule}

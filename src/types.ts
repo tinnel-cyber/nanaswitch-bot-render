@@ -1411,12 +1411,50 @@ export interface LearningPathItem {
   completed: boolean;
 }
 
+export interface CourseContentBlock {
+  id: string;
+  type: 'rich' | 'callout' | 'code' | 'html' | string;
+  html: string;
+}
+
+export interface CourseVideoChapter {
+  id: string;
+  time: string;
+  title: string;
+}
+
+export interface CourseBuilderV2Metadata {
+  slug?: string;
+  bannerUrl?: string;
+  introVideoUrl?: string;
+  descriptionHtml?: string;
+  category?: string;
+  difficultyLevel?: string;
+  pricingType?: 'one_time' | 'subscription' | 'free';
+  priceXof?: number;
+  enableQa?: boolean;
+  enableNotebook?: boolean;
+  enableGamification?: boolean;
+  xpPerLesson?: number;
+  xpPerQuiz?: number;
+  certificateConfig?: {
+    enabled?: boolean;
+    minCompletion?: number;
+    signatureName?: string;
+    organizationName?: string;
+    accentColor?: string;
+  };
+}
+
 export interface CourseLesson {
   id: string;
   moduleId: string;
   title: string;
+  description?: string;
+  summary?: string;
   durationMinutes: number;
   videoUrl?: string;
+  videoProvider?: 'youtube' | 's3_cloudfront' | 'vimeo' | 'direct' | string;
   youtubeUrl?: string;
   hideBranding?: boolean;
   isFreePreview?: boolean;
@@ -1426,6 +1464,8 @@ export interface CourseLesson {
   dripSettings?: DripSettings;
   resources?: LessonResource[];
   attachments?: LessonResource[];
+  contentBlocks?: CourseContentBlock[];
+  videoChapters?: CourseVideoChapter[];
   assignment?: LessonAssignment;
   quiz?: LessonQuiz;
   liveSessionConfig?: LiveSessionConfig;
@@ -1439,10 +1479,14 @@ export interface CourseModule {
   id: string;
   title: string;
   description?: string;
+  sectionTitle?: string;
   order: number;
   hideBranding?: boolean;
   dripSettings?: DripSettings;
   strictLinearProgression?: boolean;
+  prerequisiteType?: 'none' | 'quiz' | 'lesson' | 'module';
+  prerequisiteId?: string;
+  prerequisiteMinScore?: number;
   lessons: CourseLesson[];
 }
 
