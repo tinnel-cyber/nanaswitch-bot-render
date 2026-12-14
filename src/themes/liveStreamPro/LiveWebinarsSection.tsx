@@ -3,7 +3,7 @@ import {
   GraduationCap, Calendar, Users, CheckCircle2, Play, 
   Sparkles, ArrowRight, Video, ShieldCheck, Clock 
 } from 'lucide-react';
-import { LiveWebinarItem, DEMO_LIVE_WEBINARS } from './liveStreamAssets';
+import { LiveWebinarItem } from './liveStreamAssets';
 import { formatCFA, playValidationBeep, playTapBeep } from '../../utils/audio';
 
 interface LiveWebinarsSectionProps {
@@ -12,9 +12,11 @@ interface LiveWebinarsSectionProps {
 }
 
 export const LiveWebinarsSection: React.FC<LiveWebinarsSectionProps> = ({
-  webinars = DEMO_LIVE_WEBINARS,
+  webinars = [],
   onOpenWebinarFunnel
 }) => {
+  if (!webinars || webinars.length === 0) return null;
+
   const handleCtaClick = (webinar: LiveWebinarItem, e: React.MouseEvent) => {
     e.stopPropagation();
     playValidationBeep();
