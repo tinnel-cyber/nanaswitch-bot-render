@@ -87,7 +87,9 @@ export function getCachedDirectoryStores(): MarketDirectoryStore[] {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((s: any) => !isExcludedSystemStore(s?.storeId || s?.id) && !isExcludedSystemStore(s?.slug))
+      : [];
   } catch {
     return [];
   }
@@ -101,7 +103,9 @@ export function getCachedMarketplaceProducts(): MarketplaceProductOffer[] {
   try {
     const raw = localStorage.getItem(PRODUCTS_CACHE_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((p: any) => !isExcludedSystemStore(p?.storeId) && !isExcludedSystemStore(p?.storeSlug))
+      : [];
   } catch {
     return [];
   }
@@ -112,6 +116,9 @@ const EXCLUDED_SYSTEM_STORE_KEYS = new Set([
   'sandbox-admin',
   'demo-admin',
   'ma-boutique',
+  '45d5574e',
+  'boutique-45d557',
+  '45d5574e-518a-4b10-b7c0-e2a298cce5a8',
 ]);
 
 function isExcludedSystemStore(idOrSlug?: string | null): boolean {

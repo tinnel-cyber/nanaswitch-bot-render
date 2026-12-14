@@ -2962,17 +2962,17 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
             aria-label="Ouvrir votre boutique sur Mouhoun"
             className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[60] w-[calc(100%-32px)] max-w-md pointer-events-auto"
           >
-            <div className="relative overflow-hidden rounded-2xl bg-slate-950/95 backdrop-blur-xl text-white border border-blue-400/50 ring-1 ring-white/10 shadow-[0_24px_60px_-10px_rgba(0,86,210,0.55)] px-4 py-3.5 flex items-center gap-3">
+            <div className="relative overflow-hidden rounded-2xl bg-white/55 backdrop-blur-2xl backdrop-saturate-150 text-[#0F172A] border border-white/80 ring-1 ring-[#1D4ED8]/20 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22),0_4px_20px_-4px_rgba(29,78,216,0.16),inset_0_1px_0_rgba(255,255,255,0.9)] px-4 py-3.5 flex items-center gap-3">
               {/* Reflet lumineux élégant */}
               <motion.span
                 aria-hidden="true"
                 animate={{ x: ['-120%', '260%'] }}
                 transition={{ duration: 3.0, repeat: Infinity, repeatDelay: 1.6, ease: 'easeInOut' }}
-                className="pointer-events-none absolute inset-y-0 w-20 -skew-x-12 bg-gradient-to-r from-transparent via-white/15 to-transparent"
+                className="pointer-events-none absolute inset-y-0 w-20 -skew-x-12 bg-gradient-to-r from-transparent via-white/60 to-transparent"
               />
 
               {/* Pastille lumineuse */}
-              <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-600 flex items-center justify-center shrink-0 shadow-lg shadow-blue-500/35 ring-1 ring-white/25">
+              <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#1D4ED8] via-blue-600 to-indigo-600 flex items-center justify-center shrink-0 shadow-md shadow-blue-600/30 ring-1 ring-white/70">
                 {SELL_NUDGE_MESSAGES[sellNudgeIndex]?.emoji === 'PRO' || !SELL_NUDGE_MESSAGES[sellNudgeIndex]?.emoji ? (
                   <span className="text-[10px] font-black uppercase tracking-wider text-white">PRO</span>
                 ) : (
@@ -2989,7 +2989,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.2 }}
-                    className="text-[11.5px] sm:text-xs font-bold text-white leading-snug"
+                    className="text-[11.5px] sm:text-xs font-extrabold text-[#0F172A] leading-snug [text-shadow:0_1px_2px_rgba(255,255,255,0.85)]"
                   >
                     {SELL_NUDGE_MESSAGES[sellNudgeIndex]?.text}
                   </motion.p>
@@ -2999,12 +2999,12 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   <button
                     type="button"
                     onClick={handleTriggerMerchantSignup}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 text-[10.5px] sm:text-[11px] font-black shadow-sm transition active:scale-95 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-[#1D4ED8] via-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[10.5px] sm:text-[11px] font-black shadow-sm shadow-blue-600/25 transition active:scale-95 cursor-pointer"
                   >
                     <span>{SELL_NUDGE_MESSAGES[sellNudgeIndex]?.cta || 'Ouvrir ma boutique'}</span>
                     <ArrowRight className="w-3 h-3" />
                   </button>
-                  <span className="text-[10px] text-emerald-300 font-bold hidden xs:inline">
+                  <span className="hidden xs:inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-600/25 text-emerald-800 text-[10px] font-extrabold backdrop-blur-sm">
                     ⚡ Gratuit • 30s
                   </span>
                 </div>
@@ -3018,7 +3018,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   setShowSellNudge(false);
                 }}
                 aria-label="Fermer"
-                className="self-start p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+                className="self-start p-1 rounded-full text-slate-600 hover:text-[#0F172A] hover:bg-white/70 transition cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -3031,7 +3031,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   animate={{ scaleX: 0 }}
                   transition={{ duration: 5.5, ease: 'linear' }}
                   style={{ transformOrigin: 'left' }}
-                  className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-blue-400 via-cyan-300 to-amber-300"
+                  className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-[#1D4ED8] via-blue-500 to-sky-400"
                 />
               )}
             </div>
