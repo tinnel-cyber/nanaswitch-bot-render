@@ -83,10 +83,10 @@ const SortableLessonItem: React.FC<SortableLessonItemProps> = ({
     <div
       ref={setNodeRef}
       style={style}
-      className={`p-3 rounded-2xl bg-slate-900/90 border transition-all flex items-center justify-between gap-3 group ${
+      className={`p-3 rounded-2xl bg-white border transition-all flex items-center justify-between gap-3 group ${
         isDragging 
-          ? 'border-indigo-500 shadow-2xl ring-2 ring-indigo-500/50 bg-slate-800' 
-          : 'border-slate-800 hover:border-slate-700'
+          ? 'border-[#1D4ED8] shadow-lg ring-2 ring-[#1D4ED8]/20 bg-blue-50/40' 
+          : 'border-[#E2E8F0] hover:border-blue-200 shadow-[0_1px_2px_rgba(0,0,0,0.02)]'
       }`}
     >
       <div className="flex items-center gap-2.5 min-w-0">
@@ -95,19 +95,19 @@ const SortableLessonItem: React.FC<SortableLessonItemProps> = ({
           type="button"
           {...attributes}
           {...listeners}
-          className="p-1 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800 cursor-grab active:cursor-grabbing shrink-0"
+          className="p-1 rounded-lg text-slate-400 hover:text-[#0F172A] hover:bg-slate-100 cursor-grab active:cursor-grabbing shrink-0"
           title="Glisser pour réordonner"
         >
           <GripVertical className="w-4 h-4" />
         </button>
 
         {/* Icône du type */}
-        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
           isQuiz 
-            ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' 
+            ? 'bg-amber-50 text-amber-600 border-amber-200' 
             : isLive
-            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-            : 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/30'
+            ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+            : 'bg-blue-50 text-[#1D4ED8] border-blue-200'
         }`}>
           {isQuiz ? <HelpCircle className="w-4 h-4" /> : isLive ? <Radio className="w-4 h-4 animate-pulse" /> : <Video className="w-4 h-4" />}
         </div>
@@ -115,44 +115,44 @@ const SortableLessonItem: React.FC<SortableLessonItemProps> = ({
         {/* Titre & métadonnées */}
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-2">
-            <h5 className="text-xs font-bold text-white truncate max-w-sm">
+            <h5 className="text-xs font-bold text-[#0F172A] truncate max-w-sm">
               {lesson.title}
             </h5>
             {isLive && (
-              <span className={`px-1.5 py-0.2 rounded text-[9px] font-black border ${
+              <span className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${
                 lesson.liveSessionConfig?.provider === 'ZOOM' 
-                  ? 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+                  ? 'bg-blue-50 text-[#1D4ED8] border-blue-200'
                   : lesson.liveSessionConfig?.provider === 'JITSI'
-                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+                  ? 'bg-sky-50 text-sky-700 border-sky-200'
                   : lesson.liveSessionConfig?.provider === 'GOOGLE_MEET'
-                  ? 'bg-teal-500/20 text-teal-300 border-teal-500/30'
-                  : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                  ? 'bg-teal-50 text-teal-700 border-teal-200'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
               }`}>
                 {lesson.liveSessionConfig?.provider || 'Live'}
               </span>
             )}
             {lesson.isFreePreview && (
-              <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
                 Aperçu
               </span>
             )}
             {lesson.hideBranding && (
-              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-50 text-[#1D4ED8] border border-blue-200">
                 Stealth
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-[10.5px] text-slate-400">
+          <div className="flex items-center gap-2 text-[10.5px] text-slate-500">
             <span className="flex items-center gap-1 font-mono">
-              <Clock className="w-3 h-3 text-slate-500" />
+              <Clock className="w-3 h-3 text-slate-400" />
               <span>{lesson.durationMinutes || 15} min</span>
             </span>
 
             {hasAttachments && (
               <>
                 <span>•</span>
-                <span className="text-indigo-400 flex items-center gap-1 font-bold">
+                <span className="text-[#1D4ED8] flex items-center gap-1 font-bold">
                   <Paperclip className="w-3 h-3" />
                   <span>{lesson.attachments!.length} pièce(s)</span>
                 </span>
@@ -168,7 +168,7 @@ const SortableLessonItem: React.FC<SortableLessonItemProps> = ({
           <button
             type="button"
             onClick={() => onOpenAttachments(lesson)}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-indigo-300 text-xs transition cursor-pointer"
+            className="p-1.5 rounded-lg bg-[#F8F9FA] hover:bg-blue-50 border border-[#E2E8F0] text-slate-500 hover:text-[#1D4ED8] text-xs transition cursor-pointer"
             title="Gérer les pièces jointes (Banque de contenu)"
           >
             <Paperclip className="w-3.5 h-3.5" />
@@ -179,7 +179,7 @@ const SortableLessonItem: React.FC<SortableLessonItemProps> = ({
           <button
             type="button"
             onClick={() => onEditLesson(lesson, module)}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs transition cursor-pointer"
+            className="p-1.5 rounded-lg bg-[#F8F9FA] hover:bg-blue-50 border border-[#E2E8F0] text-slate-600 hover:text-[#1D4ED8] text-xs transition cursor-pointer"
             title="Modifier la leçon"
           >
             <Edit3 className="w-3.5 h-3.5" />
@@ -190,7 +190,7 @@ const SortableLessonItem: React.FC<SortableLessonItemProps> = ({
           <button
             type="button"
             onClick={() => onDeleteLesson(lesson.id, module.id)}
-            className="p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 transition cursor-pointer"
+            className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition cursor-pointer"
             title="Supprimer la leçon"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -266,21 +266,21 @@ const SortableModuleItem: React.FC<SortableModuleItemProps> = ({
     <div
       ref={setNodeRef}
       style={style}
-      className={`rounded-3xl border transition-all overflow-hidden bg-slate-950/70 ${
+      className={`rounded-3xl border transition-all overflow-hidden bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${
         isDragging 
-          ? 'border-indigo-500 shadow-2xl ring-2 ring-indigo-500/40 bg-slate-900' 
-          : 'border-slate-800 hover:border-slate-700/80'
+          ? 'border-[#1D4ED8] shadow-xl ring-2 ring-[#1D4ED8]/20' 
+          : 'border-[#E2E8F0] hover:border-blue-200'
       }`}
     >
       {/* En-tête du Module */}
-      <div className="p-4 bg-slate-900/90 flex items-center justify-between gap-3 border-b border-slate-800/80">
+      <div className="p-4 bg-white flex items-center justify-between gap-3 border-b border-[#E2E8F0]">
         <div className="flex items-center gap-2.5 min-w-0">
           {/* Poignée de glisser du Module */}
           <button
             type="button"
             {...attributes}
             {...listeners}
-            className="p-1 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800 cursor-grab active:cursor-grabbing shrink-0"
+            className="p-1 rounded-lg text-slate-400 hover:text-[#0F172A] hover:bg-slate-100 cursor-grab active:cursor-grabbing shrink-0"
             title="Glisser pour réordonner le module"
           >
             <GripVertical className="w-4 h-4" />
@@ -290,30 +290,30 @@ const SortableModuleItem: React.FC<SortableModuleItemProps> = ({
           <button
             type="button"
             onClick={() => setIsExpanded(!isExpanded)}
-            className="p-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer"
+            className="p-1 rounded-lg text-slate-400 hover:text-[#0F172A] transition cursor-pointer"
           >
             {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           </button>
 
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] font-black uppercase tracking-wider text-indigo-400">
+              <span className="text-[10px] font-black uppercase tracking-wider text-[#1D4ED8]">
                 Module {index + 1}
               </span>
-              <h4 className="text-xs sm:text-sm font-black text-white truncate max-w-sm">
+              <h4 className="text-xs sm:text-sm font-black text-[#0F172A] truncate max-w-sm">
                 {module.title}
               </h4>
             </div>
 
             {/* Badges de Règles */}
             <div className="flex items-center gap-2 mt-1 flex-wrap">
-              <span className="text-[10.5px] text-slate-400">
+              <span className="text-[10.5px] text-slate-500">
                 {module.lessons?.length || 0} leçon(s)
               </span>
 
               {hasDrip && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
-                  <Clock className="w-3 h-3 text-cyan-400" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                  <Clock className="w-3 h-3 text-sky-600" />
                   <span>
                     Drip : {module.dripSettings?.type === 'DAYS_AFTER_ENROLLMENT' 
                       ? `+${module.dripSettings.unlockDays}j` 
@@ -323,8 +323,8 @@ const SortableModuleItem: React.FC<SortableModuleItemProps> = ({
               )}
 
               {isStrict && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
-                  <Lock className="w-3 h-3 text-indigo-400" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-blue-50 text-[#1D4ED8] border border-blue-200">
+                  <Lock className="w-3 h-3 text-[#1D4ED8]" />
                   <span>Linéaire Stricte</span>
                 </span>
               )}
@@ -337,7 +337,7 @@ const SortableModuleItem: React.FC<SortableModuleItemProps> = ({
           <button
             type="button"
             onClick={() => onEditModuleDelivery(module)}
-            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 hover:text-cyan-200 text-xs font-bold transition flex items-center gap-1 border border-slate-700 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-blue-50 text-slate-600 hover:text-[#1D4ED8] text-xs font-bold transition flex items-center gap-1 border border-[#E2E8F0] hover:border-blue-200 cursor-pointer"
             title="Configurer les règles de diffusion (Drip & Progression)"
           >
             <Settings className="w-3.5 h-3.5" />
@@ -347,7 +347,7 @@ const SortableModuleItem: React.FC<SortableModuleItemProps> = ({
           <button
             type="button"
             onClick={() => onAddLessonToModule(module.id)}
-            className="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black transition flex items-center gap-1 shadow-md shadow-indigo-600/20 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white text-xs font-extrabold transition flex items-center gap-1 shadow-xs cursor-pointer"
             title="Ajouter une leçon à ce module"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -358,7 +358,7 @@ const SortableModuleItem: React.FC<SortableModuleItemProps> = ({
             <button
               type="button"
               onClick={() => onDeleteModule(module.id)}
-              className="p-1.5 rounded-xl hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 transition cursor-pointer"
+              className="p-1.5 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition cursor-pointer"
               title="Supprimer le module"
             >
               <Trash2 className="w-4 h-4" />
@@ -369,7 +369,7 @@ const SortableModuleItem: React.FC<SortableModuleItemProps> = ({
 
       {/* Liste des Leçons internes (Sortable Dnd) */}
       {isExpanded && (
-        <div className="p-3 sm:p-4 space-y-2 bg-slate-950/40">
+        <div className="p-3 sm:p-4 space-y-2 bg-[#F8F9FA]/70">
           {(!module.lessons || module.lessons.length === 0) ? (
             <div className="text-center py-6 text-slate-500 text-xs font-semibold">
               Ce module ne contient encore aucune leçon. Cliquez sur &quot;+ Leçon&quot; pour en créer une.
@@ -476,26 +476,26 @@ export const CurriculumDndBuilder: React.FC<CurriculumDndBuilderProps> = ({
   return (
     <div className="w-full h-full overflow-y-auto p-4 sm:p-6 space-y-4 max-w-5xl mx-auto select-none">
       {/* Barre d'informations */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+      <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-indigo-400" />
-            <h3 className="text-xs font-black uppercase tracking-wider text-white">
+            <Layers className="w-4 h-4 text-[#1D4ED8]" />
+            <h3 className="text-xs font-black uppercase tracking-wider text-[#0F172A]">
               Créateur Hiérarchique par Glisser-Déposer
             </h3>
-            <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+            <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-blue-50 text-[#1D4ED8] border border-blue-200">
               @dnd-kit 60fps
             </span>
           </div>
-          <p className="text-[11px] text-slate-400">
-            Glissez les modules ou les leçons à l&apos;aide de la poignée pour réordonner la progression. L&apos;ordre est sauvegardé instantanément dans Firestore.
+          <p className="text-[11px] text-slate-500">
+            Glissez les modules ou les leçons à l&apos;aide de la poignée pour réordonner la progression. L&apos;ordre est sauvegardé instantanément dans le Cloud.
           </p>
         </div>
 
         <button
           type="button"
           onClick={onAddModule}
-          className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 text-white font-black text-xs transition shadow-lg shadow-indigo-500/30 flex items-center gap-1.5 cursor-pointer whitespace-nowrap self-end sm:self-center"
+          className="px-4 py-2 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs transition shadow-xs hover:shadow-md flex items-center gap-1.5 cursor-pointer whitespace-nowrap self-end sm:self-center"
         >
           <Plus className="w-4 h-4" />
           <span>Nouveau Module</span>

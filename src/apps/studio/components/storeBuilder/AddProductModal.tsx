@@ -905,32 +905,45 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     : buildPublicShopUrl(effectiveStoreSlug);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-4 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
       <div 
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-product-dialog-title"
-        className="w-full max-w-2xl bg-card border border-theme rounded-3xl overflow-hidden shadow-2xl relative max-h-[94vh] flex flex-col text-body"
+        style={{
+          '--bg-primary': '#F8F9FA',
+          '--bg-secondary': '#F8F9FA',
+          '--bg-card': '#FFFFFF',
+          '--bg-card-hover': '#F1F5F9',
+          '--bg-input': '#FFFFFF',
+          '--text-body': '#0F172A',
+          '--text-muted': '#64748B',
+          '--border-color': '#E2E8F0',
+          '--border-subtle': '#F1F5F9',
+          '--brand-primary': '#1D4ED8',
+          '--brand-hover': '#1E40AF',
+          '--accent-badge': '#EFF6FF',
+          colorScheme: 'light',
+        } as React.CSSProperties}
+        className="w-full max-w-2xl bg-[#F8F9FA] border border-[#E2E8F0] rounded-3xl overflow-hidden shadow-2xl relative max-h-[94vh] flex flex-col text-[#0F172A] antialiased selection:bg-[#1D4ED8] selection:text-white"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* En-tête de la Modale */}
-        <div className="bg-secondary px-5 py-3.5 border-b border-theme flex items-center justify-between shrink-0">
+        {/* En-tête de la Modale — même style propre que le Tableau de Bord Étudiant */}
+        <div className="bg-white px-5 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <div className="flex items-center gap-2.5">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold ${
-              productToEdit ? 'bg-blue-600/20 text-blue-500' : 'bg-emerald-500/20 text-emerald-400'
-            }`}>
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center font-bold bg-blue-50 text-[#1D4ED8] border border-blue-200">
               {productToEdit ? <Edit3 className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
             </div>
             <div>
-              <h2 id="add-product-dialog-title" className="text-sm sm:text-base font-black text-body">
+              <h2 id="add-product-dialog-title" className="text-sm sm:text-base font-extrabold text-[#0F172A]">
                 {productToEdit ? "Modifier l'article & Metafields Thèmes" : "Catalogue Universel : Ajouter un article"}
               </h2>
               <div className="flex items-center gap-2 mt-0.5">
-                <p className="text-[10.5px] text-muted">
+                <p className="text-[10.5px] text-slate-500">
                   Création express 30s • Multi-thèmes & Tunnels de vente
                 </p>
                 {isFreePlan(subscription) && !productToEdit && (
-                  <span className="text-[9.5px] font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
+                  <span className="text-[9.5px] font-bold text-[#1D4ED8] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
                     {Math.min(currentProductCount, 3)}/3 produits
                   </span>
                 )}
@@ -941,26 +954,26 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           <button
             type="button"
             onClick={() => { playCancelSound(); onClose(); }}
-            className="p-2 rounded-full bg-secondary hover:bg-card-hover text-muted hover:text-body border border-theme transition cursor-pointer"
+            className="p-2 rounded-full bg-[#F8F9FA] hover:bg-slate-100 text-slate-500 hover:text-[#0F172A] border border-[#E2E8F0] transition cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Corps du Formulaire Scrollable */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1 text-xs">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1 text-xs bg-[#F8F9FA]">
           {/* Sélecteur Mode Express (jusqu'au Rich Text : Photo, Vidéo, Slide) vs Mode Complet (Pro) */}
-          <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-secondary border border-theme">
+          <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <button
               type="button"
               onClick={() => {
                 playTapBeep();
                 setIsExpressMode(true);
               }}
-              className={`flex-1 py-2 px-3 rounded-xl text-[11px] sm:text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-2 px-3 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 isExpressMode
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-muted hover:text-body'
+                  ? 'bg-[#1D4ED8] text-white shadow-xs'
+                  : 'text-slate-500 hover:text-[#0F172A] hover:bg-slate-50'
               }`}
             >
               <Zap className="w-3.5 h-3.5" />
@@ -972,10 +985,10 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 playTapBeep();
                 setIsExpressMode(false);
               }}
-              className={`flex-1 py-2 px-3 rounded-xl text-[11px] sm:text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-2 px-3 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 !isExpressMode
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-muted hover:text-body'
+                  ? 'bg-[#1D4ED8] text-white shadow-xs'
+                  : 'text-slate-500 hover:text-[#0F172A] hover:bg-slate-50'
               }`}
             >
               <Sliders className="w-3.5 h-3.5" />
@@ -984,8 +997,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="bg-red-950/70 border border-red-800/80 rounded-2xl p-3 flex items-center gap-2 text-red-200 text-xs animate-in slide-in-from-top-2">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+            <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-center gap-2 text-rose-700 text-xs font-semibold animate-in slide-in-from-top-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -995,16 +1008,16 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             type="button"
             onClick={handleGenerateAllWithAi}
             disabled={isGeneratingFullAi}
-            className="w-full py-3 px-4 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 dark:text-amber-300 font-black text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-md group disabled:opacity-50"
+            className="w-full py-3 px-4 rounded-2xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#1D4ED8] font-extrabold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-2xs group disabled:opacity-50"
           >
             {isGeneratingFullAi ? (
               <>
-                <RefreshCw className="w-4 h-4 animate-spin text-amber-500" />
+                <RefreshCw className="w-4 h-4 animate-spin text-[#1D4ED8]" />
                 <span>Génération automatique en cours (Image & Metafields)...</span>
               </>
             ) : (
               <>
-                <Sparkles className="w-4 h-4 text-amber-500 group-hover:rotate-12 transition-transform" />
+                <Sparkles className="w-4 h-4 text-[#1D4ED8] group-hover:rotate-12 transition-transform" />
                 <span>✨ Générer avec l'IA (Image + Titre + Arguments + Description Rich Text)</span>
               </>
             )}
@@ -1013,17 +1026,17 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           {/* =========================================================================
               CARTE 1 : Informations Essentielles (Création Express 30s)
              ========================================================================= */}
-          <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-theme/60">
+          <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
               <div className="flex items-center gap-2">
-                <span className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-black text-[11px] px-2.5 py-0.5 rounded-full border border-emerald-500/25">
+                <span className="bg-blue-50 text-[#1D4ED8] font-black text-[11px] px-2.5 py-0.5 rounded-full border border-blue-200">
                   CARTE 1
                 </span>
-                <h3 className="font-extrabold text-sm text-body">
+                <h3 className="font-extrabold text-sm text-[#0F172A]">
                   Informations Essentielles (Création Express 30s)
                 </h3>
               </div>
-              <span className="text-[10px] text-muted">Indispensable pour les 6 thèmes</span>
+              <span className="text-[10px] text-slate-500">Indispensable pour les 6 thèmes</span>
             </div>
 
             {/* Photo du Produit */}
@@ -1096,7 +1109,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                         setAiImagePrompt(name ? `Photo studio 4K professionnelle de ${name}, fond blanc épuré, éclairage publicitaire commercial` : 'Photo studio 4K professionnelle d\'article e-commerce, fond épuré');
                         setIsAiImageModalOpen(true);
                       }}
-                      className="bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 dark:text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer transition"
+                      className="bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 border border-blue-500/30 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer transition"
                       title="Générer avec l'IA"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
@@ -1276,7 +1289,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 {/* Indicateur sauvegarde automatique anti-perte sur mobile */}
                 {!productToEdit && hasSavedDraft && (
                   <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[10.5px]">
-                    <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                    <span className="text-emerald-600 font-bold flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       <span>Brouillon sauvegardé automatiquement (anti-perte mobile)</span>
                     </span>
@@ -1468,14 +1481,14 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       placeholder="Ex: 15000"
                       required
                       min="1"
-                      className="w-full bg-input border border-theme rounded-xl px-3.5 py-2 text-emerald-600 dark:text-emerald-400 font-black text-sm focus:border-emerald-500 focus:outline-none"
+                      className="w-full bg-input border border-theme rounded-xl px-3.5 py-2 text-emerald-600 font-black text-sm focus:border-emerald-500 focus:outline-none"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted text-[10px] font-bold">
                       FCFA
                     </span>
                   </div>
                   {sellingPrice && !isNaN(Number(sellingPrice)) && Number(sellingPrice) > 0 && (
-                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold block mt-1">
+                    <span className="text-[10px] text-emerald-600 font-bold block mt-1">
                       = {formatCFA(Number(sellingPrice))}
                     </span>
                   )}
@@ -1504,7 +1517,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
               {/* Badge vert Promo Détectée en direct */}
               {Boolean(calculatedDiscount && calculatedDiscount > 0) && (
-                <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-bold text-xs animate-in fade-in">
+                <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center gap-2 text-emerald-700 font-bold text-xs animate-in fade-in">
                   <Sparkles className="w-4 h-4 text-emerald-500 shrink-0" />
                   <span>
                     ✨ Promo détectée : Économie de <strong>{formatCFA(promoSavingAmount)}</strong> (-{calculatedDiscount}%) affichée automatiquement sur la boutique !
@@ -1706,7 +1719,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       setShortDescription(extracted);
                     }
                   }}
-                  className="bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-blue-600 dark:text-blue-400 font-bold px-2 py-0.5 rounded-lg text-[10.5px] flex items-center gap-1 transition cursor-pointer"
+                  className="bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-blue-600 font-bold px-2 py-0.5 rounded-lg text-[10.5px] flex items-center gap-1 transition cursor-pointer"
                   title="Extraire les 140 premiers caractères de la description longue en texte pur"
                 >
                   <Sparkles className="w-3 h-3 text-blue-500" />
@@ -1748,7 +1761,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       customMessage: 'Générez des argumentaires de vente ultra-persuasifs.'
                     });
                   }}
-                  className="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 dark:text-amber-300 font-bold px-2.5 py-1 rounded-xl text-[11px] flex items-center gap-1.5 transition cursor-pointer"
+                  className="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 font-bold px-2.5 py-1 rounded-xl text-[11px] flex items-center gap-1.5 transition cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                   <span>✨ IA Description</span>
@@ -1781,12 +1794,12 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               />
 
               {/* Toggle Vidéo Produit dans le Thème Digital Pro */}
-              <div className="mt-2.5 p-3 rounded-xl border border-blue-200 dark:border-blue-500/30 bg-blue-50/70 dark:bg-blue-950/30 flex items-center justify-between gap-3">
+              <div className="mt-2.5 p-3 rounded-xl border border-blue-200 bg-blue-50/70 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                  <p className="text-xs font-extrabold text-slate-900">
                     🎬 Afficher la vidéo du produit (Thème Digital Pro)
                   </p>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
+                  <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
                     Toggler ce bouton pour afficher une vidéo du produit dans le thème Digital Pro. Sinon, seule l&apos;image large du produit s&apos;affiche.
                   </p>
                 </div>
@@ -1799,7 +1812,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     setShowDigitalVideoPreview((prev) => !prev);
                   }}
                   className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
-                    showDigitalVideoPreview ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                    showDigitalVideoPreview ? 'bg-blue-600' : 'bg-slate-300'
                   }`}
                 >
                     <span
@@ -1811,14 +1824,14 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               </div>
 
               {/* Bouton Upload Académique (Produits Digitaux & Formations : PDF, Ebooks, Cours, ZIP) */}
-              <div className="mt-2.5 p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-500/35 bg-gradient-to-r from-indigo-50/90 via-blue-50/70 to-emerald-50/70 dark:from-indigo-950/40 dark:via-slate-900/60 dark:to-emerald-950/30 space-y-2.5">
+              <div className="mt-2.5 p-3.5 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50/90 via-blue-50/70 to-emerald-50/70 space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="min-w-0">
-                    <p className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <GraduationCap className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    <p className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                      <GraduationCap className="w-4 h-4 text-indigo-600 shrink-0" />
                       <span>Upload Académique — Produits Digitaux &amp; Formations</span>
                     </p>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
                       Réservé aux créateurs de produits digitaux et formations : uploadez votre Ebook (PDF), Pack ZIP, support de cours ou vidéo de formation sécurisée.
                     </p>
                   </div>
@@ -1836,7 +1849,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 </div>
 
                 {digitalFileUrl && (
-                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 text-[11px] font-bold">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                       <span className="truncate">
@@ -1864,7 +1877,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             {!isExpressMode && (
             <>
             {/* 3. Module Slide / Carrousel Médias (Liens Images & Vidéos uniquement, sans upload) */}
-            <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-3">
+            <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div>
                   <h4 className="text-xs font-extrabold text-body flex items-center gap-2">
@@ -1891,7 +1904,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 <select
                   value={slideTypeInput}
                   onChange={(e) => setSlideTypeInput(e.target.value as 'image' | 'video')}
-                  className="sm:col-span-3 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-body"
+                  className="sm:col-span-3 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-body"
                 >
                   <option value="image">🖼️ Image (Lien)</option>
                   <option value="video">🎬 Vidéo (Lien)</option>
@@ -1901,14 +1914,14 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   value={slideUrlInput}
                   onChange={(e) => setSlideUrlInput(e.target.value)}
                   placeholder="https://... (image ou YouTube, TikTok, Instagram, MP4)"
-                  className="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-body font-mono"
+                  className="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-body font-mono"
                 />
                 <input
                   type="text"
                   value={slideTitleInput}
                   onChange={(e) => setSlideTitleInput(e.target.value)}
                   placeholder="Titre court (optionnel)"
-                  className="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-body"
+                  className="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs text-body"
                 />
                 <button
                   type="button"
@@ -1940,7 +1953,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   {mediaSlides.map((slide, idx) => (
                     <div
                       key={slide.id}
-                      className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                      className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-slate-200"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 text-[10px] font-black shrink-0">
@@ -1964,7 +1977,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             </div>
 
             {/* 4. Constructeur de FAQ (Questions Fréquentes) */}
-            <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-3">
+            <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-extrabold text-body flex items-center gap-2">
@@ -1985,7 +1998,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   value={faqQuestionInput}
                   onChange={(e) => setFaqQuestionInput(e.target.value)}
                   placeholder="Question (ex: Quels fichiers dois-je fournir au démarrage ?)"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-body font-semibold"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-body font-semibold"
                 />
                 <div className="flex gap-2">
                   <input
@@ -1993,7 +2006,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     value={faqAnswerInput}
                     onChange={(e) => setFaqAnswerInput(e.target.value)}
                     placeholder="Réponse claire et rassurante..."
-                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-body"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-body"
                   />
                   <button
                     type="button"
@@ -2022,7 +2035,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   {faqs.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                      className="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200"
                     >
                       <div className="min-w-0">
                         <div className="text-[11px] font-bold text-body">
@@ -2051,27 +2064,27 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           {/* =========================================================================
               CARTE 2 : Connexion au Tunnel Dépliable à 12 Blocs (Mise en valeur Premium)
              ========================================================================= */}
-          <div ref={card2Ref} className="bg-gradient-to-br from-blue-50/90 via-white to-blue-50/40 dark:from-slate-900/90 dark:via-slate-900/60 dark:to-blue-950/40 border-2 border-blue-200 dark:border-blue-800/80 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-blue-200/60 dark:border-blue-800/60">
+          <div ref={card2Ref} className="bg-gradient-to-br from-blue-50/90 via-white to-blue-50/40 border-2 border-blue-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-blue-200/60">
               <div className="flex items-center gap-2">
                 <span className="bg-blue-600 text-white font-black text-[10px] px-2.5 py-0.5 rounded-full shadow-sm">
                   ⚡ CONVERSION MAXIMALE
                 </span>
-                <h3 className="font-extrabold text-sm text-blue-950 dark:text-blue-200">
+                <h3 className="font-extrabold text-sm text-blue-950">
                   🔗 Tunnel de Vente Dépliable (12 Blocs & Vidéo)
                 </h3>
               </div>
-              <span className="text-[10.5px] text-blue-600 dark:text-blue-400 font-bold">
+              <span className="text-[10.5px] text-blue-600 font-bold">
                 Boost x3 du panier moyen
               </span>
             </div>
 
             {/* Hiérarchie de Sélection du Moteur de Tunnel (Règle d'Or : 12 Blocs Priorité 1 par défaut) */}
-            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-blue-200 dark:border-blue-800/80 space-y-2.5">
+            <div className="p-3.5 rounded-xl bg-white border border-blue-200 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <div className="font-extrabold text-xs text-body flex items-center gap-1.5">
-                    <span className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded-full border border-emerald-500/30">
+                    <span className="bg-emerald-500/15 text-emerald-600 text-[10px] font-black px-2 py-0.5 rounded-full border border-emerald-500/30">
                       OPTIONNEL • 12 BLOCS
                     </span>
                     <span>🧱 Funnel Builder Modulaire à 12 Blocs</span>
@@ -2098,10 +2111,10 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               </div>
 
               {!hasModularFunnel && (
-                <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 animate-in fade-in">
+                <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between gap-2 animate-in fade-in">
                   <div>
                     <div className="font-bold text-xs text-body flex items-center gap-1.5">
-                      <span className="bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[9.5px] font-black px-2 py-0.5 rounded-full border border-amber-500/30">
+                      <span className="bg-amber-500/15 text-amber-600 text-[9.5px] font-black px-2 py-0.5 rounded-full border border-amber-500/30">
                         PRIORITÉ 2 • FALLBACK
                       </span>
                       <span>Utiliser Ultimate Funnel pour ce produit</span>
@@ -2121,7 +2134,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between">
+              <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
                 <span>Tunnel personnalisé spécifique (optionnel) :</span>
                 {loadingFunnels && (
                   <span className="text-[10px] text-muted animate-pulse">Chargement des tunnels...</span>
@@ -2130,7 +2143,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               <select
                 value={linkedFunnelId || ''}
                 onChange={(e) => setLinkedFunnelId(e.target.value || null)}
-                className="w-full bg-white dark:bg-slate-950 border border-blue-300 dark:border-blue-700 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-body focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-xs"
+                className="w-full bg-white border border-blue-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-body focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-xs"
               >
                 <option value="">{hasModularFunnel ? 'Auto : Funnel Modulaire 12 Blocs du produit (Recommandé)' : 'Aucun tunnel lié'}</option>
                 {vendorFunnels.map((funnel) => (
@@ -2150,7 +2163,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
             {/* Sélecteur Visuel Mode d'Affichage (2 Cartes Radio) */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+              <label className="text-xs font-bold text-slate-800 block">
                 Mode d'affichage du tunnel :
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2158,8 +2171,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   onClick={() => { playTapBeep(); setFunnelDisplayMode('drawer'); }}
                   className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-start gap-3 ${
                     funnelDisplayMode === 'drawer'
-                      ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/40 shadow-sm'
-                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-blue-300'
+                      ? 'border-blue-600 bg-blue-50/50 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-blue-300'
                   }`}
                 >
                   <div className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center shrink-0 ${
@@ -2183,8 +2196,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   onClick={() => { playTapBeep(); setFunnelDisplayMode('page'); }}
                   className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-start gap-3 ${
                     funnelDisplayMode === 'page'
-                      ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/40 shadow-sm'
-                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-blue-300'
+                      ? 'border-blue-600 bg-blue-50/50 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-blue-300'
                   }`}
                 >
                   <div className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center shrink-0 ${
@@ -2208,13 +2221,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
             {/* Générateur de Lien Pub (nsore.shop) intégré */}
             {Boolean(linkedFunnelId) && (
-              <div className="pt-2 space-y-2 border-t border-blue-200/80 dark:border-blue-800/80">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
+              <div className="pt-2 space-y-2 border-t border-blue-200/80">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                   <span>Lien Publicitaire Prêt à l'Emploi :</span>
                   <span className="text-[10px] text-blue-600 font-mono">nsore.shop/s/...</span>
                 </div>
 
-                <div className="text-[11px] font-mono bg-white dark:bg-black/50 border border-blue-200 dark:border-blue-800 rounded-xl px-3 py-2 truncate select-all text-body">
+                <div className="text-[11px] font-mono bg-white border border-blue-200 rounded-xl px-3 py-2 truncate select-all text-body">
                   {publicProductAdUrl}
                 </div>
 
@@ -2228,7 +2241,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 </button>
 
                 {copyFunnelToast && (
-                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-1.5 animate-in fade-in">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-1.5 animate-in fade-in">
                     <Check className="w-3.5 h-3.5 text-emerald-500" />
                     <span>✅ Lien nsore.shop copié dans le presse-papier !</span>
                   </div>
@@ -2240,7 +2253,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           {/* =========================================================================
               CARTE 3 : Accordéon Dépliable "✨ Boosters Thèmes Premium (Metafields)"
              ========================================================================= */}
-          <div ref={card3Ref} className="border border-blue-200/80 dark:border-blue-900/50 bg-blue-500/5 rounded-2xl overflow-hidden transition-all">
+          <div ref={card3Ref} className="border border-blue-200/80 bg-blue-500/5 rounded-2xl overflow-hidden transition-all">
             {/* Header Accordéon */}
             <button
               type="button"
@@ -2248,13 +2261,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               className="w-full p-4 flex items-center justify-between bg-card hover:bg-card-hover transition cursor-pointer text-left"
             >
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-blue-600/15 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
+                <div className="w-8 h-8 rounded-xl bg-blue-600/15 text-blue-600 flex items-center justify-center font-bold">
                   <Palette className="w-4 h-4" />
                 </div>
                 <div>
                   <div className="font-extrabold text-xs sm:text-sm text-body flex items-center gap-2">
                     <span>✨ Boosters Thèmes Premium</span>
-                    <span className="text-[10px] bg-blue-600/15 text-blue-600 dark:text-blue-300 px-2 py-0.2 rounded-full font-bold">
+                    <span className="text-[10px] bg-blue-600/15 text-blue-600 px-2 py-0.2 rounded-full font-bold">
                       Variantes, Vidéos, Cross-sell
                     </span>
                   </div>
@@ -2647,7 +2660,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
                             <div className="truncate flex-1">
                               <div className="font-bold text-[11px] truncate">{cand.name}</div>
-                              <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
+                              <div className="text-[10px] font-mono text-emerald-600">
                                 {formatCFA(cand.sellingPrice || cand.price || 0)}
                               </div>
                             </div>
@@ -2693,7 +2706,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                         <span>Prix normal ({1 + bundleCalculation.selectedProds.length} articles) :</span>
                         <span className="line-through">{formatCFA(bundleCalculation.regularTotal)}</span>
                       </div>
-                      <div className="flex items-center justify-between font-extrabold text-emerald-600 dark:text-emerald-400 text-sm">
+                      <div className="flex items-center justify-between font-extrabold text-emerald-600 text-sm">
                         <span>Prix du Pack ({bundleDiscountPercent}% de remise) :</span>
                         <span>{formatCFA(bundleCalculation.discountedTotal)}</span>
                       </div>
@@ -2902,11 +2915,11 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       {/* Modale d'Upload Académique (Produits Digitaux & Formations) */}
       {isAcademicUploadOpen && (
         <div
-          className="fixed inset-0 z-[10060] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-[10060] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-150"
           onClick={() => setIsAcademicUploadOpen(false)}
         >
           <div
-            className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-slate-950 border border-white/15 shadow-2xl"
+            className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white border border-[#E2E8F0] shadow-2xl text-[#0F172A]"
             onClick={(e) => e.stopPropagation()}
           >
             <React.Suspense
