@@ -12,10 +12,28 @@ import { ThemeServicePortfolio } from './servicePortfolio/ThemeServicePortfolio'
 import { ThemeMinimalRoyal } from './minimalRoyal/ThemeMinimalRoyal';
 import { ThemeEditorialLuxe } from './editorialLuxe/ThemeEditorialLuxe';
 import { ThemeAcademyCinema } from './academyCinema/ThemeAcademyCinema';
+import { ThemeAgriElevage } from './agriElevage/ThemeAgriElevage';
 
 export const DEFAULT_THEME_ID: ThemeId = 'theme-minimal-royal';
 
 export const AVAILABLE_THEMES: ThemeDefinition[] = [
+  {
+    id: 'theme-agri-elevage',
+    name: 'Terre & Récolte Pro (Agri & Élevage)',
+    subtitle: 'Agriculteurs, Éleveurs & Coopératives • Devis Escrow & Voir Direct',
+    description: 'Thème dédié aux agriculteurs, éleveurs, coopératives et producteurs locaux. Palette Vert Forêt (#0B2E22) & Or Récolte (#C88A2E), fiches lots gros/détail, demande de Devis Escrow (séquestre pesée/livraison), commande WhatsApp et inspection vidéo Voir Direct activable à la demande.',
+    badge: 'NOUVEAU • AGRI & ÉLEVAGE',
+    version: '1.0.0',
+    previewMockup: 'agri-elevage',
+    features: [
+      'Identité visuelle dédiée Vert Forêt & Or Récolte (Terre & Récolte Pro)',
+      'Devis Escrow (Séquestre gros & bétail) intégré sur chaque lot',
+      'Inspection vidéo « Voir Direct » activable/désactivable par le producteur',
+      'Injection automatique dans NaNa Market (catégorie Agriculture & Élevage)'
+    ],
+    isAvailable: true,
+    component: ThemeAgriElevage
+  },
   {
     id: 'theme-minimal-royal',
     name: 'Boutique Directe Pro (Bleu Royal)',
@@ -283,6 +301,13 @@ export const normalizeThemeId = (themeId?: string | null): ThemeId => {
     'editorial-luxe': 'theme-editorial-luxe',
     'atelier-prestige': 'theme-editorial-luxe',
 
+    'theme-agri-elevage': 'theme-agri-elevage',
+    'agri-elevage': 'theme-agri-elevage',
+    'agri': 'theme-agri-elevage',
+    'elevage': 'theme-agri-elevage',
+    'terre-recolte': 'theme-agri-elevage',
+    'ferme': 'theme-agri-elevage',
+
     'theme-academy-cinema': 'theme-academy-cinema',
     'academy-cinema': 'theme-academy-cinema',
     'cinema': 'theme-academy-cinema',
@@ -366,12 +391,13 @@ export const getThemeDefinition = (themeId?: string): ThemeDefinition => {
  * Cartographie des licences contextuelles pour les thèmes Nanasore
  */
 export const THEMES_BY_PRICING_MODEL = {
-  pay_per_use: ['theme-default', 'theme-electro-tech'],
-  free: ['theme-default', 'theme-electro-tech'],
+  pay_per_use: ['theme-default', 'theme-electro-tech', 'theme-agri-elevage'],
+  free: ['theme-default', 'theme-electro-tech', 'theme-agri-elevage'],
   commission: ['theme-digital-pro', 'theme-livestream-pro', 'theme-service-portfolio'],
   subscription_training: ['theme-digital-pro', 'theme-livestream-pro', 'theme-service-portfolio'],
   subscription_caisse_vitrine: [
     'theme-default',
+    'theme-agri-elevage',
     'theme-electro-tech',
     'theme-electro-orange',
     'theme-beauty-emerald',
@@ -382,6 +408,7 @@ export const THEMES_BY_PRICING_MODEL = {
   ],
   subscription_all: [
     'theme-default',
+    'theme-agri-elevage',
     'theme-digital-pro',
     'theme-livestream-pro',
     'theme-service-portfolio',

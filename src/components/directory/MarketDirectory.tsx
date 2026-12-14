@@ -139,6 +139,13 @@ const CIRCLE_CATEGORIES: CircleCategory[] = [
     image: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=200&auto=format&fit=crop&q=80'
   },
   {
+    id: 'agri-elevage',
+    name: 'Agri & Élevage',
+    categoryFilter: 'Agriculture & Élevage',
+    image: 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20200%20200%22%3E%3Crect%20width%3D%22200%22%20height%3D%22200%22%20fill%3D%22%230B2E22%22%2F%3E%3Cpath%20d%3D%22M100%20155V80m0%200c0-26-22-38-48-38%200%2028%2012%2048%2048%2048zm0%200c0-24%2022-36%2048-36%200%2026-12%2046-48%2046z%22%20fill%3D%22none%22%20stroke%3D%22%23E3A84B%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E',
+    badge: 'Escrow'
+  },
+  {
     id: 'epicerie',
     name: 'Alimentation',
     categoryFilter: 'Alimentation & Épicerie',
