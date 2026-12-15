@@ -97,7 +97,7 @@ export const MODULAR_PRO_BLOCKS = [
     name: 'Composant React / App IA',
     badge: 'TSX / React',
     description: 'Bloc de code React TSX ou HTML généré par l’Agent IA et compilé à la volée.',
-    icon: Sparkles,
+    icon: Layers,
     defaultData: {
       title: 'Composant React / App IA',
       code: '<div style="padding:20px;border-radius:16px;background:#111827;color:#fff;">Composant IA prêt</div>',
@@ -123,7 +123,7 @@ export const MODULAR_PRO_BLOCKS = [
     name: 'Titre Dynamique (URL)',
     badge: 'Personnalisation',
     description: 'Adapte automatiquement le titre selon ?city=, ?source= ou ?name=.',
-    icon: Sparkles,
+    icon: Layers,
     defaultData: {
       ...DEFAULT_DYNAMIC_HEADING_DATA,
     },

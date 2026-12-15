@@ -64,7 +64,7 @@ import {
   Store,
   Upload,
   Square,
-  Sparkles
+  Bot
 } from 'lucide-react';
 import { MagicQrCodeModal } from './MagicQrCodeModal';
 import {
@@ -1152,7 +1152,7 @@ export const PhysicalFunnelBuilder: React.FC<{
                 <div className="pt-2 border-t border-slate-900 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[10.5px] font-bold text-slate-300 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                      <Bot className="w-3.5 h-3.5 text-sky-400" />
                       <span>Mode Couleur Dégradée (Mini-Market & CTA)</span>
                     </span>
                     <input

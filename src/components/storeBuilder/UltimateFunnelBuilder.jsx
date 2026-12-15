@@ -75,7 +75,7 @@ import {
   Columns,
   Image as ImageIcon,
   BarChart3,
-  Sparkles,
+  Bot,
   History,
   Home
 } from 'lucide-react';
@@ -626,7 +626,7 @@ export const READY_TO_USE_BLOCKS = [
     name: 'Bandeau Marquee Partenaires',
     badge: 'Flagship',
     description: 'Bandeau défilant infini pour logos partenaires, technologies ou garanties.',
-    icon: Sparkles,
+    icon: Layers,
     defaultData: {
       items: ['CLOUDFLARE EDGE', 'AWS ARCHITECTURE', 'STRIPE CONNECT', 'AI WORKFLOWS', 'ZERO-TRUST CLOUD'],
     },
@@ -760,7 +760,7 @@ export const READY_TO_USE_BLOCKS = [
     name: 'Hero Télémétrie ECG & KPIs',
     badge: 'Flagship',
     description: 'Hero médical immersif avec double CTA (RDV + WhatsApp), 3 KPIs et carte Télémétrie ECG animée.',
-    icon: Sparkles,
+    icon: Layers,
     defaultData: {
       promoBadge: 'GENÈVE • ABIDJAN • OUAGADOUGOU • PARIS',
       headline: 'L’alliance absolue de la science médicale et du soin humain.',
@@ -826,7 +826,7 @@ export const READY_TO_USE_BLOCKS = [
     name: 'Hero Architectural Centré & 4 KPIs',
     badge: 'Flagship',
     description: 'Hero centré avec dégradé métallique, double CTA (Modale Brief + Ancrage) et 4 KPIs intégrés.',
-    icon: Sparkles,
+    icon: Layers,
     defaultData: {
       promoBadge: 'ENTERPRISE DIGITAL ENGINEERING • PARIS • ABIDJAN • DUBAÏ',
       headline: 'Nous forgeons les infrastructures digitales des leaders mondiaux.',
@@ -1566,7 +1566,7 @@ export const UltimateFunnelBuilder = ({
       try { onSave(funnelPayload); } catch (e) {}
     }
 
-    triggerToast(`✅ Tunnel enregistré ! Lien direct : https://nsore.shop/f/${targetSubdomain} ✨`);
+    triggerToast(`✅ Tunnel enregistré ! Lien direct : https://nsore.shop/f/${targetSubdomain}`);
     try { playCashChime(); } catch (e) {}
     setIsCustomizationModalOpen(false);
   };
@@ -1709,7 +1709,7 @@ export const UltimateFunnelBuilder = ({
       const blockTemplate = JSON.parse(rawData);
       insertBlockAtIndex(blockTemplate, targetIndex);
       try { playValidationBeep(); } catch (err) {}
-      triggerToast(`✨ Bloc "${blockTemplate.name}" inséré avec succès !`);
+      triggerToast(`Bloc "${blockTemplate.name}" inséré avec succès !`);
     } catch (err) {
       console.error('Drop error:', err);
     }
@@ -1735,7 +1735,7 @@ export const UltimateFunnelBuilder = ({
       }
 
       try { playValidationBeep(); } catch (err) {}
-      triggerToast(`✨ Composant "${blockTemplate.name}" déposé avec succès !`);
+      triggerToast(`Composant "${blockTemplate.name}" déposé avec succès !`);
     } catch (err) {
       console.error('Drop error:', err);
     }
@@ -1743,7 +1743,7 @@ export const UltimateFunnelBuilder = ({
 
   const addNewBlock = (blockTemplate) => {
     const newBlock = insertBlockAtIndex(blockTemplate, currentStepBlocks.length);
-    triggerToast(`✨ Bloc "${blockTemplate.name}" ajouté au Canvas !`);
+    triggerToast(`Bloc "${blockTemplate.name}" ajouté au Canvas !`);
     return newBlock;
   };
 
@@ -2620,7 +2620,7 @@ export const UltimateFunnelBuilder = ({
             className="hidden lg:flex px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white border border-blue-500/35 hover:border-blue-400 text-xs font-bold items-center gap-1.5 transition cursor-pointer shadow-sm shrink-0"
             title="Demander conseil ou générer un bloc essentiel avec Mentor code"
           >
-            <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+            <Bot className="w-3.5 h-3.5 text-blue-400" />
             <span>IA Canvas</span>
           </button>
 
@@ -3486,7 +3486,7 @@ export const UltimateFunnelBuilder = ({
                             onClick={() => setIsAiChatOpen(true)}
                             className="px-4 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 border border-blue-500/35 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition"
                           >
-                            <Sparkles className="w-4 h-4 text-blue-400" />
+                            <Bot className="w-4 h-4 text-blue-400" />
                             <span>Générer avec IA</span>
                           </button>
                           <button
@@ -4924,7 +4924,7 @@ export const UltimateFunnelBuilder = ({
                   {currentSelectedBlock.type === 'marquee_partners' && (
                     <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
                       <span className="text-[10.5px] font-black uppercase text-blue-400 block">
-                        ✨ Éléments du Bandeau Marquee
+                        Éléments du Bandeau Marquee
                       </span>
                       <textarea
                         rows={4}
@@ -5867,7 +5867,7 @@ export const UltimateFunnelBuilder = ({
                     }}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
                   >
-                    <Sparkles className="w-4 h-4 text-blue-400" />
+                    <Bot className="w-4 h-4 text-blue-400" />
                     <span>Générer avec IA Canvas</span>
                   </button>
 
@@ -6355,7 +6355,7 @@ export const UltimateFunnelBuilder = ({
                                 <span className="w-5 h-5 rounded-full border border-white/20 shadow-inner" style={{ backgroundColor: p.bg }} title="Couleur de Fond" />
                               </div>
                               <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700">
-                                {p.category === 'light_modern' ? '☀️ Clair' : '✨ Profond'}
+                                {p.category === 'light_modern' ? '☀️ Clair' : 'Profond'}
                               </span>
                             </div>
                           </div>

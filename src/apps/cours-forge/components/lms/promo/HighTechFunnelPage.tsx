@@ -251,7 +251,7 @@ const SyllabusPreviewCarousel: React.FC<SyllabusCarouselProps> = React.memo(({ m
 
           <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[10.5px]">
             <span className="text-emerald-400 font-bold flex items-center gap-1">
-              <Sparkles className="w-3 h-3" />
+              <Zap className="w-3 h-3" />
               Déblocage Immédiat
             </span>
             <span className="text-slate-500">Examen Final Inclus</span>
@@ -601,7 +601,7 @@ export const HighTechFunnelPage: React.FC<HighTechFunnelPageProps> = ({
         {/* Entête du Funnel */}
         <div className="text-center space-y-4 max-w-3xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gradient-to-r from-emerald-500/15 via-teal-500/15 to-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-black shadow-lg shadow-emerald-950/40">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-400 animate-spin" />
+            <Zap className="w-3.5 h-3.5 text-emerald-400" />
             <span>ACCÈS EXCLUSIF • ZONE UEMOA</span>
           </div>
 
@@ -699,7 +699,7 @@ export const HighTechFunnelPage: React.FC<HighTechFunnelPageProps> = ({
             </span>
             <span>•</span>
             <span className="flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <Star className="w-3.5 h-3.5 text-amber-400" />
               Accès Immédiat 24/7
             </span>
           </div>

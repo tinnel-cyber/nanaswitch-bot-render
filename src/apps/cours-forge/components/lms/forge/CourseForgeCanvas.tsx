@@ -1252,11 +1252,11 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
             </button>
           )}
 
-          <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-[#1D4ED8] shrink-0">
+          <div className="hidden sm:flex w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 items-center justify-center text-[#1D4ED8] shrink-0">
             <Brain className="w-4 h-4" />
           </div>
 
-          <div className="min-w-0 flex items-center gap-2 flex-wrap">
+          <div className="min-w-0 flex-1 flex items-center gap-2 overflow-hidden">
             {isEditingTitle ? (
               <input
                 type="text"
@@ -1265,12 +1265,12 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                 onBlur={() => setIsEditingTitle(false)}
                 onKeyDown={(e) => { if (e.key === 'Enter') setIsEditingTitle(false); }}
                 autoFocus
-                className="px-2.5 py-1 rounded-lg bg-[#F8F9FA] border border-[#1D4ED8] text-xs sm:text-sm font-black text-[#0F172A] focus:outline-none w-56 sm:w-80"
+                className="w-full min-w-0 max-w-xs px-2.5 py-1 rounded-lg bg-[#F8F9FA] border border-[#1D4ED8] text-xs sm:text-sm font-black text-[#0F172A] focus:outline-none"
               />
             ) : (
               <h2
                 onClick={() => setIsEditingTitle(true)}
-                className="text-xs sm:text-sm font-extrabold text-[#0F172A] tracking-tight hover:text-[#1D4ED8] transition cursor-pointer flex items-center gap-1.5 truncate max-w-[180px] sm:max-w-md"
+                className="min-w-0 flex-1 text-xs sm:text-sm font-extrabold text-[#0F172A] tracking-tight hover:text-[#1D4ED8] transition cursor-pointer flex items-center gap-1.5"
                 title="Cliquer pour modifier le nom du cours / module"
               >
                 <span className="truncate">{activeCourseTitle}</span>
