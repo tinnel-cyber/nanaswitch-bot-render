@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   Save,
-  Sparkles,
+  Layers,
   Plus,
   Trash2,
   UserCheck,
@@ -213,7 +213,7 @@ export const MerchantDiagnosticBuilder: React.FC<MerchantDiagnosticBuilderProps>
           {/* Modèles prêts en 1 clic */}
           <div className="space-y-2">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              <Layers className="h-3.5 w-3.5 text-[#1D4ED8]" />
               Charger un modèle prêt en 1 clic
             </p>
             <div className="grid grid-cols-3 gap-2.5">

@@ -23,7 +23,7 @@ interface FloatingReaction {
 interface LiveStageProps {
   streamUrl?: string;
   products: LiveProductItem[];
-  pinnedProduct: LiveProductItem;
+  pinnedProduct?: LiveProductItem | null;
   onOpenOffer: (product: LiveProductItem) => void;
   onAddToCart?: (product: LiveProductItem) => void;
   onBuyNow?: (product: LiveProductItem) => void;
@@ -36,9 +36,6 @@ interface LiveStageProps {
   isHost?: boolean;
   enableScreenRecorder?: boolean;
 }
-
-// Vidéo de démonstration Studio 4K fluide et optimisée (royalty-free CDN)
-const DEFAULT_DEMO_STREAM_VIDEO = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4';
 
 export const LiveStage: React.FC<LiveStageProps> = ({
   streamUrl,
@@ -288,15 +285,17 @@ export const LiveStage: React.FC<LiveStageProps> = ({
             )}
 
             {/* 4. Incrustation HUD (En bas à gauche de la vidéo) — L'Offre Épinglée du Moment */}
-            <LiveOfferHud
-              product={pinnedProduct}
-              onOpenOffer={onOpenOffer}
-              onBuyNow={onBuyNow}
-              onWhatsAppOrder={onWhatsAppOrder}
-              whatsappPhone={whatsappPhone}
-              enableWhatsappOrder={enableWhatsappOrder}
-              enableDirectBuy={enableDirectBuy}
-            />
+            {pinnedProduct && (
+              <LiveOfferHud
+                product={pinnedProduct}
+                onOpenOffer={onOpenOffer}
+                onBuyNow={onBuyNow}
+                onWhatsAppOrder={onWhatsAppOrder}
+                whatsappPhone={whatsappPhone}
+                enableWhatsappOrder={enableWhatsappOrder}
+                enableDirectBuy={enableDirectBuy}
+              />
+            )}
 
             {/* 5. Moteur E-Commerce & Tiroir Nanasore Live Sync (activeProductId -> Pop-up -> Bottom Sheet 50vh) */}
             <NanasoreLiveCommerceOverlay

@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { 
   Bold, Italic, Underline, Heading2, Heading3, 
   List, ListOrdered, Palette, Highlighter, Tag, 
-  Sparkles, Eye, Edit3, Wand2, Check, RotateCcw,
+  Bot, Eye, Edit3, Wand2, Check, RotateCcw,
   AlignLeft, AlignCenter, AlignRight, Image as ImageIcon,
   Link2, Video, Share2, ExternalLink, Table2, Shapes, Upload, Layers, Loader2
 } from 'lucide-react';
@@ -113,7 +113,7 @@ const TABLE_HEADER_COLORS = [
 ];
 
 // Modèle de description riche professionnel
-const TEMPLATE_EXAMPLE = `<h2>✨ Points Forts & Avantages</h2>
+const TEMPLATE_EXAMPLE = `<h2>Points Forts & Avantages</h2>
 <p><span style="display:inline-block; padding:2px 9px; border-radius:9999px; font-size:10.5px; font-weight:800; color:#10b981; background-color:rgba(16, 185, 129, 0.18); border:1px solid rgba(16, 185, 129, 0.4); margin-right:4px;">🌿 100% Naturel</span> <span style="display:inline-block; padding:2px 9px; border-radius:9999px; font-size:10.5px; font-weight:800; color:#6366f1; background-color:rgba(99, 102, 241, 0.18); border:1px solid rgba(99, 102, 241, 0.4); margin-right:4px;">📍 Origine Locale</span></p>
 <p>Sélection de première qualité choisie avec soin pour vous apporter fraîcheur et authenticité au quotidien.</p>
 <h3>📦 Caractéristiques</h3>
@@ -218,8 +218,8 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
       setAiFeedback({
         type: 'success',
         text: data.source === 'gemini'
-          ? '✨ Description unique générée par Gemini IA !'
-          : '✨ Description structurée générée à partir de vos arguments.',
+          ? 'Description unique générée par Gemini IA !'
+          : 'Description structurée générée à partir de vos arguments.',
       });
     } catch (err: any) {
       setAiFeedback({ type: 'error', text: err?.message || 'Erreur lors de la génération IA.' });
@@ -1171,7 +1171,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                     style={{ backgroundColor: hl.bg, color: hl.text, border: `1px solid ${hl.border}` }}
                   >
                     <span>{hl.name}</span>
-                    <Sparkles className="w-3 h-3" />
+                    <Highlighter className="w-3 h-3" />
                   </button>
                 ))}
               </div>
@@ -1459,7 +1459,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             }`}
             title="Générer une description unique ou une image grâce à l'IA"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <Bot className="w-3.5 h-3.5 text-amber-300" />
             <span className="text-[10.5px]">IA Rédaction</span>
           </button>
 
@@ -1511,7 +1511,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         <div className="p-3 bg-gradient-to-br from-slate-900 via-indigo-950/60 to-slate-900 border-b border-indigo-500/30 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[11px] font-black text-indigo-200">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <Bot className="w-3.5 h-3.5 text-amber-400" />
               <span>Assistant IA Rédaction & Visuel sur-mesure</span>
             </div>
             {productContext?.name && (
@@ -1564,7 +1564,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
               onClick={() => handleAiGenerateDescription('generate')}
               className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-50 text-white text-[11px] font-black flex items-center gap-1.5 shadow-sm transition cursor-pointer"
             >
-              {isAiGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-amber-300" />}
+              {isAiGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5 text-amber-300" />}
               <span>{isAiGenerating ? 'Rédaction IA...' : 'Générer la description'}</span>
             </button>
 

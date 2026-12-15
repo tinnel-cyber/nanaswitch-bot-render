@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { 
-  X, Plus, Camera, Sparkles, Check, AlertCircle, 
+  X, Plus, Camera, Bot, FileText, Users, Check, AlertCircle, 
   Upload, Tag, ShoppingBag, Package, RefreshCw, Trash2, Edit3,
   Crown, Radio, Copy, ChevronDown, ChevronUp, Layers, CheckCircle2,
   Tv, Video, Palette, Percent, ExternalLink, Zap, Sliders, GraduationCap, Crop
@@ -1028,8 +1028,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               </>
             ) : (
               <>
-                <Sparkles className="w-4 h-4 text-[#1D4ED8] group-hover:rotate-12 transition-transform" />
-                <span>✨ Générer avec l'IA (Image + Titre + Arguments + Description Rich Text)</span>
+                <Bot className="w-4 h-4 text-[#1D4ED8]" />
+                <span>Générer avec l'IA (Image + Titre + Arguments + Description Rich Text)</span>
               </>
             )}
           </button>
@@ -1123,7 +1123,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       className="bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 border border-blue-500/30 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer transition"
                       title="Générer avec l'IA"
                     >
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <Bot className="w-3.5 h-3.5" />
                       <span>IA Image</span>
                     </button>
                     <button
@@ -1167,7 +1167,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       }}
                       className="text-[11px] font-bold text-blue-600 hover:text-blue-500 flex items-center gap-1 cursor-pointer"
                     >
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <Bot className="w-3.5 h-3.5" />
                       <span>Créer avec l'IA</span>
                     </button>
                   </div>
@@ -1341,7 +1341,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer transition shrink-0 flex items-center gap-1"
                     title="Ouvrir YouTube, TikTok, Instagram ou le Studio Pub IA"
                   >
-                    <Sparkles className="w-3 h-3" />
+                    <Video className="w-3 h-3" />
                     <span className="hidden sm:inline">Sources</span>
                   </button>
                   <button
@@ -1529,9 +1529,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               {/* Badge vert Promo Détectée en direct */}
               {Boolean(calculatedDiscount && calculatedDiscount > 0) && (
                 <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center gap-2 text-emerald-700 font-bold text-xs animate-in fade-in">
-                  <Sparkles className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <Percent className="w-4 h-4 text-emerald-500 shrink-0" />
                   <span>
-                    ✨ Promo détectée : Économie de <strong>{formatCFA(promoSavingAmount)}</strong> (-{calculatedDiscount}%) affichée automatiquement sur la boutique !
+                    Promo détectée : Économie de <strong>{formatCFA(promoSavingAmount)}</strong> (-{calculatedDiscount}%) affichée automatiquement sur la boutique !
                   </span>
                 </div>
               )}
@@ -1676,7 +1676,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                     affiliateEnabled ? 'bg-blue-600/20 text-blue-600' : 'bg-input text-muted'
                   }`}>
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Users className="w-3.5 h-3.5" />
                   </div>
                   <div>
                     <div className="font-bold text-body text-xs">🤝 Activer l&apos;Affiliation sur ce produit</div>
@@ -1733,8 +1733,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   className="bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-blue-600 font-bold px-2 py-0.5 rounded-lg text-[10.5px] flex items-center gap-1 transition cursor-pointer"
                   title="Extraire les 140 premiers caractères de la description longue en texte pur"
                 >
-                  <Sparkles className="w-3 h-3 text-blue-500" />
-                  <span>✨ Extraire depuis la description longue</span>
+                  <FileText className="w-3 h-3 text-blue-500" />
+                  <span>Extraire depuis la description longue</span>
                 </button>
               </div>
               <textarea
@@ -1755,8 +1755,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             <div className="space-y-1.5 pt-2">
               <div className="flex items-center justify-between">
                 <label className="text-body font-bold block flex items-center gap-1.5 text-xs">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span>📖 Longue Description Détaillée (Rich Text - Fiche Produit complète)</span>
+                  <FileText className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Longue Description Détaillée (Rich Text - Fiche Produit complète)</span>
                 </label>
                 <button
                   type="button"
@@ -1774,8 +1774,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   }}
                   className="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 font-bold px-2.5 py-1 rounded-xl text-[11px] flex items-center gap-1.5 transition cursor-pointer"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span>✨ IA Description</span>
+                  <Bot className="w-3.5 h-3.5 text-amber-600" />
+                  <span>IA Description</span>
                   <Crown className="w-3 h-3 text-amber-500 fill-amber-500/20" />
                 </button>
               </div>
@@ -2277,7 +2277,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 </div>
                 <div>
                   <div className="font-extrabold text-xs sm:text-sm text-body flex items-center gap-2">
-                    <span>✨ Boosters Thèmes Premium</span>
+                    <span>Boosters Thèmes Premium</span>
                     <span className="text-[10px] bg-blue-600/15 text-blue-600 px-2 py-0.2 rounded-full font-bold">
                       Variantes, Vidéos, Cross-sell
                     </span>
@@ -2845,7 +2845,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             <div className="flex items-center justify-between pb-3 border-b border-theme">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-500">
-                  <Sparkles className="w-4 h-4" />
+                  <Bot className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-body">Créer l'image du produit avec l'IA</h3>
@@ -2949,7 +2949,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-4 h-4" />
+                    <Bot className="w-4 h-4" />
                     <span>Générer & Appliquer</span>
                   </>
                 )}

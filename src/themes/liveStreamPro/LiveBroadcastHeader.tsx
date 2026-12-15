@@ -24,19 +24,8 @@ export const LiveBroadcastHeader: React.FC<LiveBroadcastHeaderProps> = ({
   onOpenAlertModal,
   customConfig
 }) => {
-  // Compteur de spectateurs vivant avec micro-fluctuations naturelles
-  const [viewerCount, setViewerCount] = useState(1420);
   const displayStoreName = customConfig?.storeName || storeConfig.name || storeConfig.storeName || '';
   const displayLogo = customConfig?.logoUrl || storeConfig.logo_url || storeConfig.logoUrl;
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      // Fluctuation douce de -4 à +5 spectateurs
-      const delta = Math.floor(Math.random() * 10) - 4;
-      setViewerCount((prev) => Math.max(1380, Math.min(1510, prev + delta)));
-    }, 4500);
-    return () => clearInterval(interval);
-  }, []);
 
   return (
     <header
@@ -122,24 +111,19 @@ export const LiveBroadcastHeader: React.FC<LiveBroadcastHeaderProps> = ({
 
             <div className="w-[1px] h-3.5 bg-white/20" />
 
-            {/* Compteur de spectateurs temps réel */}
+            {/* Statut du direct */}
             <div className="flex items-center gap-1.5 font-bold text-white select-none">
-              <span className="text-sm">👁️</span>
-              <span className="tabular-nums tracking-tight font-extrabold text-[#F8FAFC]">
-                {viewerCount.toLocaleString('fr-FR')}
-              </span>
-              <span className="text-[#94A3B8] font-normal text-[11px]">spectateurs</span>
+              <Radio className="w-3.5 h-3.5 text-[#10B981]" />
+              <span className="text-[#F8FAFC] text-[11px] font-extrabold">Session Direct</span>
             </div>
           </div>
         </div>
 
         {/* Pilule compacte pour Mobile/Tablette */}
         <div className="flex md:hidden items-center">
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/[0.05] border border-white/[0.1] text-xs">
-            <span className="text-xs">👁️</span>
-            <span className="tabular-nums font-extrabold text-white text-xs">
-              {viewerCount.toLocaleString('fr-FR')}
-            </span>
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.05] border border-white/[0.1] text-xs">
+            <Radio className="w-3 h-3 text-[#10B981]" />
+            <span className="font-extrabold text-white text-[11px]">Direct</span>
           </div>
         </div>
 
