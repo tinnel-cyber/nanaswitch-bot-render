@@ -163,6 +163,9 @@ export async function loginWithEmail(email: string, password: string, captchaTok
       msg = 'Adresse e-mail ou mot de passe incorrect.';
     } else if (msg.includes('Email not confirmed')) {
       msg = 'Veuillez confirmer votre adresse e-mail via le lien reçu dans votre boîte mail avant de vous connecter.';
+    } else if (msg.toLowerCase().includes('captcha') || msg.includes('invalid-input-response')) {
+      console.error('[SUPABASE AUTH] Rejet Turnstile :', error.message, '— Vérifiez que la Secret Key Supabase correspond à la Site Key Cloudflare Turnstile et que le domaine est autorisé.');
+      msg = 'Vérification de sécurité (Turnstile) refusée ou expirée. Attendez la coche verte Cloudflare puis réessayez.';
     }
     throw new Error(msg);
   }
