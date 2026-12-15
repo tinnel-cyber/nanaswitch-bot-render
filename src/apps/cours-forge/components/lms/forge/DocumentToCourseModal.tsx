@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { 
-  X, Sparkles, UploadCloud, FileText, CheckCircle2, 
+  X, Cpu, UploadCloud, FileText, CheckCircle2, 
   RefreshCw, ArrowRight, BookOpen, Layers, Zap, Check
 } from 'lucide-react';
 import { CourseNodeData, CourseNodeType } from '../../../../../types';
@@ -254,7 +254,7 @@ Il détaille les procédures de sécurité contre la fraude, la mise en place de
         <div className="p-4 sm:p-5 border-b border-[#E2E8F0] bg-gradient-to-r from-blue-50 via-white to-blue-50/50 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-200 text-[#1D4ED8] flex items-center justify-center shadow-2xs">
-              <Sparkles className="w-5 h-5 animate-pulse" />
+              <Cpu className="w-5 h-5" />
             </div>
             <div>
               <h3 className="text-base font-black text-[#0F172A]">
@@ -282,7 +282,7 @@ Il détaille les procédures de sécurité contre la fraude, la mise en place de
             <div className="py-8 space-y-6 text-center">
               <div className="relative w-16 h-16 mx-auto">
                 <div className="w-16 h-16 rounded-full border-4 border-indigo-500/20 border-t-indigo-500 animate-spin" />
-                <Sparkles className="w-6 h-6 text-[#1D4ED8] absolute inset-0 m-auto animate-pulse" />
+                <Cpu className="w-6 h-6 text-[#1D4ED8] absolute inset-0 m-auto" />
               </div>
 
               <div className="space-y-1">
@@ -400,7 +400,7 @@ Il détaille les procédures de sécurité contre la fraude, la mise en place de
               onClick={handleStartAutoBuild}
               className="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-rose-600 hover:from-indigo-500 hover:to-rose-500 text-white font-black text-xs rounded-xl shadow-lg transition flex items-center gap-2 cursor-pointer min-h-[42px]"
             >
-              <Sparkles className="w-4 h-4 text-amber-700" />
+              <Layers className="w-4 h-4 text-white" />
               <span>Lancer l'Auto-Génération IA</span>
             </button>
           </div>

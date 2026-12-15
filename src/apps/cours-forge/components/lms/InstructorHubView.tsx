@@ -844,7 +844,7 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                  <Zap className="w-3.5 h-3.5 text-emerald-400" />
                   Cours Disponibles ({courses.length})
                 </h4>
                 <div className="flex items-center gap-2">

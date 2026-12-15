@@ -356,7 +356,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                     : 'text-slate-500 hover:text-white'
                 }`}
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Video className="w-3.5 h-3.5" />
                 <span>Avatar IA</span>
                 <Crown className="w-3 h-3 text-amber-400 fill-amber-400/20" />
               </button>
@@ -743,7 +743,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                 <div className="md:col-span-2 space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-rose-400" />
+                      <Video className="w-3.5 h-3.5 text-rose-500" />
                       <span>Texte & Script de la Leçon (Générateur Lip-Sync)</span>
                     </label>
                     <span className="text-[10.5px] text-slate-500 font-mono">
@@ -776,8 +776,8 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                     }}
                     className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-500 to-indigo-600 hover:opacity-95 text-white font-black text-xs sm:text-sm transition shadow-xl shadow-rose-600/30 flex items-center justify-center gap-2 cursor-pointer active:scale-95 group"
                   >
-                    <Sparkles className="w-4 h-4 text-amber-700 group-hover:rotate-12 transition-transform" />
-                    <span>✨ Générer avec avatar vidéo</span>
+                    <Play className="w-4 h-4 text-white" />
+                    <span>Générer avec avatar vidéo</span>
                     <Crown className="w-4 h-4 text-amber-400 fill-amber-400/20 shrink-0" />
                   </button>
                 </div>

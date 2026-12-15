@@ -346,7 +346,7 @@ export const LiveSessionConfigModal: React.FC<LiveSessionConfigModalProps> = ({
             <div className="p-4 rounded-2xl bg-blue-50/70 border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-1.5 text-[#1D4ED8] text-xs font-black">
-                  <Sparkles className="w-4 h-4 text-[#1D4ED8]" />
+                  <Radio className="w-4 h-4 text-[#1D4ED8]" />
                   <span>
                     {provider === 'DAILY' || provider === 'JITSI' 
                       ? 'Génération Instantanée Salle Sécurisée' 

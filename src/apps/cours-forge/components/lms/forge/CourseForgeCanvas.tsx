@@ -19,7 +19,8 @@ import {
 import '@xyflow/react/dist/style.css';
 
 import {
-  Sparkles,
+  Rocket,
+  Cpu,
   Plus,
   Play,
   Brain,
@@ -1332,7 +1333,7 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
             }}
             className="px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs transition shadow-xs hover:shadow-md flex items-center gap-1.5 cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <Rocket className="w-3.5 h-3.5 text-white" />
             <span>Publier</span>
           </button>
 
@@ -1491,7 +1492,7 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                 }}
                 className="w-full px-3 py-2 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs flex items-center gap-2.5 transition shadow-xs cursor-pointer"
               >
-                <Sparkles className="w-4 h-4 text-amber-300" />
+                <Cpu className="w-4 h-4 text-white" />
                 <span>AI Auto-Build</span>
               </button>
 

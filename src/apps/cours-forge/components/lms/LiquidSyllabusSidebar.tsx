@@ -73,7 +73,7 @@ export const LiquidSyllabusSidebar: React.FC<LiquidSyllabusSidebarProps> = ({
 
           {remedialItems.length > 0 && (
             <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 text-[#1D4ED8] border border-blue-200 flex items-center gap-1 animate-pulse">
-              <Sparkles className="w-2.5 h-2.5" />
+              <BookOpen className="w-2.5 h-2.5" />
               Adaptatif Actif
             </span>
           )}
@@ -221,7 +221,7 @@ export const LiquidSyllabusSidebar: React.FC<LiquidSyllabusSidebarProps> = ({
                               >
                                 <div className="flex items-center gap-2 min-w-0 pr-2">
                                   <div className="p-1 rounded-md bg-blue-100 text-[#1D4ED8] flex-shrink-0 animate-pulse">
-                                    <Sparkles className="w-3 h-3" />
+                                    <BookOpen className="w-3 h-3" />
                                   </div>
                                   <div className="min-w-0">
                                     <span className="text-[10px] uppercase font-black tracking-wider text-[#1D4ED8] block">
