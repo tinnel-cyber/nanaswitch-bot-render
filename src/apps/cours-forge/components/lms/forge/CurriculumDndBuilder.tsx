@@ -61,11 +61,27 @@ import {
 } from '../../../../../types';
 import { playTapBeep, playValidationBeep } from '../../../../../utils/audio';
 import { renderRichCourseHtml } from '../../../utils/richCourseContent';
+import {
+  LiveEventEditorForm,
+  LiveEventLandingBlock,
+  LiveBlockData,
+} from '../blocks/live-landing-builder';
+import {
+  AssignmentEditorForm,
+  AssignmentStudentView,
+  AssignmentBlockData,
+} from '../blocks/assignment-block-builder';
+import {
+  syncCourseLiveBlockToSupabase,
+  syncCourseAssignmentBlockToSupabase,
+} from '../../../../../services/lmsService';
 
 // ============================================================================
 // PROPS DU CONSTRUCTEUR GLISSER-DÉPOSER PRO V2
 // ============================================================================
 export interface CurriculumDndBuilderProps {
+  courseId?: string;
+  tenantId?: string;
   modules: CourseModule[];
   courseTitle?: string;
   onCourseTitleChange?: (title: string) => void;
@@ -537,6 +553,8 @@ const SortableModuleCard: React.FC<SortableModuleCardProps> = ({
 // COMPOSANT PRINCIPAL : NANASORE COURSE BUILDER PRO V2
 // ============================================================================
 export const CurriculumDndBuilder: React.FC<CurriculumDndBuilderProps> = ({
+  courseId = '',
+  tenantId = '',
   modules,
   courseTitle = '',
   onCourseTitleChange,
@@ -568,6 +586,8 @@ export const CurriculumDndBuilder: React.FC<CurriculumDndBuilderProps> = ({
     lesson: CourseLesson;
     module: CourseModule;
   } | null>(null);
+  const [livePreviewDraft, setLivePreviewDraft] = useState<LiveBlockData | null>(null);
+  const [assignmentPreviewDraft, setAssignmentPreviewDraft] = useState<AssignmentBlockData | null>(null);
   const [showStudentPreview, setShowStudentPreview] = useState(false);
   const [previewLessonId, setPreviewLessonId] = useState<string>('');
   const [newSectionName, setNewSectionName] = useState('');
@@ -1295,9 +1315,237 @@ export const CurriculumDndBuilder: React.FC<CurriculumDndBuilderProps> = ({
       )}
 
       {/* ==================================================================== */}
-      {/* MODALE : ÉDITEUR COMPLET LEÇON RICHE / QUIZ PRO / DEVOIR TP          */}
+      {/* MODALE : ÉDITEUR COMPLET (LIVE LANDING / DEVOIR RICHE / LEÇON / QUIZ)*/}
       {/* ==================================================================== */}
-      {editingLessonCtx && lessonDraft && (
+      {editingLessonCtx && lessonDraft && (() => {
+        const isLiveLesson =
+          lessonDraft.type === 'LIVE' ||
+          Boolean(lessonDraft.liveBlockData) ||
+          Boolean(lessonDraft.liveSessionConfig) ||
+          lessonDraft.id.includes('live');
+        const isAssignmentLesson =
+          lessonDraft.type === 'ASSIGNMENT' ||
+          Boolean(lessonDraft.assignmentBlockData) ||
+          Boolean(lessonDraft.assignment);
+
+        if (isLiveLesson) {
+          return (
+            <div className="fixed inset-0 z-[130] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5">
+              <div className="w-full max-w-6xl max-h-[94vh] rounded-2xl bg-[#F7F8FC] border border-[#E2E8F0] shadow-2xl flex flex-col overflow-hidden">
+                <div className="px-5 py-3.5 bg-white border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+                  <div className="flex items-center gap-2.5">
+                    <Radio className="w-4 h-4 text-rose-600" />
+                    <div>
+                      <h4 className="text-sm font-black text-[#0F172A]">
+                        Constructeur Landing Page Live — {editingLessonCtx.module.title}
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        {livePreviewDraft ? 'Aperçu élève en direct' : 'Configuration complète, thèmes, animations & créneaux'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {livePreviewDraft && (
+                      <button
+                        type="button"
+                        onClick={() => setLivePreviewDraft(null)}
+                        className="px-3 py-1.5 rounded-xl bg-blue-50 text-[#1D4ED8] border border-blue-200 text-xs font-bold cursor-pointer"
+                      >
+                        Retour à l&apos;éditeur
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLivePreviewDraft(null);
+                        setEditingLessonCtx(null);
+                        setLessonDraft(null);
+                      }}
+                      className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="flex-1 overflow-y-auto p-3 sm:p-5">
+                  {livePreviewDraft ? (
+                    <LiveEventLandingBlock
+                      data={livePreviewDraft}
+                      onJoin={() => {
+                        const targetUrl =
+                          livePreviewDraft.status === 'replay'
+                            ? livePreviewDraft.replayUrl
+                            : livePreviewDraft.joinUrl;
+                        if (targetUrl) window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                      }}
+                    />
+                  ) : (
+                    <LiveEventEditorForm
+                      initialData={
+                        lessonDraft.liveBlockData || {
+                          id: lessonDraft.id,
+                          title: lessonDraft.title,
+                          durationMinutes: lessonDraft.durationMinutes || 60,
+                        }
+                      }
+                      onPreview={(previewData) => setLivePreviewDraft(previewData)}
+                      onSave={async (savedLiveData) => {
+                        playValidationBeep();
+                        const remoteId = courseId
+                          ? await syncCourseLiveBlockToSupabase({
+                              tenantId,
+                              courseId,
+                              lessonId: lessonDraft.id,
+                              data: savedLiveData,
+                            })
+                          : null;
+                        const finalLiveData: LiveBlockData = remoteId
+                          ? { ...savedLiveData, id: remoteId }
+                          : savedLiveData;
+                        const patch: Partial<CourseLesson> = {
+                          title: finalLiveData.title || lessonDraft.title,
+                          type: 'LIVE',
+                          durationMinutes: finalLiveData.durationMinutes || lessonDraft.durationMinutes || 60,
+                          liveBlockData: finalLiveData,
+                        };
+                        if (onUpdateLesson) {
+                          onUpdateLesson(editingLessonCtx.module.id, lessonDraft.id, patch);
+                        } else {
+                          onReorderModules(
+                            modules.map((m) =>
+                              m.id === editingLessonCtx.module.id
+                                ? {
+                                    ...m,
+                                    lessons: m.lessons.map((l) =>
+                                      l.id === lessonDraft.id ? { ...l, ...patch } : l
+                                    ),
+                                  }
+                                : m
+                            )
+                          );
+                        }
+                        setLivePreviewDraft(null);
+                        setEditingLessonCtx(null);
+                        setLessonDraft(null);
+                      }}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        if (isAssignmentLesson) {
+          return (
+            <div className="fixed inset-0 z-[130] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5">
+              <div className="w-full max-w-6xl max-h-[94vh] rounded-2xl bg-[#F7F8FC] border border-[#E2E8F0] shadow-2xl flex flex-col overflow-hidden">
+                <div className="px-5 py-3.5 bg-white border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+                  <div className="flex items-center gap-2.5">
+                    <ClipboardCheck className="w-4 h-4 text-emerald-600" />
+                    <div>
+                      <h4 className="text-sm font-black text-[#0F172A]">
+                        Constructeur de Devoir Riche — {editingLessonCtx.module.title}
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        {assignmentPreviewDraft ? 'Aperçu vue élève & soumission' : 'Consignes riches, médias, slides, barème & design'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {assignmentPreviewDraft && (
+                      <button
+                        type="button"
+                        onClick={() => setAssignmentPreviewDraft(null)}
+                        className="px-3 py-1.5 rounded-xl bg-blue-50 text-[#1D4ED8] border border-blue-200 text-xs font-bold cursor-pointer"
+                      >
+                        Retour à l&apos;éditeur
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAssignmentPreviewDraft(null);
+                        setEditingLessonCtx(null);
+                        setLessonDraft(null);
+                      }}
+                      className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="flex-1 overflow-y-auto p-3 sm:p-5">
+                  {assignmentPreviewDraft ? (
+                    <AssignmentStudentView
+                      data={assignmentPreviewDraft}
+                      onSubmitWork={() => {}}
+                    />
+                  ) : (
+                    <AssignmentEditorForm
+                      initialData={
+                        lessonDraft.assignmentBlockData || {
+                          id: lessonDraft.assignment?.id || lessonDraft.id,
+                          title: lessonDraft.title,
+                          maxScore: lessonDraft.assignment?.maxScore ?? 20,
+                          instructionsHtml: lessonDraft.assignment?.instructions || '',
+                        }
+                      }
+                      onPreview={(previewData) => setAssignmentPreviewDraft(previewData)}
+                      onSave={async (savedAsgData) => {
+                        playValidationBeep();
+                        const remoteId = courseId
+                          ? await syncCourseAssignmentBlockToSupabase({
+                              tenantId,
+                              courseId,
+                              lessonId: lessonDraft.id,
+                              data: savedAsgData,
+                            })
+                          : null;
+                        const finalAsgData: AssignmentBlockData = remoteId
+                          ? { ...savedAsgData, id: remoteId }
+                          : savedAsgData;
+                        const patch: Partial<CourseLesson> = {
+                          title: finalAsgData.title || lessonDraft.title,
+                          type: 'ASSIGNMENT',
+                          assignmentBlockData: finalAsgData,
+                          assignment: {
+                            id: finalAsgData.id,
+                            title: finalAsgData.title,
+                            instructions: finalAsgData.instructionsHtml.replace(/<[^>]+>/g, ' ').trim(),
+                            maxScore: finalAsgData.maxScore,
+                            allowFileUpload: finalAsgData.submissionMode !== 'text_only',
+                          },
+                        };
+                        if (onUpdateLesson) {
+                          onUpdateLesson(editingLessonCtx.module.id, lessonDraft.id, patch);
+                        } else {
+                          onReorderModules(
+                            modules.map((m) =>
+                              m.id === editingLessonCtx.module.id
+                                ? {
+                                    ...m,
+                                    lessons: m.lessons.map((l) =>
+                                      l.id === lessonDraft.id ? { ...l, ...patch } : l
+                                    ),
+                                  }
+                                : m
+                            )
+                          );
+                        }
+                        setAssignmentPreviewDraft(null);
+                        setEditingLessonCtx(null);
+                        setLessonDraft(null);
+                      }}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        return (
         <div className="fixed inset-0 z-[130] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
           <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-white border border-[#E2E8F0] shadow-2xl flex flex-col overflow-hidden">
             <div className="px-5 py-4 bg-[#F8F9FA] border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
@@ -1305,8 +1553,6 @@ export const CurriculumDndBuilder: React.FC<CurriculumDndBuilderProps> = ({
                 <h4 className="text-sm font-black text-[#0F172A]">
                   {lessonDraft.type === 'QUIZ' || lessonDraft.quiz
                     ? 'Éditeur Quiz Pro'
-                    : lessonDraft.type === 'ASSIGNMENT' || lessonDraft.assignment
-                    ? 'Éditeur Devoir TP'
                     : 'Éditeur de Leçon Riche (Vidéo, Blocs H1–H5 & Shortcodes)'}
                 </h4>
                 <p className="text-[11px] text-slate-500">Module : {editingLessonCtx.module.title}</p>
@@ -1725,7 +1971,8 @@ export const CurriculumDndBuilder: React.FC<CurriculumDndBuilderProps> = ({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ==================================================================== */}
       {/* MODALE : APERÇU ÉTUDIANT EN DIRECT (SANS MOCK, VRAIES DONNÉES)       */}
@@ -1824,7 +2071,23 @@ export const CurriculumDndBuilder: React.FC<CurriculumDndBuilderProps> = ({
                         </div>
                       )}
 
-                    {activePreviewItem.lesson.assignment && (
+                    {activePreviewItem.lesson.liveBlockData && (
+                      <LiveEventLandingBlock
+                        data={activePreviewItem.lesson.liveBlockData}
+                        onJoin={() => {
+                          const live = activePreviewItem.lesson.liveBlockData!;
+                          const targetUrl = live.status === 'replay' ? live.replayUrl : live.joinUrl;
+                          if (targetUrl) window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                        }}
+                      />
+                    )}
+
+                    {activePreviewItem.lesson.assignmentBlockData ? (
+                      <AssignmentStudentView
+                        data={activePreviewItem.lesson.assignmentBlockData}
+                        onSubmitWork={() => {}}
+                      />
+                    ) : activePreviewItem.lesson.assignment && (
                       <div className="p-5 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2">
                         <div className="text-xs font-black text-emerald-800 uppercase">
                           Devoir Pratique • {activePreviewItem.lesson.assignment.maxScore ?? 100} points
