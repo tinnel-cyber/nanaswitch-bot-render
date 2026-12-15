@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Sparkles, ExternalLink, Copy, Check, ClipboardPaste, Play, Film, Maximize2 } from 'lucide-react';
+import { X, Bot, ExternalLink, Copy, Check, ClipboardPaste, Play, Film, Maximize2 } from 'lucide-react';
 import { isSocialOrDirectVideoUrl } from '../../../../utils/socialVideoEmbed';
 
 interface CatalogMediaSourceModalProps {
@@ -176,7 +176,7 @@ export const CatalogMediaSourceModal: React.FC<CatalogMediaSourceModalProps> = (
                 >
                   <span className="flex items-center gap-1.5 min-w-0">
                     {src.id === 'ai-pub' ? (
-                      <Sparkles className="w-4 h-4 shrink-0" />
+                      <Bot className="w-4 h-4 shrink-0" />
                     ) : (
                       <Play className="w-3.5 h-3.5 shrink-0 fill-current" />
                     )}

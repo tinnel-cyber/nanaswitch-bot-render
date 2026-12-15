@@ -63,84 +63,7 @@ export interface LiveProductItem extends StoreProductItem {
   unlockInMinutes?: number;
 }
 
-export const DEMO_LIVE_PRODUCTS: LiveProductItem[] = [
-  {
-    id: 'live-pinned-kit-4k',
-    name: 'Pack Studio Live Stream 4K + Ring Light Pro & Micro',
-    price: 49000,
-    originalPrice: 85000,
-    category: 'Matériel Studio',
-    image: LIVE_STUDIO_KIT_SVG,
-    description: 'Le setup complet clé en main pour diffuser en 4K sur TikTok, Facebook et YouTube simultanément sans aucun lag.',
-    stock: 4,
-    stockLeft: 3,
-    claimedPercent: 82,
-    lotNumber: '#LOT 01',
-    rating: 5.0,
-    reviewCount: 92,
-    badge: 'Offre Épinglée',
-    isPinnedOffer: true,
-    timestampPresentation: 'En cours (08:24)',
-    linkedFunnelId: 'funnel-kit-live-4k'
-  },
-  {
-    id: 'live-prod-masterclass',
-    name: 'Masterclass VIP : Les Secrets du Live Shopping en Afrique',
-    price: 25000,
-    originalPrice: 50000,
-    category: 'Formations & VIP',
-    image: LIVE_MASTERCLASS_VIP_SVG,
-    description: 'Accès à vie à la méthode pas-à-pas pour générer plus de 1 000 000 FCFA par session de direct avec Mobile Money.',
-    stock: 12,
-    stockLeft: 5,
-    claimedPercent: 74,
-    lotNumber: '#LOT 02',
-    rating: 4.9,
-    reviewCount: 140,
-    badge: 'Best-Seller',
-    timestampPresentation: 'Présenté à 12:40',
-    linkedFunnelId: 'funnel-masterclass-live'
-  },
-  {
-    id: 'live-prod-shure-mic',
-    name: 'Microphone Broadcast Pro USB / XLR Shure Type',
-    price: 34000,
-    originalPrice: 48000,
-    category: 'Audio & Son',
-    image: LIVE_MIC_SHURE_SVG,
-    description: 'Capture vocale studio avec réduction active du bruit ambiant pour des webinaires à la clarté cristalline.',
-    stock: 9,
-    stockLeft: 4,
-    claimedPercent: 65,
-    lotNumber: '#LOT 03',
-    rating: 5.0,
-    reviewCount: 64,
-    badge: 'Édition Spéciale',
-    timestampPresentation: 'Présenté à 24:15',
-    linkedFunnelId: 'funnel-mic-broadcast',
-    isLocked: false
-  },
-  {
-    id: 'live-prod-tunnel-auto',
-    name: 'Pack Licence Logiciel : Tunnel de Vente Dépliable & Relances WhatsApp',
-    price: 19500,
-    originalPrice: 39000,
-    category: 'Logiciels & Outils',
-    image: LIVE_AUTO_FUNNEL_SVG,
-    description: 'Permet à vos spectateurs d\'acheter en 1 clic sans quitter votre vidéo avec encaissement instantané Wave & Orange Money.',
-    stock: 18,
-    stockLeft: 8,
-    claimedPercent: 55,
-    lotNumber: '#LOT 04',
-    rating: 4.9,
-    reviewCount: 78,
-    badge: 'Flash -50%',
-    timestampPresentation: 'Présenté à 36:50',
-    linkedFunnelId: 'funnel-license-auto',
-    isLocked: true,
-    unlockInMinutes: 10
-  }
-];
+export const DEMO_LIVE_PRODUCTS: LiveProductItem[] = [];
 
 // =============================================================================
 // MODÈLES ET DONNÉES WEBINAIRES HAUT DE GAMME & REPLAYS VIP
@@ -167,72 +90,7 @@ export interface LiveWebinarItem {
   linkedFunnelId?: string;
 }
 
-export const DEMO_LIVE_WEBINARS: LiveWebinarItem[] = [
-  {
-    id: 'webinar-scaling-afrique',
-    title: 'Scaling E-commerce Afrique : De 0 à 10 000 000 FCFA/mois',
-    category: 'Stratégie & Vente',
-    speaker: {
-      name: 'Dr. Marc Anderson',
-      role: 'Expert Scaling Afrique & FinTech',
-      avatarColor: 'from-amber-400 to-orange-600'
-    },
-    dateBadge: 'Jeudi 15 Octobre à 20h00 GMT',
-    isReplayAvailable: false,
-    keyTakeaways: [
-      'Dompter les algorithmes TikTok Shop & Facebook Ads sans être banni',
-      'Automatiser l\'encaissement Mobile Money multi-pays (Wave, Orange, MTN)',
-      'Logistique & Cash-on-Delivery : Réduire les retours à moins de 4%'
-    ],
-    attendeesCount: 485,
-    price: 15000,
-    originalPrice: 35000,
-    linkedFunnelId: 'funnel-webinar-scaling'
-  },
-  {
-    id: 'webinar-tunnels-whatsapp',
-    title: 'Masterclass Haute Conversion : Tunnels Dépliables & WhatsApp Bot',
-    category: 'Conversion & Automatisation',
-    speaker: {
-      name: 'Aïcha Kaboré',
-      role: 'Directrice Stratégie Nanasore',
-      avatarColor: 'from-purple-500 to-indigo-600'
-    },
-    dateBadge: '🎬 REPLAY DISPONIBLE',
-    isReplayAvailable: true,
-    replayDuration: '1h 45m',
-    keyTakeaways: [
-      'Multiplier par 3 vos ventes sans rediriger vers un site externe lourd',
-      'Relances paniers abandonnés en direct sur WhatsApp avec Sebpay',
-      'Convertir un live streaming en machine à cash automatisée 24h/24'
-    ],
-    attendeesCount: 620,
-    price: 0, // Inclus dans le pass VIP
-    originalPrice: 25000,
-    linkedFunnelId: 'funnel-webinar-tunnels'
-  },
-  {
-    id: 'webinar-ai-video-seller',
-    title: 'IA Générative pour Vendeurs : Créer 50 Vidéos Produits par Semaine',
-    category: 'Intelligence Artificielle',
-    speaker: {
-      name: 'Ibrahim Traoré',
-      role: 'IA & Content Creator Studio',
-      avatarColor: 'from-emerald-400 to-teal-600'
-    },
-    dateBadge: 'Samedi 17 Octobre à 19h00 GMT',
-    isReplayAvailable: false,
-    keyTakeaways: [
-      'Cloner sa voix et son avatar pour vendre en continu sur les réseaux',
-      'Scripts psychologiques d\'urgence pour exploser les ventes flash en live',
-      'Montage vidéo automatique 4K avec sous-titres dynamiques viraux'
-    ],
-    attendeesCount: 340,
-    price: 18500,
-    originalPrice: 40000,
-    linkedFunnelId: 'funnel-webinar-ai'
-  }
-];
+export const DEMO_LIVE_WEBINARS: LiveWebinarItem[] = [];
 
 // =============================================================================
 // MESSAGES DE CHAT INITIAUX & NOTIFICATIONS D'ACHAT
@@ -249,63 +107,6 @@ export interface LiveChatMessage {
   purchaseProduct?: string;
 }
 
-export const INITIAL_CHAT_MESSAGES: LiveChatMessage[] = [
-  {
-    id: 'msg-1',
-    sender: 'Aminata Diallo',
-    text: 'Bonsoir tout le monde depuis Dakar ! L\'image est super nette 🤩',
-    avatarColor: 'from-pink-500 to-rose-600',
-    badge: 'Spectateur',
-    timestamp: '19:42'
-  },
-  {
-    id: 'msg-2',
-    sender: 'Kouassi Marc',
-    text: 'Est-ce que le Ring Light est livré avec le trépied réglable ?',
-    avatarColor: 'from-indigo-500 to-blue-600',
-    badge: 'Spectateur',
-    timestamp: '19:43'
-  },
-  {
-    id: 'msg-3',
-    sender: 'Modérateur Nanasore 🔥',
-    text: 'Oui Kouassi ! Tout est inclus dans le pack 4K avec garantie 1 an et livraison 24h.',
-    avatarColor: 'from-amber-400 to-orange-500',
-    badge: 'Modérateur',
-    timestamp: '19:43'
-  },
-  {
-    id: 'msg-4',
-    sender: 'Moussa Konaté',
-    text: 'Je viens de commander le pack via Wave, le tiroir s\'est ouvert direct sans couper la vidéo ! Trop fort 🔥',
-    avatarColor: 'from-emerald-500 to-teal-600',
-    badge: 'Acheteur Vérifié',
-    timestamp: '19:44'
-  },
-  {
-    id: 'msg-sys-1',
-    sender: 'Système Live',
-    text: '🎉 Moussa K. vient de débloquer l\'offre Pack Studio Live Stream 4K !',
-    avatarColor: 'from-amber-400 to-yellow-500',
-    badge: 'Acheteur Vérifié',
-    timestamp: '19:44',
-    isSystemPurchase: true,
-    purchaseProduct: 'Pack Studio Live Stream 4K + Ring Light Pro'
-  },
-  {
-    id: 'msg-5',
-    sender: 'Fatou Bamba',
-    text: 'Le bouton pour activer le son marche super bien sur iPhone merci 👌',
-    avatarColor: 'from-purple-500 to-indigo-600',
-    badge: 'VIP',
-    timestamp: '19:45'
-  }
-];
+export const INITIAL_CHAT_MESSAGES: LiveChatMessage[] = [];
 
-export const MOCK_PURCHASE_EVENTS = [
-  { name: 'Ousmane S.', product: 'Pack Studio Live Stream 4K + Ring Light Pro' },
-  { name: 'Aïcha D.', product: 'Masterclass VIP : Dominer le Live Commerce' },
-  { name: 'Jean-Luc T.', product: 'Microphone Broadcast Pro USB / XLR' },
-  { name: 'Mariam K.', product: 'Pack Studio Live Stream 4K + Ring Light Pro' },
-  { name: 'Ibrahim B.', product: 'Pack Licence Logiciel : Tunnel Dépliable' }
-];
+export const MOCK_PURCHASE_EVENTS: { name: string; product: string }[] = [];

@@ -13,8 +13,6 @@ import { LiveWebinarsSection } from './LiveWebinarsSection';
 import { LiveAlertModal } from './LiveAlertModal';
 import { LiveHighTicketDetailModal } from './LiveHighTicketDetailModal';
 import { 
-  DEMO_LIVE_PRODUCTS, 
-  DEMO_LIVE_WEBINARS,
   LiveProductItem,
   LiveWebinarItem 
 } from './liveStreamAssets';
@@ -136,14 +134,14 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
     });
   }, [filteredProducts, allProducts]);
 
-  // Offre épinglée du moment (première offre épinglée ou premier produit)
-  const pinnedProduct = useMemo<LiveProductItem>(() => {
+  // Offre épinglée du moment (première offre épinglée ou premier produit réel)
+  const pinnedProduct = useMemo<LiveProductItem | null>(() => {
     if (customConfig?.specialOfferProductId) {
       const matched = effectiveLiveProducts.find((p) => p.id === customConfig.specialOfferProductId);
       if (matched) return matched;
     }
     const found = effectiveLiveProducts.find((p) => p.isPinnedOffer);
-    return found || effectiveLiveProducts[0] || DEMO_LIVE_PRODUCTS[0];
+    return found || effectiveLiveProducts[0] || null;
   }, [effectiveLiveProducts, customConfig?.specialOfferProductId]);
 
   // Gestionnaire d'ajout au panier

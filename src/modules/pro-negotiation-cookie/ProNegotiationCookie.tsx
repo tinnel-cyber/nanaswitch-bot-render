@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   X,
-  Sparkles,
+  Tag,
   Clock,
   CheckCircle2,
   AlertCircle,
@@ -504,7 +504,7 @@ export const ProNegotiationCookie: React.FC<ProNegotiationCookieProps> = ({
                   />
                   <div className="min-w-0">
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#1E40AF]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1E3A8A] border border-[#2563EB]/20">
-                      <Sparkles className="h-3 w-3 text-[#2563EB]" />
+                      <Tag className="h-3 w-3 text-[#2563EB]" />
                       Négociation directe
                     </span>
                     <h3 className="mt-1 text-sm font-extrabold text-[#0F2460] truncate">

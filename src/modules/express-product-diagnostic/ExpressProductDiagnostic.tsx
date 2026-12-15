@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import {
-  Sparkles,
+  ClipboardCheck,
   CheckCircle2,
   AlertTriangle,
   XCircle,
@@ -169,7 +169,7 @@ export const ExpressProductDiagnostic: React.FC<ExpressProductDiagnosticProps> =
               background: "linear-gradient(135deg, #1E3A8A 0%, #1D4ED8 55%, #2563EB 100%)",
             }}
           >
-            <Sparkles className="h-4 w-4 text-blue-200" />
+            <ClipboardCheck className="h-4 w-4 text-blue-200" />
             Faire le test ({questions.length} questions)
           </button>
         </div>

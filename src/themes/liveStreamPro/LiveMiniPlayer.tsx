@@ -5,14 +5,12 @@ import { formatCFA, playTapBeep, playValidationBeep } from '../../utils/audio';
 
 interface LiveMiniPlayerProps {
   streamUrl?: string;
-  pinnedProduct: LiveProductItem;
+  pinnedProduct?: LiveProductItem | null;
   onOpenOffer: (product: LiveProductItem) => void;
   isVisible: boolean;
   onClose: () => void;
   onScrollToTop: () => void;
 }
-
-const DEFAULT_DEMO_STREAM_VIDEO = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4';
 
 export const LiveMiniPlayer: React.FC<LiveMiniPlayerProps> = ({
   streamUrl,
@@ -24,7 +22,7 @@ export const LiveMiniPlayer: React.FC<LiveMiniPlayerProps> = ({
 }) => {
   const [isMuted, setIsMuted] = useState(true);
 
-  if (!isVisible) return null;
+  if (!isVisible || !pinnedProduct) return null;
 
   const isYouTube = streamUrl && (streamUrl.includes('youtube.com') || streamUrl.includes('youtu.be'));
   const isTwitch = streamUrl && streamUrl.includes('twitch.tv');
@@ -66,15 +64,19 @@ export const LiveMiniPlayer: React.FC<LiveMiniPlayerProps> = ({
             title="Mini Live Twitch"
             className="w-full h-full border-0 pointer-events-none"
           />
-        ) : (
+        ) : streamUrl ? (
           <video
-            src={streamUrl || DEFAULT_DEMO_STREAM_VIDEO}
+            src={streamUrl}
             autoPlay
             loop
             muted={isMuted}
             playsInline
             className="w-full h-full object-cover"
           />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-[#090A0F] text-xs font-bold text-slate-400">
+            Flux direct en attente
+          </div>
         )}
 
         {/* Gradient sombre pour lisibilité */}
