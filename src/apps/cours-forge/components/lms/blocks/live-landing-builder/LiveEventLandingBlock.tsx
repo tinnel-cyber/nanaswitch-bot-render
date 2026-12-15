@@ -26,7 +26,17 @@ export const LiveEventLandingBlock: React.FC<{
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [selectedDayIdx, setSelectedDayIdx] = useState(0);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
-  const [timeLeft, setTimeLeft] = useState({ d: 2, h: 14, m: 35, s: 12 });
+  const computeTimeLeft = () => {
+    const diff = new Date(data.startDateIso).getTime() - Date.now();
+    if (!Number.isFinite(diff) || diff <= 0) return { d: 0, h: 0, m: 0, s: 0 };
+    return {
+      d: Math.floor(diff / (1000 * 60 * 60 * 24)),
+      h: Math.floor((diff / (1000 * 60 * 60)) % 24),
+      m: Math.floor((diff / (1000 * 60)) % 60),
+      s: Math.floor((diff / 1000) % 60),
+    };
+  };
+  const [timeLeft, setTimeLeft] = useState(computeTimeLeft);
 
   const channelInfo = CHANNEL_META[data.channel];
   const isCoaching = data.channel === "coaching_1to1";
@@ -35,15 +45,9 @@ export const LiveEventLandingBlock: React.FC<{
 
   useEffect(() => {
     if (data.status !== "upcoming") return;
+    setTimeLeft(computeTimeLeft());
     const timer = setInterval(() => {
-      const diff = new Date(data.startDateIso).getTime() - Date.now();
-      if (diff <= 0) return;
-      setTimeLeft({
-        d: Math.floor(diff / (1000 * 60 * 60 * 24)),
-        h: Math.floor((diff / (1000 * 60 * 60)) % 24),
-        m: Math.floor((diff / (1000 * 60)) % 60),
-        s: Math.floor((diff / 1000) % 60),
-      });
+      setTimeLeft(computeTimeLeft());
     }, 1000);
     return () => clearInterval(timer);
   }, [data.startDateIso, data.status]);

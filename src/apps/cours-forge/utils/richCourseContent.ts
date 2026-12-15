@@ -105,5 +105,17 @@ export function renderRichCourseHtml(rawHtml: string): string {
       </span>`
   );
 
+  // 6. Mise en forme des listes à étoiles (* / ★) et des listes hiérarchiques (1., A., a.)
+  html = html.replace(
+    /<ul\s+data-list="stars"[^>]*>([\s\S]*?)<\/ul>/gi,
+    (_, inner) => {
+      const styledItems = inner.replace(
+        /<li([^>]*)>/gi,
+        '<li$1 class="flex items-start gap-2 my-1"><span class="text-amber-500 font-black shrink-0">★</span><span class="flex-1">'
+      ).replace(/<\/li>/gi, '</span></li>');
+      return `<ul class="my-2.5 pl-1 space-y-1 list-none">${styledItems}</ul>`;
+    }
+  );
+
   return html;
 }
