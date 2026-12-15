@@ -119,6 +119,9 @@ const EXCLUDED_SYSTEM_STORE_KEYS = new Set([
   '45d5574e',
   'boutique-45d557',
   '45d5574e-518a-4b10-b7c0-e2a298cce5a8',
+  '4d1b5511',
+  'boutique-4d1b55',
+  '4d1b5511-38a7-4b7f-9d18-542384de5ba9',
 ]);
 
 function isExcludedSystemStore(idOrSlug?: string | null): boolean {
