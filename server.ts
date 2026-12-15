@@ -7612,6 +7612,47 @@ async function startServer() {
     return res.json({ success: true, courseId: cleanId, endedAt: nowIso, revokedCount });
   });
 
+  // POST /api/marketplace/negotiation/verify-token — Vérifie et consomme un token de Négociation Pro côté serveur
+  app.post('/api/marketplace/negotiation/verify-token', async (req, res) => {
+    const { productId, visitorKey, checkoutToken } = req.body || {};
+    const cleanProductId = String(productId || '').trim();
+    const cleanVisitorKey = String(visitorKey || '').trim();
+    const cleanToken = String(checkoutToken || '').trim();
+
+    if (!cleanProductId || !cleanVisitorKey || !cleanToken) {
+      return res.status(400).json({ valid: false, message: 'Paramètres de vérification manquants.' });
+    }
+    if (!supabaseAdmin) {
+      return res.status(503).json({ valid: false, message: 'Service de vérification temporairement indisponible.' });
+    }
+
+    try {
+      const { data, error } = await supabaseAdmin.rpc('verify_and_consume_negotiation_token', {
+        p_product_id: cleanProductId,
+        p_visitor_key: cleanVisitorKey,
+        p_checkout_token: cleanToken,
+      });
+
+      if (error || !data?.valid) {
+        return res.status(400).json({
+          valid: false,
+          message: data?.message || error?.message || 'Offre négociée invalide ou expirée.',
+        });
+      }
+
+      return res.json({
+        valid: true,
+        acceptedPrice: Number(data.acceptedPrice ?? data.accepted_price ?? 0),
+        sessionId: data.sessionId || data.session_id || null,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        valid: false,
+        message: err?.message || 'Erreur interne lors de la vérification du token.',
+      });
+    }
+  });
+
   // GET /api/lms/courses/published — Liste les cours publiés du Campus Privé prêts pour le Thème Digital Pro
   app.get('/api/lms/courses/published', async (req, res) => {
     const tenantId = String(req.query?.tenantId || '').trim();
