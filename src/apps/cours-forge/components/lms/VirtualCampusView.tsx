@@ -44,6 +44,9 @@ import {
 import { awardReputationPoints } from '../../../../services/communityService';
 import { supabase } from '../../../../lib/supabase';
 import { renderRichCourseHtml } from '../../utils/richCourseContent';
+import { LiveEventLandingBlock } from './blocks/live-landing-builder';
+import { AssignmentStudentView } from './blocks/assignment-block-builder';
+import { bookCourseLiveSession, submitRichAssignmentWork } from '../../../../services/lmsService';
 
 const ConfettiCelebration = React.lazy(() => 
   import('./ConfettiCelebration').then(m => ({ default: m.ConfettiCelebration }))
@@ -1299,6 +1302,49 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
               <div className="mt-2 text-[11px] font-bold text-emerald-700">{offlineFeedback}</div>
             )}
           </div>
+
+          {/* Landing Page Live complète (live-landing-builder) */}
+          {activeLesson.liveBlockData && (
+            <div className="px-2 sm:px-0 py-4 bg-white border-t border-[#E2E8F0]">
+              <LiveEventLandingBlock
+                data={activeLesson.liveBlockData}
+                onBook={async (slot) => {
+                  await bookCourseLiveSession({
+                    liveBlockId: activeLesson.liveBlockData!.id,
+                    slot,
+                  });
+                }}
+                onJoin={() => {
+                  const live = activeLesson.liveBlockData!;
+                  const targetUrl = live.status === 'replay' ? live.replayUrl : live.joinUrl;
+                  if (targetUrl) window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                }}
+              />
+            </div>
+          )}
+
+          {/* Vue Devoir Riche & Soumission Complète (assignment-block-builder) */}
+          {activeLesson.assignmentBlockData && (
+            <div className="px-2 sm:px-0 py-4 bg-white border-t border-[#E2E8F0]">
+              <AssignmentStudentView
+                data={activeLesson.assignmentBlockData}
+                onSubmitWork={async (payload) => {
+                  await submitRichAssignmentWork({
+                    courseId: course.id,
+                    lessonId: activeLesson.id,
+                    assignmentId: payload.assignmentId,
+                    textResponseHtml: payload.textResponseHtml,
+                    externalLink: payload.externalLink,
+                    attachedFiles: payload.attachedFiles.map((f) => ({
+                      name: f.name,
+                      size: f.size,
+                      type: f.type,
+                    })),
+                  });
+                }}
+              />
+            </div>
+          )}
 
           {/* Chapitres Vidéo Horodatés (Course Builder Pro v2) */}
           {activeLesson.videoChapters && activeLesson.videoChapters.length > 0 && (

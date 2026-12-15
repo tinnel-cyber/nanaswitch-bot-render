@@ -1647,6 +1647,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
           {viewMode === 'DND_BUILDER' ? (
             <div className="flex-1 w-full h-full overflow-y-auto overscroll-contain bg-[#F8F9FA] p-4 sm:p-6 lg:p-8">
               <CurriculumDndBuilder
+                courseId={activeCourseId}
+                tenantId={currentUser?.storeId || ''}
                 modules={modules}
                 courseTitle={activeCourseTitle}
                 onCourseTitleChange={(nextTitle) => setActiveCourseTitle(nextTitle)}

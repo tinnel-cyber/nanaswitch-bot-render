@@ -1466,6 +1466,8 @@ export interface CourseLesson {
   attachments?: LessonResource[];
   contentBlocks?: CourseContentBlock[];
   videoChapters?: CourseVideoChapter[];
+  liveBlockData?: import('./apps/cours-forge/components/lms/blocks/live-landing-builder/types').LiveBlockData;
+  assignmentBlockData?: import('./apps/cours-forge/components/lms/blocks/assignment-block-builder/types').AssignmentBlockData;
   assignment?: LessonAssignment;
   quiz?: LessonQuiz;
   liveSessionConfig?: LiveSessionConfig;
