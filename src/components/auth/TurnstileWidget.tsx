@@ -48,15 +48,41 @@ export const TurnstileWidget: React.FC<Props> = ({ action, onToken, resetSignal 
     loadScript()
       .then(() => {
         if (cancelled || !ref.current) return;
+        const maskedKey = TURNSTILE_SITE_KEY
+          ? `${TURNSTILE_SITE_KEY.slice(0, 10)}...${TURNSTILE_SITE_KEY.slice(-4)}`
+          : 'MISSING';
+        console.info('[TURNSTILE] Render', {
+          sitekey: maskedKey,
+          action,
+          host: typeof window !== 'undefined' ? window.location.hostname : 'ssr',
+        });
         widgetId.current = (window as any).turnstile.render(ref.current, {
           sitekey: TURNSTILE_SITE_KEY,
           action,
-          callback: (t: string) => cb.current(t),
-          'expired-callback': () => cb.current(null),
-          'error-callback': () => cb.current(null),
+          callback: (t: string) => {
+            cb.current(t);
+          },
+          'expired-callback': () => {
+            console.warn('[TURNSTILE] Jeton expiré, réinitialisation requise.');
+            cb.current(null);
+          },
+          'timeout-callback': () => {
+            console.warn('[TURNSTILE] Délai de vérification dépassé (timeout).');
+            cb.current(null);
+          },
+          'error-callback': (errCode: any) => {
+            console.error('[TURNSTILE] Erreur Cloudflare Turnstile :', errCode, {
+              sitekey: maskedKey,
+              host: typeof window !== 'undefined' ? window.location.hostname : 'ssr',
+            });
+            cb.current(null);
+          },
         });
       })
-      .catch(() => cb.current(null));
+      .catch((err) => {
+        console.error('[TURNSTILE] Échec chargement script :', err);
+        cb.current(null);
+      });
     return () => {
       cancelled = true;
       cb.current(null);
