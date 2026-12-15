@@ -45,7 +45,7 @@ export const VideoLessonNode: React.FC<NodeProps> = ({ id, data, selected }) => 
         {/* Badge Mode */}
         {isAiAvatar ? (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[9.5px] font-black border border-rose-200">
-            <Sparkles className="w-2.5 h-2.5" />
+            <Video className="w-2.5 h-2.5" />
             <span>Avatar IA</span>
           </span>
         ) : isYouTube ? (

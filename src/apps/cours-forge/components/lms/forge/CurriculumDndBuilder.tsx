@@ -263,7 +263,7 @@ const SortableLessonItem: React.FC<SortableLessonItemProps> = ({
             className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 border border-transparent hover:border-amber-200 transition cursor-pointer"
             title="Ouvrir le Simulateur IRT"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sliders className="w-3.5 h-3.5" />
           </button>
         )}
         {onDeleteLesson && (
@@ -1015,7 +1015,7 @@ export const CurriculumDndBuilder: React.FC<CurriculumDndBuilderProps> = ({
               },
               {
                 key: 'enableGamification' as const,
-                icon: Sparkles,
+                icon: Trophy,
                 title: 'Points XP & Badges de progression',
                 desc: 'Récompense automatiquement la validation des leçons et des quiz.',
               },

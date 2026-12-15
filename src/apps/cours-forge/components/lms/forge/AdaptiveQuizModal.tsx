@@ -550,7 +550,7 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                     }}
                     className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 disabled:opacity-60 cursor-pointer group"
                   >
-                    <Sparkles className="w-4 h-4 group-hover:rotate-12 transition-transform" />
+                    <BrainCircuit className="w-4 h-4" />
                     <span>{isGeneratingAI ? 'Génération en cours...' : '+ IA Générer Question Calibrée'}</span>
                     <Crown className="w-3.5 h-3.5 text-slate-950 fill-slate-950 shrink-0" />
                   </button>

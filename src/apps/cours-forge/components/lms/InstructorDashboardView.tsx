@@ -1140,7 +1140,7 @@ const NavigationHub: React.FC<NavigationHubProps> = ({ onNavigate, isFree = fals
       key: 'VIDEO_PUB_GOOGLE_FLOW',
       title: 'Création Vidéo Pub (Google Flow)',
       desc: 'Studio d’animation IA pour concevoir des spots publicitaires viraux.',
-      icon: Sparkles,
+      icon: BookOpen,
       color: 'from-pink-600 to-rose-600',
       badge: isFree ? 'Pro 👑' : 'Studio Pub',
       isProOnly: true

@@ -17,7 +17,7 @@ import {
   ChevronRight,
   ExternalLink,
   GraduationCap,
-  Sparkles,
+  Store,
   ArrowRight,
   LogOut,
   Play,
@@ -1185,7 +1185,7 @@ export const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs shadow-xs hover:shadow-md transition active:scale-95 cursor-pointer"
             title="Accéder au Next-Gen Marketplace pour explorer et souscrire à de nouveaux cours"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <Store className="w-3.5 h-3.5 text-white" />
             <span className="hidden md:inline">Marketplace Next-Gen</span>
             <span className="md:hidden">Marketplace</span>
           </button>
@@ -1406,7 +1406,7 @@ export const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({
                       }}
                       className="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition"
                     >
-                      <Sparkles className="w-4 h-4 text-rose-500" />
+                      <Store className="w-4 h-4 text-[#1D4ED8]" />
                       <span>Catalogue Marketplace</span>
                     </button>
                   )}
@@ -1551,7 +1551,7 @@ export const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({
               >
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1D4ED8]">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <Store className="w-3.5 h-3.5 text-[#1D4ED8]" />
                     <span>Marketplace Next-Gen</span>
                   </div>
                   <p className="text-[11px] text-slate-600 font-medium mt-0.5">
@@ -2159,7 +2159,7 @@ export const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({
                     onClick={handleOpenMarketplace}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs shadow-xs transition active:scale-95 cursor-pointer"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                    <BookOpen className="w-3.5 h-3.5 text-white" />
                     <span>+ Souscrire à un cours</span>
                   </button>
 

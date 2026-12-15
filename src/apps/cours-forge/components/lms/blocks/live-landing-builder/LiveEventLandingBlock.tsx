@@ -167,7 +167,7 @@ export const LiveEventLandingBlock: React.FC<{
                   }`}
                   style={{ color: theme.primaryColor }}
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Radio className="h-3.5 w-3.5" />
                   A VENIR
                 </span>
               )}

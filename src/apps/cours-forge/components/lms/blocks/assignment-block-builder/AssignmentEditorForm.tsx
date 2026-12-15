@@ -134,7 +134,7 @@ export const AssignmentEditorForm: React.FC<AssignmentEditorFormProps> = ({
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8] flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5" />
+              <FileText className="h-3.5 w-3.5" />
               Constructeur de cours - Bloc Devoir
             </p>
             <h1 className="text-base sm:text-lg font-extrabold text-[#0F2460]">
