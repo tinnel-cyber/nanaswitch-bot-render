@@ -1399,14 +1399,37 @@ export const CurriculumDndBuilder: React.FC<CurriculumDndBuilderProps> = ({
                               data: savedLiveData,
                             })
                           : null;
-                        const finalLiveData: LiveBlockData = remoteId
-                          ? { ...savedLiveData, id: remoteId }
-                          : savedLiveData;
+                        const finalLiveId = remoteId || savedLiveData.id || lessonDraft.id;
+                        const resolvedJoinUrl =
+                          savedLiveData.joinUrl ||
+                          (savedLiveData.channel === 'jitsi'
+                            ? `https://meet.jit.si/nana-${encodeURIComponent(finalLiveId)}`
+                            : `/live/${encodeURIComponent(finalLiveId)}`);
+                        const finalLiveData: LiveBlockData = {
+                          ...savedLiveData,
+                          id: finalLiveId,
+                          joinUrl: resolvedJoinUrl,
+                        };
                         const patch: Partial<CourseLesson> = {
                           title: finalLiveData.title || lessonDraft.title,
                           type: 'LIVE',
                           durationMinutes: finalLiveData.durationMinutes || lessonDraft.durationMinutes || 60,
                           liveBlockData: finalLiveData,
+                          liveSessionConfig: {
+                            provider:
+                              finalLiveData.channel === 'jitsi'
+                                ? 'JITSI'
+                                : finalLiveData.channel === 'zoom'
+                                ? 'ZOOM'
+                                : finalLiveData.channel === 'google_meet'
+                                ? 'GOOGLE_MEET'
+                                : 'DAILY',
+                            meetingUrl: resolvedJoinUrl,
+                            jitsiRoomName: `nana-${finalLiveId}`,
+                            scheduledAt: finalLiveData.startDateIso,
+                            durationMinutes: finalLiveData.durationMinutes || 60,
+                            title: finalLiveData.title || lessonDraft.title,
+                          } as any,
                         };
                         if (onUpdateLesson) {
                           onUpdateLesson(editingLessonCtx.module.id, lessonDraft.id, patch);
@@ -1828,45 +1851,110 @@ export const CurriculumDndBuilder: React.FC<CurriculumDndBuilderProps> = ({
                     </label>
                   </div>
 
-                  {/* Éditeur de Blocs Riches + Shortcodes */}
-                  <div className="space-y-2.5">
+                  {/* Éditeur de Blocs Riches Empilables à l'infini + Points (1, A, a, ★) + Shortcodes */}
+                  <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <label className="text-xs font-black text-[#0F172A] flex items-center gap-1.5">
-                        <Code2 className="w-4 h-4 text-[#1D4ED8]" /> Contenu Riche (H1–H5, HTML & Shortcodes Nanasore)
+                        <Code2 className="w-4 h-4 text-[#1D4ED8]" /> Blocs de Contenu Empilables ({(lessonDraft.contentBlocks || []).length}) — H1–H5, Points (1, A, a, ★) & Shortcodes
                       </label>
-                      <button
-                        type="button"
-                        onClick={() => setShowHtmlPreview((v) => !v)}
-                        className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#1D4ED8] border border-blue-200 text-[11px] font-bold cursor-pointer"
-                      >
-                        {showHtmlPreview ? 'Retour Édition' : 'Aperçu Rendu'}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = [
+                              ...(lessonDraft.contentBlocks || []),
+                              { id: `blk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type: 'rich', html: '' },
+                            ];
+                            setLessonDraft({ ...lessonDraft, contentBlocks: next });
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-[#1D4ED8] hover:bg-blue-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" /> Empiler un bloc
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowHtmlPreview((v) => !v)}
+                          className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#1D4ED8] border border-blue-200 text-[11px] font-bold cursor-pointer"
+                        >
+                          {showHtmlPreview ? 'Retour Édition' : 'Aperçu Rendu'}
+                        </button>
+                      </div>
                     </div>
 
                     {(lessonDraft.contentBlocks || []).map((blk, bIdx) => (
                       <div key={blk.id} className="rounded-xl border border-[#E2E8F0] bg-white overflow-hidden">
-                        <div className="px-3 py-2 bg-[#F8F9FA] border-b border-[#E2E8F0] flex flex-wrap items-center gap-1.5">
-                          {[
-                            { label: 'H1', snip: '<h1>Titre principal</h1>' },
-                            { label: 'H2', snip: '<h2>Sous-titre</h2>' },
-                            { label: 'H3', snip: '<h3>Point clé</h3>' },
-                            { label: 'H5', snip: '<h5>Note discrète</h5>' },
-                            { label: 'Liste', snip: '<ul>\n  <li>Élément 1</li>\n  <li>Élément 2</li>\n</ul>' },
-                            { label: '💡 Alerte Or', snip: '[alerte_or titre="Astuce Terrain"]Votre conseil clé ici.[/alerte_or]' },
-                            { label: '💬 WhatsApp', snip: '[cta_whatsapp tel="22670000000" texte="Poser une question sur WhatsApp"]' },
-                            { label: '📄 PDF', snip: '[telecharger_pdf titre="Guide PDF" fichier="https://..."]' },
-                            { label: '⏱ Saut Vidéo', snip: '[video_saut temps="02:30" label="Voir la démonstration"]' },
-                            { label: '🏆 Badge XP', snip: '[badge_xp points="50" label="Notion maîtrisée"]' },
-                          ].map((btn) => (
-                            <button
-                              key={btn.label}
-                              type="button"
-                              onClick={() => insertSnippetIntoBlock(bIdx, btn.snip)}
-                              className="px-2 py-1 rounded-md bg-white hover:bg-blue-50 text-[#0F172A] hover:text-[#1D4ED8] border border-[#E2E8F0] text-[10.5px] font-bold transition cursor-pointer"
-                            >
-                              {btn.label}
-                            </button>
-                          ))}
+                        <div className="px-3 py-2 bg-[#F8F9FA] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded bg-blue-50 text-[#1D4ED8] border border-blue-200 text-[10px] font-black">
+                              Bloc #{bIdx + 1}
+                            </span>
+                            {[
+                              { label: 'H1', snip: '<h1>Titre principal</h1>' },
+                              { label: 'H2', snip: '<h2>Sous-titre</h2>' },
+                              { label: 'H3', snip: '<h3>Point clé</h3>' },
+                              { label: 'H5', snip: '<h5>Note discrète</h5>' },
+                              { label: '1. 2. 3.', snip: '<ol style="list-style-type: decimal; padding-left: 1.5rem;">\n  <li>Point 1</li>\n  <li>Point 2</li>\n  <li>Point 3</li>\n</ol>' },
+                              { label: 'A. B. C.', snip: '<ol style="list-style-type: upper-alpha; padding-left: 1.5rem;">\n  <li>Point A</li>\n  <li>Point B</li>\n  <li>Point C</li>\n</ol>' },
+                              { label: 'a. b. c.', snip: '<ol style="list-style-type: lower-alpha; padding-left: 1.5rem;">\n  <li>Petit a</li>\n  <li>Petit b</li>\n  <li>Petit c</li>\n</ol>' },
+                              { label: '★ Étoiles *', snip: '<ul data-list="stars">\n  <li>Point étoile 1</li>\n  <li>Point étoile 2</li>\n</ul>' },
+                              { label: '↳ Plan imbriqué', snip: '<ol style="list-style-type: decimal; padding-left: 1.5rem;">\n  <li>Grand point 1\n    <ol style="list-style-type: upper-alpha; padding-left: 1.5rem;">\n      <li>Sous-point A\n        <ol style="list-style-type: lower-alpha; padding-left: 1.5rem;">\n          <li>Détail a</li>\n          <li>Détail b</li>\n        </ol>\n      </li>\n    </ol>\n  </li>\n</ol>' },
+                              { label: '💡 Alerte Or', snip: '[alerte_or titre="Astuce Terrain"]Votre conseil clé ici.[/alerte_or]' },
+                              { label: '💬 WhatsApp', snip: '[cta_whatsapp tel="22670000000" texte="Poser une question sur WhatsApp"]' },
+                              { label: '📄 PDF', snip: '[telecharger_pdf titre="Guide PDF" fichier="https://..."]' },
+                              { label: '⏱ Saut Vidéo', snip: '[video_saut temps="02:30" label="Voir la démonstration"]' },
+                              { label: '🏆 Badge XP', snip: '[badge_xp points="50" label="Notion maîtrisée"]' },
+                            ].map((btn) => (
+                              <button
+                                key={btn.label}
+                                type="button"
+                                onClick={() => insertSnippetIntoBlock(bIdx, btn.snip)}
+                                className="px-2 py-1 rounded-md bg-white hover:bg-blue-50 text-[#0F172A] hover:text-[#1D4ED8] border border-[#E2E8F0] text-[10.5px] font-bold transition cursor-pointer"
+                              >
+                                {btn.label}
+                              </button>
+                            ))}
+                          </div>
+                          {(lessonDraft.contentBlocks || []).length > 1 && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                disabled={bIdx === 0}
+                                onClick={() => {
+                                  const next = [...(lessonDraft.contentBlocks || [])];
+                                  [next[bIdx - 1], next[bIdx]] = [next[bIdx], next[bIdx - 1]];
+                                  setLessonDraft({ ...lessonDraft, contentBlocks: next });
+                                }}
+                                className="px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-[10px] font-bold text-slate-600 disabled:opacity-30 cursor-pointer"
+                                title="Monter ce bloc"
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                disabled={bIdx === (lessonDraft.contentBlocks || []).length - 1}
+                                onClick={() => {
+                                  const next = [...(lessonDraft.contentBlocks || [])];
+                                  [next[bIdx + 1], next[bIdx]] = [next[bIdx], next[bIdx + 1]];
+                                  setLessonDraft({ ...lessonDraft, contentBlocks: next });
+                                }}
+                                className="px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-[10px] font-bold text-slate-600 disabled:opacity-30 cursor-pointer"
+                                title="Descendre ce bloc"
+                              >
+                                ↓
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = (lessonDraft.contentBlocks || []).filter((_, i) => i !== bIdx);
+                                  setLessonDraft({ ...lessonDraft, contentBlocks: next });
+                                }}
+                                className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                title="Supprimer ce bloc"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
                         </div>
 
                         {showHtmlPreview ? (
@@ -1883,7 +1971,7 @@ export const CurriculumDndBuilder: React.FC<CurriculumDndBuilderProps> = ({
                               next[bIdx] = { ...blk, html: e.target.value };
                               setLessonDraft({ ...lessonDraft, contentBlocks: next });
                             }}
-                            placeholder="Saisissez le cours écrit, utilisez les boutons H1–H5 ou les shortcodes ci-dessus..."
+                            placeholder="Saisissez votre texte, ou cliquez sur 1. 2. 3., A. B. C., a. b. c., ★ Étoiles, Plan imbriqué ou + Empiler un bloc..."
                             className="w-full p-3.5 text-xs font-mono text-[#0F172A] focus:outline-none"
                           />
                         )}

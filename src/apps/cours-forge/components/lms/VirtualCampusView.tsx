@@ -1316,8 +1316,21 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                 }}
                 onJoin={() => {
                   const live = activeLesson.liveBlockData!;
-                  const targetUrl = live.status === 'replay' ? live.replayUrl : live.joinUrl;
-                  if (targetUrl) window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                  if (live.status === 'replay' && live.replayUrl) {
+                    window.open(live.replayUrl, '_blank', 'noopener,noreferrer');
+                    return;
+                  }
+                  if (live.joinUrl) {
+                    window.open(live.joinUrl, '_blank', 'noopener,noreferrer');
+                    return;
+                  }
+                  // Connexion directe à notre application Nana Live native
+                  const roomSlug = encodeURIComponent(live.id || activeLesson.id || course.id);
+                  if (live.channel === 'jitsi') {
+                    window.open(`https://meet.jit.si/nana-${roomSlug}`, '_blank', 'noopener,noreferrer');
+                  } else {
+                    window.open(`/live/${roomSlug}`, '_blank', 'noopener,noreferrer');
+                  }
                 }}
               />
             </div>
