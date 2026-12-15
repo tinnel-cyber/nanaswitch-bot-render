@@ -80,6 +80,16 @@ import {
 import { MarketplaceAutoPlayVideo } from './MarketplaceAutoPlayVideo';
 import { ZoomableProductImage } from '../common/ZoomableProductImage';
 import { MarketplaceProductRowCarousel } from './MarketplaceProductRowCarousel';
+import { supabase } from '../../lib/supabase';
+import {
+  ExpressProductDiagnostic,
+  createSupabaseDiagnosticService,
+  DiagnosticConfig,
+} from '../../modules/express-product-diagnostic';
+import {
+  ProNegotiationCookie,
+  createSupabaseNegotiationService,
+} from '../../modules/pro-negotiation-cookie';
 
 export interface MarketDirectoryProps {
   onNavigateHome?: () => void;
@@ -252,6 +262,63 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   const [sortBy, setSortBy] = useState<'TRENDING' | 'PROMO' | 'PRICE_ASC' | 'PRICE_DESC'>('TRENDING');
   const [offerTypeFilter, setOfferTypeFilter] = useState<'ALL' | 'PHYSICAL' | 'SERVICE' | 'DIGITAL' | 'LIVE'>('ALL');
   const [quickViewProduct, setQuickViewProduct] = useState<MarketplaceProductOffer | null>(null);
+  const [quickViewDiagnosticConfig, setQuickViewDiagnosticConfig] = useState<DiagnosticConfig | null>(null);
+  const [isDiagnosticConfigChecked, setIsDiagnosticConfigChecked] = useState<boolean>(false);
+  const diagnosticService = useMemo(() => createSupabaseDiagnosticService(supabase), []);
+  const negotiationService = useMemo(() => createSupabaseNegotiationService(supabase), []);
+
+  useEffect(() => {
+    let active = true;
+    if (!quickViewProduct?.id) {
+      setQuickViewDiagnosticConfig(null);
+      setIsDiagnosticConfigChecked(false);
+      return;
+    }
+    setQuickViewDiagnosticConfig(null);
+    setIsDiagnosticConfigChecked(false);
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from('product_diagnostic_configs')
+          .select('*')
+          .eq('product_id', quickViewProduct.id)
+          .eq('enabled', true)
+          .maybeSingle();
+        if (!active) return;
+        if (data) {
+          setQuickViewDiagnosticConfig({
+            productId: data.product_id,
+            enabled: Boolean(data.enabled),
+            category: data.category || 'cosmetics',
+            title: data.title || 'Vérifiez si ce produit est fait pour vous',
+            subtitle: data.subtitle || '',
+            badgeLabel: data.badge_label || 'Diagnostic Express',
+            estimatedSeconds: Number(data.estimated_seconds) || 45,
+            questions: Array.isArray(data.questions) ? data.questions : [],
+            idealMinScore: Number(data.ideal_min_score) || 70,
+            cautionMinScore: Number(data.caution_min_score) || 40,
+            idealHeadline: data.ideal_headline || '',
+            idealSummary: data.ideal_summary || '',
+            cautionHeadline: data.caution_headline || '',
+            cautionSummary: data.caution_summary || '',
+            notRecommendedHeadline: data.not_recommended_headline || '',
+            notRecommendedSummary: data.not_recommended_summary || '',
+            alternativeProductId: data.alternative_product_id || undefined,
+            alternativeProductName: data.alternative_product_name || undefined,
+            alternativeProductImageUrl: data.alternative_product_image_url || undefined,
+            alternativeProductPrice: data.alternative_product_price ? Number(data.alternative_product_price) : undefined,
+          });
+        }
+      } catch {
+        // Table non encore migrée ou produit sans diagnostic actif
+      } finally {
+        if (active) setIsDiagnosticConfigChecked(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [quickViewProduct?.id]);
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
   const [showSellNudge, setShowSellNudge] = useState<boolean>(false);
   const [sellNudgeIndex, setSellNudgeIndex] = useState<number>(0);
@@ -2904,6 +2971,31 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   </p>
                 )}
 
+                {quickViewDiagnosticConfig?.enabled && (
+                  <div className="pt-2">
+                    <ExpressProductDiagnostic
+                      product={{
+                        id: quickViewProduct.id,
+                        name: quickViewProduct.name,
+                        imageUrl: quickViewProduct.imageUrl || '',
+                        price: quickViewProduct.price,
+                        currency: 'F CFA',
+                        merchantName: quickViewProduct.storeName,
+                      }}
+                      config={quickViewDiagnosticConfig}
+                      onEvaluate={diagnosticService.evaluateDiagnostic}
+                      onProceedToOrder={async (submissionId) => {
+                        await diagnosticService.markConverted(submissionId);
+                        handleVisitProduct(quickViewProduct);
+                      }}
+                      onSelectAlternative={(alternativeProductId) => {
+                        const alt = marketProducts.find((p) => p.id === alternativeProductId);
+                        if (alt) setQuickViewProduct(alt);
+                      }}
+                    />
+                  </div>
+                )}
+
                 <div className="flex items-center gap-2 pt-1">
                   <button
                     type="button"
@@ -2935,6 +3027,42 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                 </div>
               </div>
             </motion.div>
+
+            {/* Négociation Pro : affiché UNIQUEMENT si Diagnostic Express n'est PAS actif sur ce produit */}
+            {isDiagnosticConfigChecked && !quickViewDiagnosticConfig?.enabled && (
+              <div onClick={(e) => e.stopPropagation()}>
+                <ProNegotiationCookie
+                  product={{
+                    id: quickViewProduct.id,
+                    name: quickViewProduct.name,
+                    imageUrl: quickViewProduct.imageUrl || '',
+                    displayedPrice: quickViewProduct.price,
+                    currency: 'F CFA',
+                    merchantName: quickViewProduct.storeName,
+                  }}
+                  minDwellForExitSeconds={8}
+                  autoOpenDelaySeconds={25}
+                  maxAttempts={3}
+                  offerExpiryMinutes={15}
+                  bottomOffsetClass="bottom-24 sm:bottom-6"
+                  onLoadStatus={negotiationService.getStatus}
+                  onEvaluateOffer={negotiationService.evaluateOffer}
+                  onOrderAcceptedOffer={async (acceptedPrice, checkoutToken) => {
+                    const targetUrl = buildMarketplaceProductUrl(quickViewProduct);
+                    if (targetUrl) {
+                      const sep = targetUrl.includes('?') ? '&' : '?';
+                      window.open(
+                        `${targetUrl}${sep}negToken=${encodeURIComponent(checkoutToken)}&negPrice=${encodeURIComponent(String(acceptedPrice))}`,
+                        '_blank',
+                        'noopener,noreferrer'
+                      );
+                    } else {
+                      handleVisitProduct(quickViewProduct);
+                    }
+                  }}
+                />
+              </div>
+            )}
           </motion.div>
           );
         })()}

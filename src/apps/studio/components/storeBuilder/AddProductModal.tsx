@@ -27,6 +27,14 @@ import { buildPublicShopUrl } from '../../../../config/domains';
 import { ensureMandatoryProductSlug } from '../../../../utils/slugEngine';
 import { isSocialOrDirectVideoUrl, parseCatalogMediaUrl } from '../../../../utils/socialVideoEmbed';
 import { CatalogMediaSourceModal } from './CatalogMediaSourceModal';
+import {
+  MerchantDiagnosticBuilder,
+  createSupabaseDiagnosticService,
+} from '../../../../modules/express-product-diagnostic';
+import {
+  MerchantNegotiationSettings,
+  createSupabaseNegotiationService,
+} from '../../../../modules/pro-negotiation-cookie';
 
 const MarketingAIAssistantModal = React.lazy(() => import('../../../../components/MarketingAIAssistantModal').then(m => ({ default: m.MarketingAIAssistantModal })));
 const AcademicUploadView = React.lazy(() => import('../../../../components/upload/AcademicUploadView').then(m => ({ default: m.AcademicUploadView || m.default })));
@@ -113,6 +121,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const [mediaSlides, setMediaSlides] = useState<Array<{ id: string; type: 'image' | 'video'; url: string; title?: string }>>([]);
   const [catalogThumbShape, setCatalogThumbShape] = useState<'alternate' | 'rectangle' | 'round' | 'star'>('alternate');
   const [hasSavedDraft, setHasSavedDraft] = useState<boolean>(false);
+  const [isDiagnosticBuilderOpen, setIsDiagnosticBuilderOpen] = useState<boolean>(false);
+  const [isNegotiationSettingsOpen, setIsNegotiationSettingsOpen] = useState<boolean>(false);
+  const resolvedProductId = productToEdit?.id || `prod_${storeId}_${(name || 'nouveau').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`;
   const [slideTypeInput, setSlideTypeInput] = useState<'image' | 'video'>('image');
   const [slideUrlInput, setSlideUrlInput] = useState('');
   const [slideTitleInput, setSlideTitleInput] = useState('');
@@ -2736,6 +2747,42 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             </button>
           )}
 
+          {/* Modules Phares Marketplace : Diagnostic Express & Négociation Pro */}
+          <div className="p-3.5 rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-extrabold text-[#0F172A]">
+                Modules Phares Marketplace (Conversion Pro)
+              </span>
+              <span className="text-[10px] font-bold text-slate-500">
+                1 seul actif par fiche produit
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setIsDiagnosticBuilderOpen(true);
+                }}
+                className="px-3 py-2.5 rounded-xl bg-white hover:bg-blue-50 text-[#1D4ED8] border border-blue-200 text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                <span>Diagnostic Express (Quiz)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setIsNegotiationSettingsOpen(true);
+                }}
+                className="px-3 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+              >
+                <Tag className="w-3.5 h-3.5" />
+                <span>Négociation Pro (Prix plancher)</span>
+              </button>
+            </div>
+          </div>
+
           {/* Boutons de Soumission */}
           <div className="pt-2 border-t border-theme flex gap-2">
             <button
@@ -2983,6 +3030,73 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           setCatalogImageUrlInput('');
         }}
       />
+      {/* MODALE DIAGNOSTIC EXPRESS (CONSTRUCTEUR MARCHAND) */}
+      {isDiagnosticBuilderOpen && (
+        <div className="fixed inset-0 z-[10070] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+          <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-4 py-3 bg-white border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+              <span className="text-sm font-black text-[#0F172A]">Diagnostic Express — {name || 'Produit'}</span>
+              <button
+                type="button"
+                onClick={() => setIsDiagnosticBuilderOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 sm:p-5">
+              <MerchantDiagnosticBuilder
+                productId={resolvedProductId}
+                productName={name || 'Produit'}
+                onSave={async (config) => {
+                  const { data: authData } = await supabase.auth.getUser();
+                  const uid = authData?.user?.id || currentUser?.id;
+                  if (!uid) throw new Error('Connectez-vous pour enregistrer le diagnostic.');
+                  const svc = createSupabaseDiagnosticService(supabase, uid);
+                  await svc.saveMerchantConfig(uid, config);
+                  playValidationBeep();
+                  setIsDiagnosticBuilderOpen(false);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE NÉGOCIATION PRO (PANNEAU VENDEUR) */}
+      {isNegotiationSettingsOpen && (
+        <div className="fixed inset-0 z-[10070] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+          <div className="w-full max-w-2xl max-h-[92vh] rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-4 py-3 bg-white border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+              <span className="text-sm font-black text-[#0F172A]">Négociation Pro — {name || 'Produit'}</span>
+              <button
+                type="button"
+                onClick={() => setIsNegotiationSettingsOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 sm:p-5">
+              <MerchantNegotiationSettings
+                productId={resolvedProductId}
+                productName={name || 'Produit'}
+                displayedPrice={Math.max(100, Number(sellingPrice) || 10000)}
+                currency="F CFA"
+                onSave={async (config) => {
+                  const { data: authData } = await supabase.auth.getUser();
+                  const uid = authData?.user?.id || currentUser?.id;
+                  if (!uid) throw new Error('Connectez-vous pour enregistrer la négociation.');
+                  const svc = createSupabaseNegotiationService(supabase, uid);
+                  await svc.saveMerchantSettings(uid, config);
+                  playValidationBeep();
+                  setIsNegotiationSettingsOpen(false);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
