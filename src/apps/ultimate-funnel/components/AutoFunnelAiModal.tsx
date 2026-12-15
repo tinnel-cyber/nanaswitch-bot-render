@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback } from 'react';
-import { Sparkles, Upload, Mic, MicOff, X, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Bot, RefreshCw, Upload, Mic, MicOff, X, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { uploadImageToImgbb } from '../../../services/imgbbService';
 import { PhysicalFunnelBlock, PhysicalFunnelConfig, DEFAULT_PHYSICAL_FUNNEL_BLOCKS } from '../../../types/physicalFunnel';
@@ -278,7 +278,7 @@ export const AutoFunnelAiModal: React.FC<AutoFunnelAiModalProps> = ({
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-500 to-indigo-500 flex items-center justify-center text-white shadow-md">
-                <Sparkles className="w-4 h-4" />
+                <Bot className="w-4 h-4" />
               </div>
               <h2 className="text-lg sm:text-xl font-black text-white">NaNa Auto-Funnel AI</h2>
             </div>
@@ -306,7 +306,7 @@ export const AutoFunnelAiModal: React.FC<AutoFunnelAiModalProps> = ({
             <div className="relative w-16 h-16">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-50" />
               <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-500 to-indigo-600 flex items-center justify-center text-white shadow-xl shadow-emerald-500/40">
-                <Sparkles className="w-8 h-8 animate-spin" />
+                <RefreshCw className="w-8 h-8 animate-spin" />
               </div>
             </div>
             <div className="space-y-1">
@@ -403,7 +403,7 @@ export const AutoFunnelAiModal: React.FC<AutoFunnelAiModalProps> = ({
               type="submit"
               className="w-full py-4 px-6 bg-gradient-to-r from-emerald-600 via-emerald-500 to-indigo-600 hover:from-emerald-500 hover:to-indigo-500 active:scale-98 text-white font-black text-sm rounded-2xl shadow-xl shadow-emerald-950/60 flex items-center justify-center gap-2 transition cursor-pointer mt-4"
             >
-              <Sparkles className="w-4 h-4 text-amber-300" />
+              <Bot className="w-4 h-4 text-white" />
               <span>Générer Ma Page de Vente Haute Conversion</span>
               <ArrowRight className="w-4 h-4" />
             </button>

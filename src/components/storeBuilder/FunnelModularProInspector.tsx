@@ -55,7 +55,7 @@ export const FunnelModularProInspector: React.FC<Props> = ({ block, updateField,
   return (
     <div className="space-y-3">
       <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 font-semibold">
-        ✨ Module Pro : personnalisez le contenu ci-dessous, puis ajustez marges, couleurs et responsive dans les onglets <strong>Style</strong> et <strong>Appareils</strong>.
+        Module Pro : personnalisez le contenu ci-dessous, puis ajustez marges, couleurs et responsive dans les onglets <strong>Style</strong> et <strong>Appareils</strong>.
       </div>
 
       {renderTextField('badge', 'Badge / Étiquette')}

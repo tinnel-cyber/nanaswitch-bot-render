@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   ChevronRight,
   ChevronLeft,
-  Sparkles,
   Zap,
   HelpCircle,
   RotateCcw,
@@ -545,7 +544,7 @@ export const QuizFunnelBlock: React.FC<QuizFunnelBlockProps> = ({
               color: accentColor
             }}
           >
-            <Sparkles className="w-3.5 h-3.5 fill-current animate-pulse" />
+            <Zap className="w-3.5 h-3.5 fill-current animate-pulse" />
             <span>{data.badgeText || 'DIAGNOSTIC SUR-MESURE ⚡'}</span>
           </div>
 
@@ -826,7 +825,7 @@ export const QuizFunnelBlock: React.FC<QuizFunnelBlockProps> = ({
                   animate={{ rotate: 360 }}
                   transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
                 >
-                  <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+                  <Zap className="w-4 h-4 text-amber-400 shrink-0" />
                 </motion.div>
                 <span className="text-amber-300 font-semibold">Déblocage de votre remise et bonus personnalisés...</span>
               </div>

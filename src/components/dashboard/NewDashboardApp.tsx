@@ -1990,15 +1990,15 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
 
           {/* Right Actions */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            {/* Bouton toujours visible (Mobile + Desktop, Hub + Univers) : Créer une boutique pour un client */}
+            {/* Bouton Agence / Ambassadeur : icône compacte sur mobile pour ne pas masquer "Dashboard", libellé complet sur desktop */}
             <button
               type="button"
               onClick={() => setIsDelegationModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-[#0056D2] hover:bg-blue-700 text-white shadow-sm transition cursor-pointer active:scale-95 whitespace-nowrap"
-              title="Créer et gérer des boutiques pour des commerçants / clients"
+              className="inline-flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:h-auto sm:px-3.5 sm:py-2 rounded-xl text-xs font-extrabold bg-[#0056D2] hover:bg-blue-700 text-white shadow-sm transition cursor-pointer active:scale-95 whitespace-nowrap shrink-0"
+              title="Espace Agence / Ambassadeur — Créer pour un client"
+              aria-label="Espace Agence / Ambassadeur — Créer pour un client"
             >
-              <Users className="w-3.5 h-3.5 shrink-0" />
-              <span className="sm:hidden">Créer client</span>
+              <Users className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
               <span className="hidden sm:inline">Créer pour un client</span>
             </button>
 

@@ -361,7 +361,7 @@ const SortableModuleCard: React.FC<SortableModuleCardProps> = ({
       }`}
     >
       {/* Header Module */}
-      <div className="px-4 py-3.5 bg-[#F8F9FA]/80 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 py-3.5 bg-[#F8F9FA]/80 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <button
             type="button"

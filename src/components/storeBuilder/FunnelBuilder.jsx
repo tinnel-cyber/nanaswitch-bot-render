@@ -5723,7 +5723,7 @@ export const FunnelBuilder = ({
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">
-                      {preset.category === 'light_modern' ? '☀️ Clair' : '✨ Profond'}
+                      {preset.category === 'light_modern' ? '☀️ Clair' : 'Profond'}
                     </span>
                     {funnelSettings.themePreset === preset.name && (
                       <Check className="w-3.5 h-3.5 text-amber-400" />

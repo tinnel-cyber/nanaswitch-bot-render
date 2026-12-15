@@ -785,7 +785,7 @@ export const FunnelSettingsModal = ({
                           ];
                           const next = samples[Math.floor(Math.random() * samples.length)];
                           setFunnelSettings(prev => ({ ...prev, ogImageUrl: next }));
-                          triggerToast('✨ Image Open Graph générée !');
+                          triggerToast('Image Open Graph générée !');
                         }}
                         className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-bold flex items-center gap-1.5 border border-slate-700 transition cursor-pointer shrink-0"
                       >
