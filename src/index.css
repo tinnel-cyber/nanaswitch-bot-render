@@ -890,5 +890,73 @@ button, [role="button"], input, select, textarea {
   animation-play-state: paused;
 }
 
+@keyframes dashboardGradientFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.dashboard-title-gradient {
+  background: linear-gradient(
+    90deg,
+    #0F2460 0%,
+    #1D4ED8 30%,
+    #60A5FA 50%,
+    #2563EB 75%,
+    #0F2460 100%
+  );
+  background-size: 250% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: dashboardGradientFlow 6s ease-in-out infinite;
+}
+
+@keyframes welcomeHandWave {
+  0% {
+    opacity: 0;
+    transform: scale(0.85) rotate(-12deg);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1) rotate(14deg);
+  }
+  40% {
+    transform: rotate(-10deg);
+  }
+  60% {
+    transform: rotate(12deg);
+  }
+  80% {
+    transform: rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.dashboard-welcome-hand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 70% 70%;
+  animation: welcomeHandWave 1.4s ease-out 1 forwards;
+}
+
+/* Respecte les préférences d'accessibilité du système */
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-title-gradient,
+  .dashboard-welcome-hand {
+    animation: none;
+  }
+}
+
 
 
