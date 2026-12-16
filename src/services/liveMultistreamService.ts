@@ -316,13 +316,30 @@ export function buildWhatsAppLiveShare(
   liveTitle: string = 'Vente Directe en Direct 🔥'
 ): {
   publicLiveUrl: string;
+  moderatorLiveUrl: string;
   shareMessage: string;
   whatsAppShareUrl: string;
 } {
   const publicLiveOrigin =
     (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_PUBLIC_LIVE_DOMAIN) ||
     'https://nsore.shop';
-  const publicLiveUrl = `${String(publicLiveOrigin).replace(/\/+$/, '')}/live/${storeSlug}`;
+  const moderatorLiveOrigin =
+    (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_ADMIN_ORIGIN) ||
+    'https://nanasore.com';
+
+  const cleanSlug = String(storeSlug || 'boutique').trim();
+  const publicLiveUrl = `${String(publicLiveOrigin).replace(/\/+$/, '')}/live/${cleanSlug}`;
+  const moderatorLiveUrl = `${String(moderatorLiveOrigin).replace(/\/+$/, '')}/live/${cleanSlug}`;
+
+  // Persistance locale des 2 liens générés pour ce studio live
+  try {
+    if (typeof window !== 'undefined' && cleanSlug) {
+      localStorage.setItem(
+        `nana_live_dual_links_${cleanSlug}`,
+        JSON.stringify({ publicLiveUrl, moderatorLiveUrl, updatedAt: Date.now() })
+      );
+    }
+  } catch {}
 
   const shareMessage =
     `🔴 *DIRECT EN COURS SUR ${storeName.toUpperCase()}* 🔴\n\n` +
@@ -334,6 +351,7 @@ export function buildWhatsAppLiveShare(
 
   return {
     publicLiveUrl,
+    moderatorLiveUrl,
     shareMessage,
     whatsAppShareUrl,
   };

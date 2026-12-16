@@ -2,11 +2,11 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom';
 import { supabase } from '../../../lib/supabase';
 import { 
-  X, Video, Radio, Calendar, Sparkles, Share2, Copy, Check, 
+  X, Video, Radio, Calendar, Share2, Copy, Check, 
   ExternalLink, PhoneCall, Globe, AlertCircle, RefreshCw,
   Users, GraduationCap, Lock, Link as LinkIcon, Zap, Plus,
   Trash2, Play, BookOpen, Layers, BarChart3, TrendingUp, CheckCircle2,
-  DollarSign, ShieldCheck, ArrowRight, Eye, Settings
+  DollarSign, ShieldCheck, ArrowRight, Eye, Settings, Menu
 } from 'lucide-react';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../../utils/audio';
 import { LivePlatform, LiveRoomMode, LiveRoomStatus, LiveWebinar } from '../../../types';
@@ -15,6 +15,7 @@ import { saveFunnelConfig } from '../../../services/omniFunnelService';
 import { buildStoreHlsUrl, getSafeJitsiDomain, fetchLiveApiWithFailover } from '../../../config/liveStreamConfig';
 import { LiveMultistreamStudioModal } from '../../../components/live/LiveMultistreamStudioModal';
 import { WhipLiveBroadcaster } from '../../../components/live/WhipLiveBroadcaster';
+import '../../wameet/components/liveStudio/liveRoyalTheme.css';
 
 export interface CreateWebinarModalProps {
   isOpen?: boolean;
@@ -165,6 +166,7 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
 
   // 4 Onglets principaux de l'Espace Live & Webinaire
   const [activeTab, setActiveTab] = useState<'my_webinars' | 'multistream' | 'catalog' | 'funnels'>('my_webinars');
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [multistreamTargetLive, setMultistreamTargetLive] = useState<{ slug: string; title: string } | null>(null);
 
   // Mode formulaire de création
@@ -696,6 +698,27 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
         allowChat: true
       };
 
+      // Génération des 2 liens officiels :
+      // 1. Lien Public Spectateurs / Clients : https://nsore.shop/live/{type}/{liveId}
+      // 2. Lien Modérateur / Utilisateur (Régie) : https://nanasore.com/live/{type}/{liveId}
+      const liveTypeExtension = roomMode === 'CLASSROOM'
+        ? 'formation'
+        : roomMode === 'ONE_ON_ONE'
+          ? 'coaching'
+          : 'webinar';
+
+      const clientExternalLink = `https://nsore.shop/live/${liveTypeExtension}/${liveId}`;
+      const tenantOrigin = typeof window !== 'undefined' && window.location.origin
+        ? (window.location.hostname.includes('localhost') ? window.location.origin : 'https://nanasore.com')
+        : 'https://nanasore.com';
+      const tenantPreviewLink = `${tenantOrigin}/live/${liveTypeExtension}/${liveId}`;
+
+      const enrichedSessionPayload = {
+        ...liveSessionPayload,
+        publicUrl: clientExternalLink,
+        moderatorUrl: tenantPreviewLink,
+      };
+
       const newWebinarData = {
         merchantId,
         storeName,
@@ -709,6 +732,8 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
         socialStreamUrl: finalStreamUrl || null,
         meetingUrl: finalMeetingUrl || null,
         streamUrl: finalStreamUrl || null,
+        publicUrl: clientExternalLink,
+        moderatorUrl: tenantPreviewLink,
         isPaid,
         price: numericPrice,
         currency: 'FCFA',
@@ -716,7 +741,7 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
         registeredCount: 0
       };
 
-      // 2. Mise à jour du cache local (nana_merchant_webinars + nana_live_sessions_cache)
+      // 2. Mise à jour du cache local (nana_merchant_webinars + nana_live_sessions_cache + nana_live_dual_links)
       const localWebinarItem: LiveWebinar = {
         id: liveId,
         ...newWebinarData,
@@ -730,25 +755,17 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
         localStorage.setItem(webinarsCacheKey, JSON.stringify(updatedLocalList));
         const rawSessionsCache = localStorage.getItem('nana_live_sessions_cache');
         const sessionsMap = rawSessionsCache ? JSON.parse(rawSessionsCache) : {};
-        sessionsMap[liveId] = liveSessionPayload;
+        sessionsMap[liveId] = enrichedSessionPayload;
         localStorage.setItem('nana_live_sessions_cache', JSON.stringify(sessionsMap));
+        localStorage.setItem(
+          `nana_live_dual_links_${liveId}`,
+          JSON.stringify({
+            publicLiveUrl: clientExternalLink,
+            moderatorLiveUrl: tenantPreviewLink,
+            updatedAt: Date.now(),
+          })
+        );
       } catch {}
-
-      // 3. Génération des liens :
-      // - EXTERNAL LINK CLIENT : Commence par nsore.shop + extension du type de live (ex: /live/webinar/, /live/formation/, /live/coaching/)
-      // - PRÉVISUALISATION MARCHAND / TENANT : Utilise nanasore.com (ou window.location.origin)
-      const liveTypeExtension = roomMode === 'CLASSROOM'
-        ? 'formation'
-        : roomMode === 'ONE_ON_ONE'
-          ? 'coaching'
-          : 'webinar';
-
-      const clientExternalLink = `https://nsore.shop/live/${liveTypeExtension}/${liveId}`;
-
-      const tenantOrigin = typeof window !== 'undefined' && window.location.origin 
-        ? (window.location.hostname.includes('localhost') ? window.location.origin : 'https://nanasore.com')
-        : 'https://nanasore.com';
-      const tenantPreviewLink = `${tenantOrigin}/live/${liveTypeExtension}/${liveId}`;
 
       setGeneratedLink(clientExternalLink);
       setPreviewLink(tenantPreviewLink);
@@ -817,33 +834,43 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-slate-900/55 backdrop-blur-sm animate-in fade-in duration-200">
       <div 
-        className="w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden relative text-slate-100 flex flex-col max-h-[92vh]"
+        className="nana-live-royal-studio w-full max-w-6xl border border-slate-200/90 sm:rounded-3xl shadow-2xl shadow-blue-950/20 overflow-hidden relative flex flex-col h-[100dvh] sm:h-auto sm:max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* En-tête Supérieur */}
-        <div className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-800/80 bg-gradient-to-r from-slate-950 via-rose-950/30 to-indigo-950/40 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-rose-500/20 to-indigo-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center shadow-inner">
-              <Radio className="w-5 h-5 sm:w-6 sm:h-6 animate-pulse" />
+        {/* En-tête Supérieur — Bleu Royal & Blanc Cassé Brillant */}
+        <div className="nana-royal-header flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 shrink-0 gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => { playTapBeep(); setIsSidebarOpen((prev) => !prev); }}
+              className="md:hidden p-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] border border-blue-200/70 transition cursor-pointer shrink-0"
+              aria-label="Ouvrir le menu Studio Live"
+              title="Menu Studio Live"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] text-white flex items-center justify-center shadow-md shadow-blue-600/25 shrink-0">
+              <Radio className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black text-white tracking-tight">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm sm:text-lg font-black text-slate-900 tracking-tight truncate">
                   Studio Live, Webinaires & Funnels
                 </h2>
-                <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-400 border border-rose-500/40 uppercase">
+                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 text-[#1D4ED8] border border-blue-200/80 uppercase">
                   NaNa HD
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
-                Générez vos salles de direct interactives, vendez en live et convertissez vos prospects
+              <p className="text-[11px] text-slate-500 truncate">
+                Diffusion publique nsore.shop &amp; régie modérateur nanasore.com
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {!isCreatingFormOpen && (
               <button
                 type="button"
@@ -851,46 +878,19 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
                   playTapBeep();
                   setIsCreatingFormOpen(true);
                   setGeneratedLink('');
+                  setIsSidebarOpen(false);
                 }}
-                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-500 hover:to-indigo-500 active:scale-95 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-md shadow-rose-950/40 transition cursor-pointer min-h-[40px]"
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] active:scale-95 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-md shadow-blue-600/25 transition cursor-pointer min-h-[40px]"
               >
                 <Plus className="w-4 h-4" />
                 <span className="hidden sm:inline">Nouveau Live</span>
               </button>
             )}
 
-            {onOpenNanaGenerator && (
-              <button
-                type="button"
-                onClick={() => {
-                  playTapBeep();
-                  onOpenNanaGenerator();
-                }}
-                className="px-3 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 active:scale-95 text-white font-black text-xs flex items-center gap-1.5 shadow-md shadow-purple-950/40 transition cursor-pointer min-h-[40px]"
-                title="Ouvrir NaNaGénérateur IA ✨"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span className="hidden lg:inline">NaNaGénérateur</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                handleLaunchFunnelForLive();
-              }}
-              className="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-md shadow-amber-950/40 transition cursor-pointer min-h-[40px]"
-              title="Créer un Funnel de conversion ⚡"
-            >
-              <Zap className="w-3.5 h-3.5 fill-slate-950" />
-              <span className="hidden md:inline">Créer un Funnel ⚡</span>
-            </button>
-
             <button
               type="button"
               onClick={() => { playTapBeep(); onClose(); }}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center border border-slate-200/80"
               title="Fermer"
               aria-label="Fermer"
             >
@@ -899,105 +899,258 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
           </div>
         </div>
 
-        {/* Barre des 3 Onglets Principaux */}
-        {!isCreatingFormOpen && (
-          <div className="flex border-b border-slate-800 bg-slate-950/60 px-4 sm:px-6 gap-2 sm:gap-4 shrink-0 overflow-x-auto">
-            <button
-              type="button"
-              onClick={() => { playTapBeep(); setActiveTab('my_webinars'); }}
-              className={`py-3 px-3 text-xs sm:text-sm font-black border-b-2 transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-                activeTab === 'my_webinars'
-                  ? 'border-rose-500 text-rose-400'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Radio className="w-4 h-4" />
-              <span>🔴 Mes Lives & Webinaires créés</span>
-              <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 font-bold">
-                {myWebinars.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => { playTapBeep(); setActiveTab('multistream'); }}
-              className={`py-3 px-3 text-xs sm:text-sm font-black border-b-2 transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-                activeTab === 'multistream'
-                  ? 'border-blue-500 text-blue-400'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Share2 className="w-4 h-4 text-blue-400" />
-              <span>📡 Clés Réseaux & Multistream</span>
-              <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-blue-500/20 text-blue-300 font-bold">
-                10+
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => { playTapBeep(); setActiveTab('catalog'); }}
-              className={`py-3 px-3 text-xs sm:text-sm font-black border-b-2 transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-                activeTab === 'catalog'
-                  ? 'border-indigo-500 text-indigo-400'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <BookOpen className="w-4 h-4" />
-              <span>📚 Catalogue des Lives & Modèles</span>
-              <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-500/20 text-indigo-300 font-bold">
-                {WEBINAR_TEMPLATES.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => { playTapBeep(); setActiveTab('funnels'); }}
-              className={`py-3 px-3 text-xs sm:text-sm font-black border-b-2 transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-                activeTab === 'funnels'
-                  ? 'border-amber-500 text-amber-400'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Zap className="w-4 h-4 text-amber-400" />
-              <span>⚡ Mes Funnels de vente générés</span>
-              <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-300 font-bold">
-                {generatedFunnels.length}
-              </span>
-            </button>
-          </div>
-        )}
-
-        {/* Corps Principal Défilable */}
-        <div 
-          className="p-4 sm:p-6 overflow-y-auto overscroll-y-contain flex-1 space-y-4"
-          style={{ WebkitOverflowScrolling: 'touch' }}
-        >
-          {errorMsg && (
-            <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-bold flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-              <span>{errorMsg}</span>
-            </div>
+        {/* Conteneur Principal avec Sidebar Groupée + Zone de Travail */}
+        <div className="flex-1 flex min-h-0 overflow-hidden relative">
+          {/* Overlay mobile pour la sidebar */}
+          {isSidebarOpen && (
+            <div
+              className="fixed inset-0 z-30 bg-slate-900/35 backdrop-blur-[1px] md:hidden"
+              onClick={() => setIsSidebarOpen(false)}
+            />
           )}
 
-          {/* ======================================================== */}
-          {/* MODE FORMULAIRE DE CRÉATION DE LIVE / WEBINAIRE           */}
-          {/* ======================================================== */}
-          {isCreatingFormOpen ? (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center font-black text-sm">
-                    ✨
+          {/* Sidebar Latérale Organisée par Groupes */}
+          <aside
+            className={`nana-royal-sidebar w-64 shrink-0 flex flex-col justify-between p-4 overflow-y-auto z-40 transition-transform duration-200 ${
+              isSidebarOpen
+                ? 'fixed inset-y-0 left-0 translate-x-0 shadow-2xl md:static md:shadow-none'
+                : 'hidden md:flex'
+            }`}
+          >
+            <div className="space-y-5">
+              <div className="flex items-center justify-between md:hidden pb-2 border-b border-slate-200">
+                <span className="text-xs font-black uppercase tracking-wider text-[#1D4ED8]">Navigation Studio</span>
+                <button
+                  type="button"
+                  onClick={() => setIsSidebarOpen(false)}
+                  className="p-1.5 rounded-lg bg-slate-100 text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* GROUPE 1 : DIFFUSION & SALLES */}
+              <div className="space-y-1.5">
+                <div className="px-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  Diffusion &amp; Salles
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setIsCreatingFormOpen(true);
+                    setGeneratedLink('');
+                    setIsSidebarOpen(false);
+                  }}
+                  className={`w-full px-3 py-2.5 rounded-xl text-xs font-extrabold transition flex items-center justify-between gap-2 cursor-pointer ${
+                    isCreatingFormOpen
+                      ? 'bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white shadow-md shadow-blue-600/25'
+                      : 'bg-blue-50/80 hover:bg-blue-100/80 text-[#1D4ED8] border border-blue-200/70'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <Plus className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Créer un Nouveau Live</span>
                   </span>
-                  <div>
-                    <h3 className="text-sm sm:text-base font-extrabold text-white">
-                      Paramétrer votre Salle Live
-                    </h3>
-                    <p className="text-[11px] text-slate-400">
-                      Configurez la plateforme, l'accès payant ou gratuit, et lancez le direct
-                    </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setIsCreatingFormOpen(false);
+                    setActiveTab('my_webinars');
+                    setIsSidebarOpen(false);
+                  }}
+                  className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-between gap-2 cursor-pointer ${
+                    !isCreatingFormOpen && activeTab === 'my_webinars'
+                      ? 'bg-[#1D4ED8] text-white shadow-md shadow-blue-600/20'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <Radio className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Mes Lives &amp; Webinaires</span>
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                    !isCreatingFormOpen && activeTab === 'my_webinars'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-blue-50 text-[#1D4ED8]'
+                  }`}>
+                    {myWebinars.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setIsCreatingFormOpen(false);
+                    setActiveTab('multistream');
+                    setIsSidebarOpen(false);
+                  }}
+                  className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-between gap-2 cursor-pointer ${
+                    !isCreatingFormOpen && activeTab === 'multistream'
+                      ? 'bg-[#1D4ED8] text-white shadow-md shadow-blue-600/20'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <Share2 className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Clés Réseaux &amp; Multistream</span>
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                    !isCreatingFormOpen && activeTab === 'multistream'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-blue-50 text-[#1D4ED8]'
+                  }`}>
+                    10+
+                  </span>
+                </button>
+              </div>
+
+              {/* GROUPE 2 : MODÈLES & CONVERSION */}
+              <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                <div className="px-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  Modèles &amp; Conversion
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setIsCreatingFormOpen(false);
+                    setActiveTab('catalog');
+                    setIsSidebarOpen(false);
+                  }}
+                  className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-between gap-2 cursor-pointer ${
+                    !isCreatingFormOpen && activeTab === 'catalog'
+                      ? 'bg-[#1D4ED8] text-white shadow-md shadow-blue-600/20'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <BookOpen className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Catalogue des Modèles</span>
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                    !isCreatingFormOpen && activeTab === 'catalog'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-blue-50 text-[#1D4ED8]'
+                  }`}>
+                    {WEBINAR_TEMPLATES.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setIsCreatingFormOpen(false);
+                    setActiveTab('funnels');
+                    setIsSidebarOpen(false);
+                  }}
+                  className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-between gap-2 cursor-pointer ${
+                    !isCreatingFormOpen && activeTab === 'funnels'
+                      ? 'bg-[#1D4ED8] text-white shadow-md shadow-blue-600/20'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <Zap className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Mes Funnels Générés</span>
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                    !isCreatingFormOpen && activeTab === 'funnels'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-blue-50 text-[#1D4ED8]'
+                  }`}>
+                    {generatedFunnels.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setIsSidebarOpen(false);
+                    handleLaunchFunnelForLive();
+                  }}
+                  className="w-full px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-[#1D4ED8] border border-slate-200/80 transition flex items-center gap-2.5 cursor-pointer"
+                >
+                  <TrendingUp className="w-4 h-4 text-[#1D4ED8] shrink-0" />
+                  <span className="truncate">Créer un Funnel de Vente</span>
+                </button>
+              </div>
+
+              {/* GROUPE 3 : OUTILS STUDIO */}
+              {onOpenNanaGenerator && (
+                <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                  <div className="px-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                    Outils Studio
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setIsSidebarOpen(false);
+                      onOpenNanaGenerator();
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-[#1D4ED8] border border-slate-200/80 transition flex items-center gap-2.5 cursor-pointer"
+                    title="Ouvrir NaNaGénérateur"
+                  >
+                    <Layers className="w-4 h-4 text-[#1D4ED8] shrink-0" />
+                    <span className="truncate">NaNaGénérateur</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Rappel Dual-Domain en bas de la Sidebar */}
+            <div className="mt-6 p-3 rounded-2xl bg-blue-50/70 border border-blue-200/70 space-y-1.5 text-[10.5px]">
+              <div className="font-black text-[#1D4ED8] uppercase tracking-wider">Liens Séparés</div>
+              <div className="flex items-center justify-between text-slate-600">
+                <span>Public clients</span>
+                <span className="font-mono font-bold text-emerald-700">nsore.shop</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-600">
+                <span>Modérateur</span>
+                <span className="font-mono font-bold text-[#1D4ED8]">nanasore.com</span>
+              </div>
+            </div>
+          </aside>
+
+          {/* Corps Principal Défilable */}
+          <div 
+            className="nana-royal-body p-4 sm:p-6 overflow-y-auto overscroll-y-contain flex-1 space-y-4"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
+            {errorMsg && (
+              <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {/* ======================================================== */}
+            {/* MODE FORMULAIRE DE CRÉATION DE LIVE / WEBINAIRE           */}
+            {/* ======================================================== */}
+            {isCreatingFormOpen ? (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 text-[#1D4ED8] flex items-center justify-center font-black">
+                      <Video className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                        Paramétrer votre Salle Live
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        Configurez la plateforme, l'accès payant ou gratuit, et générez vos 2 liens (public &amp; modérateur)
+                      </p>
+                    </div>
                 </div>
 
                 <button
@@ -1236,7 +1389,7 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
                     <div className="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+                          <Radio className="w-3.5 h-3.5 text-blue-600" />
                           Collez votre lien Live (Google Meet, Zoom, YouTube...) ou utilisez la salle {platform === 'jitsi' ? 'Jitsi Meet' : 'NaNa Live HD'}
                         </span>
                         <button
@@ -1445,7 +1598,7 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
                           </>
                         ) : (
                           <>
-                            <Sparkles className="w-4 h-4 text-amber-300" />
+                            <Radio className="w-4 h-4 text-white" />
                             <span>Créer la Salle Live</span>
                           </>
                         )}
@@ -1711,10 +1864,24 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
                                 </p>
                               )}
 
-                              {/* Aperçu du lien externe client */}
-                              <div className="px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-1 text-[10.5px]">
-                                <span className="font-mono text-emerald-400 truncate select-all">{clientExternalLink}</span>
-                                <span className="text-[9px] uppercase font-black px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">Client</span>
+                              {/* Aperçu des 2 liens : Public (nsore.shop) + Modérateur (nanasore.com) */}
+                              <div className="space-y-1.5">
+                                <div className="px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-1.5 text-[10.5px]">
+                                  <span className="font-mono text-emerald-400 truncate select-all">{clientExternalLink}</span>
+                                  <span className="text-[9px] uppercase font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">Public nsore.shop</span>
+                                </div>
+                                <div className="px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-blue-500/30 flex items-center justify-between gap-1.5 text-[10.5px]">
+                                  <span className="font-mono text-blue-400 truncate select-all">{previewLink}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyLink(previewLink)}
+                                    className="text-[9px] uppercase font-black px-1.5 py-0.5 rounded bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 border border-blue-500/30 shrink-0 cursor-pointer flex items-center gap-1"
+                                    title="Copier le lien Modérateur nanasore.com"
+                                  >
+                                    <Copy className="w-2.5 h-2.5" />
+                                    <span>Modérateur</span>
+                                  </button>
+                                </div>
                               </div>
                             </div>
 
@@ -1981,6 +2148,7 @@ export const CreateWebinarModal: React.FC<CreateWebinarModalProps> = ({
               )}
             </>
           )}
+          </div>
         </div>
       </div>
 
