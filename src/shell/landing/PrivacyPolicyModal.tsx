@@ -77,7 +77,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
                 Politique de Confidentialité & Mentions Légales
               </h3>
               <p className="text-[11px] text-slate-400">
-                Nanasore • Entreprise Konkobo Pousbila Telecom (Burkina Faso • RCCM BF-OUA-2023-A10-16250)
+                Nanasore
               </p>
             </div>
           </div>

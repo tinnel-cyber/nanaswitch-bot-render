@@ -1713,35 +1713,36 @@ export const DEFAULT_PRIVACY_POLICY: string = `
 
 **Dernière mise à jour : 16 Décembre 2026**
 
-Bienvenue sur **Nanasore**, plateforme digitale éditée par **L'Entreprise Konkobo Pousbila Telecom** (enregistrée au Burkina Faso, **RCCM : BF-OUA-2023-A10-16250**, siège social à Ouagadougou, Burkina Faso).
+Bienvenue sur **Nanasore**, plateforme digitale de gestion commerciale, e-commerce, campus e-learning et terminal de point de vente.
 
 ### 1. Collecte et Utilisation des Données
-Nanasore respecte scrupuleusement la confidentialité de vos opérations commerciales. Nous collectons uniquement les informations indispensables au bon fonctionnement de vos activités :
+**Nanasore** respecte scrupuleusement la confidentialité de vos opérations commerciales. Nous collectons uniquement les informations indispensables au bon fonctionnement de vos activités :
 - **Identité de la Boutique :** Nom commercial, téléphone, ville, devise utilisée (F CFA), logo et coordonnées du gérant.
 - **Données d'Inventaire :** Liste de vos articles, codes-barres, prix de revient, prix de vente et historiques des mouvements de stock.
 - **Enregistrement des Ventes et Dettes :** Montants des tickets de caisse, moyens de paiement (Espèces, Mobile Money, Crédit) et fiches de suivi des clients réguliers.
 
 ### 2. Hébergement, Infrastructure Cloudflare & Continuité Hors-ligne
-L'application et la plateforme Nanasore s'appuient sur l'infrastructure mondiale de **Cloudflare, Inc.** (101 Townsend Street, San Francisco, CA 94107, États-Unis — Tél. : +1 (888) 993-5273 — https://www.cloudflare.com) :
+L'application et la plateforme **Nanasore** s'appuient sur l'infrastructure mondiale de **Cloudflare, Inc.** (101 Townsend Street, San Francisco, CA 94107, États-Unis — Tél. : +1 (888) 993-5273 — https://www.cloudflare.com) :
 - **Réseau Edge & Sécurité :** Déploiement via le réseau Edge mondial Cloudflare (Pages, Workers & CDN), chiffrement **HTTPS / TLS 1.3** et protection **anti-DDoS** avancée.
 - **Mode Hors-ligne (PWA / IndexedDB) :** Vos données essentielles sont conservées localement dans le stockage sécurisé de votre navigateur (**IndexedDB**) pour assurer la continuité de vos ventes même en cas de coupure réseau, puis synchronisées automatiquement dès le retour de la connexion.
 - **Confidentialité Financière :** Aucune donnée de carte bancaire ni aucun code secret Mobile Money n'est stocké sur nos serveurs.
 
 ### 3. Propriété Exclusive de Vos Données
-Vos données commerciales et vos bilans de ventes restent la propriété pleine et exclusive de votre établissement. L'Entreprise Konkobo Pousbila Telecom ne commercialise ni ne loue jamais les données de ses clients à des tiers à des fins publicitaires.
+Vos données commerciales et vos bilans de ventes restent la propriété pleine et exclusive de votre établissement. **Nanasore** ne commercialise ni ne loue jamais les données de ses clients à des tiers à des fins publicitaires.
 
 ### 4. Cadre Juridique, Vos Droits & Contact
 Le traitement de vos données personnelles est conforme à la **Loi burkinabè n° 001-2021/AN** portant protection des personnes à l'égard du traitement des données à caractère personnel (**Commission de l'Informatique et des Libertés — CIL**) ainsi qu'aux standards internationaux (**RGPD**). Vous disposez d'un droit permanent d'accès, de rectification, d'exportation (PDF / Excel / JSON) et de suppression de vos données.
 
 Pour toute assistance ou demande relative à vos données personnelles :
 - **Site officiel :** https://nanasore.com
-- **Email de contact :** support@nanasore.com
-- **Éditeur :** Entreprise Konkobo Pousbila Telecom — Ouagadougou, Burkina Faso (RCCM : BF-OUA-2023-A10-16250)
+- **Email de contact :** contact@nanasore.com
+- **WhatsApp :** +226 66 78 29 20
 `.trim();
 
 const LEGACY_PRIVACY_POLICY_MARKERS = [
   '+225 07 00 00 00',
   'Cloud Firestore hautement sécurisée',
+  'support@nanasore.com',
 ];
 
 /**
@@ -1751,7 +1752,7 @@ export async function getPrivacyPolicy(): Promise<PrivacyPolicyConfig> {
   const defaultPolicy: PrivacyPolicyConfig = {
     content: DEFAULT_PRIVACY_POLICY,
     lastUpdated: '16 Décembre 2026',
-    updatedBy: 'Entreprise Konkobo Pousbila Telecom',
+    updatedBy: 'Nanasore',
     version: '2.0',
   };
 
@@ -2918,8 +2919,8 @@ export const DEFAULT_PLATFORM_LEGAL: PlatformLegalConfig = {
 L'application et la plateforme **Nanasore** ont été éditées par et constituent des solutions digitales propriétaires de **L'Entreprise Konkobo Pousbila Telecom**.
 - **Enregistrement** : Société enregistrée au **Burkina Faso**, numéro **RCCM : BF-OUA-2023-A10-16250** (Registre du Commerce et du Crédit Mobilier de Ouagadougou).
 - **Siège social** : Ouagadougou, Burkina Faso.
-- **Directeur de la publication** : Direction Générale — Entreprise Konkobo Pousbila Telecom.
-- **Site officiel & Support** : https://nanasore.com — support@nanasore.com.
+- **Directeur de la publication** : Konkobo Pousbila Ibrahim.
+- **Site officiel & Contact** : https://nanasore.com — contact@nanasore.com — WhatsApp : +226 66 78 29 20.
 
 ## 2. Hébergement & Infrastructure Cloud
 L'hébergement, la distribution mondiale et la sécurisation réseau de la plateforme Nanasore sont assurés par :
@@ -2959,19 +2960,18 @@ Pour assurer la transparence vis-à-vis de leur clientèle, il est vivement reco
 
 ## 7. Protection des Données Personnelles
 Les traitements de données à caractère personnel opérés via Nanasore sont conformes à la **Loi burkinabè n° 001-2021/AN** portant protection des personnes à l'égard du traitement des données à caractère personnel (**Commission de l'Informatique et des Libertés — CIL**) ainsi qu'aux standards internationaux (**RGPD**).
-Chaque utilisateur dispose d'un droit permanent d'accès, de rectification, de portabilité et de suppression de ses données en contactant **support@nanasore.com**.
+Chaque utilisateur dispose d'un droit permanent d'accès, de rectification, de portabilité et de suppression de ses données en contactant **contact@nanasore.com** ou sur WhatsApp au **+226 66 78 29 20**.
 
 ## 8. Droit Applicable & Règlement des Litiges
 Les présentes mentions légales et l'utilisation de la plateforme Nanasore sont régies par le **droit du Burkina Faso** et les **Actes Uniformes de l'OHADA**.
 À défaut de résolution amiable, tout différend relatif à leur interprétation ou à leur exécution relève de la compétence exclusive des **juridictions compétentes de Ouagadougou (Burkina Faso)**.`,
   privacy_policy_content: `# Politique de Confidentialité & Protection des Données Marchandes
 
-## 1. Responsable du Traitement & Engagement
-La plateforme **Nanasore** est éditée par **L'Entreprise Konkobo Pousbila Telecom** (société enregistrée au Burkina Faso, **RCCM : BF-OUA-2023-A10-16250**, siège social : Ouagadougou, Burkina Faso).
-L'Entreprise Konkobo Pousbila Telecom s'engage à protéger la vie privée des commerçants, prestataires, formateurs et clients finaux. Les données enregistrées dans le cadre de chaque boutique demeurent la propriété exclusive du commerçant titulaire.
+## 1. Engagement & Transparence
+**Nanasore** s'engage à protéger la vie privée des commerçants, prestataires, formateurs et clients finaux. Les données enregistrées dans le cadre de chaque boutique demeurent la propriété exclusive du commerçant titulaire.
 
 ## 2. Données Collectées & Finalités
-Dans le cadre de l'exploitation des services Nanasore, seules les données nécessaires au fonctionnement de votre activité sont traitées :
+Dans le cadre de l'exploitation des services **Nanasore**, seules les données nécessaires au fonctionnement de votre activité sont traitées :
 - **Données d'authentification** : Adresse email, nom du gérant, numéro de téléphone, code PIN chiffré.
 - **Données d'activité commerciale** : Historique des ventes, montants, modes de règlement (Espèces, Mobile Money, Crédit client), références de commandes.
 - **Carnet de Dettes & Clients** : Noms, prénoms, numéros de téléphone et soldes de dettes des clients réguliers.
@@ -2986,13 +2986,16 @@ Dans le cadre de l'exploitation des services Nanasore, seules les données néce
 L'application fonctionne en mode Progressive Web App (**PWA**). Les données essentielles sont conservées localement sur votre terminal (**IndexedDB** et stockage navigateur) afin d'assurer la continuité de vos encaissements même en cas de coupure réseau. Aucun traceur publicitaire tiers n'est utilisé.
 
 ## 5. Cadre Légal, Droits des Utilisateurs & Contact
-Conformément à la **Loi burkinabè n° 001-2021/AN** (sous l'autorité de la **Commission de l'Informatique et des Libertés — CIL**) et aux standards internationaux (**RGPD**), vous disposez d'un droit permanent d'accès, de rectification, d'exportation comptable (PDF / CSV / Excel) et de suppression de vos données sur simple demande à **support@nanasore.com** ou via **https://nanasore.com**.`,
+Conformément à la **Loi burkinabè n° 001-2021/AN** (sous l'autorité de la **Commission de l'Informatique et des Libertés — CIL**) et aux standards internationaux (**RGPD**), vous disposez d'un droit permanent d'accès, de rectification, d'exportation comptable (PDF / CSV / Excel) et de suppression de vos données sur simple demande :
+- **Email** : contact@nanasore.com
+- **WhatsApp** : +226 66 78 29 20
+- **Site officiel** : https://nanasore.com`,
   show_ticker: true,
   lastUpdated: '16 Décembre 2026',
-  updatedBy: 'Entreprise Konkobo Pousbila Telecom',
+  updatedBy: 'Nanasore',
 };
 
-const LOCAL_LEGAL_CACHE_KEY = 'nana_platform_legal_config_v2';
+const LOCAL_LEGAL_CACHE_KEY = 'nana_platform_legal_config_v3';
 
 const LEGACY_LEGAL_MARKERS = [
   'CI-ABJ-2024-B-1089',
@@ -3002,6 +3005,8 @@ const LEGACY_LEGAL_MARKERS = [
   'loi ivoirienne n° 2013-450',
   'serveurs Firestore',
   'Nanasore Technologies Inc',
+  'support@nanasore.com',
+  'Direction Générale — Entreprise Konkobo Pousbila Telecom',
 ];
 
 function containsLegacyLegalMarker(text?: string | null): boolean {
