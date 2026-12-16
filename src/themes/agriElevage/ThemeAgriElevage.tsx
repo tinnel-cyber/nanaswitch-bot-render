@@ -1135,10 +1135,22 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
       <WhatsAppQuickOrderModal
         isOpen={Boolean(waModalProduct)}
         onClose={() => setWaModalProduct(null)}
-        product={waModalProduct}
-        storeName={displayStoreName}
-        whatsappPhone={whatsappPhone}
-        getProductWhatsAppUrl={getProductWhatsAppUrl}
+        payload={
+          waModalProduct
+            ? {
+                storeId: (storeConfig as any)?.id || (storeConfig as any)?.storeId || storeSlug || '',
+                storeName: displayStoreName,
+                vendorWhatsapp: whatsappPhone,
+                productId: waModalProduct.id,
+                productName: waModalProduct.name,
+                productPrice: Number(waModalProduct.price) || 0,
+                productImage: waModalProduct.image,
+                quantity: 1,
+                variantLabel: waModalProduct.category,
+                productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+              }
+            : null
+        }
       />
 
       {/* Modale Infos Boutique */}

@@ -25,12 +25,14 @@ import { resolveProductGalleryImages, resolveActiveVariant } from '../../../util
 import { AdaptiveProductRichText, getSmartShortDescription, getSmartRichDescription } from '../../../components/storeBuilder/AdaptiveProductRichText';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../../utils/audio';
 import { useStoreCurrency, formatStorePrice } from '../../../utils/currencyEngine';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../../components/common/WhatsAppQuickOrderModal';
 
 interface ModularProductSectionProps {
   section: CustomSectionInstance;
   product: StoreProductItem;
   moodStyle: MoodStyleTokens;
   buttonRadiusClass: string;
+  storeId?: string;
   storeName?: string;
   whatsappPhone?: string;
   onBack?: () => void;
@@ -45,6 +47,8 @@ export const ModularProductSection: React.FC<ModularProductSectionProps> = ({
   product,
   moodStyle,
   buttonRadiusClass,
+  storeId,
+  storeName,
   whatsappPhone,
   onBack,
   onAddToCart,
@@ -57,6 +61,7 @@ export const ModularProductSection: React.FC<ModularProductSectionProps> = ({
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [selectedSize, setSelectedSize] = useState<string>(product.sizeOptions?.[0] || '');
   const [selectedColor, setSelectedColor] = useState<string>(product.colorSwatches?.[0]?.name || '');
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
 
   // Audio vendeur style WhatsApp bleuâtre
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -326,17 +331,29 @@ export const ModularProductSection: React.FC<ModularProductSectionProps> = ({
             </div>
 
             {whatsappPhone && (
-              <a
-                href={`https://wa.me/${whatsappPhone.replace(/\D/g, '')}?text=${encodeURIComponent(
-                  `Bonjour, je souhaite commander ${quantity}x ${buildOrderProduct().name} (${formatCFA(effectivePrice)})`
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs ${buttonRadiusClass} flex items-center justify-center gap-2 transition`}
+              <button
+                type="button"
+                onClick={() => {
+                  playValidationBeep();
+                  const orderProd = buildOrderProduct();
+                  setWaOrderPayload({
+                    storeId: storeId || '',
+                    storeName: storeName || 'Boutique',
+                    vendorWhatsapp: whatsappPhone.replace(/\D/g, ''),
+                    productId: orderProd.id,
+                    productName: orderProd.name,
+                    productPrice: Number(effectivePrice) || 0,
+                    productImage: orderProd.image || galleryImages[0],
+                    quantity,
+                    variantLabel: [selectedColor, selectedSize].filter(Boolean).join(' / ') || undefined,
+                    productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                  });
+                }}
+                className={`w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs ${buttonRadiusClass} flex items-center justify-center gap-2 transition cursor-pointer`}
               >
                 <MessageCircle className="w-4 h-4" />
                 <span>Commander par WhatsApp</span>
-              </a>
+              </button>
             )}
           </div>
         );
@@ -534,6 +551,12 @@ export const ModularProductSection: React.FC<ModularProductSectionProps> = ({
           </div>
         </div>
       </div>
+
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
+      />
     </section>
   );
 };
