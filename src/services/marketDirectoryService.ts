@@ -565,7 +565,7 @@ export async function publishNanaMarketCard(
     rating: 5.0,
     reviewsCount: 1,
     salesCount: 0,
-    description: (data.description || 'Boutique vérifiée sur NanaMarket. Découvrez nos produits et contactez-nous directement.').trim(),
+    description: (data.description || 'Boutique vérifiée sur Mouhoun. Découvrez nos produits et contactez-nous directement.').trim(),
     createdAt: now,
     updatedAt: now
   };

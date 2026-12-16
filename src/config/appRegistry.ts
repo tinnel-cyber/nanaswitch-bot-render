@@ -220,7 +220,7 @@ export const APPLICATIONS_BLOCK: CanonicalModule[] = [
   {
     id: 'nanamarket',
     slug: 'nanamarket',
-    name: 'NaNa Market (Annuaire B2B2C)',
+    name: 'Mouhoun (Marketplace B2B2C)',
     route: '/dashboard/market',
     category: 'Marketplace',
     description: 'Place de marché nationale et annuaire des marchands vérifiés.',
