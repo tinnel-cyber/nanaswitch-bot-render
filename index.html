@@ -159,19 +159,56 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=nanasore_v6" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=nanasore_v6" />
     <link rel="shortcut icon" href="/favicon.ico?v=nanasore_v6" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=nanasore_v6" />
-    <link rel="apple-touch-icon-precomposed" sizes="180x180" href="/apple-touch-icon.png?v=nanasore_v6" />
-    <link rel="manifest" href="/manifest.json?v=nanasore_v7" />
-    <meta name="theme-color" content="#1E3A8A" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=nanasore_v8" />
+    <link rel="apple-touch-icon-precomposed" sizes="180x180" href="/apple-touch-icon.png?v=nanasore_v8" />
+    <link rel="manifest" href="/manifest.json?v=nanasore_v8" />
+    <meta name="theme-color" content="#2563EB" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Nanasore" />
     <meta name="application-name" content="Nanasore" />
     <script>
+      (function() {
+        try {
+          var p = (window.location.pathname || '/').toLowerCase();
+          var target = {
+            href: '/manifest.json?v=nanasore_v8',
+            title: 'Nanasore',
+            icon: '/apple-touch-icon.png?v=nanasore_v8',
+            theme: '#2563EB'
+          };
+          if (p === '/nana-wallet' || p.indexOf('/nana-wallet/') === 0) {
+            target = { href: '/manifest-wallet.json?v=wallet_v4', title: 'Nanawallet', icon: '/wallet-icon-192.png?v=wallet_v4', theme: '#2563EB' };
+          } else if (p === '/pos' || p.indexOf('/pos/') === 0) {
+            target = { href: '/manifest-pos.json?v=pos_v2', title: 'Caisse POS', icon: '/pos-icon-192.png?v=pos_v2', theme: '#1D4ED8' };
+          } else if (p === '/market' || p.indexOf('/market/') === 0) {
+            target = { href: '/manifest-market.json?v=market_v2', title: 'Nanamarket', icon: '/market-icon-192.png?v=market_v2', theme: '#2563EB' };
+          } else if (p === '/campus-etudiant' || p.indexOf('/campus-etudiant/') === 0) {
+            target = { href: '/manifest-campus.json?v=campus_v2', title: 'NanaCampus', icon: '/campus-icon-192.png?v=campus_v2', theme: '#1D4ED8' };
+          }
+          window.__nanaManifestHref = target.href;
+          var mLink = document.querySelector('link[rel="manifest"]');
+          if (mLink && mLink.getAttribute('href') !== target.href) {
+            mLink.setAttribute('href', target.href);
+          }
+          var aIcon = document.querySelector('link[rel="apple-touch-icon"]');
+          if (aIcon && aIcon.getAttribute('href') !== target.icon) {
+            aIcon.setAttribute('href', target.icon);
+          }
+          var aTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+          if (aTitle) aTitle.setAttribute('content', target.title);
+          var appName = document.querySelector('meta[name="application-name"]');
+          if (appName) appName.setAttribute('content', target.title);
+          var tMeta = document.querySelector('meta[name="theme-color"]');
+          if (tMeta) tMeta.setAttribute('content', target.theme);
+        } catch(e) {}
+      })();
       window.addEventListener('beforeinstallprompt', function(e) {
         e.preventDefault();
         window.__nanaDeferredInstallPrompt = e;
+        var activeLink = document.querySelector('link[rel="manifest"]');
+        window.__nanaDeferredInstallPromptManifest = activeLink ? activeLink.getAttribute('href') : window.__nanaManifestHref;
       });
     </script>
     

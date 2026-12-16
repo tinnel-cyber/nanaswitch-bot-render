@@ -3,33 +3,36 @@
   "name": "Nanasore",
   "short_name": "Nanasore",
   "description": "Nanasore : Votre plateforme unifiée pour créer et développer votre business en toute sécurité et souveraineté.",
-  "start_url": "/dashboard",
-  "scope": "/dashboard",
+  "start_url": "/dashboard?pwa=nanasore",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FFFFFF",
   "theme_color": "#2563EB",
+  "lang": "fr",
+  "dir": "ltr",
+  "categories": ["business", "shopping", "productivity"],
   "icons": [
     {
-      "src": "/pwa-192x192.png?v=nanasore_v6",
+      "src": "/pwa-192x192.png?v=nanasore_v8",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-192x192.png?v=nanasore_v6",
+      "src": "/pwa-192x192.png?v=nanasore_v8",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/pwa-512x512.png?v=nanasore_v6",
+      "src": "/pwa-512x512.png?v=nanasore_v8",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-512x512.png?v=nanasore_v6",
+      "src": "/pwa-512x512.png?v=nanasore_v8",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

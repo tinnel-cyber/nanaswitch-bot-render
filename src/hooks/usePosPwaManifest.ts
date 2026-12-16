@@ -5,8 +5,8 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
-const POS_MANIFEST_HREF = '/manifest-pos.json?v=pos_v1';
-const POS_ICON_HREF = '/pos-icon-192.png?v=pos_v1';
+const POS_MANIFEST_HREF = '/manifest-pos.json?v=pos_v2';
+const POS_ICON_HREF = '/pos-icon-192.png?v=pos_v2';
 
 export function usePosPwaManifest(enabled: boolean = true) {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -20,12 +20,12 @@ export function usePosPwaManifest(enabled: boolean = true) {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [isPersistentStorage, setIsPersistentStorage] = useState<boolean>(false);
 
-  // 1. Injection dynamique du Manifest POS (/manifest-pos.json?v=pos_v1) + méta iOS/Android
+  // 1. Injection dynamique du Manifest POS (/manifest-pos.json?v=pos_v2) + méta iOS/Android
   useEffect(() => {
     if (!enabled || typeof document === 'undefined') return;
 
     const manifestLink = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
-    const prevManifestHref = manifestLink?.getAttribute('href') || '/manifest.json?v=nanasore_v6';
+    const prevManifestHref = manifestLink?.getAttribute('href') || '/manifest.json?v=nanasore_v8';
     let createdManifestLink: HTMLLinkElement | null = null;
 
     if (manifestLink) {
@@ -64,15 +64,17 @@ export function usePosPwaManifest(enabled: boolean = true) {
     const ua = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(ua));
 
-    // Récupération d'un prompt différé déjà capturé par index.html
+    // Récupération du prompt différé uniquement s'il correspond bien au manifest POS
     const globalPrompt = (window as any).__nanaDeferredInstallPrompt as BeforeInstallPromptEvent | undefined;
-    if (globalPrompt) {
+    const globalPromptManifest = (window as any).__nanaDeferredInstallPromptManifest as string | undefined;
+    if (globalPrompt && (!globalPromptManifest || globalPromptManifest.includes('manifest-pos'))) {
       setDeferredPrompt(globalPrompt);
     }
 
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       (window as any).__nanaDeferredInstallPrompt = e;
+      (window as any).__nanaDeferredInstallPromptManifest = POS_MANIFEST_HREF;
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 
@@ -80,6 +82,7 @@ export function usePosPwaManifest(enabled: boolean = true) {
       setIsInstalled(true);
       setDeferredPrompt(null);
       (window as any).__nanaDeferredInstallPrompt = null;
+      (window as any).__nanaDeferredInstallPromptManifest = null;
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);

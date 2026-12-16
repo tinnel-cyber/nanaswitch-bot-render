@@ -10,14 +10,19 @@
 /sw.js
   Cache-Control: public, max-age=0, must-revalidate
 /manifest.json
+  Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: public, max-age=0, must-revalidate
 /manifest-wallet.json
+  Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: public, max-age=0, must-revalidate
 /manifest-pos.json
+  Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: public, max-age=0, must-revalidate
 /manifest-market.json
+  Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: public, max-age=0, must-revalidate
 /manifest-campus.json
+  Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: public, max-age=0, must-revalidate
 /.well-known/*
   Cache-Control: public, max-age=0, must-revalidate
