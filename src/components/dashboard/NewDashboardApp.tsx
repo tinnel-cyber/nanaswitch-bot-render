@@ -4714,7 +4714,7 @@ const OFFICIAL_PRODUCTION_MODULES: ServiceModuleDefinition[] = [
   },
   {
     id: 'nanamarket',
-    name: 'NaNa Market • Annuaire B2B2C',
+    name: 'Mouhoun • Marketplace B2B2C',
     category: 'Place de Marché',
     description: 'Référencement au sein de la place de marché nationale et annuaire des marchands vérifiés Nanasore.',
     route: '/dashboard/market',

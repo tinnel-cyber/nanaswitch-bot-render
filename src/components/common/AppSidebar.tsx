@@ -162,7 +162,7 @@ export const ALL_SOLUTIONS_CATALOG: CatalogItem[] = [
   },
   {
     id: 'app-nanamarket',
-    name: 'NaNa Market (Annuaire B2B2C)',
+    name: 'Mouhoun (Marketplace B2B2C)',
     taxonomy: 'APPLICATION',
     category: 'Marketplace',
     description: 'Place de marché nationale et annuaire des marchands vérifiés.',

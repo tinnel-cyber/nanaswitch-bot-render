@@ -1,8 +1,8 @@
 {
   "id": "/market",
-  "name": "Nanamarket",
-  "short_name": "Nanamarket",
-  "description": "Marketplace Unifiée Nanamarket — Boutiques vérifiées, produits physiques & digitaux, lives shopping, paiement Wave & Orange Money.",
+  "name": "Mouhoun",
+  "short_name": "Mouhoun",
+  "description": "Marketplace Unifiée Mouhoun — Boutiques vérifiées, produits physiques & digitaux, lives shopping, paiement Wave & Orange Money.",
   "start_url": "/market?pwa=market",
   "scope": "/",
   "display": "standalone",

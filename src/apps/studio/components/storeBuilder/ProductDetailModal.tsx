@@ -68,6 +68,28 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [showFunnelBuilder, setShowFunnelBuilder] = useState(false);
   const [showUltimateFunnelBuilder, setShowUltimateFunnelBuilder] = useState(false);
   const [copyFunnelToast, setCopyFunnelToast] = useState(false);
+  const [copiedProductLink, setCopiedProductLink] = useState(false);
+  const publicProductUrl = buildPublicShopUrl(storeSlug || 'boutique', {
+    productSlug: (product as any).slug || product.id,
+  });
+
+  const handleCopyProductLink = async () => {
+    playTapBeep();
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(publicProductUrl);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = publicProductUrl;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedProductLink(true);
+      setTimeout(() => setCopiedProductLink(false), 2200);
+    } catch {}
+  };
   const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
   const [posterPayload, setPosterPayload] = useState<StatusPosterPayload | null>(null);
 
@@ -244,6 +266,29 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 <span>Appeler</span>
               </a>
             )}
+          </div>
+
+          {/* Barre lien produit copiable en haut de la vue large (Bio TikTok, Statut WhatsApp, Facebook, Telegram) */}
+          <div className="px-3.5 py-2 border-b border-theme bg-secondary/40 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 bg-card border border-theme rounded-xl px-2.5 py-1.5">
+              <span className="text-[10px] font-black uppercase text-blue-600 dark:text-blue-400 shrink-0">Lien</span>
+              <span className="text-[11px] font-mono text-body truncate select-all">
+                {publicProductUrl}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyProductLink}
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 shrink-0 transition cursor-pointer active:scale-95 ${
+                copiedProductLink
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-blue-600 hover:bg-blue-500 text-white shadow-xs'
+              }`}
+              title="Copier le lien du produit pour TikTok, Statut WhatsApp, Facebook, Telegram"
+            >
+              {copiedProductLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedProductLink ? 'Copié !' : 'Copier'}</span>
+            </button>
           </div>
 
           {/* Zone Image Produit sur fond foncé (#121722) pour sublimer la qualité */}
