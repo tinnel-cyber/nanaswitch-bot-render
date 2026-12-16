@@ -178,10 +178,10 @@ export const MarketplaceProductRowCarousel: React.FC<MarketplaceProductRowCarous
           )}
 
           {/* Badge LIVE ou Promo -XX% */}
-          {isLiveNow ? (
+          {(isLiveNow || Boolean(prod.hasLiveDemo)) ? (
             <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[8px] font-black uppercase shadow-md pointer-events-none">
               <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
-              <span>LIVE</span>
+              <span>{prod.hasLiveDemo && !isLiveNow ? 'VOIR DIRECT' : 'LIVE'}</span>
             </span>
           ) : hasDiscount ? (
             <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-[#0056D2] text-white text-[9px] font-black shadow-md pointer-events-none">

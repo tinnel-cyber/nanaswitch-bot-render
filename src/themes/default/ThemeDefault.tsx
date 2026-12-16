@@ -14,6 +14,7 @@ import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProduct
 import { AdaptiveHeaderEngine } from '../../components/storeBuilder/headers/AdaptiveHeaderEngine';
 import { AdaptiveFooterEngine } from '../../components/storeBuilder/footers/AdaptiveFooterEngine';
 import { LiveEditable } from '../../components/storeBuilder/LiveEditable';
+import { BuyerLiveCallButton } from '../../components/live/BuyerLiveCallButton';
 
 
 const DEFAULT_PAYMENT_TICKER = "⚡ PROMO FLASH : LIVRAISON OFFERTE DÈS 10 000 F CFA AUJOURD'HUI ! • PAIEMENT À LA RÉCEPTION (WAVE / ORANGE MONEY / CASH) • COMMANDE RAPIDE EN 1 CLIC SUR WHATSAPP • SERVICE CLIENT 7J/7";
@@ -585,20 +586,34 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
               >
                 Détails
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playTapBeep();
-                  if (onBuyNow) {
-                    onBuyNow(specialOfferProduct, 1);
-                  } else {
-                    onAddToCart?.(specialOfferProduct, 1);
-                  }
-                }}
-                className="flex-1 sm:flex-initial px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer shadow-md"
-              >
-                Commander
-              </button>
+              {Boolean((specialOfferProduct as any).hasLiveDemo) ? (
+                <BuyerLiveCallButton
+                  productId={specialOfferProduct.id}
+                  productName={specialOfferProduct.name}
+                  productPrice={specialOfferProduct.price}
+                  productImage={specialOfferProduct.image}
+                  storeName={storeConfig.storeName}
+                  whatsappPhone={storeConfig.whatsappPhone || ''}
+                  sellerId={storeConfig.id || storeConfig.slug}
+                  buttonText="Voir en Direct"
+                  className="flex-1 sm:flex-initial px-5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 backdrop-blur-md border border-rose-400/50 text-rose-600 dark:text-rose-200 font-black text-xs transition cursor-pointer shadow-md shadow-rose-500/15 flex items-center justify-center gap-1.5"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    if (onBuyNow) {
+                      onBuyNow(specialOfferProduct, 1);
+                    } else {
+                      onAddToCart?.(specialOfferProduct, 1);
+                    }
+                  }}
+                  className="flex-1 sm:flex-initial px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer shadow-md"
+                >
+                  Commander
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -821,19 +836,35 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                         <ShoppingBag className="w-3 h-3" />
                       </button>
 
-                      <a
-                        href={getProductWhatsAppUrl(prod)}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          playTapBeep();
-                        }}
-                        className="p-1.5 rounded-lg border border-theme bg-card hover:bg-card-hover text-emerald-500 active:scale-95 transition shrink-0"
-                        title="Commander sur WhatsApp"
-                      >
-                        <PhoneCall className="w-3 h-3" />
-                      </a>
+                      {Boolean(prod.hasLiveDemo) ? (
+                        <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                          <BuyerLiveCallButton
+                            productId={prod.id}
+                            productName={prod.name}
+                            productPrice={prod.price}
+                            productImage={prod.image}
+                            storeName={storeConfig.storeName}
+                            whatsappPhone={storeConfig.whatsappPhone || ''}
+                            sellerId={storeConfig.id || storeConfig.slug}
+                            buttonText="Direct"
+                            className="py-1.5 px-2 rounded-lg backdrop-blur-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/45 text-rose-600 dark:text-rose-200 font-black text-[9.5px] flex items-center justify-center gap-1 shadow-xs active:scale-95 transition cursor-pointer"
+                          />
+                        </div>
+                      ) : (
+                        <a
+                          href={getProductWhatsAppUrl(prod)}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            playTapBeep();
+                          }}
+                          className="p-1.5 rounded-lg border border-theme bg-card hover:bg-card-hover text-emerald-500 active:scale-95 transition shrink-0"
+                          title="Commander sur WhatsApp"
+                        >
+                          <PhoneCall className="w-3 h-3" />
+                        </a>
+                      )}
                     </div>
                   ) : (
                     <div className="mt-2 space-y-1.5">
@@ -1143,19 +1174,35 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                       </button>
                     )}
 
-                    <a
-                      href={getProductWhatsAppUrl(prod)}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playTapBeep();
-                      }}
-                      className="p-2 rounded-xl border border-theme bg-card hover:bg-card-hover text-emerald-500 active:scale-95 transition shrink-0"
-                      title="Commander sur WhatsApp"
-                    >
-                      <PhoneCall className="w-3.5 h-3.5" />
-                    </a>
+                    {Boolean(prod.hasLiveDemo) ? (
+                      <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                        <BuyerLiveCallButton
+                          productId={prod.id}
+                          productName={prod.name}
+                          productPrice={prod.price}
+                          productImage={prod.image}
+                          storeName={storeConfig.storeName}
+                          whatsappPhone={storeConfig.whatsappPhone || ''}
+                          sellerId={storeConfig.id || storeConfig.slug}
+                          buttonText="Direct"
+                          className="py-1.5 px-2.5 rounded-xl backdrop-blur-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/45 text-rose-600 dark:text-rose-200 font-black text-[10.5px] flex items-center justify-center gap-1 shadow-xs active:scale-95 transition cursor-pointer"
+                        />
+                      </div>
+                    ) : (
+                      <a
+                        href={getProductWhatsAppUrl(prod)}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          playTapBeep();
+                        }}
+                        className="p-2 rounded-xl border border-theme bg-card hover:bg-card-hover text-emerald-500 active:scale-95 transition shrink-0"
+                        title="Commander sur WhatsApp"
+                      >
+                        <PhoneCall className="w-3.5 h-3.5" />
+                      </a>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-2.5 space-y-1.5">

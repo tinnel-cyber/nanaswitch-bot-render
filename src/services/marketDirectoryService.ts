@@ -977,6 +977,7 @@ export interface MarketplaceProductOffer {
   verified?: boolean;
   whatsappPhone?: string;
   isLiveNow?: boolean;
+  hasLiveDemo?: boolean;
   liveViewerCount?: number;
   liveSessionTitle?: string;
 }
@@ -1197,6 +1198,7 @@ export async function fetchApprovedMarketplaceProducts(
       verified: store.verified !== false,
       whatsappPhone: store.whatsappPhone || store.phone,
       isLiveNow: Boolean((store as any).isLiveNow),
+      hasLiveDemo: Boolean(p.hasLiveDemo ?? p.has_live_demo ?? p.metadata?.hasLiveDemo ?? false),
       liveViewerCount: Number((store as any).liveViewerCount || 0) || undefined,
       liveSessionTitle: (store as any).liveSessionTitle || undefined,
     });
