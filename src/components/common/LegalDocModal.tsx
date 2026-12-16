@@ -35,6 +35,137 @@ Chaque marchand accompagné doit être guidé sur 4 étapes de maîtrise durant 
 ## 5. Conformité & Anti-Fraude
 Toute création de comptes fictifs, démarchage trompeur ou tentative de contournement des règles de sécurité entraîne la suspension immédiate du compte Ambassadeur et l'annulation des primes non acquises.`;
 
+function renderInlineMarkdown(text: string): React.ReactNode {
+  const tokens = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return tokens.map((token, idx) => {
+    if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
+      return (
+        <strong key={idx} className="font-bold text-white">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (token.startsWith('*') && token.endsWith('*') && token.length > 2) {
+      return (
+        <em key={idx} className="italic text-slate-200">
+          {token.slice(1, -1)}
+        </em>
+      );
+    }
+    return <React.Fragment key={idx}>{token}</React.Fragment>;
+  });
+}
+
+function renderMarkdownContent(markdown: string): React.ReactNode[] {
+  const lines = markdown.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let ulItems: React.ReactNode[] = [];
+  let olItems: React.ReactNode[] = [];
+
+  const flushLists = (keyPrefix: number) => {
+    if (ulItems.length > 0) {
+      blocks.push(
+        <ul
+          key={`ul-${keyPrefix}`}
+          className="list-disc pl-5 space-y-1.5 text-slate-300 text-xs sm:text-[13px] leading-relaxed"
+        >
+          {ulItems}
+        </ul>
+      );
+      ulItems = [];
+    }
+    if (olItems.length > 0) {
+      blocks.push(
+        <ol
+          key={`ol-${keyPrefix}`}
+          className="list-decimal pl-5 space-y-1.5 text-slate-300 text-xs sm:text-[13px] leading-relaxed"
+        >
+          {olItems}
+        </ol>
+      );
+      olItems = [];
+    }
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushLists(idx);
+      return;
+    }
+
+    if (line.startsWith('# ')) {
+      flushLists(idx);
+      blocks.push(
+        <h1
+          key={`h1-${idx}`}
+          className="text-base sm:text-lg font-black text-white border-b border-slate-800 pb-2 pt-1"
+        >
+          {renderInlineMarkdown(line.slice(2).trim())}
+        </h1>
+      );
+      return;
+    }
+
+    if (line.startsWith('## ')) {
+      flushLists(idx);
+      blocks.push(
+        <h2
+          key={`h2-${idx}`}
+          className="text-sm sm:text-[15px] font-extrabold text-blue-400 pt-3"
+        >
+          {renderInlineMarkdown(line.slice(3).trim())}
+        </h2>
+      );
+      return;
+    }
+
+    if (line.startsWith('### ')) {
+      flushLists(idx);
+      blocks.push(
+        <h3
+          key={`h3-${idx}`}
+          className="text-xs sm:text-sm font-bold text-slate-100 pt-2"
+        >
+          {renderInlineMarkdown(line.slice(4).trim())}
+        </h3>
+      );
+      return;
+    }
+
+    if (line.startsWith('- ') || line.startsWith('• ')) {
+      if (olItems.length > 0) flushLists(idx);
+      ulItems.push(
+        <li key={`li-${idx}`}>
+          {renderInlineMarkdown(line.slice(2).trim())}
+        </li>
+      );
+      return;
+    }
+
+    const orderedMatch = line.match(/^\d+\.\s+(.*)$/);
+    if (orderedMatch) {
+      if (ulItems.length > 0) flushLists(idx);
+      olItems.push(
+        <li key={`oli-${idx}`}>
+          {renderInlineMarkdown(orderedMatch[1].trim())}
+        </li>
+      );
+      return;
+    }
+
+    flushLists(idx);
+    blocks.push(
+      <p key={`p-${idx}`} className="text-slate-300 text-xs sm:text-[13px] leading-relaxed">
+        {renderInlineMarkdown(line)}
+      </p>
+    );
+  });
+
+  flushLists(lines.length);
+  return blocks;
+}
+
 interface LegalDocModalProps {
   isOpen: boolean;
   initialDoc?: LegalDocTab;
@@ -108,11 +239,11 @@ export const LegalDocModal: React.FC<LegalDocModalProps> = ({
                   {docTitle}
                 </h3>
                 <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                  <span>Nanasore • v2026.1</span>
+                  <span>Nanasore • Entreprise Konkobo Pousbila Telecom</span>
                   <span>•</span>
                   <span className="flex items-center gap-1 text-slate-500">
                     <Calendar className="w-3 h-3" />
-                    Mise à jour : {legalConfig?.lastUpdated || 'Décembre 2026'}
+                    Mise à jour : {legalConfig?.lastUpdated || '16 Décembre 2026'}
                   </span>
                 </div>
               </div>
@@ -146,7 +277,7 @@ export const LegalDocModal: React.FC<LegalDocModalProps> = ({
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>CGU / CGV</span>
+              <span>Mentions Légales</span>
             </button>
 
             <button
@@ -200,28 +331,8 @@ export const LegalDocModal: React.FC<LegalDocModalProps> = ({
         </div>
 
         {/* Corps du texte (Scrollable) */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4 text-slate-300 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap font-sans">
-          {contentToDisplay.split('\n\n').map((paragraph, idx) => {
-            if (paragraph.startsWith('# ')) {
-              return (
-                <h1 key={idx} className="text-base sm:text-lg font-black text-white border-b border-slate-800 pb-2">
-                  {paragraph.replace('# ', '')}
-                </h1>
-              );
-            }
-            if (paragraph.startsWith('## ')) {
-              return (
-                <h2 key={idx} className="text-sm sm:text-base font-extrabold text-white text-blue-400 pt-2">
-                  {paragraph.replace('## ', '')}
-                </h2>
-              );
-            }
-            return (
-              <p key={idx} className="text-slate-300 text-xs sm:text-[13px] leading-relaxed">
-                {paragraph}
-              </p>
-            );
-          })}
+        <div className="flex-1 overflow-y-auto p-5 space-y-2.5 text-slate-300 text-xs sm:text-sm leading-relaxed font-sans">
+          {renderMarkdownContent(contentToDisplay)}
         </div>
 
         {/* Pied de la modale */}

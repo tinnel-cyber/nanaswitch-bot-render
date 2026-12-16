@@ -2142,7 +2142,11 @@ const LandingFooter: React.FC<{
   const legalLinks = config?.legalLinks && config.legalLinks.length > 0
     ? config.legalLinks
     : DEFAULT_LANDING_PAGE_CONFIG.footerSection.legalLinks;
-  const copyrightText = config?.copyrightText || "© 2026 Nanasore Technologies Inc. Tous droits réservés.";
+  const defaultCopyrightText = "© 2026 Nanasore — Entreprise Konkobo Pousbila Telecom (RCCM BF-OUA-2023-A10-16250). Tous droits réservés.";
+  const copyrightText =
+    config?.copyrightText && !config.copyrightText.includes("Nanasore Technologies Inc")
+      ? config.copyrightText
+      : defaultCopyrightText;
   const versionText = config?.versionText || "SaaS Multi-Tenant Version 2.4 • 0% Commission";
 
   return (

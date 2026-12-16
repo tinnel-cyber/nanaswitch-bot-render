@@ -772,7 +772,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
         {/* Pied de page du formulaire */}
         <div className="w-full text-center text-[11px] text-slate-400 pt-4">
-          <span>© 2026 Nanasore Technologies Inc. Tous droits réservés.</span>
+          <span>© 2026 Nanasore — Entreprise Konkobo Pousbila Telecom. Tous droits réservés.</span>
         </div>
 
       </div>

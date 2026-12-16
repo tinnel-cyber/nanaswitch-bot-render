@@ -1709,54 +1709,70 @@ export async function markWithdrawalPaid(withdrawalId: string, adminNotes?: stri
 // =============================================================
 
 export const DEFAULT_PRIVACY_POLICY: string = `
-# Politique de Confidentialité & Protection des Données - Nanasore
+# Politique de Confidentialité & Protection des Données — Nanasore
 
-**Dernière mise à jour : 12 Septembre 2026**
+**Dernière mise à jour : 16 Décembre 2026**
 
-Bienvenue sur **Nanasore**, la plateforme de gestion commerciale, e-commerce, campus e-learning et terminal de point de vente tactile.
+Bienvenue sur **Nanasore**, plateforme digitale éditée par **L'Entreprise Konkobo Pousbila Telecom** (enregistrée au Burkina Faso, **RCCM : BF-OUA-2023-A10-16250**, siège social à Ouagadougou, Burkina Faso).
 
 ### 1. Collecte et Utilisation des Données
-Nanasore respecte scrupuleusement la confidentialité de vos opérations commerciales. Nous collectons uniquement les informations indispensables au bon fonctionnement de votre caisse :
+Nanasore respecte scrupuleusement la confidentialité de vos opérations commerciales. Nous collectons uniquement les informations indispensables au bon fonctionnement de vos activités :
 - **Identité de la Boutique :** Nom commercial, téléphone, ville, devise utilisée (F CFA), logo et coordonnées du gérant.
 - **Données d'Inventaire :** Liste de vos articles, codes-barres, prix de revient, prix de vente et historiques des mouvements de stock.
-- **Enregistrement des Ventes et Dettes :** Montants des tickets de caisse, moyens de paiement (Espèces, Crédit), et fiches de suivi des clients réguliers.
+- **Enregistrement des Ventes et Dettes :** Montants des tickets de caisse, moyens de paiement (Espèces, Mobile Money, Crédit) et fiches de suivi des clients réguliers.
 
-### 2. Mode Hors-ligne et Sécurité Locale
-Pour garantir que votre boutique continue à vendre sans interruption même en cas de coupure réseau ou d'électricité :
-- Vos données sont conservées localement dans le stockage sécurisé chiffré de votre navigateur (**IndexedDB**).
-- Dès le retour de la connexion internet, une synchronisation automatique et bidirectionnelle s'opère avec notre infrastructure Cloud Firestore hautement sécurisée.
-- Aucune donnée de carte bancaire ni de code confidentiel Mobile Money n'est jamais stockée sur nos serveurs.
+### 2. Hébergement, Infrastructure Cloudflare & Continuité Hors-ligne
+L'application et la plateforme Nanasore s'appuient sur l'infrastructure mondiale de **Cloudflare, Inc.** (101 Townsend Street, San Francisco, CA 94107, États-Unis — Tél. : +1 (888) 993-5273 — https://www.cloudflare.com) :
+- **Réseau Edge & Sécurité :** Déploiement via le réseau Edge mondial Cloudflare (Pages, Workers & CDN), chiffrement **HTTPS / TLS 1.3** et protection **anti-DDoS** avancée.
+- **Mode Hors-ligne (PWA / IndexedDB) :** Vos données essentielles sont conservées localement dans le stockage sécurisé de votre navigateur (**IndexedDB**) pour assurer la continuité de vos ventes même en cas de coupure réseau, puis synchronisées automatiquement dès le retour de la connexion.
+- **Confidentialité Financière :** Aucune donnée de carte bancaire ni aucun code secret Mobile Money n'est stocké sur nos serveurs.
 
-### 3. Propriété Exclusif de Vos Données
-Vos données commerciales et vos bilans de ventes restent la propriété pleine et exclusive de votre établissement. Nanasore ne commercialise ni ne loue jamais les données de ses clients à des tiers à des fins publicitaires.
+### 3. Propriété Exclusive de Vos Données
+Vos données commerciales et vos bilans de ventes restent la propriété pleine et exclusive de votre établissement. L'Entreprise Konkobo Pousbila Telecom ne commercialise ni ne loue jamais les données de ses clients à des tiers à des fins publicitaires.
 
-### 4. Vos Droits et Contact
-Conformément aux réglementations applicables en matière de protection des données personnelles, vous disposez d'un droit permanent d'accès, de rectification et d'exportation complète de vos données (au format PDF ou Excel/JSON).
+### 4. Cadre Juridique, Vos Droits & Contact
+Le traitement de vos données personnelles est conforme à la **Loi burkinabè n° 001-2021/AN** portant protection des personnes à l'égard du traitement des données à caractère personnel (**Commission de l'Informatique et des Libertés — CIL**) ainsi qu'aux standards internationaux (**RGPD**). Vous disposez d'un droit permanent d'accès, de rectification, d'exportation (PDF / Excel / JSON) et de suppression de vos données.
 
-Pour toute assistance ou question relative à la protection de vos données :
-- **Support Wameet Officiel :** +226 70 00 00 00 / +225 07 00 00 00
+Pour toute assistance ou demande relative à vos données personnelles :
+- **Site officiel :** https://nanasore.com
 - **Email de contact :** support@nanasore.com
+- **Éditeur :** Entreprise Konkobo Pousbila Telecom — Ouagadougou, Burkina Faso (RCCM : BF-OUA-2023-A10-16250)
 `.trim();
 
+const LEGACY_PRIVACY_POLICY_MARKERS = [
+  '+225 07 00 00 00',
+  'Cloud Firestore hautement sécurisée',
+];
+
 /**
- * Récupère la politique de confidentialité depuis Firestore ou fallback par défaut
+ * Récupère la politique de confidentialité depuis le stockage distant ou fallback par défaut
  */
 export async function getPrivacyPolicy(): Promise<PrivacyPolicyConfig> {
+  const defaultPolicy: PrivacyPolicyConfig = {
+    content: DEFAULT_PRIVACY_POLICY,
+    lastUpdated: '16 Décembre 2026',
+    updatedBy: 'Entreprise Konkobo Pousbila Telecom',
+    version: '2.0',
+  };
+
   try {
     const policyDoc = await getDoc(doc(db, 'settings', 'privacy_policy'));
     if (policyDoc.exists()) {
-      return policyDoc.data() as PrivacyPolicyConfig;
+      const data = policyDoc.data() as PrivacyPolicyConfig;
+      const content = typeof data?.content === 'string' ? data.content : '';
+      const hasLegacyMarker = LEGACY_PRIVACY_POLICY_MARKERS.some((marker) =>
+        content.includes(marker)
+      );
+      if (!content || hasLegacyMarker) {
+        return defaultPolicy;
+      }
+      return data;
     }
   } catch (err) {
     console.warn('[STORAGE] Chargement de la politique par défaut :', err);
   }
 
-  return {
-    content: DEFAULT_PRIVACY_POLICY,
-    lastUpdated: '12 Septembre 2026',
-    updatedBy: 'Administrateur SaaS Nana',
-    version: '1.2',
-  };
+  return defaultPolicy;
 }
 
 /**
@@ -2895,111 +2911,149 @@ En cas de désaccord sur la qualité, les délais ou la conformité d'une presta
 4. **Décision Exécutoire** : À l'issue de l'instruction, le Super Admin prononce soit la libération totale/partielle des fonds au Prestataire, soit le remboursement intégral/partiel au Client.`.trim();
 
 export const DEFAULT_PLATFORM_LEGAL: PlatformLegalConfig = {
-  ticker_text: "© 2026 Nanasore. Tous droits réservés. • Mentions Légales • Politique de Confidentialité • Clauses d'Usage Escrow.",
+  ticker_text: "© 2026 Nanasore — Entreprise Konkobo Pousbila Telecom (RCCM BF-OUA-2023-A10-16250). Tous droits réservés. • Mentions Légales • Politique de Confidentialité • Clauses d'Usage Escrow.",
   legal_mentions_content: `# Mentions Légales — Nanasore
 
-## 1. Éditeur de l'Application
-L'application et la plateforme **Nanasore** sont éditées par le consortium technologique Nanasore Digital Solutions SAS, immatriculée au registre du commerce sous le numéro CI-ABJ-2024-B-1089.
-- **Siège social** : Abidjan, Plateau, Avenue Chardy, Immeuble Horizon Tech, 4ème étage.
-- **Directeur de la publication** : Direction des Opérations Nanasore.
-- **Contact Support & Assistance** : support@nanasore.com / +225 07 00 00 00 00.
+## 1. Éditeur de l'Application & de la Plateforme
+L'application et la plateforme **Nanasore** ont été éditées par et constituent des solutions digitales propriétaires de **L'Entreprise Konkobo Pousbila Telecom**.
+- **Enregistrement** : Société enregistrée au **Burkina Faso**, numéro **RCCM : BF-OUA-2023-A10-16250** (Registre du Commerce et du Crédit Mobilier de Ouagadougou).
+- **Siège social** : Ouagadougou, Burkina Faso.
+- **Directeur de la publication** : Direction Générale — Entreprise Konkobo Pousbila Telecom.
+- **Site officiel & Support** : https://nanasore.com — support@nanasore.com.
 
 ## 2. Hébergement & Infrastructure Cloud
-Les données de caisse, bases de données et services temps réel sont hébergés sur des infrastructures cloud sécurisées hautement disponibles :
-- **Hébergeur principal** : Google Cloud Platform (GCP) & Firebase Services.
-- **Centres de données** : Région Europe & Réplication multi-régionale sécurisée.
-- **Garantie de service (SLA)** : 99.9% de disponibilité avec redondance hors-ligne locale (PWA SQLite / IndexedDB).
+L'hébergement, la distribution mondiale et la sécurisation réseau de la plateforme Nanasore sont assurés par :
+- **Hébergeur principal** : **Cloudflare, Inc.**
+- **Adresse du siège social** : 101 Townsend Street, San Francisco, CA 94107, États-Unis (USA).
+- **Téléphone (siège)** : +1 (888) 993-5273.
+- **Site web** : https://www.cloudflare.com
+- **Infrastructure & Continuité** : Réseau Edge mondial Cloudflare (Pages, Workers & CDN), chiffrement HTTPS / TLS 1.3, protection anti-DDoS et continuité hors-ligne locale (PWA / IndexedDB).
 
-## 3. Propriété Intellectuelle & Droits Réservés
-L'ensemble des marques, logos, algorithmes de recommandation, modèles de calcul de rendu monnaie, codes sources et éléments graphiques de l'application Nanasore constituent des œuvres de l'esprit protégées par les dispositions de l'OAPI (Organisation Africaine de la Propriété Intellectuelle) et les traités internationaux relatifs au droit d'auteur.
-Toute reproduction, représentation, modification ou extraction sans autorisation préalable expresse est strictement prohibée.
+## 3. Objet & Périmètre des Solutions Digitales
+Nanasore fournit un écosystème SaaS tout-en-un intégrant la gestion commerciale et caisse tactile (POS), la création de boutiques e-commerce, le live shopping, les campus e-learning, la gestion de prestations avec séquestre Escrow et des outils digitaux professionnels destinés aux commerçants, prestataires, formateurs et entreprises.
 
-## 4. Limitation de Responsabilité
-Nanasore met tout en œuvre pour assurer l'exactitude des calculs comptables, des stocks et de la transmission des paiements Mobile Money. Toutefois, la vérification physique des espèces et l'encaissement effectif des sommes restent sous la pleine responsabilité du commerçant gestionnaire de la caisse.
+## 4. Propriété Intellectuelle
+L'ensemble des marques, logos, noms commerciaux, interfaces, algorithmes, codes sources, bases de données et éléments graphiques de Nanasore sont la propriété exclusive de **L'Entreprise Konkobo Pousbila Telecom** et sont protégés par les dispositions de l'**OAPI** (Organisation Africaine de la Propriété Intellectuelle) ainsi que par les conventions internationales relatives à la propriété intellectuelle et au droit d'auteur.
+Toute reproduction, représentation, modification, extraction ou exploitation, totale ou partielle, sans autorisation écrite préalable est strictement prohibée.
 
-## 5. Clauses d'Usage du Service Escrow (Séquestre)
-Les transactions de prestations de services couvertes par Nanasore Escrow sont soumises au règlement de séquestre, incluant l'archivage probant des contrats signés, les sanctions en cas de fraude ou contournement, et l'arbitrage tripartite Super Admin en cas de litige.
+## 5. Limitation de Responsabilité & Service Escrow
+L'Entreprise Konkobo Pousbila Telecom met tout en œuvre pour assurer la fiabilité technique, l'exactitude des calculs comptables et la disponibilité des outils Nanasore. Toutefois, la vérification physique des espèces, l'encaissement effectif des fonds, la conformité fiscale et l'exécution commerciale des ventes demeurent sous la pleine responsabilité de chaque marchand ou prestataire.
+Les transactions de prestations de services couvertes par **Nanasore Escrow (Séquestre)** sont soumises au règlement de séquestre, incluant l'archivage probant des contrats signés, les mesures anti-fraude et la médiation tripartite en cas de litige.
 
-## 6. Produits Numériques & Formations en Ligne
-Les vendeurs et formateurs publiant des ressources numériques (e-books, modèles, logiciels, audios, vidéos, formations) s'engagent à proposer des contenus conformes, accessibles et fidèles à la description affichée sur leur vitrine.
-Sont notamment exclus de la commercialisation sur Nanasore :
+## 6. Charte des Marchands, Formateurs & Contenus
+
+### Produits Numériques & Formations en Ligne
+Les vendeurs et formateurs publiant des ressources numériques (e-books, modèles, logiciels, audios, vidéos, formations) s'engagent à proposer des contenus conformes, accessibles et fidèles à la description affichée sur leur vitrine. Sont notamment exclus de la commercialisation sur Nanasore :
 - les produits prohibés, illicites ou contraires aux lois en vigueur ;
 - les produits non marque blanche commercialisés sans droit de revente en marque blanche ;
 - les œuvres et produits protégés par le droit d'auteur dont la revente n'est pas autorisée ;
 - les licences logicielles ou d'accès non autorisées à la revente ;
 - tout contenu faisant l'objet d'un droit d'exploitation ou de distribution non autorisé.
-Dans un esprit d'équilibre et de confiance, les créateurs et revendeurs autorisés veillent simplement à garantir la qualité des fichiers délivrés, la disponibilité effective de l'accès après paiement, le respect des droits des créateurs d'origine et une assistance courtoise en cas de difficulté technique d'accès.
+Dans un esprit d'équilibre et de confiance, les créateurs et revendeurs autorisés veillent à garantir la qualité des fichiers délivrés, la disponibilité effective de l'accès après paiement, le respect des droits des créateurs d'origine et une assistance courtoise en cas de difficulté technique d'accès.
 
-## 7. Produits Physiques & Logistique Marchande
+### Produits Physiques & Logistique Marchande
 Les marchands proposant des biens matériels s'engagent à présenter des fiches produits sincères (caractéristiques, visuels, prix et frais éventuels transparents) et à expédier des articles conformes dans des délais raisonnables et annoncés à l'avance. Les contrefaçons ainsi que les marchandises prohibées ne sont pas admises. Chaque boutique veille à indiquer clairement ses modalités de livraison, d'échange ou de service après-vente afin d'offrir une expérience sereine aux acheteurs.
 
-## 8. Rappel aux Marchands & Formateurs — Champs Légaux des Thèmes
-Pour assurer la transparence vis-à-vis de votre clientèle, il est vivement recommandé à chaque marchand, prestataire et formateur de renseigner les champs légaux dans les paramètres de son thème (*Paramètres du site → Mentions Légales, CGV & Conformité* : raison sociale, identifiant légal éventuel, texte de copyright, CGV, politique de confidentialité, politique de livraison/retours, adresse et contact). Une fois complétés, ces éléments s'appliquent automatiquement dans le pied de page (footer) et les fenêtres légales de votre boutique.`.trim(),
+### Mentions Légales Propres aux Boutiques
+Pour assurer la transparence vis-à-vis de leur clientèle, il est vivement recommandé à chaque marchand, prestataire et formateur de renseigner ses champs légaux dans les paramètres de son thème (*Paramètres du site → Mentions Légales, CGV & Conformité* : raison sociale, identifiant légal éventuel, texte de copyright, CGV, politique de confidentialité, politique de livraison/retours, adresse et contact). Une fois complétés, ces éléments s'appliquent automatiquement dans le pied de page (footer) et les fenêtres légales de la boutique concernée.
+
+## 7. Protection des Données Personnelles
+Les traitements de données à caractère personnel opérés via Nanasore sont conformes à la **Loi burkinabè n° 001-2021/AN** portant protection des personnes à l'égard du traitement des données à caractère personnel (**Commission de l'Informatique et des Libertés — CIL**) ainsi qu'aux standards internationaux (**RGPD**).
+Chaque utilisateur dispose d'un droit permanent d'accès, de rectification, de portabilité et de suppression de ses données en contactant **support@nanasore.com**.
+
+## 8. Droit Applicable & Règlement des Litiges
+Les présentes mentions légales et l'utilisation de la plateforme Nanasore sont régies par le **droit du Burkina Faso** et les **Actes Uniformes de l'OHADA**.
+À défaut de résolution amiable, tout différend relatif à leur interprétation ou à leur exécution relève de la compétence exclusive des **juridictions compétentes de Ouagadougou (Burkina Faso)**.`,
   privacy_policy_content: `# Politique de Confidentialité & Protection des Données Marchandes
 
-## 1. Engagement & Transparence
-Nanasore s'engage fermement à respecter la vie privée des commerçants, de leurs vendeurs et de leurs clients finaux. Les données enregistrées lors de chaque vente sont la propriété exclusive du commerçant titulaire de la boutique.
+## 1. Responsable du Traitement & Engagement
+La plateforme **Nanasore** est éditée par **L'Entreprise Konkobo Pousbila Telecom** (société enregistrée au Burkina Faso, **RCCM : BF-OUA-2023-A10-16250**, siège social : Ouagadougou, Burkina Faso).
+L'Entreprise Konkobo Pousbila Telecom s'engage à protéger la vie privée des commerçants, prestataires, formateurs et clients finaux. Les données enregistrées dans le cadre de chaque boutique demeurent la propriété exclusive du commerçant titulaire.
 
-## 2. Données Collectées & Traitements
-Dans le cadre de l'exploitation de la caisse, les données suivantes sont traitées :
+## 2. Données Collectées & Finalités
+Dans le cadre de l'exploitation des services Nanasore, seules les données nécessaires au fonctionnement de votre activité sont traitées :
 - **Données d'authentification** : Adresse email, nom du gérant, numéro de téléphone, code PIN chiffré.
-- **Données d'activité commerciale** : Historique des ventes, montants, modes de règlement (Cash, Mobile Money, Crédit client), références de commandes.
-- **Carnet de Dettes & Clients** : Noms, prénoms, numéros de téléphone et soldes de dettes des clients fidèles.
-- **Inventaire & Produits** : Prix d'achat, prix de vente, niveaux d'alerte de stock, photos compressées.
+- **Données d'activité commerciale** : Historique des ventes, montants, modes de règlement (Espèces, Mobile Money, Crédit client), références de commandes.
+- **Carnet de Dettes & Clients** : Noms, prénoms, numéros de téléphone et soldes de dettes des clients réguliers.
+- **Inventaire & Produits** : Prix d'achat, prix de vente, niveaux d'alerte de stock, visuels produits.
 
-## 3. Sécurité & Chiffrement
-- **Chiffrement de bout en bout** : Toutes les communications entre le terminal de caisse et les serveurs Firestore utilisent le protocole HTTPS / TLS 1.3 avec clés de chiffrement AES-256.
-- **Isolation Multi-tenant** : Chaque boutique dispose de son propre partitionnement strict de données grâce aux règles de sécurité Firestore (stores/{userId}/*). Aucune boutique ne peut accéder aux transactions ou au carnet de dettes d'un confrère.
+## 3. Hébergement Cloudflare, Sécurité & Cloisonnement
+- **Hébergement & Réseau Edge** : L'application s'appuie sur **Cloudflare, Inc.** (101 Townsend Street, San Francisco, CA 94107, États-Unis — Tél. : +1 (888) 993-5273 — https://www.cloudflare.com) via son réseau Edge mondial (Pages, Workers & CDN) avec protection anti-DDoS.
+- **Chiffrement en transit** : Toutes les communications entre vos terminaux et notre infrastructure cloud utilisent le protocole sécurisé **HTTPS / TLS 1.3**.
+- **Isolation Multi-tenant** : Chaque boutique dispose d'un cloisonnement strict de ses données. Aucun marchand ne peut consulter les ventes, stocks ou carnets de dettes d'une autre boutique.
 
-## 4. Cookies & Données Locales
-L'application fonctionne en mode PWA (Progressive Web App). Les données sont synchronisées localement sur le terminal (Local Storage & Cache Storage) pour permettre un encaissement continu même en cas de coupure de connexion Internet. Aucun traceur publicitaire tiers n'est utilisé.
+## 4. Continuité Hors-ligne & Stockage Local (PWA)
+L'application fonctionne en mode Progressive Web App (**PWA**). Les données essentielles sont conservées localement sur votre terminal (**IndexedDB** et stockage navigateur) afin d'assurer la continuité de vos encaissements même en cas de coupure réseau. Aucun traceur publicitaire tiers n'est utilisé.
 
-## 5. Droits d'Accès, Rectification & Suppression
-Conformément aux réglementations sur la protection des données personnelles (dont la loi ivoirienne n° 2013-450 et le RGPD), vous disposez d'un droit permanent d'accès, d'exportation de vos données comptables au format PDF/CSV et de suppression totale de votre compte sur simple demande à contact@nanasore.com.`.trim(),
+## 5. Cadre Légal, Droits des Utilisateurs & Contact
+Conformément à la **Loi burkinabè n° 001-2021/AN** (sous l'autorité de la **Commission de l'Informatique et des Libertés — CIL**) et aux standards internationaux (**RGPD**), vous disposez d'un droit permanent d'accès, de rectification, d'exportation comptable (PDF / CSV / Excel) et de suppression de vos données sur simple demande à **support@nanasore.com** ou via **https://nanasore.com**.`,
   show_ticker: true,
-  lastUpdated: '15 Septembre 2026',
-  updatedBy: 'Direction Juridique Nanasore',
+  lastUpdated: '16 Décembre 2026',
+  updatedBy: 'Entreprise Konkobo Pousbila Telecom',
 };
 
-const LOCAL_LEGAL_CACHE_KEY = 'nana_platform_legal_config';
+const LOCAL_LEGAL_CACHE_KEY = 'nana_platform_legal_config_v2';
+
+const LEGACY_LEGAL_MARKERS = [
+  'CI-ABJ-2024-B-1089',
+  'Nanasore Digital Solutions',
+  'Avenue Chardy',
+  'Immeuble Horizon Tech',
+  'loi ivoirienne n° 2013-450',
+  'serveurs Firestore',
+  'Nanasore Technologies Inc',
+];
+
+function containsLegacyLegalMarker(text?: string | null): boolean {
+  if (!text || typeof text !== 'string') return false;
+  return LEGACY_LEGAL_MARKERS.some((marker) => text.includes(marker));
+}
+
+function resolvePlatformLegal(raw?: Partial<PlatformLegalConfig> | null): PlatformLegalConfig {
+  if (!raw) return DEFAULT_PLATFORM_LEGAL;
+
+  const hasLegacyContent =
+    containsLegacyLegalMarker(raw.ticker_text) ||
+    containsLegacyLegalMarker(raw.legal_mentions_content) ||
+    containsLegacyLegalMarker(raw.privacy_policy_content);
+
+  if (hasLegacyContent) {
+    return DEFAULT_PLATFORM_LEGAL;
+  }
+
+  return {
+    ticker_text: raw.ticker_text || DEFAULT_PLATFORM_LEGAL.ticker_text,
+    legal_mentions_content: raw.legal_mentions_content || DEFAULT_PLATFORM_LEGAL.legal_mentions_content,
+    privacy_policy_content: raw.privacy_policy_content || DEFAULT_PLATFORM_LEGAL.privacy_policy_content,
+    show_ticker: raw.show_ticker !== undefined ? raw.show_ticker : DEFAULT_PLATFORM_LEGAL.show_ticker,
+    lastUpdated: raw.lastUpdated || DEFAULT_PLATFORM_LEGAL.lastUpdated,
+    updatedBy: raw.updatedBy || DEFAULT_PLATFORM_LEGAL.updatedBy,
+  };
+}
 
 /**
- * Récupère la configuration légale (platform_settings/legal) depuis le cache local ou Firestore
+ * Récupère la configuration légale (platform_settings/legal) depuis le cache local ou le stockage distant
  */
 export async function getPlatformLegal(): Promise<PlatformLegalConfig> {
   // 1. Essai depuis le cache local pour vitesse instantanée
   try {
     const cached = localStorage.getItem(LOCAL_LEGAL_CACHE_KEY);
     if (cached) {
-      const parsed = JSON.parse(cached);
+      const parsed = JSON.parse(cached) as Partial<PlatformLegalConfig>;
       if (parsed && typeof parsed.ticker_text === 'string') {
-        return {
-          ticker_text: parsed.ticker_text || DEFAULT_PLATFORM_LEGAL.ticker_text,
-          legal_mentions_content: parsed.legal_mentions_content || DEFAULT_PLATFORM_LEGAL.legal_mentions_content,
-          privacy_policy_content: parsed.privacy_policy_content || DEFAULT_PLATFORM_LEGAL.privacy_policy_content,
-          show_ticker: parsed.show_ticker !== undefined ? parsed.show_ticker : DEFAULT_PLATFORM_LEGAL.show_ticker,
-          lastUpdated: parsed.lastUpdated,
-          updatedBy: parsed.updatedBy,
-        };
+        return resolvePlatformLegal(parsed);
       }
     }
   } catch (e) {
     // Ignore cache error
   }
 
-  // 2. Lecture Firestore
+  // 2. Lecture distante
   try {
     const docSnap = await getDoc(doc(db, 'platform_settings', 'legal'));
     if (docSnap.exists()) {
       const data = docSnap.data() as Partial<PlatformLegalConfig>;
-      const resolved: PlatformLegalConfig = {
-        ticker_text: data.ticker_text || DEFAULT_PLATFORM_LEGAL.ticker_text,
-        legal_mentions_content: data.legal_mentions_content || DEFAULT_PLATFORM_LEGAL.legal_mentions_content,
-        privacy_policy_content: data.privacy_policy_content || DEFAULT_PLATFORM_LEGAL.privacy_policy_content,
-        show_ticker: data.show_ticker !== undefined ? data.show_ticker : DEFAULT_PLATFORM_LEGAL.show_ticker,
-        lastUpdated: data.lastUpdated || 'Aujourd\'hui',
-        updatedBy: data.updatedBy || 'Super-Admin',
-      };
+      const resolved = resolvePlatformLegal(data);
       localStorage.setItem(LOCAL_LEGAL_CACHE_KEY, JSON.stringify(resolved));
       return resolved;
     }
@@ -3050,16 +3104,9 @@ export function subscribeToPlatformLegal(
   try {
     const cached = localStorage.getItem(LOCAL_LEGAL_CACHE_KEY);
     if (cached) {
-      const parsed = JSON.parse(cached);
+      const parsed = JSON.parse(cached) as Partial<PlatformLegalConfig>;
       if (parsed && typeof parsed.ticker_text === 'string') {
-        onUpdate({
-          ticker_text: parsed.ticker_text || DEFAULT_PLATFORM_LEGAL.ticker_text,
-          legal_mentions_content: parsed.legal_mentions_content || DEFAULT_PLATFORM_LEGAL.legal_mentions_content,
-          privacy_policy_content: parsed.privacy_policy_content || DEFAULT_PLATFORM_LEGAL.privacy_policy_content,
-          show_ticker: parsed.show_ticker !== undefined ? parsed.show_ticker : DEFAULT_PLATFORM_LEGAL.show_ticker,
-          lastUpdated: parsed.lastUpdated,
-          updatedBy: parsed.updatedBy,
-        });
+        onUpdate(resolvePlatformLegal(parsed));
       } else {
         onUpdate(DEFAULT_PLATFORM_LEGAL);
       }
@@ -3076,14 +3123,7 @@ export function subscribeToPlatformLegal(
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
         const data = docSnap.data() as Partial<PlatformLegalConfig>;
-        const resolved: PlatformLegalConfig = {
-          ticker_text: data.ticker_text || DEFAULT_PLATFORM_LEGAL.ticker_text,
-          legal_mentions_content: data.legal_mentions_content || DEFAULT_PLATFORM_LEGAL.legal_mentions_content,
-          privacy_policy_content: data.privacy_policy_content || DEFAULT_PLATFORM_LEGAL.privacy_policy_content,
-          show_ticker: data.show_ticker !== undefined ? data.show_ticker : DEFAULT_PLATFORM_LEGAL.show_ticker,
-          lastUpdated: data.lastUpdated,
-          updatedBy: data.updatedBy,
-        };
+        const resolved = resolvePlatformLegal(data);
         localStorage.setItem(LOCAL_LEGAL_CACHE_KEY, JSON.stringify(resolved));
         onUpdate(resolved);
       }

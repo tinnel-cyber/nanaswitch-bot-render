@@ -77,7 +77,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
                 Politique de Confidentialité & Mentions Légales
               </h3>
               <p className="text-[11px] text-slate-400">
-                Nanasore • Protection des Données & Conformité RGPD / OHADA
+                Nanasore • Entreprise Konkobo Pousbila Telecom (Burkina Faso • RCCM BF-OUA-2023-A10-16250)
               </p>
             </div>
           </div>
@@ -129,8 +129,8 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
           ) : (
             <div className="prose prose-invert prose-xs max-w-none space-y-3">
               <div className="text-[11px] text-slate-400 pb-2 border-b border-slate-800 flex items-center justify-between">
-                <span>Dernière révision : {policy?.lastUpdated || '12 Septembre 2026'}</span>
-                <span>Version {policy?.version || '1.2'}</span>
+                <span>Dernière révision : {policy?.lastUpdated || '16 Décembre 2026'}</span>
+                <span>Version {policy?.version || '2.0'}</span>
               </div>
               
               <div className="whitespace-pre-wrap leading-relaxed text-slate-200">
@@ -143,7 +143,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
         {/* Footer */}
         <div className="pt-3 border-t border-slate-800 flex items-center justify-between shrink-0 text-xs">
           <span className="text-slate-500 text-[11px]">
-            © 2026 Nanasore. Tous droits réservés.
+            © 2026 Nanasore — Entreprise Konkobo Pousbila Telecom. Tous droits réservés.
           </span>
 
           <div className="flex items-center gap-2">
