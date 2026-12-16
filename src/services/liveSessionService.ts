@@ -470,8 +470,14 @@ export function generateLiveShareLinks(
   const invitationMessage = `🔴 *DIRECT EN COURS SUR ${storeName.toUpperCase()}* 🔴\n\n📺 *${title}*\n\n👉 Cliquez ici pour nous rejoindre immédiatement et profiter des offres exclusives : \n${liveUrl}\n\n⚡ Offres limitées aux spectateurs du direct !`;
   const encodedMsg = encodeURIComponent(invitationMessage);
 
+  const moderatorOrigin =
+    (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_ADMIN_ORIGIN) ||
+    'https://nanasore.com';
+  const moderatorUrl = `${String(moderatorOrigin).replace(/\/+$/, '')}/live/${sessionSlug}`;
+
   return {
     liveUrl,
+    moderatorUrl,
     invitationMessage,
     whatsappUrl: `https://wa.me/?text=${encodedMsg}`,
     facebookUrl: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}&quote=${encodedMsg}`,
@@ -481,10 +487,117 @@ export function generateLiveShareLinks(
 }
 
 // =========================================================================
-// 2. CHAT EN TEMPS RÉEL (REALTIME LIVE CHAT)
+// 1B. PRÉSENCE TEMPS RÉEL MULTIPLEXÉE (ANTI-CRASH DOUBLE MONTAGE MOBILE/DESKTOP)
+// =========================================================================
+
+interface SharedPresenceEntry {
+  channel: any;
+  listeners: Set<(count: number) => void>;
+  lastCount: number;
+}
+
+const sharedPresenceChannels: Record<string, SharedPresenceEntry> = {};
+
+/**
+ * Abonnement multiplexé à la présence Supabase Realtime pour une salle live.
+ * Empêche l'erreur "cannot add 'presence' callbacks ... after 'subscribe()'"
+ * lorsque le panneau live est monté simultanément en vue desktop et mobile.
+ */
+export function subscribeLivePresence(
+  sessionId: string,
+  isHost: boolean,
+  onCount: (count: number) => void
+): () => void {
+  if (!sessionId) return () => {};
+
+  let entry = sharedPresenceChannels[sessionId];
+  if (entry) {
+    entry.listeners.add(onCount);
+    onCount(entry.lastCount);
+  } else {
+    const presenceKey = `p_${Math.random().toString(36).substring(2, 10)}`;
+    const listeners = new Set<(count: number) => void>([onCount]);
+    const channelName = `live_presence_${sessionId}_${Math.random().toString(36).substring(2, 6)}`;
+
+    let channel: any = null;
+    try {
+      channel = supabase.channel(`live_presence_${sessionId}`, {
+        config: { presence: { key: presenceKey } },
+      });
+
+      // Vérifie si un canal déjà souscrit portant ce nom existe encore dans Supabase
+      const state = (channel as any)?.state;
+      if (state === 'joined' || state === 'joining') {
+        channel = supabase.channel(channelName, {
+          config: { presence: { key: presenceKey } },
+        });
+      }
+
+      entry = { channel, listeners, lastCount: 1 };
+      sharedPresenceChannels[sessionId] = entry;
+
+      channel
+        .on('presence', { event: 'sync' }, () => {
+          try {
+            const pState = channel.presenceState();
+            const count = Math.max(1, Object.keys(pState || {}).length);
+            if (sharedPresenceChannels[sessionId]) {
+              sharedPresenceChannels[sessionId].lastCount = count;
+              sharedPresenceChannels[sessionId].listeners.forEach((fn) => fn(count));
+            }
+          } catch {}
+        })
+        .subscribe(async (status: string) => {
+          if (status === 'SUBSCRIBED') {
+            try {
+              await channel.track({
+                role: isHost ? 'host' : 'participant',
+                joinedAt: Date.now(),
+              });
+            } catch {}
+          }
+        });
+    } catch (err) {
+      console.warn('[liveSessionService] subscribeLivePresence fallback:', err);
+      onCount(1);
+      return () => {};
+    }
+  }
+
+  return () => {
+    const current = sharedPresenceChannels[sessionId];
+    if (!current) return;
+    current.listeners.delete(onCount);
+    if (current.listeners.size === 0) {
+      delete sharedPresenceChannels[sessionId];
+      try {
+        supabase.removeChannel(current.channel);
+      } catch {}
+    }
+  };
+}
+
+// =========================================================================
+// 2. CHAT EN TEMPS RÉEL (REALTIME LIVE CHAT MULTIPLEXÉ)
 // =========================================================================
 
 const localChatMemory: Record<string, LiveChatMessage[]> = {};
+const sharedChatChannels: Record<
+  string,
+  { channel: any; listeners: Set<(messages: LiveChatMessage[]) => void> }
+> = {};
+
+function notifyChatListeners(sessionId: string) {
+  const list = localChatMemory[sessionId] ? [...localChatMemory[sessionId]] : [];
+  const entry = sharedChatChannels[sessionId];
+  if (entry) {
+    entry.listeners.forEach((cb) => {
+      try {
+        cb(list);
+      } catch {}
+    });
+  }
+}
 
 /**
  * Envoi d'un message dans le chat du direct via Supabase Realtime Broadcast
@@ -514,10 +627,12 @@ export async function sendLiveChatMessage(
 
   if (!localChatMemory[sessionId]) localChatMemory[sessionId] = [];
   localChatMemory[sessionId].push(newMsg);
+  notifyChatListeners(sessionId);
 
   try {
-    const channel = supabase.channel(`live_chat_chan_${sessionId}`);
-    channel.send({
+    const shared = sharedChatChannels[sessionId];
+    const channel = shared?.channel || supabase.channel(`live_chat_chan_${sessionId}`);
+    await channel.send({
       type: 'broadcast',
       event: 'chat_msg',
       payload: newMsg
@@ -530,29 +645,58 @@ export async function sendLiveChatMessage(
 }
 
 /**
- * Abonnement en temps réel aux messages du chat via Supabase Broadcast
+ * Abonnement en temps réel aux messages du chat via Supabase Broadcast (multiplexé)
  */
 export function subscribeLiveChatMessages(
   sessionId: string,
   callback: (messages: LiveChatMessage[]) => void
 ): () => void {
+  if (!sessionId) return () => {};
   const initial = localChatMemory[sessionId] || localChatMemory['live-demo-session'] || [];
   callback([...initial]);
 
-  const channelName = `live_chat_chan_${sessionId}`;
-  const channel = supabase
-    .channel(channelName)
-    .on('broadcast', { event: 'chat_msg' }, ({ payload }) => {
-      if (payload && payload.sessionId === sessionId) {
-        if (!localChatMemory[sessionId]) localChatMemory[sessionId] = [];
-        localChatMemory[sessionId].push(payload as LiveChatMessage);
-        callback([...localChatMemory[sessionId]]);
+  let entry = sharedChatChannels[sessionId];
+  if (entry) {
+    entry.listeners.add(callback);
+  } else {
+    const listeners = new Set<(messages: LiveChatMessage[]) => void>([callback]);
+    try {
+      let channel = supabase.channel(`live_chat_chan_${sessionId}`);
+      const state = (channel as any)?.state;
+      if (state === 'joined' || state === 'joining') {
+        channel = supabase.channel(`live_chat_chan_${sessionId}_${Math.random().toString(36).slice(2, 6)}`);
       }
-    })
-    .subscribe();
+      entry = { channel, listeners };
+      sharedChatChannels[sessionId] = entry;
+
+      channel
+        .on('broadcast', { event: 'chat_msg' }, ({ payload }: any) => {
+          if (payload && payload.sessionId === sessionId) {
+            if (!localChatMemory[sessionId]) localChatMemory[sessionId] = [];
+            const exists = localChatMemory[sessionId].some((m) => m.id === payload.id);
+            if (!exists) {
+              localChatMemory[sessionId].push(payload as LiveChatMessage);
+              notifyChatListeners(sessionId);
+            }
+          }
+        })
+        .subscribe();
+    } catch (err) {
+      console.warn('[liveSessionService] subscribeLiveChatMessages fallback:', err);
+      return () => {};
+    }
+  }
 
   return () => {
-    supabase.removeChannel(channel);
+    const current = sharedChatChannels[sessionId];
+    if (!current) return;
+    current.listeners.delete(callback);
+    if (current.listeners.size === 0) {
+      delete sharedChatChannels[sessionId];
+      try {
+        supabase.removeChannel(current.channel);
+      } catch {}
+    }
   };
 }
 
@@ -754,27 +898,63 @@ export async function submitLiveAssignmentWork(
   return subObj;
 }
 
+const sharedSubmissionsChannels: Record<
+  string,
+  { channel: any; listeners: Set<(submissions: LiveSubmission[]) => void> }
+> = {};
+
 export function subscribeLiveSubmissions(
   sessionId: string,
   callback: (submissions: LiveSubmission[]) => void
 ): () => void {
+  if (!sessionId) return () => {};
   const initial = localSubmissionsMemory[sessionId] || localSubmissionsMemory['live-demo-session'] || [];
   callback([...initial]);
 
-  const channelName = `live_assign_${sessionId}`;
-  const channel = supabase
-    .channel(channelName)
-    .on('broadcast', { event: 'work_submitted' }, ({ payload }) => {
-      if (payload) {
-        if (!localSubmissionsMemory[sessionId]) localSubmissionsMemory[sessionId] = [];
-        localSubmissionsMemory[sessionId].unshift(payload as LiveSubmission);
-        callback([...localSubmissionsMemory[sessionId]]);
+  let entry = sharedSubmissionsChannels[sessionId];
+  if (entry) {
+    entry.listeners.add(callback);
+  } else {
+    const listeners = new Set<(submissions: LiveSubmission[]) => void>([callback]);
+    try {
+      let channel = supabase.channel(`live_assign_${sessionId}`);
+      const state = (channel as any)?.state;
+      if (state === 'joined' || state === 'joining') {
+        channel = supabase.channel(`live_assign_${sessionId}_${Math.random().toString(36).slice(2, 6)}`);
       }
-    })
-    .subscribe();
+      entry = { channel, listeners };
+      sharedSubmissionsChannels[sessionId] = entry;
+
+      channel
+        .on('broadcast', { event: 'work_submitted' }, ({ payload }: any) => {
+          if (payload) {
+            if (!localSubmissionsMemory[sessionId]) localSubmissionsMemory[sessionId] = [];
+            localSubmissionsMemory[sessionId].unshift(payload as LiveSubmission);
+            const list = [...localSubmissionsMemory[sessionId]];
+            sharedSubmissionsChannels[sessionId]?.listeners.forEach((cb) => {
+              try {
+                cb(list);
+              } catch {}
+            });
+          }
+        })
+        .subscribe();
+    } catch (err) {
+      console.warn('[liveSessionService] subscribeLiveSubmissions fallback:', err);
+      return () => {};
+    }
+  }
 
   return () => {
-    supabase.removeChannel(channel);
+    const current = sharedSubmissionsChannels[sessionId];
+    if (!current) return;
+    current.listeners.delete(callback);
+    if (current.listeners.size === 0) {
+      delete sharedSubmissionsChannels[sessionId];
+      try {
+        supabase.removeChannel(current.channel);
+      } catch {}
+    }
   };
 }
 
