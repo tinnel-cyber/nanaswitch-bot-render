@@ -393,20 +393,20 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const manifestLink = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
-    const prevManifest = manifestLink?.getAttribute('href') || '/manifest.json?v=nanasore_v7';
+    const prevManifest = manifestLink?.getAttribute('href') || '/manifest.json?v=nanasore_v8';
     let createdLink: HTMLLinkElement | null = null;
     if (manifestLink) {
-      manifestLink.setAttribute('href', '/manifest-market.json?v=market_v1');
+      manifestLink.setAttribute('href', '/manifest-market.json?v=market_v2');
     } else {
       createdLink = document.createElement('link');
       createdLink.rel = 'manifest';
-      createdLink.href = '/manifest-market.json?v=market_v1';
+      createdLink.href = '/manifest-market.json?v=market_v2';
       document.head.appendChild(createdLink);
     }
 
     const appleIcon = document.querySelector('link[rel="apple-touch-icon"]') as HTMLLinkElement | null;
     const prevAppleIcon = appleIcon?.getAttribute('href') || '';
-    if (appleIcon) appleIcon.setAttribute('href', '/market-icon-192.png?v=market_v1');
+    if (appleIcon) appleIcon.setAttribute('href', '/market-icon-192.png?v=market_v2');
 
     const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]') as HTMLMetaElement | null;
     const prevAppleTitle = appleTitle?.getAttribute('content') || '';
@@ -422,17 +422,22 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
     if (standalone) setIsPwaInstalled(true);
 
     const globalPrompt = (window as any).__nanaDeferredInstallPrompt;
-    if (globalPrompt) setDeferredInstallPrompt(globalPrompt);
+    const globalPromptManifest = (window as any).__nanaDeferredInstallPromptManifest as string | undefined;
+    if (globalPrompt && (!globalPromptManifest || globalPromptManifest.includes('manifest-market'))) {
+      setDeferredInstallPrompt(globalPrompt);
+    }
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
       (window as any).__nanaDeferredInstallPrompt = e;
+      (window as any).__nanaDeferredInstallPromptManifest = '/manifest-market.json?v=market_v2';
       setDeferredInstallPrompt(e);
     };
     const onAppInstalled = () => {
       setIsPwaInstalled(true);
       setDeferredInstallPrompt(null);
       (window as any).__nanaDeferredInstallPrompt = null;
+      (window as any).__nanaDeferredInstallPromptManifest = null;
       setShowPwaInstallHint(false);
     };
     window.addEventListener('beforeinstallprompt', onBeforeInstall);

@@ -168,18 +168,18 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
     }, 4500);
   }, []);
 
-  // 1. Injection dynamique du Manifest PWA dédié (/manifest-wallet.json?v=wallet_v3) + capture beforeinstallprompt
+  // 1. Injection dynamique du Manifest PWA dédié (/manifest-wallet.json?v=wallet_v4) + capture beforeinstallprompt
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const existingManifest = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
-    const previousHref = existingManifest?.getAttribute('href') || '/manifest.json';
+    const previousHref = existingManifest?.getAttribute('href') || '/manifest.json?v=nanasore_v8';
 
     if (existingManifest) {
-      existingManifest.setAttribute('href', '/manifest-wallet.json?v=wallet_v3');
+      existingManifest.setAttribute('href', '/manifest-wallet.json?v=wallet_v4');
     } else {
       const link = document.createElement('link');
       link.rel = 'manifest';
-      link.href = '/manifest-wallet.json?v=wallet_v3';
+      link.href = '/manifest-wallet.json?v=wallet_v4';
       document.head.appendChild(link);
     }
 
@@ -187,19 +187,22 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
     if (isStandalone) setIsPwaInstalled(true);
 
     const globalPrompt = (window as any).__nanaDeferredInstallPrompt;
-    if (globalPrompt) {
+    const globalPromptManifest = (window as any).__nanaDeferredInstallPromptManifest as string | undefined;
+    if (globalPrompt && (!globalPromptManifest || globalPromptManifest.includes('manifest-wallet'))) {
       setDeferredPrompt(globalPrompt);
     }
 
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       (window as any).__nanaDeferredInstallPrompt = e;
+      (window as any).__nanaDeferredInstallPromptManifest = '/manifest-wallet.json?v=wallet_v4';
       setDeferredPrompt(e);
     };
     const handleAppInstalled = () => {
       setIsPwaInstalled(true);
       setDeferredPrompt(null);
       (window as any).__nanaDeferredInstallPrompt = null;
+      (window as any).__nanaDeferredInstallPromptManifest = null;
       showToast('Nanawallet installé sur votre écran d\'accueil !', 'success');
     };
 
