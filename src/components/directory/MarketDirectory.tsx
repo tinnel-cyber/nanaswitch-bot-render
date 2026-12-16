@@ -51,6 +51,7 @@ import {
 } from 'lucide-react';
 import { SocialShareModal, SocialSharePayload } from '../common/SocialShareModal';
 import { MarketplaceLiveReelsStrip } from './MarketplaceLiveReelsStrip';
+import { BuyerLiveCallButton } from '../live/BuyerLiveCallButton';
 import { ConciergeStoreRequestModal } from '../common/ConciergeStoreRequestModal';
 import {
   ClientGeoLocation,
@@ -628,7 +629,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       const lowerTheme = String(p.activeThemeId || '').toLowerCase();
       const isService = lowerTheme.includes('service-portfolio') || lowerTheme.includes('service');
       const isDigital = lowerTheme.includes('digital') || lowerTheme.includes('academy-cinema');
-      const isLive = lowerTheme.includes('livestream');
+      const isLive = lowerTheme.includes('livestream') || Boolean(p.isLiveNow) || Boolean(p.hasLiveDemo);
 
       if (offerTypeFilter === 'SERVICE' && !isService) return false;
       if (offerTypeFilter === 'DIGITAL' && !isDigital) return false;
@@ -1451,7 +1452,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   ? "Écoute en cours..."
                   : "Rechercher des produits, boutiques, formations, webinaires (ex: iPhone, Robe, Live, E-book)..."
               }
-              className={`flex-1 bg-transparent px-3 py-2 text-sm sm:text-base text-gray-900 focus:outline-none transition-colors ${
+              className={`flex-1 min-w-0 bg-transparent px-3 py-2 text-sm sm:text-base text-gray-900 focus:outline-none transition-colors ${
                 voiceFeedbackPlaceholder
                   ? 'placeholder:text-amber-600 font-medium'
                   : isListening
@@ -1468,7 +1469,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   setSearchQuery('');
                   setVoiceFeedbackPlaceholder(null);
                 }}
-                className="p-1 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors mr-1 cursor-pointer"
+                className="p-1 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors mr-1 cursor-pointer shrink-0"
                 title="Effacer"
               >
                 <X className="w-4 h-4" />
@@ -1480,7 +1481,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
               <button
                 type="button"
                 onClick={startVoiceSearch}
-                className={`p-2 rounded-full transition-all mr-1 sm:mr-2 flex items-center justify-center cursor-pointer ${
+                className={`p-2 rounded-full transition-all mr-1 sm:mr-2 flex items-center justify-center cursor-pointer shrink-0 ${
                   isListening
                     ? 'bg-rose-100 text-rose-600 ring-2 ring-rose-400 shadow-sm animate-pulse'
                     : 'text-gray-500 hover:text-blue-600 hover:bg-gray-100'
@@ -1507,16 +1508,6 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                 ))}
               </select>
             </div>
-
-            {/* Gros Bouton d'action "Rechercher" Bleu Vif */}
-            <button
-              type="button"
-              onClick={() => {}}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 sm:px-8 py-2 sm:py-3 rounded-full text-xs sm:text-sm transition cursor-pointer flex items-center gap-2 shadow-xs shrink-0"
-            >
-              <Search className="w-4 h-4 hidden sm:inline" />
-              <span>{isEn ? 'Search' : 'Rechercher'}</span>
-            </button>
           </div>
 
           {/* Barre App 1-ligne : Tous, Produits, Prestations de service, Digital, Live, Boutiques */}
@@ -3014,7 +3005,19 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                   >
                     <Share2 className="w-4 h-4" />
                   </button>
-                  {cleanCallPhone && (
+                  {quickViewProduct.hasLiveDemo ? (
+                    <BuyerLiveCallButton
+                      productId={quickViewProduct.id}
+                      productName={quickViewProduct.name}
+                      productPrice={quickViewProduct.price}
+                      productImage={quickViewProduct.imageUrl}
+                      storeName={quickViewProduct.storeName}
+                      whatsappPhone={quickViewProduct.whatsappPhone || ''}
+                      sellerId={quickViewProduct.storeId}
+                      buttonText="Voir en Direct"
+                      className="py-2.5 px-3 rounded-xl bg-rose-600/15 hover:bg-rose-600/25 backdrop-blur-md border border-rose-400/50 text-rose-600 text-xs font-black shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                    />
+                  ) : cleanCallPhone ? (
                     <a
                       href={`tel:${cleanCallPhone}`}
                       className="p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 transition cursor-pointer shrink-0"
@@ -3023,7 +3026,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                     >
                       <Phone className="w-4 h-4" />
                     </a>
-                  )}
+                  ) : null}
                 </div>
               </div>
             </motion.div>

@@ -549,6 +549,77 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
     }
   }, [studioCustomProducts, targetStoreId, effectiveStoreSlug, showToast]);
 
+  const handleToggleLiveDemo = useCallback(async (product: StoreProductItem, e?: React.MouseEvent) => {
+    try {
+      if (e && typeof e.stopPropagation === 'function') {
+        e.stopPropagation();
+      }
+      playTapBeep();
+      const nextLive = !Boolean(product.hasLiveDemo);
+      const existsInCustom = studioCustomProducts.some((p) => p.id === product.id);
+      const updated = existsInCustom
+        ? studioCustomProducts.map((p) => (p.id === product.id ? { ...p, hasLiveDemo: nextLive } : p))
+        : [{ ...product, hasLiveDemo: nextLive }, ...studioCustomProducts];
+
+      setStudioCustomProducts(updated);
+
+      const customKey = `nana_tenant_${targetStoreId}_custom_store_products`;
+      localStorage.setItem(customKey, JSON.stringify(updated));
+
+      const invKey = `nana_tenant_${targetStoreId}_inventory`;
+      const existingInvRaw = localStorage.getItem(invKey);
+      if (existingInvRaw) {
+        try {
+          const inv: any[] = JSON.parse(existingInvRaw);
+          localStorage.setItem(
+            invKey,
+            JSON.stringify(inv.map((p) => (p.id === product.id ? { ...p, hasLiveDemo: nextLive } : p)))
+          );
+        } catch {}
+      }
+
+      await supabase
+        .from('app_registry')
+        .upsert({
+          key: `products_${targetStoreId}`,
+          name: 'store_products',
+          tenant_id: targetStoreId,
+          module_key: 'products',
+          config_json: {
+            products: updated,
+            updated_at: new Date().toISOString()
+          },
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'key' });
+
+      const cleanSlug = effectiveStoreSlug;
+      if (cleanSlug && cleanSlug !== targetStoreId) {
+        await supabase
+          .from('app_registry')
+          .upsert({
+            key: `products_${cleanSlug}`,
+            name: 'store_products',
+            tenant_id: cleanSlug,
+            module_key: 'products',
+            config_json: {
+              products: updated,
+              updated_at: new Date().toISOString()
+            },
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'key' });
+      }
+
+      showToast(
+        nextLive
+          ? `🔴 Voir en Direct activé et sauvegardé pour "${product.name}"`
+          : `⚪ Voir en Direct désactivé pour "${product.name}"`
+      );
+    } catch (err) {
+      console.warn('Erreur toggle Voir en Direct:', err);
+      showToast('❌ Impossible de sauvegarder le statut Voir en Direct');
+    }
+  }, [studioCustomProducts, targetStoreId, effectiveStoreSlug, showToast]);
+
   const handleBackToDashboard = useCallback(() => {
     playTapBeep();
     if (onBackToDashboard) {
@@ -1200,6 +1271,7 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
               isProductEditor={true}
               canDelete={true}
               onDeleteProduct={handleDeleteProduct}
+              onToggleLiveDemo={handleToggleLiveDemo}
               isAdminPreview={true}
               isSimulatedMobile={viewportMode === 'mobile'}
               onOpenEditProduct={(product) => {
