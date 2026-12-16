@@ -2023,10 +2023,10 @@ export const DEFAULT_LANDING_PAGE_CONFIG: LandingPageConfig = {
     legalLinks: [
       { label: "Mentions Légales & CGV" },
       { label: "Politique de Confidentialité" },
-      { label: "Sécurité des Données Firestore" },
+      { label: "Hébergement & Sécurité Cloudflare" },
       { label: "Multi-Tenant Partitionné" }
     ],
-    copyrightText: "© 2026 Nanasore Technologies Inc. Tous droits réservés.",
+    copyrightText: "© 2026 Nanasore — Entreprise Konkobo Pousbila Telecom (RCCM BF-OUA-2023-A10-16250). Tous droits réservés.",
     versionText: "SaaS Multi-Tenant Nanasore v2.4 • 0% Commission"
   }
 };
