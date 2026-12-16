@@ -528,10 +528,10 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
 
   return (
     <div
-      className={`${hideTicketOnDesktop ? 'min-h-[190px] max-h-[42vh] sm:max-h-[260px] md:min-h-0 md:max-h-none md:h-auto' : 'min-h-[190px] max-h-[42vh] sm:max-h-[260px]'} shrink-0 flex flex-col border-b transition-colors duration-200 backdrop-blur-md relative ${isToolsDropdownOpen ? 'z-[9999]' : 'z-20'} px-2 sm:px-3 py-1.5 sm:py-2 select-none w-full max-w-full overflow-x-hidden ${
+      className={`${hideTicketOnDesktop ? 'min-h-[190px] max-h-[42vh] sm:max-h-[260px] md:min-h-0 md:max-h-none md:h-auto' : 'min-h-[190px] max-h-[42vh] sm:max-h-[260px]'} shrink-0 flex flex-col border-b transition-colors duration-200 relative ${isToolsDropdownOpen ? 'z-[9999]' : 'z-20'} px-2 sm:px-3 py-1.5 sm:py-2 select-none w-full max-w-full overflow-x-hidden ${
         isRoyalTheme
-          ? 'bg-[#FAF8F4] border-[#E4DFD3] text-[#132A57]'
-          : 'bg-gradient-to-b from-[#0F2147] via-[#132A57] to-[#163166] border-blue-500/35 text-[#F0F7FF]'
+          ? 'bg-white border-[#E2E8F0] text-[#0F172A]'
+          : 'bg-[#0D1B38] border-[#1E3A6E] text-[#F8FAFC]'
       }`}
     >
       {/* Top micro bar: Logo + Boutiquier Profile + Quick Tools (Réseau, PWA, Cadenas, ThemeSwitcher, Menu Hamburger) */}
@@ -549,12 +549,12 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
               }}
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border transition-all duration-200 active:scale-95 cursor-pointer text-xs font-bold shrink-0 shadow-xs group ${
                 isRoyalTheme
-                  ? 'bg-[#2353C6] hover:bg-[#1C44A8] text-white border-[#2353C6]'
-                  : 'bg-[#19366E] hover:bg-[#21458A] text-[#F0F7FF] border-blue-400/40'
+                  ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-[#1D4ED8]'
+                  : 'bg-[#112347] hover:bg-[#172E5C] text-slate-100 border-[#1E3A6E]'
               }`}
               title="Retour à la page d'accueil principale"
             >
-              <ArrowLeft className={`w-4 h-4 transition-colors ${isRoyalTheme ? 'text-white' : 'text-blue-300 group-hover:text-white'}`} />
+              <ArrowLeft className={`w-4 h-4 transition-colors ${isRoyalTheme ? 'text-white' : 'text-blue-400 group-hover:text-white'}`} />
               <span className="hidden sm:inline">Accueil</span>
             </button>
           )}
@@ -571,14 +571,14 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
           {(showPersonalAvatar || customAvatarUrl) && (
             <div 
               className={`flex items-center gap-2 pl-2 border-l shrink-0 ${
-                isRoyalTheme ? 'border-[#E4DFD3]' : 'border-blue-300/40'
+                isRoyalTheme ? 'border-[#E2E8F0]' : 'border-blue-300/40'
               } ${
-                headerVariant === 'creator' ? 'bg-[#EFECE4] px-2 py-0.5 rounded-full border border-[#DFD9CB]' : ''
+                headerVariant === 'creator' ? 'bg-[#F1F5F9] px-2 py-0.5 rounded-full border border-[#CBD5E1]' : ''
               }`}
               title="Visage du créateur / profil personnalisé"
             >
               <div className="relative group shrink-0">
-                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full p-0.5 bg-gradient-to-tr from-[#2353C6] via-blue-500 to-indigo-500 shadow-sm">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full p-0.5 bg-gradient-to-tr from-[#1D4ED8] via-blue-500 to-indigo-500 shadow-sm">
                   {customAvatarUrl ? (
                     <img
                       src={customAvatarUrl}
@@ -588,7 +588,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
                       className="w-full h-full rounded-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full rounded-full bg-[#2353C6] flex items-center justify-center text-xs font-black text-white">
+                    <div className="w-full h-full rounded-full bg-[#1D4ED8] flex items-center justify-center text-xs font-black text-white">
                       👤
                     </div>
                   )}
@@ -598,12 +598,12 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
               {(customBrandTitle || customSubtitle) && (
                 <div className="hidden md:flex flex-col text-left leading-tight max-w-[130px]">
                   {customBrandTitle && (
-                    <span className={`text-xs font-black tracking-tight truncate ${isRoyalTheme ? 'text-[#132A57]' : 'text-white'}`}>
+                    <span className={`text-xs font-black tracking-tight truncate ${isRoyalTheme ? 'text-[#0D1B38]' : 'text-white'}`}>
                       {customBrandTitle}
                     </span>
                   )}
                   {customSubtitle && (
-                    <span className={`text-[10px] font-bold truncate ${isRoyalTheme ? 'text-[#2353C6]' : 'text-amber-300'}`}>
+                    <span className={`text-[10px] font-bold truncate ${isRoyalTheme ? 'text-[#1D4ED8]' : 'text-amber-300'}`}>
                       {customSubtitle}
                     </span>
                   )}
@@ -620,8 +620,8 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
               onClick={onOpenAdmin}
               className={`flex items-center gap-1 sm:gap-1.5 p-1 sm:px-2 sm:py-0.5 rounded-full border text-left transition-all active:scale-95 cursor-pointer max-w-[40px] sm:max-w-[170px] shrink-0 ${
                 isRoyalTheme
-                  ? 'bg-[#EFECE4] hover:bg-[#E7E2D6] border-[#DFD9CB] text-[#2353C6]'
-                  : 'bg-[#19366E] hover:bg-[#21458A] border-blue-400/40 text-amber-200'
+                  ? 'bg-[#F1F5F9] hover:bg-[#E2E8F0] border-[#CBD5E1] text-[#1D4ED8]'
+                  : 'bg-[#112347] hover:bg-[#172E5C] border-blue-400/40 text-amber-200'
               }`}
               title={`Boutique : ${currentUser.storeName} • ID Tenant : ${currentUser.storeId} (Cliquer pour gérer)`}
             >
@@ -632,17 +632,17 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
                     alt={currentUser.name}
                     loading="lazy"
                     decoding="async"
-                    className="w-5 h-5 sm:w-4 sm:h-4 rounded-full object-cover border border-[#2353C6]"
+                    className="w-5 h-5 sm:w-4 sm:h-4 rounded-full object-cover border border-[#1D4ED8]"
                   />
                 ) : (
-                  <div className="w-5 h-5 sm:w-4 sm:h-4 rounded-full bg-[#2353C6] text-white text-[9px] font-bold flex items-center justify-center">
+                  <div className="w-5 h-5 sm:w-4 sm:h-4 rounded-full bg-[#1D4ED8] text-white text-[9px] font-bold flex items-center justify-center">
                     {(currentUser?.name || currentUser?.storeName || 'U').charAt(0)}
                   </div>
                 )}
                 <span className="absolute -bottom-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />
               </div>
               <div className="truncate hidden sm:flex items-center gap-1">
-                <span className={`text-[10px] font-bold truncate leading-tight ${isRoyalTheme ? 'text-[#132A57]' : 'text-amber-300'}`}>
+                <span className={`text-[10px] font-bold truncate leading-tight ${isRoyalTheme ? 'text-[#0D1B38]' : 'text-amber-300'}`}>
                   {currentUser.storeName}
                 </span>
               </div>
@@ -726,16 +726,16 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
             }}
             className={`hidden sm:flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-xl border active:scale-95 transition-all text-xs font-bold cursor-pointer shrink-0 shadow-xs ${
               isRoyalTheme
-                ? 'bg-[#EFECE4] hover:bg-[#E7E2D6] text-[#2353C6] border-[#DFD9CB]'
+                ? 'bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#1D4ED8] border-[#CBD5E1]'
                 : 'bg-blue-900/40 hover:bg-blue-800/60 text-blue-100 hover:text-white border-blue-300/40'
             }`}
             title="Ouvrir le Hub Central Omnibar (Ctrl+K)"
           >
-            <Search className={`w-3.5 h-3.5 shrink-0 ${isRoyalTheme ? 'text-[#2353C6]' : 'text-blue-200'}`} />
+            <Search className={`w-3.5 h-3.5 shrink-0 ${isRoyalTheme ? 'text-[#1D4ED8]' : 'text-blue-200'}`} />
             <span className="hidden md:inline">Hub Central</span>
             <kbd className={`hidden lg:inline-block px-1.5 py-0.2 text-[9px] font-mono rounded border ${
               isRoyalTheme
-                ? 'text-[#2353C6] bg-white border-[#DFD9CB]'
+                ? 'text-[#1D4ED8] bg-white border-[#CBD5E1]'
                 : 'text-blue-100 bg-blue-950/60 border-blue-400/40'
             }`}>
               Ctrl K
@@ -760,7 +760,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
             <button
               type="button"
               onClick={applyPosUpdate}
-              className="flex items-center justify-center gap-1 h-8 px-2 sm:h-auto sm:py-1 text-[11px] font-bold text-white bg-[#2353C6] hover:bg-[#1C44A8] rounded-lg shadow-sm active:scale-95 transition-all shrink-0 cursor-pointer"
+              className="flex items-center justify-center gap-1 h-8 px-2 sm:h-auto sm:py-1 text-[11px] font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg shadow-sm active:scale-95 transition-all shrink-0 cursor-pointer"
               title="Mettre à jour l'application Caisse POS"
             >
               <RefreshCw className="w-3.5 h-3.5 shrink-0" />
@@ -776,7 +776,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
                 playTapBeep();
                 installPosPwa();
               }}
-              className="flex items-center justify-center gap-1.5 h-8 w-8 sm:h-auto sm:w-auto sm:px-2.5 sm:py-1 text-xs font-bold text-white bg-[#2353C6] hover:bg-[#1C44A8] rounded-xl sm:rounded-lg shadow-xs active:scale-95 transition-all shrink-0 cursor-pointer border border-[#2353C6]"
+              className="flex items-center justify-center gap-1.5 h-8 w-8 sm:h-auto sm:w-auto sm:px-2.5 sm:py-1 text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-xl sm:rounded-lg shadow-xs active:scale-95 transition-all shrink-0 cursor-pointer border border-[#1D4ED8]"
               title="Installer Nanasore Caisse POS en application dédiée"
             >
               <Download className="w-3.5 h-3.5 shrink-0" />
@@ -804,8 +804,8 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
               }}
               className={`flex items-center gap-1.5 h-8 sm:h-auto px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] font-extrabold transition-all duration-200 active:scale-95 cursor-pointer shrink-0 shadow-xs ${
                 isRoyalTheme
-                  ? 'bg-[#2353C6] hover:bg-[#1C44A8] text-white border-[#2353C6]'
-                  : 'bg-[#2353C6] hover:bg-[#1C44A8] text-white border-blue-300/60'
+                  ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-[#1D4ED8]'
+                  : 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-blue-300/60'
               }`}
               title={
                 isRoyalTheme
@@ -816,9 +816,9 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
             >
               <span className="w-3.5 h-3.5 rounded-full border-2 border-white shrink-0 flex items-center justify-center overflow-hidden">
                 {isRoyalTheme ? (
-                  <span className="w-full h-full bg-gradient-to-tr from-[#0F2147] via-[#19366E] to-[#2353C6]" />
+                  <span className="w-full h-full bg-gradient-to-tr from-[#09142C] via-[#112347] to-[#1D4ED8]" />
                 ) : (
-                  <span className="w-full h-full bg-gradient-to-tr from-[#2353C6] via-blue-400 to-white" />
+                  <span className="w-full h-full bg-gradient-to-tr from-[#1D4ED8] via-blue-400 to-white" />
                 )}
               </span>
               <span className="hidden sm:inline whitespace-nowrap">
@@ -1037,7 +1037,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
         ref={scrollRef}
         className={`flex-1 overflow-y-auto min-h-0 py-1.5 space-y-2 px-1.5 mt-1 rounded-xl relative z-10 ${
           isRoyalTheme
-            ? 'bg-[#F4F1EA] text-[#132A57] border border-[#E4DFD3]'
+            ? 'bg-[#F8F9FA] text-[#0D1B38] border border-[#E2E8F0]'
             : 'bg-[#10244C]/80 text-[#F0F7FF] border border-blue-500/25'
         } ${hideTicketOnDesktop ? 'md:hidden' : ''}`}
         style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
@@ -1182,12 +1182,12 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
       </div>
 
       {/* Bottom of Receipt: Total en TRES GROS CARACTERES + Bouton Paiement Cash */}
-      <div className={`pt-1.5 mt-auto border-t flex items-center justify-between gap-3 ${isRoyalTheme ? 'border-[#E4DFD3]' : 'border-blue-500/30'} ${hideTicketOnDesktop ? 'md:hidden' : ''}`}>
+      <div className={`pt-1.5 mt-auto border-t flex items-center justify-between gap-3 ${isRoyalTheme ? 'border-[#E2E8F0]' : 'border-[#1E3A6E]'} ${hideTicketOnDesktop ? 'md:hidden' : ''}`}>
         <div>
-          <div className={`text-[11px] font-medium uppercase tracking-wider flex items-center gap-1 ${isRoyalTheme ? 'text-[#4E699E]' : 'text-blue-200'}`}>
+          <div className={`text-[11px] font-medium uppercase tracking-wider flex items-center gap-1 ${isRoyalTheme ? 'text-[#475569]' : 'text-slate-400'}`}>
             <span>Total Ticket</span>
             {itemCount > 0 && (
-              <span className={`font-bold ${isRoyalTheme ? 'text-[#2353C6]' : 'text-white'}`}>({itemCount} art.)</span>
+              <span className={`font-bold ${isRoyalTheme ? 'text-[#1D4ED8]' : 'text-white'}`}>({itemCount} art.)</span>
             )}
           </div>
           {/* TOTAL EN TRES GROS CARACTERES (ex: 1 500 F CFA) */}
@@ -1195,8 +1195,8 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
             id="ticket-grand-total"
             className={`text-2xl sm:text-3xl md:text-4xl font-black tracking-tight font-mono leading-none ${
               isRoyalTheme
-                ? 'text-[#132A57]'
-                : 'text-white drop-shadow-[0_2px_10px_rgba(30,64,175,0.3)]'
+                ? 'text-[#0F172A]'
+                : 'text-white'
             }`}
           >
             {formatCFA(total)}
@@ -1214,7 +1214,7 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
               onClick={onDownloadPdfReceipt}
               className={`p-2.5 sm:py-3 sm:px-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1 border transition-all cursor-pointer active:scale-95 ${
                 cart.length > 0
-                  ? 'bg-card hover:bg-card-hover text-emerald-600 dark:text-emerald-300 border-theme shadow-xs'
+                  ? 'bg-card hover:bg-card-hover text-emerald-600 dark:text-emerald-400 border-theme shadow-xs'
                   : 'bg-input text-muted border-theme cursor-not-allowed opacity-50'
               }`}
               title="Télécharger la facture sous format PDF (jsPDF)"
@@ -1236,12 +1236,12 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
                 total > 0
                   ? 'bg-gradient-to-br from-emerald-500 to-teal-600 hover:brightness-110 text-white border border-emerald-400/30'
                   : isRoyalTheme
-                  ? 'bg-[#EFECE4] text-[#6A83B5] border border-[#E4DFD3] cursor-not-allowed'
-                  : 'bg-[#19366E] text-blue-300/70 border border-blue-500/30 cursor-not-allowed opacity-65'
+                  ? 'bg-[#F1F5F9] text-slate-400 border border-[#E2E8F0] cursor-not-allowed'
+                  : 'bg-[#112347] text-slate-500 border border-[#1E3A6E] cursor-not-allowed'
               }`}
               title="Validation Rapide Cash (1-clic direct dans Firestore)"
             >
-              <Zap className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${total > 0 ? 'text-emerald-100' : isRoyalTheme ? 'text-[#6A83B5]' : 'text-blue-300/70'}`} />
+              <Zap className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${total > 0 ? 'text-emerald-100' : isRoyalTheme ? 'text-slate-400' : 'text-slate-500'}`} />
               <span className="tracking-tight whitespace-nowrap text-center leading-tight">
                 Rapide<br className="sm:hidden" /> Cash
               </span>
@@ -1255,10 +1255,10 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
               onClick={onOpenCashPayment}
               className={`flex-1 sm:flex-none px-3 py-2.5 sm:py-3 rounded-xl font-black text-[11px] sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95 ${
                 total > 0
-                  ? 'bg-[#2353C6] hover:bg-[#1C44A8] text-white shadow-blue-900/20 border border-[#2353C6] animate-pulse'
+                  ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white shadow-blue-900/20 border border-[#1D4ED8] animate-pulse'
                   : isRoyalTheme
-                  ? 'bg-[#EFECE4] text-[#6A83B5] border border-[#E4DFD3] cursor-not-allowed'
-                  : 'bg-[#19366E] text-blue-300/70 border border-blue-500/30 cursor-not-allowed opacity-65'
+                  ? 'bg-[#F1F5F9] text-slate-400 border border-[#E2E8F0] cursor-not-allowed'
+                  : 'bg-[#112347] text-slate-500 border border-[#1E3A6E] cursor-not-allowed'
               }`}
             >
               <Banknote className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
@@ -1272,13 +1272,13 @@ export const HeaderReceipt: React.FC<HeaderReceiptProps> = ({
 
       {/* Modale d'installation guidée Caisse POS (iOS Safari / Navigateur sans prompt natif) */}
       {showPosInstallHint && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0F2147]/75 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#09142C]/80 p-4 backdrop-blur-xs">
           <div className={`w-full max-w-sm rounded-2xl border p-5 shadow-2xl space-y-4 ${
             isRoyalTheme
-              ? 'bg-white border-blue-200 text-[#17347A]'
-              : 'bg-[#132A57] border-blue-500/40 text-[#F0F7FF]'
+              ? 'bg-white border-[#E2E8F0] text-[#0F172A]'
+              : 'bg-[#0D1B38] border-[#1E3A6E] text-[#F8FAFC]'
           }`}>
-            <div className={`flex items-center justify-between border-b pb-3 ${isRoyalTheme ? 'border-blue-100' : 'border-blue-500/30'}`}>
+            <div className={`flex items-center justify-between border-b pb-3 ${isRoyalTheme ? 'border-[#E2E8F0]' : 'border-[#1E3A6E]'}`}>
               <div className="flex items-center gap-2.5">
                 <img src="/pos-icon.svg?v=pos_v1" alt="Caisse POS" className="w-8 h-8 rounded-lg" />
                 <div>

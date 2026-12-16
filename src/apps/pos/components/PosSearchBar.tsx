@@ -95,15 +95,15 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
       ref={containerRef}
       className={`relative w-full z-30 px-3 py-1.5 border-b transition-colors ${
         isRoyal
-          ? 'bg-[#FAF8F4] border-[#E4DFD3]'
-          : 'bg-[#10244C] border-blue-500/30'
+          ? 'bg-white border-[#E2E8F0]'
+          : 'bg-[#0D1B38] border-[#1E3A6E]'
       }`}
     >
       <div className="flex items-center gap-2">
         {/* Input Bar */}
         <div className="relative flex-1 flex items-center">
           <div className="absolute left-3 pointer-events-none flex items-center">
-            <Search className={`w-4 h-4 ${isRoyal ? 'text-[#2353C6]' : 'text-amber-400'}`} />
+            <Search className={`w-4 h-4 ${isRoyal ? 'text-[#1D4ED8]' : 'text-amber-400'}`} />
           </div>
 
           <input
@@ -138,8 +138,8 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
             placeholder="🔍 Rechercher un article (Nom, Code-barres, ID)..."
             className={`w-full pl-9 pr-8 py-2 rounded-xl border text-xs sm:text-sm font-medium outline-none transition-all ${
               isRoyal
-                ? 'bg-[#FDFCFA] focus:bg-[#FFFFFF] text-[#132A57] placeholder-[#6A83B5] border-[#DFD9CB] focus:border-[#2353C6] focus:ring-2 focus:ring-blue-500/15'
-                : 'bg-[#19366E] hover:bg-[#1E3F7F] focus:bg-[#21458A] text-white placeholder-blue-200/70 border-blue-400/40 focus:border-blue-300 focus:ring-2 focus:ring-blue-400/25'
+                ? 'bg-[#F8F9FA] focus:bg-white text-[#0F172A] placeholder-slate-400 border-[#E2E8F0] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15'
+                : 'bg-[#0A1630] hover:bg-[#112347] focus:bg-[#112347] text-slate-100 placeholder-slate-400 border-[#1E3A6E] focus:border-blue-500 focus:ring-2 focus:ring-blue-500/25'
             }`}
           />
 
@@ -150,8 +150,8 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
               onClick={handleClear}
               className={`absolute right-2.5 p-1 rounded-full transition-colors cursor-pointer ${
                 isRoyal
-                  ? 'text-[#4E699E] hover:text-[#2353C6] hover:bg-[#EFECE4]'
-                  : 'text-blue-200 hover:text-white hover:bg-blue-800/80'
+                  ? 'text-slate-500 hover:text-[#1D4ED8] hover:bg-slate-100'
+                  : 'text-slate-400 hover:text-white hover:bg-[#172E5C]'
               }`}
             >
               <X className="w-3.5 h-3.5" />
@@ -169,14 +169,14 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
           }}
           className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl font-bold text-xs border shadow-xs transition-all cursor-pointer active:scale-95 shrink-0 ${
             isSelfieScannerOpen
-              ? 'bg-amber-500 text-[#10244C] border-amber-400 shadow-amber-500/20 animate-pulse ring-2 ring-amber-400/40'
+              ? 'bg-amber-500 text-[#09142C] border-amber-400 shadow-amber-500/20 animate-pulse ring-2 ring-amber-400/40'
               : isRoyal
-              ? 'bg-[#2353C6] hover:bg-[#1C44A8] text-white border-[#2353C6] shadow-xs'
-              : 'bg-gradient-to-r from-[#1D4ED8] to-[#19366E] hover:from-[#2563EB] hover:to-[#1E40AF] text-amber-200 border-amber-400/40'
+              ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-[#1D4ED8] shadow-xs'
+              : 'bg-[#1D4ED8] hover:bg-[#2563EB] text-white border-blue-500'
           }`}
           title="Ouvrir la caméra selfie continue pour scanner les articles à la volée"
         >
-          <Camera className={`w-4 h-4 shrink-0 ${isSelfieScannerOpen ? 'text-[#10244C]' : isRoyal ? 'text-white' : 'text-amber-300'}`} />
+          <Camera className={`w-4 h-4 shrink-0 ${isSelfieScannerOpen ? 'text-[#09142C]' : 'text-white'}`} />
           <span className="hidden xs:inline">Scan Selfie</span>
         </button>
 
@@ -184,13 +184,13 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
         <div
           className={`hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-xl border text-[10px] shrink-0 ${
             isRoyal
-              ? 'bg-white border-blue-200 text-[#1D4ED8]'
-              : 'bg-[#19366E] border-blue-400/40 text-blue-100'
+              ? 'bg-[#F8F9FA] border-[#E2E8F0] text-[#1D4ED8]'
+              : 'bg-[#112347] border-[#1E3A6E] text-slate-200'
           }`}
           title="Lecteur de code-barres USB ou Bluetooth actif : scannez directement avec la douchette"
         >
           <Barcode className={`w-3.5 h-3.5 ${isRoyal ? 'text-emerald-600' : 'text-emerald-400'}`} />
-          <span className={`font-mono font-bold ${isRoyal ? 'text-emerald-700' : 'text-emerald-300'}`}>Douchette OK</span>
+          <span className={`font-mono font-bold ${isRoyal ? 'text-emerald-700' : 'text-emerald-400'}`}>Douchette OK</span>
         </div>
       </div>
 
@@ -198,16 +198,16 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
       {isOpen && query.trim().length > 0 && (
         <div
           id="dropdown-pos-search-results"
-          className={`absolute left-3 right-3 top-full mt-1.5 border rounded-2xl shadow-2xl backdrop-blur-xl max-h-72 overflow-y-auto divide-y z-50 animate-in fade-in slide-in-from-top-2 duration-150 ${
+          className={`absolute left-3 right-3 top-full mt-1.5 border rounded-2xl shadow-2xl max-h-72 overflow-y-auto divide-y z-50 animate-in fade-in slide-in-from-top-2 duration-150 ${
             isRoyal
-              ? 'bg-white border-blue-200 text-[#17347A] divide-blue-100'
-              : 'bg-[#132A57] border-blue-400/40 text-[#F0F7FF] divide-blue-500/25'
+              ? 'bg-white border-[#E2E8F0] text-[#0F172A] divide-slate-100'
+              : 'bg-[#0D1B38] border-[#1E3A6E] text-slate-100 divide-[#162B54]'
           }`}
         >
           {matches.length === 0 ? (
             <div className="p-4 text-center">
-              <p className={`text-xs ${isRoyal ? 'text-[#3B62B8]' : 'text-blue-200'}`}>Aucun article trouvé pour « {query} »</p>
-              <p className={`text-[11px] mt-1 ${isRoyal ? 'text-[#1D4ED8]' : 'text-amber-300'}`}>
+              <p className={`text-xs ${isRoyal ? 'text-[#475569]' : 'text-slate-300'}`}>Aucun article trouvé pour « {query} »</p>
+              <p className={`text-[11px] mt-1 ${isRoyal ? 'text-[#1D4ED8]' : 'text-amber-400'}`}>
                 Scannez son code-barres ou créez-le dans la section Stock
               </p>
             </div>
@@ -220,15 +220,15 @@ export const PosSearchBar: React.FC<PosSearchBarProps> = ({
                 onClick={() => handleItemClick(item)}
                 className={`w-full p-2.5 flex items-center justify-between gap-3 text-left transition-colors group cursor-pointer ${
                   isRoyal
-                    ? 'hover:bg-[#F4F1EA] active:bg-blue-100'
-                    : 'hover:bg-[#19366E] active:bg-[#21458A]'
+                    ? 'hover:bg-[#F8F9FA] active:bg-blue-50'
+                    : 'hover:bg-[#112347] active:bg-[#172E5C]'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   {/* Photo or Initials */}
                   <div
                     className={`w-10 h-10 rounded-xl border shrink-0 overflow-hidden flex items-center justify-center ${
-                      isRoyal ? 'bg-[#F4F1EA] border-blue-200' : 'bg-[#19366E] border-blue-400/40'
+                      isRoyal ? 'bg-[#F8F9FA] border-[#E2E8F0]' : 'bg-[#112347] border-[#1E3A6E]'
                     }`}
                   >
                     {(() => {
