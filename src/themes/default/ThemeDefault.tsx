@@ -15,11 +15,13 @@ import { AdaptiveHeaderEngine } from '../../components/storeBuilder/headers/Adap
 import { AdaptiveFooterEngine } from '../../components/storeBuilder/footers/AdaptiveFooterEngine';
 import { LiveEditable } from '../../components/storeBuilder/LiveEditable';
 import { BuyerLiveCallButton } from '../../components/live/BuyerLiveCallButton';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
 
 
 const DEFAULT_PAYMENT_TICKER = "⚡ PROMO FLASH : LIVRAISON OFFERTE DÈS 10 000 F CFA AUJOURD'HUI ! • PAIEMENT À LA RÉCEPTION (WAVE / ORANGE MONEY / CASH) • COMMANDE RAPIDE EN 1 CLIC SUR WHATSAPP • SERVICE CLIENT 7J/7";
 
 export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
   // S'assurer que isAdminPreview est défini (par défaut false si non fourni)
   const isAdminPreview = Boolean(
     props.isAdminPreview ??
@@ -851,19 +853,29 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                           />
                         </div>
                       ) : (
-                        <a
-                          href={getProductWhatsAppUrl(prod)}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             playTapBeep();
+                            setWaOrderPayload({
+                              storeId: (storeConfig as any)?.id || (storeConfig as any)?.storeId || storeConfig.slug || '',
+                              storeName: customConfig?.storeName || storeConfig.storeName || 'Boutique',
+                              vendorWhatsapp: String(storeConfig.whatsappPhone || '').replace(/[^0-9]/g, ''),
+                              productId: prod.id,
+                              productName: prod.name,
+                              productPrice: Number(prod.price) || 0,
+                              productImage: prod.image,
+                              quantity: 1,
+                              variantLabel: prod.category,
+                              productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                            });
                           }}
-                          className="p-1.5 rounded-lg border border-theme bg-card hover:bg-card-hover text-emerald-500 active:scale-95 transition shrink-0"
+                          className="p-1.5 rounded-lg border border-theme bg-card hover:bg-card-hover text-emerald-500 active:scale-95 transition shrink-0 cursor-pointer"
                           title="Commander sur WhatsApp"
                         >
                           <PhoneCall className="w-3 h-3" />
-                        </a>
+                        </button>
                       )}
                     </div>
                   ) : (
@@ -1189,19 +1201,29 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                         />
                       </div>
                     ) : (
-                      <a
-                        href={getProductWhatsAppUrl(prod)}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           playTapBeep();
+                          setWaOrderPayload({
+                            storeId: (storeConfig as any)?.id || (storeConfig as any)?.storeId || storeConfig.slug || '',
+                            storeName: customConfig?.storeName || storeConfig.storeName || 'Boutique',
+                            vendorWhatsapp: String(storeConfig.whatsappPhone || '').replace(/[^0-9]/g, ''),
+                            productId: prod.id,
+                            productName: prod.name,
+                            productPrice: Number(prod.price) || 0,
+                            productImage: prod.image,
+                            quantity: 1,
+                            variantLabel: prod.category,
+                            productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                          });
                         }}
-                        className="p-2 rounded-xl border border-theme bg-card hover:bg-card-hover text-emerald-500 active:scale-95 transition shrink-0"
+                        className="p-2 rounded-xl border border-theme bg-card hover:bg-card-hover text-emerald-500 active:scale-95 transition shrink-0 cursor-pointer"
                         title="Commander sur WhatsApp"
                       >
                         <PhoneCall className="w-3.5 h-3.5" />
-                      </a>
+                      </button>
                     )}
                   </div>
                 ) : (
@@ -1407,6 +1429,12 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
           )}
         </footer>
       )}
+
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
+      />
     </main>
   );
 };

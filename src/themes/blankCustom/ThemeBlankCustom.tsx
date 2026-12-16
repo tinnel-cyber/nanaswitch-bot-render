@@ -1183,6 +1183,7 @@ const RenderArchitectSection: React.FC<RenderArchitectSectionProps> = ({
           }
           moodStyle={moodStyle}
           buttonRadiusClass={buttonRadiusClass}
+          storeId={storeSlug}
           storeName={storeName}
           whatsappPhone={whatsappPhone}
           onBack={onBack}

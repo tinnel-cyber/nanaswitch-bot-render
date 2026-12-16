@@ -685,16 +685,18 @@ export const ThemeEditorialLuxe: React.FC<StoreThemeProps> = ({
         <WhatsAppQuickOrderModal
           isOpen={Boolean(waModalProduct)}
           onClose={() => setWaModalProduct(null)}
-          product={{
-            id: waModalProduct.id,
-            name: waModalProduct.name,
-            price: waModalProduct.price,
-            image: waModalProduct.image,
+          payload={{
+            storeId: (storeConfig as any)?.id || (storeConfig as any)?.storeId || storeSlug || '',
+            storeName: displayStoreName,
+            vendorWhatsapp: whatsappPhone,
+            productId: waModalProduct.id,
+            productName: waModalProduct.name,
+            productPrice: Number(waModalProduct.price) || 0,
+            productImage: waModalProduct.image,
+            quantity: detailQty,
+            variantLabel: waModalProduct.category,
+            productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
           }}
-          initialQuantity={detailQty}
-          storeName={displayStoreName}
-          whatsappPhone={whatsappPhone}
-          storeId={(storeConfig as any)?.id || (storeConfig as any)?.storeId || storeSlug || ''}
         />
       )}
 

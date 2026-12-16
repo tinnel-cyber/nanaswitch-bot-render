@@ -845,7 +845,7 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
                                 const cleanWa = String(whatsappSupport || '').replace(/[^0-9]/g, '');
                                 if (cleanWa) {
                                   setWaOrderPayload({
-                                    storeId: storeId || storeSlug,
+                                    storeId: (storeConfig as any)?.id || (storeConfig as any)?.storeId || storeId || storeSlug || '',
                                     storeName: brandTitle || 'Prestataire',
                                     vendorWhatsapp: cleanWa,
                                     productId: service.id,

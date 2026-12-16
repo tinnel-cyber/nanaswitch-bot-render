@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { X, MessageCircle, User, Phone, MapPin, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { X, MessageCircle, User, Phone, MapPin, CheckCircle2, Loader2, ShieldCheck, ExternalLink } from 'lucide-react';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../utils/audio';
-import { persistCustomerOrder } from '../../utils/supabaseDataService';
+import { recordUnifiedOrder } from '../../utils/supabaseDataService';
+import { saveCustomerOrderEverywhere, StoreCustomerOrder } from '../../services/orderSyncService';
+import { notifyMerchantNewOrder } from '../../services/PushNotificationService';
 
 export interface WhatsAppQuickOrderPayload {
   storeId?: string;
@@ -16,10 +18,25 @@ export interface WhatsAppQuickOrderPayload {
   productUrl?: string;
 }
 
-interface WhatsAppQuickOrderModalProps {
+export interface WhatsAppQuickOrderLegacyProduct {
+  id?: string;
+  name: string;
+  price: number;
+  image?: string;
+  category?: string;
+}
+
+export interface WhatsAppQuickOrderModalProps {
   isOpen: boolean;
   onClose: () => void;
-  payload: WhatsAppQuickOrderPayload | null;
+  payload?: WhatsAppQuickOrderPayload | null;
+  // Rétrocompatibilité pour les composants passant directement le produit
+  product?: WhatsAppQuickOrderLegacyProduct | null;
+  initialQuantity?: number;
+  storeName?: string;
+  whatsappPhone?: string;
+  storeId?: string;
+  getProductWhatsAppUrl?: (product: any) => string;
 }
 
 const BUYER_PROFILE_KEY = 'nana_buyer_quick_profile_v1';
@@ -28,6 +45,11 @@ export const WhatsAppQuickOrderModal: React.FC<WhatsAppQuickOrderModalProps> = (
   isOpen,
   onClose,
   payload,
+  product,
+  initialQuantity = 1,
+  storeName,
+  whatsappPhone,
+  storeId,
 }) => {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -36,12 +58,34 @@ export const WhatsAppQuickOrderModal: React.FC<WhatsAppQuickOrderModalProps> = (
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentSuccess, setSentSuccess] = useState(false);
+  const [lastWaUrl, setLastWaUrl] = useState<string>('');
+  const [lastOrderNumber, setLastOrderNumber] = useState<string>('');
+
+  // Normalise payload ou props directes pour garantir l'ouverture dans tous les thèmes
+  const resolvedPayload = useMemo<WhatsAppQuickOrderPayload | null>(() => {
+    if (payload) return payload;
+    if (!product) return null;
+    return {
+      storeId: storeId || '',
+      storeName: storeName || 'Boutique',
+      vendorWhatsapp: whatsappPhone || '',
+      productId: product.id || 'prod',
+      productName: product.name,
+      productPrice: Number(product.price) || 0,
+      productImage: product.image,
+      quantity: Math.max(1, Number(initialQuantity) || 1),
+      variantLabel: product.category,
+      productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+    };
+  }, [payload, product, initialQuantity, storeName, whatsappPhone, storeId]);
 
   // Pré-remplir automatiquement depuis la mémoire client (localStorage)
   useEffect(() => {
     if (!isOpen) return;
     setError(null);
     setSentSuccess(false);
+    setLastWaUrl('');
+    setLastOrderNumber('');
     try {
       const raw = localStorage.getItem(BUYER_PROFILE_KEY);
       if (raw) {
@@ -53,16 +97,18 @@ export const WhatsAppQuickOrderModal: React.FC<WhatsAppQuickOrderModalProps> = (
     } catch {}
   }, [isOpen]);
 
-  if (!isOpen || !payload) return null;
+  if (!isOpen || !resolvedPayload) return null;
 
-  const qty = Math.max(1, Number(payload.quantity) || 1);
-  const totalAmount = (Number(payload.productPrice) || 0) * qty;
+  const qty = Math.max(1, Number(resolvedPayload.quantity) || 1);
+  const unitPrice = Number(resolvedPayload.productPrice) || 0;
+  const totalAmount = unitPrice * qty;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = customerName.trim();
     const cleanPhone = customerPhone.trim();
     const cleanAddr = deliveryAddress.trim();
+    const cleanNote = note.trim();
 
     if (!cleanName || !cleanPhone || !cleanAddr) {
       setError('Veuillez renseigner votre nom, téléphone et lieu de livraison.');
@@ -81,50 +127,28 @@ export const WhatsAppQuickOrderModal: React.FC<WhatsAppQuickOrderModalProps> = (
       );
     } catch {}
 
-    // 2. Sauvegarde non-bloquante de la commande dans Supabase (Dashboard / Caisse vendeur)
-    try {
-      const orderId = `wa_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      if (payload.storeId) {
-        await persistCustomerOrder({
-          id: orderId,
-          storeId: payload.storeId,
-          customerName: cleanName,
-          customerPhone: cleanPhone,
-          deliveryAddress: cleanAddr,
-          notes: note.trim() || undefined,
-          paymentMethod: 'WHATSAPP_COD',
-          status: 'pending',
-          total: totalAmount,
-          items: [
-            {
-              productId: payload.productId || 'prod',
-              name: payload.variantLabel ? `${payload.productName} (${payload.variantLabel})` : payload.productName,
-              price: payload.productPrice,
-              quantity: qty,
-              image: payload.productImage || '',
-            },
-          ],
-          createdAt: Date.now(),
-        } as any);
-      }
-    } catch (dbErr) {
-      console.warn('[WhatsAppQuickOrder] Persistence fallback (WhatsApp continue):', dbErr);
-    }
+    const now = Date.now();
+    const orderNumber = `WA-${now.toString().slice(-6)}`;
+    const orderId = `wa_${now}_${Math.random().toString(36).slice(2, 6)}`;
+    const resolvedStoreId = (resolvedPayload.storeId || storeId || '').trim();
+    const itemLabel = resolvedPayload.variantLabel
+      ? `${resolvedPayload.productName} (${resolvedPayload.variantLabel})`
+      : resolvedPayload.productName;
 
-    // 3. Construire le message WhatsApp structuré & complet pour le vendeur
-    const cleanVendorWa = String(payload.vendorWhatsapp || '').replace(/[^0-9]/g, '');
-    const link = payload.productUrl || (typeof window !== 'undefined' ? window.location.href : '');
+    // 2. Construire le message WhatsApp structuré & complet pour le vendeur
+    const cleanVendorWa = String(resolvedPayload.vendorWhatsapp || whatsappPhone || '').replace(/[^0-9]/g, '');
+    const link = resolvedPayload.productUrl || (typeof window !== 'undefined' ? window.location.href : '');
     const lines = [
-      `🛍️ *NOUVELLE COMMANDE — ${payload.storeName || 'Boutique'}*`,
+      `🛍️ *NOUVELLE COMMANDE #${orderNumber} — ${resolvedPayload.storeName || 'Boutique'}*`,
       `━━━━━━━━━━━━━━━━━━`,
-      `📦 *Produit :* ${payload.productName}${payload.variantLabel ? ` (${payload.variantLabel})` : ''}`,
+      `📦 *Produit :* ${itemLabel}`,
       `🔢 *Quantité :* ${qty}`,
       `💰 *Total :* ${formatCFA(totalAmount)}`,
       ``,
       `👤 *Client :* ${cleanName}`,
       `📞 *Téléphone :* ${cleanPhone}`,
       `📍 *Livraison :* ${cleanAddr}`,
-      note.trim() ? `📝 *Note :* ${note.trim()}` : '',
+      cleanNote ? `📝 *Note :* ${cleanNote}` : '',
       link ? `🔗 *Lien :* ${link}` : '',
     ].filter(Boolean);
 
@@ -132,16 +156,108 @@ export const WhatsAppQuickOrderModal: React.FC<WhatsAppQuickOrderModalProps> = (
       ? `https://wa.me/${cleanVendorWa}?text=${encodeURIComponent(lines.join('\n'))}`
       : `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
 
+    // 3. Enregistrement complet : Base de données (Supabase/Firestore), Caisse POS (LocalStorage/IndexedDB + événements) & Notification Vendeur
+    if (resolvedStoreId) {
+      const storeOrder: StoreCustomerOrder = {
+        id: orderId,
+        orderNumber,
+        storeId: resolvedStoreId,
+        type: 'BON_COMMANDE',
+        status: 'PENDING',
+        date: new Date(now).toISOString().split('T')[0],
+        customerName: cleanName,
+        customerPhone: cleanPhone,
+        customerAddress: cleanAddr,
+        deliveryAddress: cleanAddr,
+        items: [
+          {
+            productId: resolvedPayload.productId || 'prod',
+            productName: itemLabel,
+            quantity: qty,
+            unitPrice,
+            totalPrice: totalAmount,
+            image: resolvedPayload.productImage || '',
+          } as any,
+        ],
+        subtotal: totalAmount,
+        discount: 0,
+        total: totalAmount,
+        totalAmount,
+        depositAmount: 0,
+        remainingBalance: totalAmount,
+        paymentMethod: 'WHATSAPP_COD',
+        paymentStatus: 'À ENCAISSER À LA LIVRAISON (WhatsApp)',
+        deliveryStatus: 'Nouvelle commande',
+        notes: cleanNote || 'Commande Express WhatsApp',
+        createdByName: 'Commande WhatsApp',
+        createdAt: now,
+        timestamp: now,
+        createdAtFormatted: new Date(now).toLocaleString('fr-FR'),
+      };
+
+      const persistenceTasks = Promise.allSettled([
+        // a) Caisse POS + LocalStorage + IndexedDB + événements temps réel + persistCustomerOrder(order, storeId)
+        saveCustomerOrderEverywhere(storeOrder, resolvedStoreId),
+        // b) Table unifiée Supabase SQL (public.orders + app_registry) & miroir orders
+        recordUnifiedOrder({
+          orderId,
+          orderNumber,
+          storeId: resolvedStoreId,
+          storeName: resolvedPayload.storeName,
+          customerName: cleanName,
+          customerPhone: cleanPhone,
+          customerCity: cleanAddr,
+          deliveryAddress: cleanAddr,
+          paymentMethod: 'WhatsApp (Paiement à la livraison)',
+          items: [
+            {
+              productId: resolvedPayload.productId || 'prod',
+              name: itemLabel,
+              price: unitPrice,
+              quantity: qty,
+              variant: resolvedPayload.variantLabel || 'Standard',
+              image: resolvedPayload.productImage || '',
+            },
+          ],
+          subtotal: totalAmount,
+          deliveryFee: 0,
+          total: totalAmount,
+          sourceModule: 'whatsapp_quick_order',
+          status: 'pending',
+          notes: cleanNote || 'Commande Express WhatsApp',
+        }),
+        // c) Notification temps réel au vendeur (Pulse / Push / Wameet)
+        notifyMerchantNewOrder({
+          merchantId: resolvedStoreId,
+          storeId: resolvedStoreId,
+          customerName: cleanName,
+          orderTotal: totalAmount,
+          productName: itemLabel,
+          orderId: orderNumber,
+        }),
+      ]);
+
+      // Attendre brièvement la persistance (max 800ms) sans jamais bloquer l'envoi WhatsApp
+      await Promise.race([
+        persistenceTasks,
+        new Promise((resolve) => setTimeout(resolve, 800)),
+      ]);
+    }
+
+    setLastWaUrl(waUrl);
+    setLastOrderNumber(orderNumber);
     setIsSubmitting(false);
     setSentSuccess(true);
 
     if (typeof window !== 'undefined') {
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
+      const popup = window.open(waUrl, '_blank', 'noopener,noreferrer');
+      // Si la popup est bloquée sur mobile, garder la modale ouverte avec le bouton direct WhatsApp
+      if (popup) {
+        setTimeout(() => {
+          onClose();
+        }, 1200);
+      }
     }
-
-    setTimeout(() => {
-      onClose();
-    }, 900);
   };
 
   return (
@@ -164,7 +280,7 @@ export const WhatsAppQuickOrderModal: React.FC<WhatsAppQuickOrderModalProps> = (
                 Commander sur WhatsApp
               </h3>
               <p className="text-[11px] text-emerald-100 truncate">
-                {payload.storeName} • {formatCFA(totalAmount)}
+                {resolvedPayload.storeName} • {formatCFA(totalAmount)}
               </p>
             </div>
           </div>
@@ -183,20 +299,20 @@ export const WhatsAppQuickOrderModal: React.FC<WhatsAppQuickOrderModalProps> = (
 
         {/* Résumé compact du produit */}
         <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-3">
-          {payload.productImage && (
+          {resolvedPayload.productImage && (
             <img
-              src={payload.productImage}
-              alt={payload.productName}
+              src={resolvedPayload.productImage}
+              alt={resolvedPayload.productName}
               className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
             />
           )}
           <div className="min-w-0 flex-1">
             <div className="text-xs font-black text-slate-900 truncate">
-              {payload.productName}
+              {resolvedPayload.productName}
             </div>
             <div className="text-[11px] text-slate-500 font-semibold">
               Quantité : <strong className="text-slate-800">{qty}</strong>
-              {payload.variantLabel ? ` • ${payload.variantLabel}` : ''}
+              {resolvedPayload.variantLabel ? ` • ${resolvedPayload.variantLabel}` : ''}
             </div>
           </div>
           <div className="text-sm font-black text-emerald-700 shrink-0">
@@ -213,14 +329,27 @@ export const WhatsAppQuickOrderModal: React.FC<WhatsAppQuickOrderModalProps> = (
           )}
 
           {sentSuccess ? (
-            <div className="py-6 text-center space-y-2">
+            <div className="py-5 text-center space-y-3">
               <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
               <div className="text-sm font-black text-slate-900">
-                Commande prête sur WhatsApp !
+                Commande {lastOrderNumber ? `#${lastOrderNumber} ` : ''}enregistrée !
               </div>
               <p className="text-xs text-slate-500">
-                Appuyez sur Envoyer dans WhatsApp pour finaliser avec le vendeur.
+                Votre commande a été transmise au vendeur. Si WhatsApp ne s&apos;est pas ouvert automatiquement, cliquez ci-dessous :
               </p>
+              {lastWaUrl && (
+                <a
+                  href={lastWaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setTimeout(onClose, 400)}
+                  className="inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 text-white font-black text-xs sm:text-sm shadow-lg shadow-emerald-600/25 transition"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Ouvrir WhatsApp maintenant</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
             </div>
           ) : (
             <>
