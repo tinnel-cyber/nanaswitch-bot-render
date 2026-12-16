@@ -993,9 +993,9 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
 
       {/* 2. Partie Supérieure : Lecteur Vidéo */}
       <section className="shrink-0 bg-white border-b border-[#E2E8F0] relative z-20">
-        <div className="max-w-4xl mx-auto flex flex-col sm:px-4 sm:pt-4">
+        <div className="max-w-4xl mx-auto flex flex-col px-3 pt-3 pb-1 sm:px-4 sm:pt-4">
           {/* Conteneur Vidéo ou Écran de Verrouillage Drip/Linéaire */}
-          <div className="w-full aspect-video bg-slate-900 sm:rounded-2xl relative overflow-hidden border-b sm:border border-[#E2E8F0] shadow-xs">
+          <div className="w-full aspect-video bg-slate-900 rounded-2xl relative overflow-hidden border border-[#E2E8F0] shadow-sm">
             {!activeLessonLock.unlocked ? (
               <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-3 bg-[#F8F9FA]">
                 <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-[#1D4ED8]">

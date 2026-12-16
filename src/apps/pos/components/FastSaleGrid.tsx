@@ -26,21 +26,21 @@ export const FastSaleGrid: React.FC<FastSaleGridProps> = ({
     <div
       className={`w-full px-3 py-2 select-none shrink-0 border-b transition-colors ${
         isRoyal
-          ? 'bg-[#FAF8F4] border-[#E4DFD3]'
-          : 'bg-[#132A57] border-blue-500/30'
+          ? 'bg-white border-[#E2E8F0]'
+          : 'bg-[#0D1B38] border-[#1E3A6E]'
       }`}
     >
       {/* 1. En-tête Coupures & Montants Rapides */}
       <div className="flex items-center justify-between mb-1.5 px-0.5">
         <div
           className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${
-            isRoyal ? 'text-[#132A57]' : 'text-blue-100'
+            isRoyal ? 'text-[#0F172A]' : 'text-slate-100'
           }`}
         >
-          <Coins className={`w-3.5 h-3.5 ${isRoyal ? 'text-[#2353C6]' : 'text-amber-400'}`} />
+          <Coins className={`w-3.5 h-3.5 ${isRoyal ? 'text-[#1D4ED8]' : 'text-amber-400'}`} />
           <span>Coupures &amp; Montants Rapides</span>
         </div>
-        <span className={`text-[10px] font-medium ${isRoyal ? 'text-[#4E699E]' : 'text-blue-200/80'}`}>
+        <span className={`text-[10px] font-medium ${isRoyal ? 'text-[#475569]' : 'text-slate-400'}`}>
           1-clic direct
         </span>
       </div>
@@ -60,8 +60,8 @@ export const FastSaleGrid: React.FC<FastSaleGridProps> = ({
             }}
             className={`shrink-0 px-2.5 py-1.5 rounded-lg border text-xs font-mono font-bold transition-all active:scale-95 cursor-pointer shadow-xs ${
               isRoyal
-                ? 'bg-[#2353C6] hover:bg-[#1C44A8] text-white border-[#2353C6]'
-                : 'bg-[#19366E] hover:bg-[#2353C6] text-blue-50 hover:text-white border-blue-400/40 hover:border-blue-300'
+                ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-[#1D4ED8]'
+                : 'bg-[#112347] hover:bg-[#1D4ED8] text-slate-100 hover:text-white border-[#1E3A6E] hover:border-blue-500'
             }`}
           >
             +{formatCFA(amt)}

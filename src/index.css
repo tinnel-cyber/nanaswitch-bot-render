@@ -68,52 +68,52 @@ body.theme-blue {
 
 /* =============================================================================
    THÈMES DÉDIÉS CAISSE PHYSIQUE (POS) — ZÉRO NOIR PUR
-   1) royal-white : Bleuâtre Royal Original (#1D4ED8 / #2563EB) + Blanc Pur (#FFFFFF)
-   2) dark-blue   : Bleu Sombre Saphir (#0F2147 / #132A57) sans aucune trace de noir
+   1) royal-white : Palette native Tableau de Bord Étudiant (#F8F9FA / #FFFFFF / #1D4ED8)
+   2) dark-blue   : Bleu Saphir Profond Haute Clarté (#09142C / #0D1B38 / #112347)
    ============================================================================= */
 [data-pos-theme="royal-white"] {
-  --bg-primary: #faf8f4;
-  --bg-secondary: #f4f1ea;
-  --bg-card: #fdfcfa;
-  --bg-card-hover: #f2eee6;
-  --bg-input: #fdfcfa;
-  --text-body: #132a57;
-  --text-muted: #52678e;
-  --border-color: #e4dfd3;
-  --border-subtle: #ede8de;
-  --brand-primary: #2353c6;
-  --brand-hover: #1c44a8;
-  --accent-badge: #f2eee6;
-  --pos-shell-bg: #f4f1ea;
-  --pos-surface: #faf8f4;
-  --pos-surface-soft: #f4f1ea;
-  --pos-bar-bg: #faf8f4;
-  --pos-bar-text: #132a57;
-  --pos-bar-muted: #52678e;
-  --pos-backdrop: rgba(19, 42, 87, 0.65);
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8f9fa;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f1f5f9;
+  --bg-input: #f8f9fa;
+  --text-body: #0f172a;
+  --text-muted: #475569;
+  --border-color: #e2e8f0;
+  --border-subtle: #f1f5f9;
+  --brand-primary: #1d4ed8;
+  --brand-hover: #1e40af;
+  --accent-badge: #eff6ff;
+  --pos-shell-bg: #f8f9fa;
+  --pos-surface: #ffffff;
+  --pos-surface-soft: #f8f9fa;
+  --pos-bar-bg: #ffffff;
+  --pos-bar-text: #0f172a;
+  --pos-bar-muted: #475569;
+  --pos-backdrop: rgba(15, 23, 42, 0.55);
   color-scheme: light;
 }
 
 [data-pos-theme="dark-blue"] {
-  --bg-primary: #0f2147;
-  --bg-secondary: #132a57;
-  --bg-card: #19366e;
-  --bg-card-hover: #21458a;
-  --bg-input: #112650;
-  --text-body: #f0f7ff;
-  --text-muted: #93c5fd;
-  --border-color: rgba(59, 130, 246, 0.38);
-  --border-subtle: rgba(59, 130, 246, 0.22);
+  --bg-primary: #09142c;
+  --bg-secondary: #0d1b38;
+  --bg-card: #112347;
+  --bg-card-hover: #172e5c;
+  --bg-input: #0a1630;
+  --text-body: #f8fafc;
+  --text-muted: #94a3b8;
+  --border-color: #1e3a6e;
+  --border-subtle: #162b54;
   --brand-primary: #2563eb;
   --brand-hover: #1d4ed8;
-  --accent-badge: rgba(59, 130, 246, 0.24);
-  --pos-shell-bg: linear-gradient(160deg, #0f2147 0%, #132a57 55%, #163268 100%);
-  --pos-surface: #132a57;
-  --pos-surface-soft: #10244c;
-  --pos-bar-bg: linear-gradient(90deg, #0f2147 0%, #163166 50%, #132a57 100%);
-  --pos-bar-text: #f0f7ff;
-  --pos-bar-muted: #93c5fd;
-  --pos-backdrop: rgba(12, 30, 68, 0.8);
+  --accent-badge: #172e5c;
+  --pos-shell-bg: #09142c;
+  --pos-surface: #0d1b38;
+  --pos-surface-soft: #0a1630;
+  --pos-bar-bg: #0d1b38;
+  --pos-bar-text: #f8fafc;
+  --pos-bar-muted: #94a3b8;
+  --pos-backdrop: rgba(9, 20, 44, 0.85);
   color-scheme: dark;
 }
 

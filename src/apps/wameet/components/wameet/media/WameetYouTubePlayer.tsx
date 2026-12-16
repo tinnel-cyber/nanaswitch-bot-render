@@ -10,7 +10,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { Play, Sparkles, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Play, ExternalLink, ShieldCheck } from 'lucide-react';
 import { extractYouTubeVideoId } from '../../../../../components/lms/video/StealthYouTubePlayer';
 import { playTapBeep } from '../../../../../utils/audio';
 
@@ -61,7 +61,7 @@ export const WameetYouTubePlayer: React.FC<WameetYouTubePlayerProps> = ({
 
   return (
     <div
-      className={`aspect-video w-full rounded-2xl overflow-hidden shadow-xl border border-slate-200/50 bg-black relative group select-none ${className}`}
+      className={`aspect-video w-full rounded-2xl overflow-hidden shadow-lg bg-black relative group select-none ${className}`}
     >
       {/* 1. Couverture Initiale (Si non démarré en autoPlay) */}
       {!isPlaying ? (
@@ -72,23 +72,13 @@ export const WameetYouTubePlayer: React.FC<WameetYouTubePlayerProps> = ({
           {/* Miniature YouTube HQ */}
           <img
             src={`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`}
-            alt={title || 'Vidéo Wameet'}
+            alt={title || 'Vidéo'}
             className="w-full h-full object-cover brightness-75 group-hover:brightness-90 transition-all duration-300 group-hover:scale-105"
             onError={() => setHasError(true)}
           />
 
           {/* Dégradés d'ombrage */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/40" />
-
-          {/* Badge Supérieur Wameet */}
-          {showBadge && (
-            <div className="absolute top-3 left-3 flex items-center gap-2 z-10">
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-[#4169E1] text-white shadow-md flex items-center gap-1.5 border border-white/20">
-                <Sparkles className="w-3 h-3" />
-                Vidéo Wameet
-              </span>
-            </div>
-          )}
 
           {/* Bouton Play Central Stylisé */}
           <div className="absolute inset-0 flex items-center justify-center z-10">

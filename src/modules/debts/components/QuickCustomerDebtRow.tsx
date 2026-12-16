@@ -27,18 +27,18 @@ export const QuickCustomerDebtRow: React.FC<QuickCustomerDebtRowProps> = ({
     <div
       className={`w-full border-b px-3 py-1.5 select-none transition-colors ${
         isRoyal
-          ? 'bg-[#FAF8F4] border-[#E4DFD3]'
-          : 'bg-[#132A57] border-blue-500/30'
+          ? 'bg-white border-[#E2E8F0]'
+          : 'bg-[#0D1B38] border-[#1E3A6E]'
       }`}
     >
       {/* Label and visual cue */}
       <div className="flex items-center justify-between mb-1">
         <div
           className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${
-            isRoyal ? 'text-[#1D4ED8]' : 'text-blue-100'
+            isRoyal ? 'text-[#1D4ED8]' : 'text-slate-100'
           }`}
         >
-          <Zap className={`w-3 h-3 ${cartTotal > 0 ? 'text-amber-500 fill-amber-400 animate-pulse' : isRoyal ? 'text-[#2563EB]' : 'text-blue-300'}`} />
+          <Zap className={`w-3 h-3 ${cartTotal > 0 ? 'text-amber-500 fill-amber-400 animate-pulse' : isRoyal ? 'text-[#1D4ED8]' : 'text-blue-400'}`} />
           <span>Crédit 1-Clic (Clients Réguliers)</span>
         </div>
         {cartTotal > 0 ? (
@@ -46,7 +46,7 @@ export const QuickCustomerDebtRow: React.FC<QuickCustomerDebtRowProps> = ({
             Touchez pour imputer {formatCFA(cartTotal)}
           </span>
         ) : (
-          <span className={`text-[10px] ${isRoyal ? 'text-[#3B62B8]' : 'text-blue-200/75'}`}>
+          <span className={`text-[10px] ${isRoyal ? 'text-[#475569]' : 'text-slate-400'}`}>
             Ardoises directes
           </span>
         )}
@@ -66,11 +66,11 @@ export const QuickCustomerDebtRow: React.FC<QuickCustomerDebtRowProps> = ({
               className={`relative flex flex-col items-center justify-center p-1 rounded-xl border transition-all cursor-pointer group active:scale-95 ${
                 isRoyal
                   ? cartTotal > 0
-                    ? 'bg-[#F4F1EA] border-[#2563EB] hover:border-[#1D4ED8] hover:bg-blue-100 shadow-sm shadow-blue-900/10'
-                    : 'bg-[#FDFCFA] border-[#E4DFD3] hover:bg-[#F4F1EA] hover:border-blue-300'
+                    ? 'bg-[#EFF6FF] border-[#1D4ED8] hover:border-[#1E40AF] hover:bg-blue-100 shadow-sm shadow-blue-900/10'
+                    : 'bg-[#F8F9FA] border-[#E2E8F0] hover:bg-[#F1F5F9] hover:border-blue-300'
                   : cartTotal > 0
-                  ? 'bg-[#19366E] border-blue-400/60 hover:border-amber-400 hover:bg-[#21458A] shadow-md shadow-blue-950/30'
-                  : 'bg-[#163166] border-blue-500/35 hover:bg-[#1D3E7D]'
+                  ? 'bg-[#172E5C] border-blue-500 hover:border-amber-400 hover:bg-[#1D3970] shadow-md shadow-blue-950/40'
+                  : 'bg-[#112347] border-[#1E3A6E] hover:bg-[#172E5C]'
               }`}
               title={
                 cartTotal > 0
@@ -107,7 +107,7 @@ export const QuickCustomerDebtRow: React.FC<QuickCustomerDebtRowProps> = ({
                 {/* Overdue/Recent dot indicator */}
                 <span
                   className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 ${
-                    isRoyal ? 'border-white' : 'border-[#132A57]'
+                    isRoyal ? 'border-white' : 'border-[#0D1B38]'
                   } ${
                     isOverdue ? 'bg-red-500 animate-pulse' : 'bg-emerald-400'
                   }`}
