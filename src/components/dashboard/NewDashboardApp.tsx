@@ -24,7 +24,7 @@ import {
   ChevronDown, PhoneCall, Code2, Globe2, Server, Crown,
   TrendingUp, Activity, DollarSign, Zap, Maximize2, Info, Loader2,
   LayoutGrid, Blocks, MessageSquare, LifeBuoy, CheckCheck, Globe, Building, FlaskConical,
-  Boxes, FileSpreadsheet, Tag, Palette, GraduationCap, QrCode, BookMarked, Award, UploadCloud, Store, Bot, Power, Rocket, Trash2, Menu, X, Sparkles
+  Boxes, FileSpreadsheet, Tag, Palette, GraduationCap, QrCode, BookMarked, Award, UploadCloud, Store, Bot, Power, Rocket, Trash2, Menu, X, Sparkles, Hand
 } from 'lucide-react';
 import { DeveloperTab } from './DeveloperTab';
 import { KycVolumeLimitCard } from './KycVolumeLimitCard';
@@ -2576,8 +2576,13 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
                 <Layers className="w-4 h-4 text-blue-600" />
                 <span>Dashboard</span>
               </div>
-              <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight mb-3">
-                Bonjour {merchantDisplayName || 'Marchand'}, bienvenue sur votre Dashboard 👋
+              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight mb-3">
+                <span className="dashboard-title-gradient">
+                  Bonjour {merchantDisplayName || 'Marchand'}, bienvenue sur votre Dashboard
+                </span>{' '}
+                <span className="dashboard-welcome-hand align-middle ml-1 text-[#1D4ED8]" aria-hidden="true">
+                  <Hand className="w-6 h-6 sm:w-8 sm:h-8 stroke-[2.2]" />
+                </span>
               </h1>
               <p className="text-slate-600 text-sm sm:text-base leading-relaxed mb-6">
                 Votre hub de paiements et commerce unifié. Sélectionnez un univers existant ou créez un nouvel univers selon votre appellation commerciale pour démarrer vos encaissements.
