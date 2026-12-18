@@ -11130,7 +11130,20 @@ async function startServer() {
   // Route d'inscription avec envoi d'email de confirmation Brevo
   app.post('/api/auth/register', async (req, res) => {
     try {
-      const { email, password, name, sellerMode = 'creator_trainer', emailLinkAuth = false } = req.body;
+      const { email, password, full_name, fullName, name, sellerMode = 'creator_trainer', emailLinkAuth = false } = req.body || {};
+
+      const rawFullName = typeof full_name === 'string'
+        ? full_name
+        : typeof fullName === 'string'
+        ? fullName
+        : typeof name === 'string'
+        ? name
+        : '';
+      const resolvedName = rawFullName.trim();
+
+      if (!resolvedName) {
+        return res.status(400).json({ success: false, error: 'Le nom complet est obligatoire.' });
+      }
 
       if (!email || !email.includes('@')) {
         return res.status(400).json({ error: 'Adresse email invalide' });
@@ -11146,7 +11159,6 @@ async function startServer() {
       const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || 'sb_publishable_bUKrC8_WEvMbKwE5lUAZ2w_LGg2F5Ro';
       const supabase = createClient(supabaseUrl, supabaseKey);
 
-      const resolvedName = name || email.trim().split('@')[0];
       const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
       const host = req.headers['x-forwarded-host'] || req.get('host') || 'nanasore.com';
       const appUrl = (process.env.APP_URL || `${proto}://${host}`).replace(/\/$/, '');

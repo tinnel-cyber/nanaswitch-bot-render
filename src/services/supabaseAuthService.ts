@@ -275,6 +275,7 @@ export async function registerWithEmail(
         body: JSON.stringify({
           email: cleanEmail,
           password,
+          full_name: resolvedName,
           fullName: resolvedName,
           name: resolvedName,
           sellerMode
