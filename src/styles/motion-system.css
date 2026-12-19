@@ -19,48 +19,47 @@
 }
 
 @layer base {
-  /* 1. Confort de défilement et suppression du flash tactile mobile */
+  /* 1. Confort de défilement mobile (sans smooth global ni optimizeLegibility qui freinent le scroll) */
   html {
-    scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overscroll-behavior-y: none;
-    text-rendering: optimizeLegibility;
   }
 
-  /* 2. Retour tactile physique sur TOUS les contrôles interactifs */
+  /* 2. Retour tactile léger (transform/opacity uniquement — zéro repaint box-shadow/couleurs global) */
   button,
   [role="button"],
   a.btn,
   .interactive-card,
   .ui-pressable {
-    transition:
-      transform var(--dur-fast) var(--ease-spring),
-      opacity var(--dur-tap) ease,
-      background-color var(--dur-normal) var(--ease-spring),
-      border-color var(--dur-normal) var(--ease-spring),
-      color var(--dur-fast) ease,
-      box-shadow var(--dur-normal) var(--ease-spring);
     touch-action: manipulation;
   }
 
+  button,
+  a.btn,
+  .ui-pressable {
+    transition:
+      transform var(--dur-fast) var(--ease-spring),
+      opacity var(--dur-tap) ease;
+  }
+
   button:active:not(:disabled),
-  [role="button"]:active,
   a.btn:active,
-  .interactive-card:active,
   .ui-pressable:active {
-    transform: scale(0.965) translateZ(0);
+    transform: scale(0.97);
     transition-duration: var(--dur-tap);
   }
 
   /* Élévation subtile uniquement sur appareils à souris (pas de faux hover mobile) */
   @media (hover: hover) and (pointer: fine) {
+    .interactive-card {
+      transition: transform var(--dur-fast) var(--ease-spring);
+    }
     .interactive-card:hover {
-      transform: translateY(-2px) translateZ(0);
+      transform: translateY(-2px);
     }
     button:hover:not(:disabled),
     [role="button"]:hover {
@@ -68,15 +67,11 @@
     }
   }
 
-  /* 3. Champs de formulaire doux et réactifs au focus */
+  /* 3. Champs de formulaire doux et réactifs au focus (sans transition transform/box-shadow globale) */
   input,
   select,
   textarea {
-    transition:
-      border-color var(--dur-fast) var(--ease-spring),
-      box-shadow var(--dur-normal) var(--ease-spring),
-      background-color var(--dur-fast) ease,
-      transform var(--dur-tap) var(--ease-spring);
+    transition: border-color var(--dur-fast) var(--ease-spring);
   }
 
   input:focus-visible,
@@ -87,7 +82,7 @@
   }
 }
 
-/* 4. Keyframes GPU-only (transform + opacity uniquement) */
+/* 4. Keyframes GPU-only (transform + opacity uniquement, fin propre à transform: none) */
 @keyframes uiFadeUp {
   from {
     opacity: 0;
@@ -95,7 +90,7 @@
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
   }
 }
 
@@ -110,7 +105,7 @@
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
   }
 }
 
@@ -121,7 +116,7 @@
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
@@ -132,7 +127,7 @@
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
@@ -143,7 +138,7 @@
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
   }
 }
 
@@ -157,34 +152,35 @@
   100% { background-position: 200% 0; }
 }
 
-/* 5. Classes prêtes à poser sur vos composants existants */
+/* 5. Classes prêtes à poser sur vos composants existants
+      (fill-mode: backwards pour libérer immédiatement la couche GPU & transform après l'entrée) */
 .ui-view-enter {
-  animation: uiFadeUp var(--dur-normal) var(--ease-spring-soft) both;
+  animation: uiFadeUp var(--dur-normal) var(--ease-spring-soft) backwards;
 }
 
 .ui-modal-enter {
-  animation: uiPopSpring var(--dur-normal) var(--ease-bounce) both;
+  animation: uiPopSpring var(--dur-normal) var(--ease-bounce) backwards;
 }
 
 .ui-backdrop-enter {
-  animation: uiBackdropFade var(--dur-fast) ease both;
+  animation: uiBackdropFade var(--dur-fast) ease backwards;
 }
 
 .ui-sheet-enter {
-  animation: uiSheetSlideUp var(--dur-slow) var(--ease-spring-soft) both;
+  animation: uiSheetSlideUp var(--dur-slow) var(--ease-spring-soft) backwards;
 }
 
 .ui-drawer-enter {
-  animation: uiDrawerSlideLeft var(--dur-normal) var(--ease-spring-soft) both;
+  animation: uiDrawerSlideLeft var(--dur-normal) var(--ease-spring-soft) backwards;
 }
 
 .ui-toast-enter {
-  animation: uiToastIn var(--dur-normal) var(--ease-bounce) both;
+  animation: uiToastIn var(--dur-normal) var(--ease-bounce) backwards;
 }
 
 /* 6. Effet cascade (stagger) fluide sur grilles, listes de produits et menus */
 .ui-stagger > * {
-  animation: uiFadeUp var(--dur-normal) var(--ease-spring-soft) both;
+  animation: uiFadeUp var(--dur-normal) var(--ease-spring-soft) backwards;
 }
 .ui-stagger > *:nth-child(1) { animation-delay: 20ms; }
 .ui-stagger > *:nth-child(2) { animation-delay: 55ms; }
@@ -212,7 +208,7 @@
 .ui-snap-x {
   display: flex;
   overflow-x: auto;
-  scroll-snap-type: x mandatory;
+  scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
@@ -225,9 +221,6 @@
 
 /* 9. Respect strict des préférences d'accessibilité */
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
