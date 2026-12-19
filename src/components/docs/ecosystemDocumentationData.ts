@@ -719,7 +719,7 @@ export const ECOSYSTEM_COMPONENTS_DOCUMENTATION: ComponentDocItem[] = [
 
   {
     id: 'nanamarket',
-    name: 'NaNa Market (Annuaire National B2B2C des Marchands Vérifiés)',
+    name: 'Mouhoun (Marketplace Nationale B2B2C des Marchands Vérifiés)',
     taxonomy: 'APPLICATION',
     category: 'Marketplace & Visibilité',
     badge: 'CARREFOUR D\'AUDIENCE & CONFIANCE',

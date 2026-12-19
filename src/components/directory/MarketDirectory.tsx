@@ -43,6 +43,9 @@ import {
   Calendar,
   Sparkle,
   Sliders,
+  Copy,
+  Check,
+  Link2,
   PlusCircle,
   Download,
   ArrowUp,
@@ -263,6 +266,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
   const [sortBy, setSortBy] = useState<'TRENDING' | 'PROMO' | 'PRICE_ASC' | 'PRICE_DESC'>('TRENDING');
   const [offerTypeFilter, setOfferTypeFilter] = useState<'ALL' | 'PHYSICAL' | 'SERVICE' | 'DIGITAL' | 'LIVE'>('ALL');
   const [quickViewProduct, setQuickViewProduct] = useState<MarketplaceProductOffer | null>(null);
+  const [copiedQuickLink, setCopiedQuickLink] = useState<boolean>(false);
   const [quickViewDiagnosticConfig, setQuickViewDiagnosticConfig] = useState<DiagnosticConfig | null>(null);
   const [isDiagnosticConfigChecked, setIsDiagnosticConfigChecked] = useState<boolean>(false);
   const diagnosticService = useMemo(() => createSupabaseDiagnosticService(supabase), []);
@@ -410,7 +414,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
 
     const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]') as HTMLMetaElement | null;
     const prevAppleTitle = appleTitle?.getAttribute('content') || '';
-    if (appleTitle) appleTitle.setAttribute('content', 'Nanamarket');
+    if (appleTitle) appleTitle.setAttribute('content', 'Mouhoun');
 
     const themeMeta = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
     const prevTheme = themeMeta?.getAttribute('content') || '';
@@ -1326,7 +1330,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                     }}
                     className="w-full py-2.5 px-3 rounded-xl bg-blue-50 border border-blue-200 text-[#0056D2] font-bold text-left cursor-pointer"
                   >
-                    Installer l&apos;application Nanamarket
+                    Installer l&apos;application Mouhoun
                   </button>
                 )}
               </div>
@@ -1339,7 +1343,7 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
         <div className="bg-blue-50 border-b border-blue-200 px-4 py-2.5">
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 text-xs text-blue-900">
             <span>
-              📲 Pour installer <strong>Nanamarket</strong> : ouvrez le menu de votre navigateur (<strong>Partager</strong> sur Safari iOS ou <strong>⋮</strong> sur Chrome/Edge) puis choisissez <strong>« Ajouter à l'écran d'accueil »</strong>.
+              📲 Pour installer <strong>Mouhoun</strong> : ouvrez le menu de votre navigateur (<strong>Partager</strong> sur Safari iOS ou <strong>⋮</strong> sur Chrome/Edge) puis choisissez <strong>« Ajouter à l'écran d'accueil »</strong>.
             </span>
             <button
               type="button"
@@ -2851,6 +2855,23 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
           );
           const storeLogo = matchedStore?.logoUrl || (quickViewProduct as any).storeLogoUrl || '';
           const cleanCallPhone = String(quickViewProduct.whatsappPhone || matchedStore?.whatsappPhone || '').replace(/[^0-9+]/g, '');
+          const quickProductUrl = buildMarketplaceProductUrl(quickViewProduct);
+          const handleCopyQuickProductUrl = async () => {
+            try {
+              if (navigator?.clipboard?.writeText) {
+                await navigator.clipboard.writeText(quickProductUrl);
+              } else {
+                const ta = document.createElement('textarea');
+                ta.value = quickProductUrl;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+              }
+              setCopiedQuickLink(true);
+              setTimeout(() => setCopiedQuickLink(false), 2200);
+            } catch {}
+          };
 
           return (
           <motion.div
@@ -2913,6 +2934,29 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                     <X className="w-4 h-4" />
                   </button>
                 </div>
+              </div>
+
+              {/* Barre lien produit copiable en haut de la vue large (Bio TikTok, Statut WhatsApp, Facebook, Telegram) */}
+              <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5">
+                  <Link2 className="w-3.5 h-3.5 text-[#0056D2] shrink-0" />
+                  <span className="text-[11px] font-mono text-slate-700 truncate select-all">
+                    {quickProductUrl}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyQuickProductUrl}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 shrink-0 transition cursor-pointer active:scale-95 ${
+                    copiedQuickLink
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-[#0056D2] hover:bg-blue-700 text-white shadow-xs'
+                  }`}
+                  title="Copier le lien produit pour Bio TikTok, Statut WhatsApp, Facebook, Telegram"
+                >
+                  {copiedQuickLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedQuickLink ? 'Copié !' : 'Copier'}</span>
+                </button>
               </div>
 
               {/* Zone image / vidéo interactive à fond foncé (#121722) */}
