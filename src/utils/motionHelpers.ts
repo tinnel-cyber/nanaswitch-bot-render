@@ -88,3 +88,36 @@ export function initSmoothReveal(selector = '.ui-reveal', staggerMs = 60): () =>
     mo.disconnect();
   };
 }
+
+/**
+ * 4. Déclenche l'animation en ressort professionnel sur la page affichée
+ *    (vues plein écran hors shell principal), puis retire la classe dès la fin
+ *    pour garantir un scroll mobile 100% natif sans couche GPU persistante.
+ */
+export function playPageSpring(target?: Element | null): () => void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return () => {};
+  }
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    return () => {};
+  }
+
+  const rootEl = target ?? document.getElementById('root')?.firstElementChild;
+  if (!(rootEl instanceof HTMLElement)) {
+    return () => {};
+  }
+
+  rootEl.classList.remove('ui-page-spring');
+  // Force reflow pour relancer l'animation proprement sur chaque navigation
+  void rootEl.offsetWidth;
+  rootEl.classList.add('ui-page-spring');
+
+  const timer = window.setTimeout(() => {
+    rootEl.classList.remove('ui-page-spring');
+  }, 460);
+
+  return () => {
+    window.clearTimeout(timer);
+    rootEl.classList.remove('ui-page-spring');
+  };
+}

@@ -2547,26 +2547,29 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
               </div>
             )}
 
-            {activeTab === 'dashboard' && <TabDashboard app={selectedApp} copyToClipboard={copyToClipboard} setActiveTab={setActiveTab} onUpgradeClick={() => setIsKycModalOpen(true)} />}
-            {activeTab === 'wallet' && <TabWallet app={selectedApp} currentUser={currentUser} onUpdateApp={handleUpdateApp} showToast={showToast} />}
-            {activeTab === 'transactions' && <TabTransactions app={selectedApp} showToast={showToast} />}
-            {activeTab === 'links' && <TabPaymentLinks app={selectedApp} showToast={showToast} />}
-            {activeTab === 'checkout' && <TabServicesAndApps app={selectedApp} showToast={showToast} setActiveTab={setActiveTab} onOpenModule={handleOpenRegistryModule} />}
-            {activeTab === 'customers' && <TabCustomers app={selectedApp} />}
-            {activeTab === 'analytics' && <TabAnalytics app={selectedApp} showToast={showToast} />}
-            {activeTab === 'payouts' && <TabPayouts app={selectedApp} showToast={showToast} />}
-            {activeTab === 'developer' && <DeveloperTab app={selectedApp} copyToClipboard={copyToClipboard} showToast={showToast} onUpdateApp={handleUpdateApp} />}
-            {activeTab === 'webhooks' && <TabWebhooks app={selectedApp} copyToClipboard={copyToClipboard} showToast={showToast} onUpdateApp={handleUpdateApp} />}
-            {activeTab === 'webhook_logs' && <TabWebhookLogs app={selectedApp} />}
-            {activeTab === 'disputes' && <TabDisputes app={selectedApp} showToast={showToast} />}
-            {activeTab === 'pricing' && <TabPricing app={selectedApp} showToast={showToast} onUpdateApp={handleUpdateApp} />}
-            {activeTab === 'support' && <TabSupport app={selectedApp} showToast={showToast} />}
-            {activeTab === 'settings' && <TabSettings app={selectedApp} onUpgradeClick={() => setIsKycModalOpen(true)} onUpdateApp={handleUpdateApp} showToast={showToast} />}
+            <div key={activeTab} className="ui-page-spring">
+              {activeTab === 'dashboard' && <TabDashboard app={selectedApp} copyToClipboard={copyToClipboard} setActiveTab={setActiveTab} onUpgradeClick={() => setIsKycModalOpen(true)} />}
+              {activeTab === 'wallet' && <TabWallet app={selectedApp} currentUser={currentUser} onUpdateApp={handleUpdateApp} showToast={showToast} />}
+              {activeTab === 'transactions' && <TabTransactions app={selectedApp} showToast={showToast} />}
+              {activeTab === 'links' && <TabPaymentLinks app={selectedApp} showToast={showToast} />}
+              {activeTab === 'checkout' && <TabServicesAndApps app={selectedApp} showToast={showToast} setActiveTab={setActiveTab} onOpenModule={handleOpenRegistryModule} />}
+              {activeTab === 'customers' && <TabCustomers app={selectedApp} />}
+              {activeTab === 'analytics' && <TabAnalytics app={selectedApp} showToast={showToast} />}
+              {activeTab === 'payouts' && <TabPayouts app={selectedApp} showToast={showToast} />}
+              {activeTab === 'developer' && <DeveloperTab app={selectedApp} copyToClipboard={copyToClipboard} showToast={showToast} onUpdateApp={handleUpdateApp} />}
+              {activeTab === 'webhooks' && <TabWebhooks app={selectedApp} copyToClipboard={copyToClipboard} showToast={showToast} onUpdateApp={handleUpdateApp} />}
+              {activeTab === 'webhook_logs' && <TabWebhookLogs app={selectedApp} />}
+              {activeTab === 'disputes' && <TabDisputes app={selectedApp} showToast={showToast} />}
+              {activeTab === 'pricing' && <TabPricing app={selectedApp} showToast={showToast} onUpdateApp={handleUpdateApp} />}
+              {activeTab === 'support' && <TabSupport app={selectedApp} showToast={showToast} />}
+              {activeTab === 'settings' && <TabSettings app={selectedApp} onUpgradeClick={() => setIsKycModalOpen(true)} onUpdateApp={handleUpdateApp} showToast={showToast} />}
+            </div>
           </main>
         </div>
       ) : (
         /* WELCOME / APP SELECTOR LANDING SCREEN */
         <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-12 pb-28">
+          <div className="ui-page-spring">
           
           {/* Welcome Card Banner */}
           <div className="bg-white rounded-3xl p-5 sm:p-8 border border-slate-200/90 shadow-xl shadow-slate-200/50 mb-8 sm:mb-10 relative overflow-hidden">
@@ -2745,6 +2748,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
               </div>
 
             </div>
+          </div>
           </div>
         </main>
       )}

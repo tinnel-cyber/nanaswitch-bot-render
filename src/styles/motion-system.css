@@ -6,15 +6,16 @@
 
 :root {
   /* Courbes physiques naturelles (jamais linéaire ni sec) */
-  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);        /* Freinage soyeux */
-  --ease-spring-soft: cubic-bezier(0.16, 1, 0.3, 1);    /* Glissement ample */
-  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);     /* Micro-rebond tactile */
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);              /* Sortie nette rapide */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);         /* Freinage soyeux */
+  --ease-spring-soft: cubic-bezier(0.16, 1, 0.3, 1);     /* Glissement ample */
+  --ease-spring-snappy: cubic-bezier(0.32, 1.28, 0.52, 1); /* Vrai ressort pro (léger dépassement) */
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);      /* Micro-rebond tactile */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);               /* Sortie nette rapide */
 
   /* Cadences calibrées */
-  --dur-tap: 120ms;
-  --dur-fast: 180ms;
-  --dur-normal: 300ms;
+  --dur-tap: 95ms;
+  --dur-fast: 190ms;
+  --dur-normal: 340ms;
   --dur-slow: 440ms;
 }
 
@@ -29,7 +30,7 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* 2. Retour tactile léger (transform/opacity uniquement — zéro repaint box-shadow/couleurs global) */
+  /* 2. Retour tactile ressort GPU-only (transform/opacity uniquement — zéro repaint box-shadow/couleurs global) */
   button,
   [role="button"],
   a.btn,
@@ -42,24 +43,26 @@
   a.btn,
   .ui-pressable {
     transition:
-      transform var(--dur-fast) var(--ease-spring),
+      transform 260ms var(--ease-bounce),
       opacity var(--dur-tap) ease;
   }
 
   button:active:not(:disabled),
   a.btn:active,
   .ui-pressable:active {
-    transform: scale(0.97);
+    transform: scale(0.955);
     transition-duration: var(--dur-tap);
+    transition-timing-function: ease-out;
+  }
+
+  .interactive-card {
+    transition: transform 280ms var(--ease-spring-snappy);
   }
 
   /* Élévation subtile uniquement sur appareils à souris (pas de faux hover mobile) */
   @media (hover: hover) and (pointer: fine) {
-    .interactive-card {
-      transition: transform var(--dur-fast) var(--ease-spring);
-    }
     .interactive-card:hover {
-      transform: translateY(-2px);
+      transform: translateY(-2.5px);
     }
     button:hover:not(:disabled),
     [role="button"]:hover {
@@ -82,13 +85,32 @@
   }
 }
 
-/* 4. Keyframes GPU-only (transform + opacity uniquement, fin propre à transform: none) */
-@keyframes uiFadeUp {
-  from {
+/* 4. Keyframes GPU-only avec vrai ressort professionnel (fin propre à transform: none) */
+@keyframes uiPageSpring {
+  0% {
     opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.99);
+    transform: translate3d(0, 18px, 0) scale(0.985);
   }
-  to {
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -2.5px, 0) scale(1.003);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes uiFadeUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.98);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.003);
+  }
+  100% {
     opacity: 1;
     transform: none;
   }
@@ -97,11 +119,11 @@
 @keyframes uiPopSpring {
   0% {
     opacity: 0;
-    transform: translate3d(0, 8px, 0) scale(0.94);
+    transform: translate3d(0, 12px, 0) scale(0.92);
   }
-  70% {
+  68% {
     opacity: 1;
-    transform: translate3d(0, -1px, 0) scale(1.01);
+    transform: translate3d(0, -2px, 0) scale(1.015);
   }
   100% {
     opacity: 1;
@@ -110,33 +132,45 @@
 }
 
 @keyframes uiSheetSlideUp {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(0, 36px, 0);
+    transform: translate3d(0, 40px, 0) scale(0.99);
   }
-  to {
+  72% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1);
+  }
+  100% {
     opacity: 1;
     transform: none;
   }
 }
 
 @keyframes uiDrawerSlideLeft {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(32px, 0, 0);
+    transform: translate3d(36px, 0, 0);
   }
-  to {
+  72% {
+    opacity: 1;
+    transform: translate3d(-4px, 0, 0);
+  }
+  100% {
     opacity: 1;
     transform: none;
   }
 }
 
 @keyframes uiToastIn {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(0, 16px, 0) scale(0.95);
+    transform: translate3d(0, 18px, 0) scale(0.93);
   }
-  to {
+  68% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.02);
+  }
+  100% {
     opacity: 1;
     transform: none;
   }
@@ -154,8 +188,12 @@
 
 /* 5. Classes prêtes à poser sur vos composants existants
       (fill-mode: backwards pour libérer immédiatement la couche GPU & transform après l'entrée) */
+.ui-page-spring {
+  animation: uiPageSpring 420ms var(--ease-spring) backwards;
+}
+
 .ui-view-enter {
-  animation: uiFadeUp var(--dur-normal) var(--ease-spring-soft) backwards;
+  animation: uiFadeUp var(--dur-normal) var(--ease-spring-snappy) backwards;
 }
 
 .ui-modal-enter {
@@ -167,11 +205,11 @@
 }
 
 .ui-sheet-enter {
-  animation: uiSheetSlideUp var(--dur-slow) var(--ease-spring-soft) backwards;
+  animation: uiSheetSlideUp var(--dur-slow) var(--ease-spring-snappy) backwards;
 }
 
 .ui-drawer-enter {
-  animation: uiDrawerSlideLeft var(--dur-normal) var(--ease-spring-soft) backwards;
+  animation: uiDrawerSlideLeft var(--dur-normal) var(--ease-spring-snappy) backwards;
 }
 
 .ui-toast-enter {
@@ -180,7 +218,7 @@
 
 /* 6. Effet cascade (stagger) fluide sur grilles, listes de produits et menus */
 .ui-stagger > * {
-  animation: uiFadeUp var(--dur-normal) var(--ease-spring-soft) backwards;
+  animation: uiFadeUp var(--dur-normal) var(--ease-spring-snappy) backwards;
 }
 .ui-stagger > *:nth-child(1) { animation-delay: 20ms; }
 .ui-stagger > *:nth-child(2) { animation-delay: 55ms; }

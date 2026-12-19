@@ -15,6 +15,7 @@ if (typeof window !== 'undefined') {
 }
 
 import { autoCleanSmsDatabase } from './services/smsCleanerService';
+import { playPageSpring } from './utils/motionHelpers';
 import { initSuperAdminSync } from './services/superAdminService';
 import {
   CartItem,
@@ -2804,6 +2805,13 @@ export default function App() {
     }
     return false;
   });
+
+  // Animation en ressort professionnel sur les vues plein écran hors shell principal
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (document.getElementById('app-main-scroll-zone')) return;
+    return playPageSpring();
+  }, [currentView, isEmailAuthScreenOpen, showWelcomeShowcase]);
 
   // État de verrouillage par code PIN (au redémarrage, inactivité 15 min ou cadenas manuel)
   const [isPinLocked, setIsPinLocked] = useState<boolean>(() => {
@@ -7079,6 +7087,26 @@ export default function App() {
     currentView === 'nana_switch_app' ||
     currentView === 'MASTER_HUB';
 
+  const normalizedViewKey = (currentView || 'HOME').toUpperCase();
+  const viewSpringKey =
+    normalizedViewKey === 'NANA_SWITCH_APP' || normalizedViewKey === 'MASTER_HUB'
+      ? 'MASTER_HUB'
+      : normalizedViewKey === 'STUDIO' || normalizedViewKey === 'BOUTIQUE' || normalizedViewKey === 'STORE' || normalizedViewKey === 'SHOP'
+      ? 'STUDIO'
+      : normalizedViewKey === 'FUNNEL' || normalizedViewKey === 'ULTIMATE_FUNNEL' || normalizedViewKey === 'TUNNEL'
+      ? 'FUNNEL'
+      : normalizedViewKey === 'MODULAR_FUNNEL' || normalizedViewKey === 'NANA_STUDIO'
+      ? 'MODULAR_FUNNEL'
+      : normalizedViewKey === 'PHYSICAL_FUNNEL' || normalizedViewKey === 'CHECKOUT_FUNNEL'
+      ? 'PHYSICAL_FUNNEL'
+      : normalizedViewKey === 'PARTNER' || normalizedViewKey === 'PARTNERS' || normalizedViewKey === 'AFFILIATE'
+      ? 'PARTNER'
+      : normalizedViewKey === 'QUOTES_PROJECTS' || normalizedViewKey === 'DEVIS'
+      ? 'QUOTES_PROJECTS'
+      : normalizedViewKey === 'STANDALONE_APP'
+      ? `STANDALONE:${currentStandaloneAppId || ''}`
+      : normalizedViewKey;
+
   return (
     <AuthProvider user={currentUser} subscription={subscription}>
       <div
@@ -7090,7 +7118,7 @@ export default function App() {
       <main 
         id="app-main-scroll-zone"
         className="flex-1 w-full min-h-0 flex flex-col relative overflow-y-auto overflow-x-hidden" 
-        style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
+        style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
       >
         {/* Floating Notification / Toast avec bouton d'impression rapide */}
         {lastSaleToast && (
@@ -7125,7 +7153,7 @@ export default function App() {
         />
 
         {/* Main Views Container */}
-        <div className="flex-1 w-full min-h-0 flex flex-col">
+        <div key={viewSpringKey} className="flex-1 w-full min-h-0 flex flex-col ui-page-spring">
           {currentView === 'POS' && (
             /* Main POS Screen (Caisse Ultra-Rapide Adaptative Mobile / Desktop) */
             <ModuleErrorBoundary moduleName="POS - Encaissement & Ventes">
