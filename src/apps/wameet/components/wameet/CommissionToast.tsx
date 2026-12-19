@@ -159,7 +159,7 @@ export const CommissionToast: React.FC<CommissionToastProps> = ({
       aria-live="polite"
       className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-500 ease-out ${
         isOpen
-          ? 'translate-y-0 opacity-100 pointer-events-auto scale-100'
+          ? 'translate-y-0 opacity-100 pointer-events-auto scale-100 ui-toast-enter'
           : '-translate-y-28 opacity-0 pointer-events-none scale-95'
       } ${className}`}
       onMouseEnter={() => setIsHovered(true)}

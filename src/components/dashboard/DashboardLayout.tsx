@@ -42,7 +42,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         <Header />
 
         {/* Corps de Page avec le Fond Blanc Cassé Original */}
-        <main className="flex-1 p-6 bg-[#F8F9FA] overflow-y-auto">
+        <main className="flex-1 p-6 bg-[#F8F9FA] overflow-y-auto ui-view-enter">
           {children}
         </main>
       </div>

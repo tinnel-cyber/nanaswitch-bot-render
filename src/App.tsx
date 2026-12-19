@@ -7094,7 +7094,7 @@ export default function App() {
       >
         {/* Floating Notification / Toast avec bouton d'impression rapide */}
         {lastSaleToast && (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-xl shadow-emerald-950/50 flex items-center gap-2 border border-emerald-400/40 animate-in fade-in slide-in-from-top-4 duration-200">
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-xl shadow-emerald-950/50 flex items-center gap-2 border border-emerald-400/40 animate-in fade-in slide-in-from-top-4 duration-200 ui-toast-enter">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span className="truncate max-w-[200px]">{lastSaleToast}</span>
             {activeReceiptData && (
@@ -8964,7 +8964,7 @@ export default function App() {
 
         {/* Toast Sécurité & Blocage Démo */}
         {securityToast && (
-          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[99999] max-w-lg w-[92%] sm:w-auto px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 text-white font-bold text-xs sm:text-sm shadow-2xl shadow-orange-950/60 flex items-center gap-3 border border-amber-300/40 animate-in fade-in slide-in-from-top-4 duration-200">
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[99999] max-w-lg w-[92%] sm:w-auto px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 text-white font-bold text-xs sm:text-sm shadow-2xl shadow-orange-950/60 flex items-center gap-3 border border-amber-300/40 animate-in fade-in slide-in-from-top-4 duration-200 ui-toast-enter">
             <Lock className="w-5 h-5 shrink-0 text-amber-200" />
             <span className="leading-snug">{securityToast.message}</span>
             <button

@@ -1,0 +1,236 @@
+/* ============================================================================
+   WORLD-CLASS MOTION SYSTEM — 60 FPS GPU-ONLY (MOBILE-FIRST & DESKTOP)
+   Inspiré des courbes physiques iOS / Linear / Stripe / Vercel.
+   À importer UNE SEULE FOIS à la racine de l'application.
+   ============================================================================ */
+
+:root {
+  /* Courbes physiques naturelles (jamais linéaire ni sec) */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);        /* Freinage soyeux */
+  --ease-spring-soft: cubic-bezier(0.16, 1, 0.3, 1);    /* Glissement ample */
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);     /* Micro-rebond tactile */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);              /* Sortie nette rapide */
+
+  /* Cadences calibrées */
+  --dur-tap: 120ms;
+  --dur-fast: 180ms;
+  --dur-normal: 300ms;
+  --dur-slow: 440ms;
+}
+
+@layer base {
+  /* 1. Confort de défilement et suppression du flash tactile mobile */
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* 2. Retour tactile physique sur TOUS les contrôles interactifs */
+  button,
+  [role="button"],
+  a.btn,
+  .interactive-card,
+  .ui-pressable {
+    transition:
+      transform var(--dur-fast) var(--ease-spring),
+      opacity var(--dur-tap) ease,
+      background-color var(--dur-normal) var(--ease-spring),
+      border-color var(--dur-normal) var(--ease-spring),
+      color var(--dur-fast) ease,
+      box-shadow var(--dur-normal) var(--ease-spring);
+    touch-action: manipulation;
+  }
+
+  button:active:not(:disabled),
+  [role="button"]:active,
+  a.btn:active,
+  .interactive-card:active,
+  .ui-pressable:active {
+    transform: scale(0.965) translateZ(0);
+    transition-duration: var(--dur-tap);
+  }
+
+  /* Élévation subtile uniquement sur appareils à souris (pas de faux hover mobile) */
+  @media (hover: hover) and (pointer: fine) {
+    .interactive-card:hover {
+      transform: translateY(-2px) translateZ(0);
+    }
+    button:hover:not(:disabled),
+    [role="button"]:hover {
+      transform: translateY(-0.5px);
+    }
+  }
+
+  /* 3. Champs de formulaire doux et réactifs au focus */
+  input,
+  select,
+  textarea {
+    transition:
+      border-color var(--dur-fast) var(--ease-spring),
+      box-shadow var(--dur-normal) var(--ease-spring),
+      background-color var(--dur-fast) ease,
+      transform var(--dur-tap) var(--ease-spring);
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  button:focus-visible {
+    outline: none;
+  }
+}
+
+/* 4. Keyframes GPU-only (transform + opacity uniquement) */
+@keyframes uiFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes uiPopSpring {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.94);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes uiSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 36px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes uiDrawerSlideLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(32px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes uiToastIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes uiBackdropFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes uiShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* 5. Classes prêtes à poser sur vos composants existants */
+.ui-view-enter {
+  animation: uiFadeUp var(--dur-normal) var(--ease-spring-soft) both;
+}
+
+.ui-modal-enter {
+  animation: uiPopSpring var(--dur-normal) var(--ease-bounce) both;
+}
+
+.ui-backdrop-enter {
+  animation: uiBackdropFade var(--dur-fast) ease both;
+}
+
+.ui-sheet-enter {
+  animation: uiSheetSlideUp var(--dur-slow) var(--ease-spring-soft) both;
+}
+
+.ui-drawer-enter {
+  animation: uiDrawerSlideLeft var(--dur-normal) var(--ease-spring-soft) both;
+}
+
+.ui-toast-enter {
+  animation: uiToastIn var(--dur-normal) var(--ease-bounce) both;
+}
+
+/* 6. Effet cascade (stagger) fluide sur grilles, listes de produits et menus */
+.ui-stagger > * {
+  animation: uiFadeUp var(--dur-normal) var(--ease-spring-soft) both;
+}
+.ui-stagger > *:nth-child(1) { animation-delay: 20ms; }
+.ui-stagger > *:nth-child(2) { animation-delay: 55ms; }
+.ui-stagger > *:nth-child(3) { animation-delay: 90ms; }
+.ui-stagger > *:nth-child(4) { animation-delay: 125ms; }
+.ui-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.ui-stagger > *:nth-child(6) { animation-delay: 195ms; }
+.ui-stagger > *:nth-child(7) { animation-delay: 230ms; }
+.ui-stagger > *:nth-child(8) { animation-delay: 265ms; }
+
+/* 7. Skeleton Shimmer élégant pendant les chargements (isLoading) */
+.ui-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(255, 255, 255, 0.11) 50%,
+    rgba(255, 255, 255, 0.04) 75%
+  );
+  background-size: 200% 100%;
+  animation: uiShimmer 1.35s linear infinite;
+  border-radius: 10px;
+}
+
+/* 8. Scroll horizontal fluide sur onglets/carrousels mobiles */
+.ui-snap-x {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.ui-snap-x::-webkit-scrollbar {
+  display: none;
+}
+.ui-snap-x > * {
+  scroll-snap-align: start;
+}
+
+/* 9. Respect strict des préférences d'accessibilité */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

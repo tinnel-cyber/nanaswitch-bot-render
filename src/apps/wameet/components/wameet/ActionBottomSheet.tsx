@@ -52,7 +52,7 @@ export const ActionBottomSheet: React.FC<ActionBottomSheetProps> = ({
     <div className="fixed inset-0 z-50 overflow-hidden select-none animate-in fade-in duration-200">
       {/* Backdrop sombre flouté */}
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity ui-backdrop-enter"
         onClick={() => {
           playTapBeep();
           onClose();
@@ -62,7 +62,7 @@ export const ActionBottomSheet: React.FC<ActionBottomSheetProps> = ({
 
       {/* Le Tiroir qui glisse du bas de l'écran */}
       <div
-        className={`fixed inset-x-0 bottom-0 z-50 bg-white rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.1)] p-6 max-w-lg mx-auto max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-300 flex flex-col justify-between ${className}`}
+        className={`fixed inset-x-0 bottom-0 z-50 bg-white rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.1)] p-6 max-w-lg mx-auto max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-300 flex flex-col justify-between ui-sheet-enter ${className}`}
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)' }}
         onClick={(e) => e.stopPropagation()}
       >

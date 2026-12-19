@@ -438,12 +438,12 @@ export const SmartSlideOutCartDrawer: React.FC<SmartSlideOutCartDrawerProps> = (
       {/* 1. Backdrop Flouté Sombre */}
       <div 
         onClick={handleCloseDrawer}
-        className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs transition-opacity" 
+        className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs transition-opacity ui-backdrop-enter" 
       />
 
       {/* 2. Le Tiroir Panier Coulissant Droite */}
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
-        <aside className="w-screen max-w-md bg-white border-l border-blue-100 shadow-2xl flex flex-col justify-between overflow-hidden text-slate-900 select-none animate-in slide-in-from-right duration-250">
+        <aside className="w-screen max-w-md bg-white border-l border-blue-100 shadow-2xl flex flex-col justify-between overflow-hidden text-slate-900 select-none animate-in slide-in-from-right duration-250 ui-drawer-enter">
           
           {/* ========================================================================= */}
           {/* A. EN-TÊTE DU TIROIR & JAUGE DE RÉCOMPENSE */}
