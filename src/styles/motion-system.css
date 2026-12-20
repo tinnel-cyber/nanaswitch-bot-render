@@ -85,15 +85,22 @@
   }
 }
 
-/* 4. Keyframes GPU-only avec vrai ressort professionnel (fin propre à transform: none) */
+/* 4. Keyframes GPU-only avec vraie physique de ressort amorti (courbe dédiée par phase, fin propre à transform: none) */
 @keyframes uiPageSpring {
   0% {
     opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.985);
+    transform: translate3d(0, 34px, 0) scale(0.955);
+    animation-timing-function: cubic-bezier(0.22, 0.9, 0.3, 1);
   }
-  65% {
+  52% {
     opacity: 1;
-    transform: translate3d(0, -2.5px, 0) scale(1.003);
+    transform: translate3d(0, -7px, 0) scale(1.014);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(0, 2.5px, 0) scale(0.996);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   100% {
     opacity: 1;
@@ -104,11 +111,18 @@
 @keyframes uiFadeUp {
   0% {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.98);
+    transform: translate3d(0, 24px, 0) scale(0.96);
+    animation-timing-function: cubic-bezier(0.22, 0.9, 0.3, 1);
   }
-  68% {
+  55% {
     opacity: 1;
-    transform: translate3d(0, -2px, 0) scale(1.003);
+    transform: translate3d(0, -4px, 0) scale(1.01);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate3d(0, 1.5px, 0) scale(0.998);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   100% {
     opacity: 1;
@@ -119,11 +133,18 @@
 @keyframes uiPopSpring {
   0% {
     opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.92);
+    transform: translate3d(0, 18px, 0) scale(0.9);
+    animation-timing-function: cubic-bezier(0.22, 0.9, 0.3, 1);
   }
-  68% {
+  55% {
     opacity: 1;
-    transform: translate3d(0, -2px, 0) scale(1.015);
+    transform: translate3d(0, -4px, 0) scale(1.028);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate3d(0, 1px, 0) scale(0.995);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   100% {
     opacity: 1;
@@ -134,11 +155,18 @@
 @keyframes uiSheetSlideUp {
   0% {
     opacity: 0;
-    transform: translate3d(0, 40px, 0) scale(0.99);
+    transform: translate3d(0, 56px, 0) scale(0.985);
+    animation-timing-function: cubic-bezier(0.22, 0.9, 0.3, 1);
   }
-  72% {
+  58% {
     opacity: 1;
-    transform: translate3d(0, -4px, 0) scale(1);
+    transform: translate3d(0, -8px, 0) scale(1.005);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   100% {
     opacity: 1;
@@ -149,11 +177,18 @@
 @keyframes uiDrawerSlideLeft {
   0% {
     opacity: 0;
-    transform: translate3d(36px, 0, 0);
+    transform: translate3d(48px, 0, 0);
+    animation-timing-function: cubic-bezier(0.22, 0.9, 0.3, 1);
   }
-  72% {
+  58% {
     opacity: 1;
-    transform: translate3d(-4px, 0, 0);
+    transform: translate3d(-7px, 0, 0);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(2px, 0, 0);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   100% {
     opacity: 1;
@@ -164,11 +199,18 @@
 @keyframes uiToastIn {
   0% {
     opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.93);
+    transform: translate3d(0, 22px, 0) scale(0.91);
+    animation-timing-function: cubic-bezier(0.22, 0.9, 0.3, 1);
   }
-  68% {
+  56% {
     opacity: 1;
-    transform: translate3d(0, -2px, 0) scale(1.02);
+    transform: translate3d(0, -4px, 0) scale(1.03);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate3d(0, 1px, 0) scale(0.996);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   100% {
     opacity: 1;
@@ -187,17 +229,18 @@
 }
 
 /* 5. Classes prêtes à poser sur vos composants existants
-      (fill-mode: backwards pour libérer immédiatement la couche GPU & transform après l'entrée) */
+      (animation-timing-function est piloté par chaque phase du keyframe ;
+       fill-mode: backwards libère immédiatement la couche GPU & transform après l'entrée) */
 .ui-page-spring {
-  animation: uiPageSpring 420ms var(--ease-spring) backwards;
+  animation: uiPageSpring 540ms linear backwards;
 }
 
 .ui-view-enter {
-  animation: uiFadeUp var(--dur-normal) var(--ease-spring-snappy) backwards;
+  animation: uiFadeUp 480ms linear backwards;
 }
 
 .ui-modal-enter {
-  animation: uiPopSpring var(--dur-normal) var(--ease-bounce) backwards;
+  animation: uiPopSpring 440ms linear backwards;
 }
 
 .ui-backdrop-enter {
@@ -205,20 +248,20 @@
 }
 
 .ui-sheet-enter {
-  animation: uiSheetSlideUp var(--dur-slow) var(--ease-spring-snappy) backwards;
+  animation: uiSheetSlideUp 520ms linear backwards;
 }
 
 .ui-drawer-enter {
-  animation: uiDrawerSlideLeft var(--dur-normal) var(--ease-spring-snappy) backwards;
+  animation: uiDrawerSlideLeft 460ms linear backwards;
 }
 
 .ui-toast-enter {
-  animation: uiToastIn var(--dur-normal) var(--ease-bounce) backwards;
+  animation: uiToastIn 420ms linear backwards;
 }
 
 /* 6. Effet cascade (stagger) fluide sur grilles, listes de produits et menus */
 .ui-stagger > * {
-  animation: uiFadeUp var(--dur-normal) var(--ease-spring-snappy) backwards;
+  animation: uiFadeUp 460ms linear backwards;
 }
 .ui-stagger > *:nth-child(1) { animation-delay: 20ms; }
 .ui-stagger > *:nth-child(2) { animation-delay: 55ms; }

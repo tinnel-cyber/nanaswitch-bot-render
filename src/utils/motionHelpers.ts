@@ -102,22 +102,77 @@ export function playPageSpring(target?: Element | null): () => void {
     return () => {};
   }
 
-  const rootEl = target ?? document.getElementById('root')?.firstElementChild;
-  if (!(rootEl instanceof HTMLElement)) {
-    return () => {};
+  let activeEl: HTMLElement | null = null;
+  let cleanupTimer: number | null = null;
+  let observer: MutationObserver | null = null;
+  let observerTimer: number | null = null;
+  let triggers = 0;
+
+  const clearEl = () => {
+    if (cleanupTimer !== null) {
+      window.clearTimeout(cleanupTimer);
+      cleanupTimer = null;
+    }
+    if (activeEl) {
+      activeEl.removeEventListener('animationend', onAnimEnd);
+      activeEl.classList.remove('ui-page-spring');
+      activeEl = null;
+    }
+  };
+
+  const onAnimEnd = (evt: AnimationEvent) => {
+    if (evt.target === activeEl && evt.animationName === 'uiPageSpring') {
+      clearEl();
+    }
+  };
+
+  const runOn = (el: Element | null | undefined) => {
+    if (!(el instanceof HTMLElement)) return;
+    if (el.id === 'nana-splash-loader') return;
+    clearEl();
+    activeEl = el;
+    el.classList.remove('ui-page-spring');
+    void el.offsetWidth;
+    el.classList.add('ui-page-spring');
+    el.addEventListener('animationend', onAnimEnd);
+    cleanupTimer = window.setTimeout(clearEl, 650);
+    triggers += 1;
+  };
+
+  const root = document.getElementById('root');
+  const initialEl = target ?? root?.firstElementChild;
+  runOn(initialEl);
+
+  // Si la route est en lazy-loading (<Suspense>), rejoue le ressort quand la vraie page remplace le loader
+  if (!target && root && typeof MutationObserver !== 'undefined') {
+    let lastChild: Element | null = initialEl ?? null;
+    observer = new MutationObserver(() => {
+      if (triggers >= 3) {
+        observer?.disconnect();
+        observer = null;
+        return;
+      }
+      if (document.getElementById('app-main-scroll-zone')) {
+        observer?.disconnect();
+        observer = null;
+        return;
+      }
+      const nextChild = root.firstElementChild;
+      if (nextChild && nextChild !== lastChild) {
+        lastChild = nextChild;
+        runOn(nextChild);
+      }
+    });
+    observer.observe(root, { childList: true });
+    observerTimer = window.setTimeout(() => {
+      observer?.disconnect();
+      observer = null;
+    }, 1800);
   }
 
-  rootEl.classList.remove('ui-page-spring');
-  // Force reflow pour relancer l'animation proprement sur chaque navigation
-  void rootEl.offsetWidth;
-  rootEl.classList.add('ui-page-spring');
-
-  const timer = window.setTimeout(() => {
-    rootEl.classList.remove('ui-page-spring');
-  }, 460);
-
   return () => {
-    window.clearTimeout(timer);
-    rootEl.classList.remove('ui-page-spring');
+    if (observerTimer !== null) window.clearTimeout(observerTimer);
+    observer?.disconnect();
+    clearEl();
   };
 }
