@@ -16576,6 +16576,10 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
       const {
         prompt,
         provider = 'gemini',
+        openrouterApiKey,
+        openrouterModel,
+        currentCode,
+        chatHistory = [],
         tree,
         appStateKeys = [],
         declaredRoutes = ['/'],
@@ -16616,10 +16620,21 @@ CAPACITÉS NATIVES :
 RÈGLES STRICTES :
 1. N'expose jamais de clé secrète dans AppState ou les headers.
 2. Toute variable utilisée dans bindPath ou repeatOn doit être initialisée via toolCalls (set_app_state).
-3. Si tu écris du React TSX dans customCode, monte le composant sur document.getElementById('root').
+3. Si tu écris du React TSX dans customCode, utilise uniquement react, react-dom/client et lucide-react (Tailwind CSS est déjà chargé dans le sandbox), et termine par export default function App() {} ou createRoot(document.getElementById('root')).render(<App />).
+4. Ne présume pas que localStorage ou un fetch relatif fonctionnent dans l'iframe sandboxée : gère un état React/mémoire en fallback avec try/catch pour que l'app reste fonctionnelle en aperçu Live.
 ${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRuntimeError}` : ''}`;
 
-      const userContent = `Demande : ${prompt}${skillTextBlock}\nContexte arbre (résumé) : ${JSON.stringify(tree || {}).slice(0, 4000)}`;
+      const safeHistoryBlock = Array.isArray(chatHistory) && chatHistory.length > 0
+        ? `\n\nHistorique récent :\n${chatHistory
+            .slice(-6)
+            .map((m: any) => `${m?.role === 'user' ? 'Utilisateur' : 'Agent'}: ${String(m?.text || '').slice(0, 800)}`)
+            .join('\n')}`
+        : '';
+      const safeCurrentCodeBlock =
+        typeof currentCode === 'string' && currentCode.trim()
+          ? `\n\nCode actuel dans l'éditeur (à modifier/améliorer si pertinent) :\n${currentCode.slice(0, 12000)}`
+          : '';
+      const userContent = `Demande : ${prompt}${skillTextBlock}${safeHistoryBlock}${safeCurrentCodeBlock}\nContexte arbre (résumé) : ${JSON.stringify(tree || {}).slice(0, 4000)}`;
 
       let rawText = '';
       if (provider === 'openai') {
@@ -16670,6 +16685,48 @@ ${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRunt
         const j: any = await r.json();
         if (!r.ok) return res.status(r.status).json({ message: j?.error?.message || 'Erreur Anthropic' });
         rawText = j?.content?.[0]?.text || '{}';
+      } else if (provider === 'openrouter') {
+        const key = String(openrouterApiKey || process.env.OPENROUTER_API_KEY || '').trim();
+        if (!key) {
+          return res.status(401).json({
+            message: 'Clé API OpenRouter manquante. Saisis ta clé dans le sélecteur d’Agent (OpenRouter) ou configure OPENROUTER_API_KEY côté serveur.'
+          });
+        }
+        const selectedModel = String(openrouterModel || process.env.OPENROUTER_MODEL || 'openrouter/free').trim() || 'openrouter/free';
+        const openRouterUserContent: any =
+          imageAttachments.length > 0
+            ? [
+                { type: 'text', text: userContent },
+                ...imageAttachments.map((img: any) => ({
+                  type: 'image_url',
+                  image_url: { url: img.dataUrl }
+                }))
+              ]
+            : userContent;
+        const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${key}`,
+            'HTTP-Referer': req.headers.origin ? String(req.headers.origin) : 'https://nanasore.com',
+            'X-Title': 'Nanasore AppsForger',
+          },
+          body: JSON.stringify({
+            model: selectedModel,
+            max_tokens: 8192,
+            messages: [
+              { role: 'system', content: systemInstruction },
+              { role: 'user', content: openRouterUserContent },
+            ],
+          }),
+        });
+        const j: any = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          return res.status(r.status).json({
+            message: j?.error?.message || `Erreur OpenRouter (${r.status})`
+          });
+        }
+        rawText = j?.choices?.[0]?.message?.content || '{}';
       } else {
         const key = (
           process.env.GEMINI_API_KEY ||
@@ -16767,12 +16824,22 @@ ${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRunt
         }
       }
 
-      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
       let parsed: any;
       try {
         parsed = JSON.parse(cleaned);
       } catch {
-        parsed = { explanation: 'Réponse générée', customCode: rawText };
+        const firstBrace = cleaned.indexOf('{');
+        const lastBrace = cleaned.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+          try {
+            parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+          } catch {
+            parsed = { explanation: 'Réponse générée', customCode: rawText };
+          }
+        } else {
+          parsed = { explanation: 'Réponse générée', customCode: rawText };
+        }
       }
       if (parsed?.updatedTree && typeof parsed.updatedTree === 'object') {
         try {

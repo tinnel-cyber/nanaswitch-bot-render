@@ -23,6 +23,35 @@ export async function getEsbuild(): Promise<any> {
   return esbuildInitPromise;
 }
 
+function ensureReactAutoMount(jsCode: string): string {
+  if (/createRoot\s*\(|ReactDOM\.render\s*\(/.test(jsCode)) return jsCode;
+  if (!/\bexport\s+default\b/.test(jsCode)) return jsCode;
+
+  let transformed = jsCode;
+  let componentRef = '';
+
+  const namedFn = transformed.match(/^\s*export\s+default\s+function\s+([A-Za-z_$][\w$]*)\s*\(/m);
+  const namedClass = transformed.match(/^\s*export\s+default\s+class\s+([A-Za-z_$][\w$]*)\b/m);
+  if (namedFn?.[1]) {
+    transformed = transformed.replace(/^\s*export\s+default\s+function\s+/m, 'function ');
+    componentRef = namedFn[1];
+  } else if (namedClass?.[1]) {
+    transformed = transformed.replace(/^\s*export\s+default\s+class\s+/m, 'class ');
+    componentRef = namedClass[1];
+  } else {
+    transformed = transformed.replace(/\bexport\s+default\s+/, 'const __FlexAutoApp = ');
+    componentRef = '__FlexAutoApp';
+  }
+
+  return `${transformed}
+import { createRoot as __flexCreateRoot } from "react-dom/client";
+import { createElement as __flexCreateElement } from "react";
+const __flexRootEl = document.getElementById("root");
+if (__flexRootEl && typeof ${componentRef} !== "undefined") {
+  __flexCreateRoot(__flexRootEl).render(__flexCreateElement(${componentRef}));
+}`;
+}
+
 export async function compileMonacoToSandboxDoc(
   monacoCode: string,
   cssCode = ''
@@ -69,7 +98,7 @@ export async function compileMonacoToSandboxDoc(
   if (/^<(div|section|main|header|footer|form|article|span|p|h[1-6])\b/i.test(trimmed)) {
     return {
       ok: true,
-      srcDoc: `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8" /><style>${cssCode}</style>${errorBridgeScript}</head><body>${monacoCode}</body></html>`,
+      srcDoc: `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><script src="https://cdn.tailwindcss.com"><\/script><style>${cssCode}</style>${errorBridgeScript}</head><body>${monacoCode}</body></html>`,
     };
   }
 
@@ -82,11 +111,14 @@ export async function compileMonacoToSandboxDoc(
       format: 'esm',
       jsx: 'automatic',
     });
+    const moduleCode = ensureReactAutoMount(result.code);
 
     const srcDoc = `<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"><\/script>
   <style>
     body { margin: 0; font-family: Inter, system-ui, sans-serif; }
     ${cssCode}
@@ -96,6 +128,7 @@ export async function compileMonacoToSandboxDoc(
       "imports": {
         "react": "https://esm.sh/react@18.3.1",
         "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
+        "react-dom": "https://esm.sh/react-dom@18.3.1",
         "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
         "lucide-react": "https://esm.sh/lucide-react@0.460.0"
       }
@@ -106,7 +139,7 @@ export async function compileMonacoToSandboxDoc(
 <body>
   <div id="root"></div>
   <script type="module">
-    ${result.code}
+    ${moduleCode}
   <\/script>
 </body>
 </html>`;
@@ -205,7 +238,8 @@ export async function compileMultiFileProjectWithEsbuild(
       plugins: [createVirtualFsPlugin(files)],
     });
 
-    const jsOutput = result.outputFiles.find((f: any) => f.path.endsWith('.js'))?.text || '';
+    const jsOutputRaw = result.outputFiles.find((f: any) => f.path.endsWith('.js'))?.text || '';
+    const jsOutput = ensureReactAutoMount(jsOutputRaw);
     const cssOutput = result.outputFiles.find((f: any) => f.path.endsWith('.css'))?.text || '';
 
     const errorBridge = `
@@ -241,6 +275,7 @@ export async function compileMultiFileProjectWithEsbuild(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"><\/script>
   <style>
     body { margin: 0; font-family: Inter, system-ui, sans-serif; }
     ${globalCss}
@@ -251,6 +286,7 @@ export async function compileMultiFileProjectWithEsbuild(
       "imports": {
         "react": "https://esm.sh/react@18.3.1",
         "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
+        "react-dom": "https://esm.sh/react-dom@18.3.1",
         "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
         "lucide-react": "https://esm.sh/lucide-react@0.460.0"
       }

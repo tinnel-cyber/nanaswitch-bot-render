@@ -371,7 +371,7 @@ const PixelCustomTsxPreview: React.FC<{ code: string; title?: string; blk: Block
       {srcDoc && (
         <iframe
           title={title || 'React App'}
-          sandbox="allow-scripts"
+          sandbox="allow-scripts allow-forms"
           srcDoc={srcDoc}
           className="w-full h-64 bg-white border-0"
         />
