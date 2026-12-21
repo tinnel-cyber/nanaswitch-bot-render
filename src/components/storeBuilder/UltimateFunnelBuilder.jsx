@@ -7648,7 +7648,7 @@ export const UltimateFunnelBuilder = ({
           stepsData: stepBlocks || {},
         });
         return (
-          <div className="fixed inset-0 z-[137] bg-black/85 flex items-center justify-center p-2 sm:p-4 backdrop-blur-md">
+          <div className="fixed inset-0 z-[100000] bg-black/85 flex items-center justify-center p-2 sm:p-4 backdrop-blur-md">
             <div className="w-full max-w-6xl h-[92vh] sm:h-[85vh]">
               <OnlineCodeWorkbench
                 initialCode={currentHtml}

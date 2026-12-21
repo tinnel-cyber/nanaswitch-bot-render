@@ -185,12 +185,38 @@ export default {
         (request.headers.get("accept") || "").includes("application/json");
 
       if (isApiRequest) {
+        const isAiRoute = url.pathname.startsWith("/api/ai-agent") || url.pathname.startsWith("/api/ai/");
+        const errMsg = String(error?.message || "");
+        const isTimeout =
+          error?.name === "TimeoutError" ||
+          error?.name === "AbortError" ||
+          /timed? ?out|abort/i.test(errMsg);
+
+        if (isAiRoute && isTimeout) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: "AI_TIMEOUT",
+              message: "L’agent IA a dépassé le délai de réponse. Réessaie avec un prompt plus court ou un modèle OpenRouter plus rapide.",
+              details: errMsg || "Timeout route IA",
+            }),
+            {
+              status: 504,
+              headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "X-Served-By": "Nanasore-Edge-Error-Guard",
+              },
+            }
+          );
+        }
+
         return new Response(
           JSON.stringify({
             success: false,
             error: "BACKEND_UNAVAILABLE",
             message: "Le serveur Nanasore est en cours de synchronisation. Veuillez réessayer dans quelques secondes.",
-            details: error?.message || "Cold start en cours",
+            details: errMsg || "Cold start en cours",
           }),
           {
             status: 503,

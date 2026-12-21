@@ -12,6 +12,7 @@ const PRIMARY_ORIGIN = "https://p02--nanaswitch-bot--p8yx28yyjhbx.code.run";
 const SECONDARY_ORIGIN = "https://nanaswitch-bot-render-0kqp.onrender.com";
 const PRIMARY_FAST_TIMEOUT_MS = 4500;
 const PRIMARY_MUTATION_TIMEOUT_MS = 12000;
+const PRIMARY_AI_TIMEOUT_MS = 120000;
 const SECONDARY_TIMEOUT_MS = 25000;
 
 // En-têtes "hop-by-hop" standard HTTP à ne pas relayer directement
@@ -131,9 +132,15 @@ export default {
       return { backendResponse, targetUrl };
     };
 
+    const isAiRoute = url.pathname.startsWith("/api/ai-agent") || url.pathname.startsWith("/api/ai/");
+
     try {
-      // 4. Tentative sur le backend principal avec timeout rapide (4.5s sur GET/HEAD, 12s sur POST)
-      const primaryTimeout = hasRequestBody ? PRIMARY_MUTATION_TIMEOUT_MS : PRIMARY_FAST_TIMEOUT_MS;
+      // 4. Tentative sur le backend principal avec timeout adapté (4.5s GET/HEAD, 12s POST, 120s IA)
+      const primaryTimeout = isAiRoute
+        ? PRIMARY_AI_TIMEOUT_MS
+        : hasRequestBody
+        ? PRIMARY_MUTATION_TIMEOUT_MS
+        : PRIMARY_FAST_TIMEOUT_MS;
       const isIdempotentRequest =
         ["GET", "HEAD", "OPTIONS"].includes(method) ||
         Boolean(request.headers.get("idempotency-key") || request.headers.get("x-idempotency-key"));
@@ -210,12 +217,37 @@ export default {
         (request.headers.get("accept") || "").includes("application/json");
 
       if (isApiRequest) {
+        const errMsg = String(error?.message || "");
+        const isTimeout =
+          error?.name === "TimeoutError" ||
+          error?.name === "AbortError" ||
+          /timed? ?out|abort/i.test(errMsg);
+
+        if (isAiRoute && isTimeout) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: "AI_TIMEOUT",
+              message: "L’agent IA a dépassé le délai de réponse (120 s). Réessaie avec un prompt plus court ou un modèle OpenRouter plus rapide.",
+              details: errMsg || "Timeout route IA",
+            }),
+            {
+              status: 504,
+              headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "X-Served-By": "Nanasore-Edge-Error-Guard",
+              },
+            }
+          );
+        }
+
         return new Response(
           JSON.stringify({
             success: false,
             error: "BACKEND_UNAVAILABLE",
             message: "Le serveur Nanasore est en cours de synchronisation. Veuillez réessayer dans quelques secondes.",
-            details: error?.message || "Cold start en cours",
+            details: errMsg || "Cold start en cours",
           }),
           {
             status: 503,
