@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { StoreUser, StoreApprovalStatus } from '../../types';
 
 import { supabase } from '@/lib/supabase';
-import { updateStoreApprovalStatus } from '../../utils/firestoreService';
+import { updateStoreApprovalStatus } from '../../utils/supabaseDataService';
 import { 
   Clock, 
   Store, 
@@ -82,8 +82,7 @@ export const StorePendingApprovalScreen: React.FC<StorePendingApprovalScreenProp
           playValidationBeep();
           triggerApproved();
         }
-      })
-      .catch(console.warn);
+      }, console.warn);
 
     // 2. Supabase Realtime Channel
     const channelName = `kyc_approval_${safeStoreId}_${Math.random().toString(36).substring(7)}`;

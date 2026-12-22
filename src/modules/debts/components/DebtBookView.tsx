@@ -146,11 +146,21 @@ export const DebtBookView: React.FC<DebtBookViewProps> = ({
 
   const handleSendWhatsApp = (customer: DebtCustomer) => {
     const text = getSmsMessage(customer);
-    const cleanPhone = customer.phone?.replace(/[^0-9]/g, '') || '';
-    const waUrl = cleanPhone 
+    let cleanPhone = (customer.phone || '').replace(/[^0-9]/g, '');
+    if (cleanPhone.startsWith('00')) {
+      cleanPhone = cleanPhone.slice(2);
+    }
+    // Numéro local Burkina Faso à 8 chiffres -> ajoute automatiquement l'indicatif 226
+    if (cleanPhone.length === 8) {
+      cleanPhone = `226${cleanPhone}`;
+    }
+    const waUrl = cleanPhone
       ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`
       : `https://wa.me/?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, '_blank');
+    const win = window.open(waUrl, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      window.location.href = waUrl;
+    }
   };
 
   return (
@@ -605,7 +615,7 @@ export const DebtBookView: React.FC<DebtBookViewProps> = ({
                 <label className="text-xs font-semibold text-slate-300">Numéro Téléphone / WhatsApp</label>
                 <input
                   type="tel"
-                  placeholder="Ex: +225 07..."
+                  placeholder="Numéro WhatsApp (avec indicatif pays)"
                   value={newCustomerPhone}
                   onChange={(e) => setNewCustomerPhone(e.target.value)}
                   className="w-full mt-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500"

@@ -50,6 +50,8 @@ import { attachCustomDomainsRoutes } from './src/server/customDomainsController'
 import { attachTenantPwaRoutes, handleTenantSsrIfApplicable } from './src/server/tenantPwaController';
 import { attachTenantStudioAccessRoutes } from './src/server/tenantStudioAccessController';
 import { attachVipSubscriptionRoutes } from './src/server/vipSubscriptionController';
+import { attachVipHostAccreditationRoutes } from './src/server/vipHostAccreditationController';
+import { attachCommissionRoutes } from './src/server/commissionController';
 import {
   attachWameetSyncRoutes,
   setWameetSyncSocketEmitter,
@@ -66,8 +68,13 @@ import {
   compressVideoTo480p
 } from './src/server/videoProcessingService';
 import { attachGrowthAdvisorRoutes } from './src/server/growthAdvisorController';
+import { attachLmsEnterpriseRoutes } from './src/server/lmsEnterpriseController';
 import { attachCampaignsRoutes } from './src/server/campaignsController';
 import { attachLiveRelayRoutes } from './src/server/liveRelayController';
+import { attachEscrowRoutes } from './src/server/escrowController';
+import { attachSyscohadaRoutes } from './src/server/syscohadaController';
+import { attachPlrRoutes } from './src/server/plr/plrController';
+import { attachMonitoringRoutes } from './src/server/monitoringService';
 import {
   createPaymentSecurity,
   deterministicId,
@@ -95,7 +102,7 @@ const KNOWN_ADMIN_EMAILS = new Set([
   'pousbila04@gmail.com',
   'pousbila36@gmail.com',
   'contact@nanasore.com',
-  'admin@nanasore.com',
+  'contact@nanasore.com',
   ...(process.env.SUPER_ADMIN_EMAILS ? process.env.SUPER_ADMIN_EMAILS.split(',').map(e => e.trim().toLowerCase()).filter(Boolean) : [])
 ]);
 
@@ -138,6 +145,38 @@ async function requireAuthenticatedUser(req: express.Request, res: express.Respo
   return res.status(401).json({ success: false, error: 'Authentification requise (Bearer JWT valide).' });
 }
 
+const superAdminCache = new Map<string, { isAdmin: boolean; expiresAt: number }>();
+
+async function isVerifiedSuperAdminUser(user: any): Promise<boolean> {
+  if (!user?.id) return false;
+  const email = String(user.email || '').toLowerCase();
+  // SÉCURITÉ CRITIQUE : Ne JAMAIS faire confiance à user.user_metadata.role (modifiable par le client Supabase Auth)
+  const appRole = String(user.app_metadata?.role || '').toUpperCase();
+  if (KNOWN_ADMIN_EMAILS.has(email) || appRole === 'SUPER_ADMIN' || appRole === 'ADMIN') {
+    return true;
+  }
+  const uid = String(user.id);
+  const cached = superAdminCache.get(uid);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.isAdmin;
+  }
+  let dbIsAdmin = false;
+  try {
+    const { supabase } = await import('./app/utils/supabase.server');
+    if (supabase) {
+      const { data: sa } = await supabase
+        .from('super_admins')
+        .select('user_id')
+        .eq('user_id', uid)
+        .maybeSingle();
+      dbIsAdmin = Boolean(sa?.user_id);
+    }
+  } catch {}
+  if (superAdminCache.size > 2000) superAdminCache.clear();
+  superAdminCache.set(uid, { isAdmin: dbIsAdmin, expiresAt: Date.now() + 60_000 });
+  return dbIsAdmin;
+}
+
 async function requireAdminOrInternal(req: express.Request, res: express.Response, next: express.NextFunction) {
   const internalSecret = process.env.ADMIN_API_KEY || process.env.INTERNAL_API_SECRET || '';
   const providedKey = String(req.headers['x-admin-api-key'] || req.headers['x-internal-secret'] || '');
@@ -146,9 +185,7 @@ async function requireAdminOrInternal(req: express.Request, res: express.Respons
     return next();
   }
   const user = await resolveSupabaseUserFromRequest(req);
-  const email = String(user?.email || '').toLowerCase();
-  const role = String(user?.app_metadata?.role || user?.user_metadata?.role || '').toUpperCase();
-  if (user && (KNOWN_ADMIN_EMAILS.has(email) || role === 'SUPER_ADMIN' || role === 'ADMIN')) {
+  if (user && (await isVerifiedSuperAdminUser(user))) {
     (req as any).authUser = user;
     return next();
   }
@@ -264,6 +301,31 @@ async function callGeminiWithRetry(
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
+
+  // En-têtes de sécurité HTTP globaux (production hardening)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (process.env.NODE_ENV === 'production') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
+
+  // Diagnostic de démarrage Production (alerte non-bloquante si variables critiques manquantes)
+  if (process.env.NODE_ENV === 'production') {
+    const missingCritical = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'INTERNAL_API_SECRET', 'PAYMENT_WEBHOOK_SECRET'].filter(
+      (k) => !process.env[k] && !(k === 'SUPABASE_URL' && process.env.VITE_SUPABASE_URL)
+    );
+    if (missingCritical.length > 0) {
+      console.warn('[PROD-CHECK] Variables critiques manquantes:', missingCritical.join(', '));
+    }
+    if (!process.env.DATA_DIR) {
+      console.log('[PROD-CHECK] Mode Cloud Supabase actif (compatible Render Free Plan, aucun disque persistant requis).');
+    }
+  }
 
   // Configuration CORS stricte (sans wildcard *.code.run / *.onrender.com avec credentials)
   const explicitAllowedOrigins = new Set([
@@ -272,6 +334,8 @@ async function startServer() {
     'https://nsore.shop',
     'https://www.nsore.shop',
     'https://p02--nanaswitch-bot--p8yx28yyjhbx.code.run',
+    'https://nanaswitch-bot-render-0kqp.onrender.com',
+    'https://nanasore.pages.dev',
     ...(process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim()).filter(Boolean) : [])
   ]);
 
@@ -282,7 +346,8 @@ async function startServer() {
         explicitAllowedOrigins.has(origin) ||
         /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
         /^https:\/\/([a-zA-Z0-9-]+\.)*nanasore\.com$/.test(origin) ||
-        /^https:\/\/([a-zA-Z0-9-]+\.)*nsore\.shop$/.test(origin);
+        /^https:\/\/([a-zA-Z0-9-]+\.)*nsore\.shop$/.test(origin) ||
+        /^https:\/\/([a-zA-Z0-9-]+\.)*nanasore\.pages\.dev$/.test(origin);
 
       if (isAllowed) {
         res.setHeader('Access-Control-Allow-Origin', origin);
@@ -335,6 +400,45 @@ async function startServer() {
     }
     next();
   });
+
+  // Protection anti-brute-force stricte sur Connexion, Inscription & Reset mot de passe (max 8 req / 15 min / IP)
+  const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
+  const AUTH_RATE_MAX = 8;
+  const authRateMap = new Map<string, { count: number; resetAt: number }>();
+  const enforceStrictAuthRateLimit = (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || 'unknown';
+    const key = `${req.path}:${ip}`;
+    const now = Date.now();
+    let rec = authRateMap.get(key);
+    if (!rec || rec.resetAt <= now) {
+      if (authRateMap.size > 10000) authRateMap.clear();
+      rec = { count: 0, resetAt: now + AUTH_RATE_WINDOW_MS };
+      authRateMap.set(key, rec);
+    }
+    rec.count += 1;
+    if (rec.count > AUTH_RATE_MAX) {
+      const retryAfterSec = Math.max(1, Math.ceil((rec.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      return res.status(429).json({
+        success: false,
+        code: 'AUTH_RATE_LIMITED',
+        retryAfterSec,
+        error: `Trop de tentatives. Veuillez réessayer dans ${Math.ceil(retryAfterSec / 60)} minute(s).`,
+      });
+    }
+    next();
+  };
+
+  app.use(
+    [
+      '/api/auth/register',
+      '/api/auth/reset-password',
+      '/api/auth/resend-verification',
+      '/api/student/auth/register',
+      '/api/student/auth/login',
+    ],
+    enforceStrictAuthRateLimit
+  );
 
   app.use(express.json({
     limit: '50mb',
@@ -430,14 +534,207 @@ async function startServer() {
     }
   });
 
-  // API Produits Supabase (Gestion des stocks Nanasore)
+  // API Produits Supabase (Gestion des stocks Nanasore — filtrable par storeId / tenantId)
+  // Garde-fou strict d'isolation multi-tenant (Point 1 pré-production)
+  const verifyUserOwnsTenantScope = async (
+    supabaseClient: any,
+    req: express.Request,
+    targetId: string,
+    permission: string | null = null
+  ): Promise<boolean> => {
+    if ((req as any).isInternalAdmin) return true;
+    const user = (req as any).authUser;
+    if (!user?.id) return false;
+    if (await isVerifiedSuperAdminUser(user)) return true;
+
+    const cleanTarget = String(targetId || '').trim();
+    if (!cleanTarget) return false;
+    if (cleanTarget === String(user.id)) return true;
+    if (!supabaseClient) return false;
+
+    try {
+      const { data: tRow } = await supabaseClient
+        .from('tenants')
+        .select('id, owner_id')
+        .or(`id.eq.${cleanTarget},slug.eq.${cleanTarget}`)
+        .maybeSingle();
+      if (tRow?.owner_id && String(tRow.owner_id) === String(user.id)) return true;
+
+      const resolvedTid = tRow?.id ? String(tRow.id) : cleanTarget;
+
+      const { data: mem } = await supabaseClient
+        .from('tenant_members')
+        .select('id')
+        .eq('tenant_id', resolvedTid)
+        .eq('user_id', user.id)
+        .in('role', ['owner', 'admin'])
+        .maybeSingle();
+      if (mem?.id) return true;
+
+      if (permission && !['can_access_wallet', 'can_withdraw_funds', 'can_delete_store'].includes(permission)) {
+        const { data: collab } = await supabaseClient
+          .from('store_collaborators')
+          .select('permissions, role')
+          .or(`tenant_id.eq.${resolvedTid},store_slug.eq.${cleanTarget}`)
+          .eq('manager_user_id', user.id)
+          .in('status', ['active', 'pending_transfer'])
+          .maybeSingle();
+        if (collab?.permissions && collab.permissions[permission] === true) return true;
+      }
+
+      const { data: org } = await supabaseClient
+        .from('organizations')
+        .select('id, owner_id, user_id')
+        .eq('id', cleanTarget)
+        .maybeSingle();
+      if (org && (String(org.owner_id || '') === String(user.id) || String(org.user_id || '') === String(user.id))) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  };
+
+  // Journalisation d'audit immuable (Point 4 : utilisateur, horodatage, adresse IP)
+  const recordSecurityAuditLog = async (
+    req: express.Request,
+    params: {
+      tenantId?: string | null;
+      action: string;
+      severity?: 'info' | 'warning' | 'critical';
+      metadata?: Record<string, any>;
+      actorUserId?: string | null;
+      actorEmail?: string | null;
+    }
+  ): Promise<void> => {
+    try {
+      const supa = supabaseAdmin || (await import('./app/utils/supabase.server')).supabase;
+      if (!supa) return;
+      const authUser = (req as any).authUser;
+      const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || 'unknown';
+      const ua = String(req.headers['user-agent'] || '').slice(0, 250);
+      await supa.from('security_audit_logs').insert({
+        actor_user_id: params.actorUserId ?? authUser?.id ?? null,
+        actor_email: params.actorEmail ?? authUser?.email ?? null,
+        tenant_id: params.tenantId ? String(params.tenantId) : null,
+        action: String(params.action),
+        severity: params.severity || 'info',
+        ip_address: ip,
+        user_agent: ua,
+        metadata: params.metadata || {},
+      });
+    } catch {
+      // Ne jamais bloquer une opération critique si l'insertion d'audit échoue
+    }
+  };
+
+  app.get('/api/audit-logs', requireAuthenticatedUser, async (req, res) => {
+    try {
+      const supa = supabaseAdmin || (await import('./app/utils/supabase.server')).supabase;
+      if (!supa) return res.status(503).json({ success: false, error: 'Supabase non configuré.', logs: [] });
+      const tenantId = String(req.query.tenantId || '').trim();
+      const isAdmin = Boolean((req as any).isInternalAdmin || (await isVerifiedSuperAdminUser((req as any).authUser)));
+      if (!isAdmin && !tenantId) {
+        return res.status(400).json({ success: false, error: 'tenantId requis.', logs: [] });
+      }
+      if (!isAdmin && !(await verifyUserOwnsTenantScope(supa, req, tenantId, null))) {
+        return res.status(403).json({ success: false, error: 'Accès interdit aux journaux d\'audit d\'un autre tenant.', logs: [] });
+      }
+      let q = supa.from('security_audit_logs').select('*').order('created_at', { ascending: false }).limit(100);
+      if (tenantId) q = q.eq('tenant_id', tenantId);
+      const { data, error } = await q;
+      if (error) return res.status(500).json({ success: false, error: error.message, logs: [] });
+      return res.json({ success: true, logs: data || [] });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur lecture audit logs', logs: [] });
+    }
+  });
+
+  // Alertes d'écart d'inventaire (Point 7 : conflits POS hors-ligne ↔ Mini-Market)
+  app.get('/api/inventory/discrepancies', requireAuthenticatedUser, async (req, res) => {
+    try {
+      const supa = supabaseAdmin || (await import('./app/utils/supabase.server')).supabase;
+      if (!supa) return res.status(503).json({ success: false, error: 'Supabase non configuré.', alerts: [] });
+      const tenantId = String(req.query.tenantId || '').trim();
+      const status = String(req.query.status || '').trim();
+      const isAdmin = Boolean((req as any).isInternalAdmin || (await isVerifiedSuperAdminUser((req as any).authUser)));
+      if (!isAdmin && !tenantId) {
+        return res.status(400).json({ success: false, error: 'tenantId requis.', alerts: [] });
+      }
+      if (!isAdmin && !(await verifyUserOwnsTenantScope(supa, req, tenantId, 'can_manage_products'))) {
+        return res.status(403).json({ success: false, error: 'Accès interdit aux alertes d\'inventaire d\'un autre tenant.', alerts: [] });
+      }
+      let q = supa.from('inventory_discrepancy_alerts').select('*').order('created_at', { ascending: false }).limit(100);
+      if (tenantId) q = q.eq('tenant_id', tenantId);
+      if (status) q = q.eq('status', status);
+      const { data, error } = await q;
+      if (error) return res.status(500).json({ success: false, error: error.message, alerts: [] });
+      return res.json({ success: true, alerts: data || [] });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur alertes inventaire', alerts: [] });
+    }
+  });
+
+  app.post('/api/inventory/discrepancies/:alertId/resolve', requireAuthenticatedUser, async (req, res) => {
+    try {
+      const supa = supabaseAdmin || (await import('./app/utils/supabase.server')).supabase;
+      if (!supa) return res.status(503).json({ success: false, error: 'Supabase non configuré.' });
+      const alertId = String(req.params.alertId || '').trim();
+      const { data: existing } = await supa
+        .from('inventory_discrepancy_alerts')
+        .select('id, tenant_id')
+        .eq('id', alertId)
+        .maybeSingle();
+      if (!existing) return res.status(404).json({ success: false, error: 'Alerte introuvable.' });
+      if (!(await verifyUserOwnsTenantScope(supa, req, String(existing.tenant_id), 'can_manage_products'))) {
+        return res.status(403).json({ success: false, error: 'Accès refusé.' });
+      }
+      const { data, error } = await supa
+        .from('inventory_discrepancy_alerts')
+        .update({
+          status: 'resolved',
+          resolution_note: String(req.body?.note || '').slice(0, 500) || null,
+          resolved_by: (req as any).authUser?.id || null,
+          resolved_at: new Date().toISOString(),
+        })
+        .eq('id', alertId)
+        .select('*')
+        .single();
+      if (error) return res.status(500).json({ success: false, error: error.message });
+      return res.json({ success: true, alert: data });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur résolution alerte' });
+    }
+  });
+
   app.get('/api/products', async (req, res) => {
     try {
       const { supabase } = await import('./app/utils/supabase.server');
-      const { data: products, error } = await supabase
+      const requestedStore = String(req.query.storeId || req.query.tenantId || '').trim();
+
+      // Anti-injection PostgREST & anti-dump global : storeId/tenantId obligatoire hors super-admin
+      if (requestedStore && !/^[a-zA-Z0-9_-]{2,80}$/.test(requestedStore)) {
+        return res.status(400).json({ success: false, error: 'Identifiant boutique invalide.', products: [], totalStock: 0, totalValue: 0 });
+      }
+      if (!requestedStore) {
+        const authUser = await resolveSupabaseUserFromRequest(req);
+        const isAdmin = Boolean(authUser && (await isVerifiedSuperAdminUser(authUser)));
+        if (!isAdmin) {
+          return res.status(400).json({ success: false, error: 'storeId ou tenantId requis.', products: [], totalStock: 0, totalValue: 0 });
+        }
+      }
+
+      let query = supabase
         .from('products')
         .select('*')
         .order('created_at', { ascending: false });
+
+      if (requestedStore) {
+        query = query.or(`vendor_id.eq.${requestedStore},tenant_id.eq.${requestedStore}`);
+      }
+
+      const { data: products, error } = await query;
 
       if (error) {
         return res.status(400).json({ success: false, error: error.message, products: [], totalStock: 0, totalValue: 0 });
@@ -457,22 +754,24 @@ async function startServer() {
     }
   });
 
-  app.post('/api/products', async (req, res) => {
+  app.post('/api/products', requireAuthenticatedUser, async (req, res) => {
     try {
       const { supabase } = await import('./app/utils/supabase.server');
-      const { intent, name, price, stock, category, id } = req.body || {};
+      const { intent, name, price, stock, category, id, tenantId, organizationId } = req.body || {};
 
       if (intent === 'create') {
         const prodName = String(name || '').trim();
         const prodPrice = parseFloat(String(price || '0'));
         const prodStock = parseInt(String(stock || '0'), 10);
         const prodCategory = String(category || 'Général').trim();
+        const targetScope = String(tenantId || organizationId || (req as any).authUser?.id || '').trim();
 
         if (!prodName || isNaN(prodPrice) || isNaN(prodStock)) {
           return res.status(400).json({ success: false, error: 'Champs invalides' });
         }
-
-        const { data: org } = await supabase.from('organizations').select('id').limit(1).single();
+        if (!(await verifyUserOwnsTenantScope(supabase, req, targetScope, 'can_manage_products'))) {
+          return res.status(403).json({ success: false, error: 'Accès refusé à cette boutique.' });
+        }
 
         const { error } = await supabase.from('products').insert([
           {
@@ -480,7 +779,9 @@ async function startServer() {
             price: prodPrice,
             stock: prodStock,
             category: prodCategory,
-            organization_id: org?.id || null,
+            tenant_id: tenantId || null,
+            organization_id: organizationId || null,
+            vendor_id: (req as any).authUser?.id || null,
           },
         ]);
 
@@ -489,8 +790,25 @@ async function startServer() {
       }
 
       if (intent === 'update-stock') {
-        const prodId = String(id || '');
+        const prodId = String(id || '').trim();
         const newStock = parseInt(String(stock || '0'), 10);
+        if (!prodId || isNaN(newStock)) {
+          return res.status(400).json({ success: false, error: 'id et stock requis' });
+        }
+
+        const { data: existingProd } = await supabase
+          .from('products')
+          .select('id, tenant_id, organization_id, vendor_id')
+          .eq('id', prodId)
+          .maybeSingle();
+        if (!existingProd) {
+          return res.status(404).json({ success: false, error: 'Produit introuvable' });
+        }
+
+        const prodOwnerScope = String(existingProd.tenant_id || existingProd.organization_id || existingProd.vendor_id || '');
+        if (!(await verifyUserOwnsTenantScope(supabase, req, prodOwnerScope, 'can_manage_products'))) {
+          return res.status(403).json({ success: false, error: 'Modification interdite sur un produit appartenant à un autre tenant.' });
+        }
 
         const { error } = await supabase.from('products').update({ stock: newStock }).eq('id', prodId);
         if (error) return res.status(500).json({ success: false, error: error.message });
@@ -503,8 +821,8 @@ async function startServer() {
     }
   });
 
-  // API Omnibar Modules & Blocs Multi-Tenant (Supabase RPC)
-  app.post('/api/modules', async (req, res) => {
+  // API Omnibar Modules & Blocs Multi-Tenant (Supabase RPC — Authentifié & clés réservées protégées)
+  app.post('/api/modules', requireAuthenticatedUser, async (req, res) => {
     try {
       const { supabase } = await import('./app/utils/supabase.server');
       let { blockKey, block_key, isActive, is_active, organizationId, organization_id, settings } = req.body || {};
@@ -516,6 +834,9 @@ async function startServer() {
 
       if (!key) {
         return res.status(400).json({ success: false, error: 'blockKey requis' });
+      }
+      if (/^(webhook_import_secrets_|wallet_pin_|payment_intent_|payg_module_|universe_)/i.test(key)) {
+        return res.status(403).json({ success: false, error: 'Clé système protégée non modifiable via /api/modules.' });
       }
 
       // 1. Assurer la mise à jour dans app_registry (nom, description, catégorie)
@@ -609,9 +930,22 @@ async function startServer() {
     }
   });
 
+  const salesCreateBuckets = new Map<string, { count: number; resetAt: number }>();
   // API Ventes & Caisse POS / Storefront (Supabase process_sale_transaction RPC)
   app.post('/api/sales', async (req, res) => {
     try {
+      const clientIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+      const nowMs = Date.now();
+      const bucket = salesCreateBuckets.get(clientIp);
+      if (!bucket || nowMs > bucket.resetAt) {
+        salesCreateBuckets.set(clientIp, { count: 1, resetAt: nowMs + 60_000 });
+      } else {
+        bucket.count += 1;
+        if (bucket.count > 30) {
+          return res.status(429).json({ success: false, error: 'Trop de requêtes de vente. Veuillez patienter.' });
+        }
+      }
+
       const { supabase } = await import('./app/utils/supabase.server');
       const {
         productId,
@@ -640,8 +974,8 @@ async function startServer() {
       if (!prodId) {
         return res.status(400).json({ success: false, error: 'productId requis' });
       }
-      if (isNaN(qty) || qty <= 0) {
-        return res.status(400).json({ success: false, error: 'La quantité doit être supérieure à 0' });
+      if (isNaN(qty) || qty <= 0 || qty > 500) {
+        return res.status(400).json({ success: false, error: 'La quantité doit être comprise entre 1 et 500' });
       }
 
       const { data, error } = await supabase.rpc('process_sale_transaction', {
@@ -712,8 +1046,8 @@ async function startServer() {
     }
   });
 
-  // API Déclenchement d'alerte Live Shopping aux abonnés d'une boutique
-  app.post('/api/push/send-live-alert', async (req, res) => {
+  // API Déclenchement d'alerte Live Shopping aux abonnés d'une boutique (Authentifié marchand requis)
+  app.post('/api/push/send-live-alert', requireAuthenticatedUser, async (req, res) => {
     try {
       const { storeSlug, storeName, customTitle, customBody } = req.body || {};
       if (!storeSlug) {
@@ -734,11 +1068,19 @@ async function startServer() {
     }
   });
 
-  app.get('/api/sales', async (req, res) => {
+  app.get('/api/sales', requireAuthenticatedUser, async (req, res) => {
     try {
       const { supabase } = await import('./app/utils/supabase.server');
-      const orgId = req.query.organizationId as string;
-      const limit = parseInt(String(req.query.limit || '50'), 10);
+      const orgId = String(req.query.organizationId || '').trim();
+      const limit = Math.min(200, Math.max(1, parseInt(String(req.query.limit || '50'), 10) || 50));
+      const isAdmin = Boolean((req as any).isInternalAdmin || (await isVerifiedSuperAdminUser((req as any).authUser)));
+
+      if (!isAdmin && !orgId) {
+        return res.status(400).json({ success: false, error: 'organizationId requis', sales: [] });
+      }
+      if (!isAdmin && !(await verifyUserOwnsTenantScope(supabase, req, orgId, 'can_manage_orders'))) {
+        return res.status(403).json({ success: false, error: 'Accès interdit aux ventes d\'un autre tenant.', sales: [] });
+      }
 
       let query = supabase.from('sales').select('*').order('created_at', { ascending: false }).limit(limit);
       if (orgId) {
@@ -768,12 +1110,75 @@ async function startServer() {
     dataDir: DATA_DIR,
     getSupabaseAdmin: () => supabaseAdmin,
     resolveUser: resolveSupabaseUserFromRequest,
-    isAdminUser: (u: any) => {
-      const email = String(u?.email || '').toLowerCase();
-      const role = String(u?.app_metadata?.role || u?.user_metadata?.role || '').toUpperCase();
-      return Boolean(u && (KNOWN_ADMIN_EMAILS.has(email) || role === 'SUPER_ADMIN' || role === 'ADMIN'));
-    },
+    isAdminUser: isVerifiedSuperAdminUser,
   });
+
+  // Miroir Cloud Supabase (`server_security_vault`) pour persister tous les registres JSON sur Render Free
+  const ledgerSyncTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const syncJsonLedgerToCloud = (filePath: string, payload: any): void => {
+    if (!supabaseAdmin) return;
+    const baseName = path.basename(filePath);
+    if (!baseName.endsWith('.json')) return;
+    const prev = ledgerSyncTimers.get(baseName);
+    if (prev) clearTimeout(prev);
+    const timer = setTimeout(async () => {
+      ledgerSyncTimers.delete(baseName);
+      try {
+        await supabaseAdmin.from('server_security_vault').upsert({
+          key: `json_ledger_${baseName}`,
+          category: 'server_json_ledger',
+          tenant_id: 'system',
+          secret_json: { fileName: baseName, payload },
+          updated_at: new Date().toISOString(),
+        });
+      } catch {}
+    }, 350);
+    if (typeof (timer as any).unref === 'function') (timer as any).unref();
+    ledgerSyncTimers.set(baseName, timer);
+  };
+
+  const writePersistentJsonFile = (filePath: string, payload: any): void => {
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf-8');
+    syncJsonLedgerToCloud(filePath, payload);
+  };
+
+  const hydrateJsonLedgersFromCloud = async (): Promise<void> => {
+    if (!supabaseAdmin) return;
+    try {
+      const { data: rows } = await supabaseAdmin
+        .from('server_security_vault')
+        .select('key, secret_json')
+        .eq('category', 'server_json_ledger')
+        .limit(100);
+      if (!Array.isArray(rows) || rows.length === 0) return;
+      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+      for (const row of rows) {
+        const rawName = String(row?.secret_json?.fileName || String(row?.key || '').replace(/^json_ledger_/, '')).trim();
+        const safeName = path.basename(rawName);
+        if (!safeName || !safeName.endsWith('.json') || safeName.includes('..')) continue;
+        const targetPath = path.join(DATA_DIR, safeName);
+        let shouldHydrate = !fs.existsSync(targetPath);
+        if (!shouldHydrate) {
+          try {
+            if (fs.statSync(targetPath).size <= 4) shouldHydrate = true;
+          } catch {}
+        }
+        if (shouldHydrate && row?.secret_json && 'payload' in row.secret_json) {
+          fs.writeFileSync(targetPath, JSON.stringify(row.secret_json.payload, null, 2), 'utf-8');
+        }
+      }
+    } catch {}
+  };
+  await Promise.race([
+    hydrateJsonLedgersFromCloud(),
+    new Promise((resolve) => {
+      const t = setTimeout(resolve, 1500);
+      if (typeof (t as any).unref === 'function') (t as any).unref();
+    }),
+  ]);
+
   const KYC_DATA_FILE = path.join(KYC_DATA_DIR, 'kyc_submissions.json');
   const UNIVERSES_DATA_FILE = path.join(KYC_DATA_DIR, 'universes.json');
 
@@ -791,10 +1196,7 @@ async function startServer() {
 
   function saveStoredKycSubmissions(subs: any[]): void {
     try {
-      if (!fs.existsSync(KYC_DATA_DIR)) {
-        fs.mkdirSync(KYC_DATA_DIR, { recursive: true });
-      }
-      fs.writeFileSync(KYC_DATA_FILE, JSON.stringify(subs, null, 2), 'utf-8');
+      writePersistentJsonFile(KYC_DATA_FILE, subs);
     } catch (e) {
       console.warn('[SERVER KYC] Erreur écriture fichier kyc_submissions.json:', e);
     }
@@ -830,10 +1232,7 @@ async function startServer() {
 
   function saveStoredUniverses(univs: any[]): void {
     try {
-      if (!fs.existsSync(KYC_DATA_DIR)) {
-        fs.mkdirSync(KYC_DATA_DIR, { recursive: true });
-      }
-      fs.writeFileSync(UNIVERSES_DATA_FILE, JSON.stringify(univs, null, 2), 'utf-8');
+      writePersistentJsonFile(UNIVERSES_DATA_FILE, univs);
     } catch (e) {
       console.warn('[SERVER UNIVERSES] Erreur écriture universes.json:', e);
     }
@@ -872,11 +1271,69 @@ async function startServer() {
     }
   };
 
+  // 0. Upload & Lecture Sécurisée des Documents KYC (Bucket privé `kyc-documents`, Signed URL 5 min)
+  app.post('/api/kyc/upload-url', requireAuthenticatedUser, async (req, res) => {
+    try {
+      if (!supabaseAdmin) return res.status(503).json({ success: false, error: 'Supabase non configuré.' });
+      const authUser = (req as any).authUser;
+      const uid = String(authUser?.id || '').replace(/[^a-zA-Z0-9-]/g, '');
+      if (!uid) return res.status(401).json({ success: false, error: 'Utilisateur authentifié requis.' });
+
+      const docType = String(req.body?.docType || 'document').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'document';
+      const rawName = String(req.body?.fileName || `${docType}.jpg`);
+      const ext = (rawName.match(/\.([a-zA-Z0-9]{2,5})$/)?.[1] || 'jpg').toLowerCase();
+      if (!['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(ext)) {
+        return res.status(400).json({ success: false, error: 'Format non autorisé (JPG, PNG, WEBP, PDF uniquement).' });
+      }
+
+      const objectPath = `${uid}/${docType}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+      const { data, error } = await supabaseAdmin.storage
+        .from('kyc-documents')
+        .createSignedUploadUrl(objectPath);
+
+      if (error || !data?.signedUrl) {
+        return res.status(500).json({ success: false, error: error?.message || 'Impossible de générer l\'URL d\'upload KYC.' });
+      }
+      return res.json({ success: true, bucket: 'kyc-documents', path: objectPath, uploadUrl: data.signedUrl, token: data.token });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur upload KYC' });
+    }
+  });
+
+  app.get('/api/kyc/document-url', requireAuthenticatedUser, async (req, res) => {
+    try {
+      if (!supabaseAdmin) return res.status(503).json({ success: false, error: 'Supabase non configuré.' });
+      const rawPath = String(req.query?.path || '').trim().replace(/^\/+/, '');
+      if (!rawPath || rawPath.includes('..')) {
+        return res.status(400).json({ success: false, error: 'Chemin de document invalide.' });
+      }
+
+      const authUser = (req as any).authUser;
+      const isAdmin = Boolean((req as any).isInternalAdmin || (await isVerifiedSuperAdminUser(authUser)));
+      const ownerPrefix = rawPath.split('/')[0];
+      if (!isAdmin && String(authUser?.id || '') !== ownerPrefix) {
+        return res.status(403).json({ success: false, error: 'Accès interdit au document KYC d\'un autre utilisateur.' });
+      }
+
+      const { data, error } = await supabaseAdmin.storage
+        .from('kyc-documents')
+        .createSignedUrl(rawPath, 300); // 5 minutes strictes
+
+      if (error || !data?.signedUrl) {
+        return res.status(404).json({ success: false, error: error?.message || 'Document KYC introuvable.' });
+      }
+      return res.json({ success: true, signedUrl: data.signedUrl, expiresInSeconds: 300 });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur lecture KYC' });
+    }
+  });
+
   // 1. Soumission d'un dossier KYC / Univers Marchand
   app.post('/api/kyc/submit', async (req, res) => {
     try {
       const payload = req.body || {};
       const verifiedOwner = await resolveVerifiedUniverseOwner(req);
+      const isAdminCaller = Boolean(verifiedOwner?.isAdmin);
       const storeId = String(payload.storeId || payload.id || `store_${Date.now()}`);
       const userId = verifiedOwner?.userId || payload.userId || payload.uid || storeId;
       const userEmail = verifiedOwner?.email || String(payload.userEmail || payload.email || payload.companyEmail || '').toLowerCase();
@@ -907,7 +1364,7 @@ async function startServer() {
         ifuNumber: payload.ifuNumber || payload.ifuCompany || payload.ifu || '',
         type: payload.type || payload.accountType || (payload.rccmNumber || payload.rccm ? 'business' : 'individual'),
         accountType: payload.accountType || payload.type || 'entreprise',
-        status: payload.status === 'verified' || payload.status === 'approved' ? 'verified' : 'pending_approval',
+        status: isAdminCaller && (payload.status === 'verified' || payload.status === 'approved') ? 'verified' : 'pending_approval',
         submittedAt: payload.submittedAt || nowIso,
         businessData: payload.businessData || {
           companyName: payload.companyName || storeName,
@@ -1364,8 +1821,7 @@ async function startServer() {
   }
   function saveStoredPaymentLinks(list: any[]) {
     try {
-      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-      fs.writeFileSync(paymentLinksFile, JSON.stringify(list, null, 2), 'utf8');
+      writePersistentJsonFile(paymentLinksFile, list);
     } catch (e) {
       console.warn('[PAYMENT LINKS] Local save notice:', (e as Error).message);
     }
@@ -1381,22 +1837,33 @@ async function startServer() {
           .from('merchants')
           .select('*')
           .eq('id', cleanId)
-          .eq('owner_id', ownerUserId)
           .maybeSingle();
-        if (m) return m;
+        if (m) {
+          const mOwners = [m.owner_id, m.user_id, m.owner_uid, m.uid].map((v: any) => String(v || ''));
+          if (mOwners.includes(ownerUserId)) return m;
+        }
 
         const { data: u } = await supabase
           .from('universes')
           .select('*')
           .eq('id', cleanId)
-          .eq('user_id', ownerUserId)
           .maybeSingle();
         if (u) {
-          return {
-            ...u,
-            owner_id: u.user_id,
-            sector: u.sector || u.appellation || 'E-commerce & Services'
-          };
+          const uOwners = [
+            u.user_id,
+            u.owner_id,
+            u.owner_uid,
+            u.uid,
+            u.settings?.owner_id,
+            u.settings?.user_id
+          ].map((v: any) => String(v || ''));
+          if (uOwners.includes(ownerUserId)) {
+            return {
+              ...u,
+              owner_id: ownerUserId,
+              sector: u.sector || u.appellation || 'E-commerce & Services'
+            };
+          }
         }
       }
     } catch {}
@@ -1695,6 +2162,604 @@ async function startServer() {
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err?.message });
     }
+  });
+
+  // ============================================================================
+  // IMPORTATEUR UNIVERSEL DE PRODUITS (URL Shopify / Web + Webhooks Shopify & WooCommerce)
+  // ============================================================================
+  const WEBHOOK_SECRETS_FILE = path.join(DATA_DIR, 'external_webhook_secrets.json');
+  const WEBHOOK_PRODUCTS_FILE = path.join(DATA_DIR, 'external_webhook_products.json');
+
+  const readJsonObjSafe = (filePath: string): Record<string, any> => {
+    try {
+      if (fs.existsSync(filePath)) {
+        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      }
+    } catch {}
+    return {};
+  };
+
+  const writeJsonObjSafe = (filePath: string, data: Record<string, any>) => {
+    try {
+      writePersistentJsonFile(filePath, data);
+    } catch {}
+  };
+
+  const isPrivateOrReservedIp = (ip: string): boolean => {
+    const clean = String(ip || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+    if (!clean) return true;
+    if (
+      clean === '::1' ||
+      clean === '::' ||
+      clean.startsWith('fe80:') ||
+      clean.startsWith('fc') ||
+      clean.startsWith('fd')
+    ) {
+      return true;
+    }
+    const v4Mapped = clean.startsWith('::ffff:') ? clean.slice(7) : clean;
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(v4Mapped)) {
+      const parts = v4Mapped.split('.').map(Number);
+      const [a, b] = parts;
+      if (
+        a === 0 ||
+        a === 10 ||
+        a === 127 ||
+        (a === 100 && b >= 64 && b <= 127) ||
+        (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) ||
+        a >= 224
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const resolveSafePublicUrl = async (rawUrl: string): Promise<URL | null> => {
+    try {
+      const u = new URL(rawUrl);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+      const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+      if (
+        !host ||
+        host === 'localhost' ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        isPrivateOrReservedIp(host)
+      ) {
+        return null;
+      }
+      const dns = await import('dns');
+      const records = await dns.promises.lookup(host, { all: true });
+      if (!Array.isArray(records) || records.length === 0) return null;
+      for (const rec of records) {
+        if (isPrivateOrReservedIp(rec.address)) {
+          return null;
+        }
+      }
+      return u;
+    } catch {
+      return null;
+    }
+  };
+
+  const convertToXof = (rawPrice: number, currency: string, customRate: number, marginPercent: number): { costXof: number; sellingXof: number } => {
+    const cur = String(currency || 'USD').toUpperCase();
+    let rate = Number(customRate) || 655;
+    if (!customRate || customRate <= 0) {
+      if (cur === 'XOF' || cur === 'FCFA' || cur === 'XAF') rate = 1;
+      else if (cur === 'EUR') rate = 656;
+      else if (cur === 'USD') rate = 610;
+      else if (cur === 'GBP') rate = 770;
+      else if (cur === 'CNY' || cur === 'RMB') rate = 85;
+      else rate = 610;
+    } else if (cur === 'XOF' || cur === 'FCFA' || cur === 'XAF') {
+      rate = 1;
+    }
+    const base = Math.max(0, Math.round(rawPrice * rate));
+    const margin = Math.max(0, Number(marginPercent) || 0);
+    const selling = Math.max(100, Math.round(base * (1 + margin / 100)));
+    return { costXof: base, sellingXof: selling };
+  };
+
+  const stripHtmlTags = (html: string): string =>
+    String(html || '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 400);
+
+  // POST /api/products/import-from-url — Extrait 1 ou plusieurs produits depuis Shopify (/products.json) ou n'importe quel site (JSON-LD / OpenGraph)
+  app.post('/api/products/import-from-url', async (req, res) => {
+    try {
+      const owner = await resolveVerifiedUniverseOwner(req);
+      if (!owner) {
+        return res.status(401).json({ success: false, error: 'Authentification requise pour importer depuis une URL.' });
+      }
+      const { url = '', currencyRateToXof = 0, marginPercent = 20, defaultCategory = 'Import Web' } = req.body || {};
+      const parsedUrl = await resolveSafePublicUrl(String(url || '').trim());
+      if (!parsedUrl) {
+        return res.status(400).json({ success: false, error: 'URL publique invalide ou adresse réseau interne refusée.' });
+      }
+
+      const fetchHeaders = {
+        'User-Agent': 'Mozilla/5.0 (compatible; NanasoreImporter/1.0; +https://nanasore.com)',
+        Accept: 'application/json, text/html;q=0.9, */*;q=0.8',
+      };
+
+      const extracted: any[] = [];
+      let sourceType: 'shopify_product' | 'shopify_store' | 'universal_web' = 'universal_web';
+
+      // 1. Tentative Shopify JSON natif (/products/<handle>.json ou /products.json)
+      const pathClean = parsedUrl.pathname.replace(/\/+$/, '');
+      const isSingleShopifyProduct = /\/products\/[^/]+$/i.test(pathClean);
+      const shopifyCandidates: string[] = [];
+      if (isSingleShopifyProduct) {
+        shopifyCandidates.push(`${parsedUrl.origin}${pathClean}.json`);
+      } else {
+        shopifyCandidates.push(`${parsedUrl.origin}/products.json?limit=50`);
+      }
+
+      for (const candidateUrl of shopifyCandidates) {
+        try {
+          const r = await fetch(candidateUrl, { headers: fetchHeaders, redirect: 'error', signal: AbortSignal.timeout(8000) });
+          if (r.ok) {
+            const ct = r.headers.get('content-type') || '';
+            if (ct.includes('json')) {
+              const json: any = await r.json().catch(() => null);
+              const list = json?.product ? [json.product] : Array.isArray(json?.products) ? json.products : [];
+              if (list.length > 0) {
+                sourceType = json?.product ? 'shopify_product' : 'shopify_store';
+                for (const p of list.slice(0, 50)) {
+                  const v = Array.isArray(p.variants) && p.variants[0] ? p.variants[0] : {};
+                  const rawPrice = parseFloat(String(v.price || '0')) || 0;
+                  const { costXof, sellingXof } = convertToXof(rawPrice, 'USD', Number(currencyRateToXof), Number(marginPercent));
+                  const img = p.image?.src || (Array.isArray(p.images) && p.images[0]?.src) || '';
+                  extracted.push({
+                    name: String(p.title || 'Produit Shopify').trim(),
+                    category: String(p.product_type || defaultCategory || 'Shopify').trim() || 'Shopify',
+                    costPrice: costXof,
+                    sellingPrice: sellingXof,
+                    stock: Math.max(1, Number(v.inventory_quantity ?? 10) || 10),
+                    barcode: String(v.barcode || v.sku || `SHP-${p.id || ''}`).trim(),
+                    unit: 'pièce',
+                    photoUrl: img,
+                    description: stripHtmlTags(p.body_html || ''),
+                  });
+                }
+                break;
+              }
+            }
+          }
+        } catch {}
+      }
+
+      // 2. Extraction universelle HTML (JSON-LD Product + Open Graph)
+      if (extracted.length === 0) {
+        const pageRes = await fetch(parsedUrl.toString(), { headers: fetchHeaders, redirect: 'error', signal: AbortSignal.timeout(9000) });
+        if (!pageRes.ok) {
+          return res.status(400).json({
+            success: false,
+            error: `Le site distant a refusé la lecture directe (HTTP ${pageRes.status}). Utilisez l'export CSV/Excel ou un Webhook pour ce site.`,
+          });
+        }
+        const html = await pageRes.text();
+
+        // A. JSON-LD <script type="application/ld+json">
+        const ldRegex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+        let ldMatch: RegExpExecArray | null;
+        while ((ldMatch = ldRegex.exec(html)) !== null) {
+          try {
+            const parsedLd = JSON.parse(ldMatch[1].trim());
+            const nodes = Array.isArray(parsedLd)
+              ? parsedLd
+              : Array.isArray(parsedLd?.['@graph'])
+                ? parsedLd['@graph']
+                : [parsedLd];
+            for (const node of nodes) {
+              const t = node?.['@type'];
+              const isProduct = t === 'Product' || (Array.isArray(t) && t.includes('Product'));
+              if (!isProduct || !node?.name) continue;
+              const offers = Array.isArray(node.offers) ? node.offers[0] : node.offers || {};
+              const rawPrice = parseFloat(String(offers?.price ?? offers?.lowPrice ?? '0')) || 0;
+              const currency = String(offers?.priceCurrency || 'USD');
+              const { costXof, sellingXof } = convertToXof(rawPrice, currency, Number(currencyRateToXof), Number(marginPercent));
+              const imgRaw = Array.isArray(node.image) ? node.image[0] : node.image;
+              const imgUrl = typeof imgRaw === 'string' ? imgRaw : imgRaw?.url || '';
+              extracted.push({
+                name: String(node.name).trim(),
+                category: String(node.category || defaultCategory || 'Import Web').trim(),
+                costPrice: costXof,
+                sellingPrice: sellingXof,
+                stock: 10,
+                barcode: String(node.gtin13 || node.gtin || node.sku || '').trim(),
+                unit: 'pièce',
+                photoUrl: imgUrl,
+                description: stripHtmlTags(node.description || ''),
+              });
+            }
+          } catch {}
+        }
+
+        // B. Repli Open Graph / Meta tags
+        if (extracted.length === 0) {
+          const getMeta = (prop: string) => {
+            const m =
+              html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i')) ||
+              html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${prop}["']`, 'i'));
+            return m ? m[1].trim() : '';
+          };
+          const titleTag = (html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || '').trim();
+          const ogTitle = getMeta('og:title') || getMeta('twitter:title') || titleTag;
+          const ogImage = getMeta('og:image') || getMeta('twitter:image');
+          const ogPriceStr = getMeta('product:price:amount') || getMeta('og:price:amount') || '0';
+          const ogCurrency = getMeta('product:price:currency') || getMeta('og:price:currency') || 'USD';
+          const ogDesc = getMeta('og:description') || getMeta('description');
+          const rawPrice = parseFloat(ogPriceStr.replace(',', '.')) || 0;
+
+          if (ogTitle) {
+            const { costXof, sellingXof } = convertToXof(rawPrice, ogCurrency, Number(currencyRateToXof), Number(marginPercent));
+            extracted.push({
+              name: ogTitle.slice(0, 120),
+              category: defaultCategory || 'Import Web',
+              costPrice: costXof,
+              sellingPrice: sellingXof,
+              stock: 10,
+              barcode: '',
+              unit: 'pièce',
+              photoUrl: ogImage,
+              description: stripHtmlTags(ogDesc),
+            });
+          }
+        }
+      }
+
+      if (extracted.length === 0) {
+        return res.status(404).json({
+          success: false,
+          error: 'Aucun produit structuré détecté sur cette page (possible protection anti-bot). Utilisez l\'import CSV/Excel ou les Webhooks.',
+        });
+      }
+
+      return res.json({ success: true, sourceType, count: extracted.length, products: extracted });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur lors de l\'extraction URL.' });
+    }
+  });
+
+  const toDeterministicUuid = (seed: string): string => {
+    const hex = crypto.createHash('md5').update(seed).digest('hex');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  };
+
+  // Helper persistance produit reçu par Webhook Shopify / WooCommerce
+  const persistWebhookProduct = async (storeId: string, source: 'shopify' | 'woocommerce', item: any) => {
+    const cleanStore = String(storeId || '').trim();
+    if (!cleanStore) return;
+    const nowIso = new Date().toISOString();
+    const externalKey = String(item.externalId || Date.now());
+    const prodId = toDeterministicUuid(`${source}:${cleanStore}:${externalKey}`);
+
+    // 1. Journal local pour synchronisation instantanée dans l'UI
+    const allByStore = readJsonObjSafe(WEBHOOK_PRODUCTS_FILE);
+    const list: any[] = Array.isArray(allByStore[cleanStore]) ? allByStore[cleanStore] : [];
+    const record = {
+      id: prodId,
+      storeId: cleanStore,
+      source,
+      name: item.name,
+      category: item.category || (source === 'shopify' ? 'Shopify' : 'WooCommerce'),
+      sellingPrice: Math.max(0, Number(item.sellingPrice) || 0),
+      costPrice: Math.max(0, Number(item.costPrice) || 0),
+      stock: Math.max(0, Number(item.stock) || 0),
+      barcode: String(item.barcode || '').trim(),
+      unit: 'pièce',
+      photoUrl: String(item.photoUrl || '').trim(),
+      syncedAt: nowIso,
+    };
+    allByStore[cleanStore] = [record, ...list.filter((x: any) => x.id !== prodId)].slice(0, 100);
+    writeJsonObjSafe(WEBHOOK_PRODUCTS_FILE, allByStore);
+
+    // 2. Upsert Supabase `products` avec les colonnes exactes du schéma (vendor_id, sku, price, image_url, is_active)
+    try {
+      const supaClient = supabaseAdmin || (await import('./app/utils/supabase.server')).supabase;
+      if (supaClient) {
+        await supaClient.from('products').upsert(
+          {
+            id: prodId,
+            name: record.name,
+            price: record.sellingPrice,
+            description: String(item.description || '').slice(0, 500),
+            vendor_id: cleanStore,
+            sku: record.barcode || prodId,
+            stock: record.stock,
+            category: record.category,
+            image_url: record.photoUrl || '',
+            is_active: true,
+            created_at: nowIso,
+          },
+          { onConflict: 'id' }
+        );
+
+        await supaClient.from('app_registry').upsert(
+          {
+            tenant_id: cleanStore,
+            module_key: 'inventory',
+            key: prodId,
+            name: record.name,
+            category: record.category,
+            is_active: true,
+            config_json: record,
+            updated_at: nowIso,
+          },
+          { onConflict: 'tenant_id,module_key,key' }
+        );
+      }
+    } catch {}
+    return record;
+  };
+
+  const getWebhookSecretsForStore = async (storeId: string): Promise<{ shopifySecret?: string; wooSecret?: string }> => {
+    const cleanStore = String(storeId || '').trim();
+    const localAll = readJsonObjSafe(WEBHOOK_SECRETS_FILE);
+    const localEntry = localAll[cleanStore] || {};
+    try {
+      const supaClient = supabaseAdmin || (await import('./app/utils/supabase.server')).supabase;
+      if (supaClient) {
+        try {
+          const { data: vaultRow } = await supaClient
+            .from('server_security_vault')
+            .select('secret_json')
+            .eq('key', `webhook_import_secrets_${cleanStore}`)
+            .maybeSingle();
+          if (vaultRow?.secret_json && typeof vaultRow.secret_json === 'object') {
+            return { ...localEntry, ...vaultRow.secret_json };
+          }
+        } catch {}
+        const { data } = await supaClient
+          .from('app_registry')
+          .select('config_json')
+          .eq('key', `webhook_import_secrets_${cleanStore}`)
+          .maybeSingle();
+        if (data?.config_json && typeof data.config_json === 'object') {
+          return { ...localEntry, ...data.config_json };
+        }
+      }
+    } catch {}
+    return localEntry;
+  };
+
+  const saveWebhookSecretsForStore = async (
+    storeId: string,
+    patch: { shopifySecret?: string; wooSecret?: string }
+  ): Promise<{ shopifySecret?: string; wooSecret?: string }> => {
+    const cleanStore = String(storeId || '').trim();
+    const current = await getWebhookSecretsForStore(cleanStore);
+    const nowIso = new Date().toISOString();
+    const merged = {
+      ...current,
+      ...(patch.shopifySecret !== undefined ? { shopifySecret: String(patch.shopifySecret).trim() } : {}),
+      ...(patch.wooSecret !== undefined ? { wooSecret: String(patch.wooSecret).trim() } : {}),
+      updatedAt: nowIso,
+    };
+
+    const localAll = readJsonObjSafe(WEBHOOK_SECRETS_FILE);
+    localAll[cleanStore] = merged;
+    writeJsonObjSafe(WEBHOOK_SECRETS_FILE, localAll);
+
+    try {
+      const supaClient = supabaseAdmin || (await import('./app/utils/supabase.server')).supabase;
+      if (supaClient) {
+        const { error: vaultErr } = await supaClient.from('server_security_vault').upsert(
+          {
+            key: `webhook_import_secrets_${cleanStore}`,
+            category: 'webhook_secrets',
+            tenant_id: cleanStore,
+            secret_json: merged,
+            updated_at: nowIso,
+          },
+          { onConflict: 'key' }
+        );
+        if (vaultErr) {
+          await supaClient.from('app_registry').upsert(
+            {
+              key: `webhook_import_secrets_${cleanStore}`,
+              name: `Webhook Secrets ${cleanStore}`,
+              tenant_id: cleanStore,
+              module_key: 'webhook_import',
+              is_public: false,
+              config_json: merged,
+              updated_at: nowIso,
+            },
+            { onConflict: 'key' }
+          );
+        }
+      }
+    } catch {}
+    return merged;
+  };
+
+  // POST /api/webhooks/shopify/products/:storeId — Récepteur Webhook Shopify (HMAC-SHA256 obligatoire & temps constant)
+  app.post('/api/webhooks/shopify/products/:storeId', async (req, res) => {
+    try {
+      const storeId = String(req.params.storeId || '').trim();
+      if (!storeId) return res.status(400).json({ success: false, error: 'storeId requis' });
+
+      const storeSecrets = await getWebhookSecretsForStore(storeId);
+      const storeSecret = String(storeSecrets.shopifySecret || process.env.SHOPIFY_WEBHOOK_SECRET || '').trim();
+      if (!storeSecret) {
+        return res.status(503).json({ success: false, error: 'Secret Webhook Shopify non configuré pour cette boutique.' });
+      }
+      const hmacHeader = String(req.headers['x-shopify-hmac-sha256'] || '').trim();
+      const rawBodyBuf = (req as any).rawBody
+        ? Buffer.isBuffer((req as any).rawBody)
+          ? (req as any).rawBody
+          : Buffer.from(String((req as any).rawBody), 'utf8')
+        : null;
+      if (!hmacHeader || !rawBodyBuf) {
+        return res.status(401).json({ success: false, error: 'Signature HMAC Shopify absente.' });
+      }
+      const digest = crypto.createHmac('sha256', storeSecret).update(rawBodyBuf).digest('base64');
+      if (!timingSafeEqualsServer(digest, hmacHeader)) {
+        return res.status(401).json({ success: false, error: 'Signature HMAC Shopify invalide' });
+      }
+
+      const p = req.body || {};
+      if (!p.title && !p.id) {
+        return res.status(400).json({ success: false, error: 'Payload produit Shopify invalide' });
+      }
+      const v = Array.isArray(p.variants) && p.variants[0] ? p.variants[0] : {};
+      const rawPrice = parseFloat(String(v.price || '0')) || 0;
+      const { costXof, sellingXof } = convertToXof(rawPrice, 'USD', 0, 0);
+
+      const saved = await persistWebhookProduct(storeId, 'shopify', {
+        externalId: p.id,
+        name: String(p.title || 'Produit Shopify').trim(),
+        category: String(p.product_type || 'Shopify').trim(),
+        sellingPrice: sellingXof,
+        costPrice: costXof,
+        stock: Number(v.inventory_quantity ?? 10) || 10,
+        barcode: String(v.barcode || v.sku || `SHP-${p.id}`).trim(),
+        photoUrl: p.image?.src || (Array.isArray(p.images) && p.images[0]?.src) || '',
+      });
+      return res.json({ success: true, product: saved });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message });
+    }
+  });
+
+  // POST /api/webhooks/woocommerce/products/:storeId — Récepteur Webhook WooCommerce (HMAC-SHA256 obligatoire & temps constant)
+  app.post('/api/webhooks/woocommerce/products/:storeId', async (req, res) => {
+    try {
+      const storeId = String(req.params.storeId || '').trim();
+      if (!storeId) return res.status(400).json({ success: false, error: 'storeId requis' });
+
+      const p = req.body || {};
+      // WooCommerce envoie un ping vide (sans produit) lors de l'enregistrement initial de l'URL webhook
+      if (!p.name && !p.id) {
+        return res.json({ success: true, ping: true });
+      }
+
+      const storeSecrets = await getWebhookSecretsForStore(storeId);
+      const storeSecret = String(storeSecrets.wooSecret || process.env.WOOCOMMERCE_WEBHOOK_SECRET || '').trim();
+      if (!storeSecret) {
+        return res.status(503).json({ success: false, error: 'Secret Webhook WooCommerce non configuré pour cette boutique.' });
+      }
+      const sigHeader = String(req.headers['x-wc-webhook-signature'] || '').trim();
+      const rawBodyBuf = (req as any).rawBody
+        ? Buffer.isBuffer((req as any).rawBody)
+          ? (req as any).rawBody
+          : Buffer.from(String((req as any).rawBody), 'utf8')
+        : null;
+      if (!sigHeader || !rawBodyBuf) {
+        return res.status(401).json({ success: false, error: 'Signature HMAC WooCommerce absente.' });
+      }
+      const digest = crypto.createHmac('sha256', storeSecret).update(rawBodyBuf).digest('base64');
+      if (!timingSafeEqualsServer(digest, sigHeader)) {
+        return res.status(401).json({ success: false, error: 'Signature HMAC WooCommerce invalide' });
+      }
+
+      const rawPrice = parseFloat(String(p.price || p.regular_price || '0')) || 0;
+      const { costXof, sellingXof } = convertToXof(rawPrice, 'EUR', 0, 0);
+      const cat = Array.isArray(p.categories) && p.categories[0]?.name ? p.categories[0].name : 'WooCommerce';
+      const img = Array.isArray(p.images) && p.images[0]?.src ? p.images[0].src : '';
+
+      const saved = await persistWebhookProduct(storeId, 'woocommerce', {
+        externalId: p.id,
+        name: String(p.name || 'Produit WooCommerce').trim(),
+        category: String(cat).trim(),
+        sellingPrice: sellingXof,
+        costPrice: costXof,
+        stock: Number(p.stock_quantity ?? 10) || 10,
+        barcode: String(p.sku || `WC-${p.id}`).trim(),
+        photoUrl: img,
+      });
+      return res.json({ success: true, product: saved });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message });
+    }
+  });
+
+  // GET & POST /api/webhooks/import-config/:storeId — Configuration & produits synchronisés (vérification stricte propriétaire)
+  app.get('/api/webhooks/import-config/:storeId', async (req, res) => {
+    const owner = await resolveVerifiedUniverseOwner(req);
+    if (!owner) return res.status(401).json({ success: false, error: 'Authentification requise' });
+    const storeId = String(req.params.storeId || '').trim();
+    const isSuper = KNOWN_ADMIN_EMAILS.has(owner.email);
+    if (!isSuper && storeId !== owner.userId) {
+      const ownedMerchant = await verifyMerchantOwnership(storeId, owner.userId);
+      if (!ownedMerchant) {
+        return res.status(403).json({ success: false, error: 'Accès refusé : cette boutique ne vous appartient pas.' });
+      }
+    }
+    const storeSecrets = await getWebhookSecretsForStore(storeId);
+    const productsByStore = readJsonObjSafe(WEBHOOK_PRODUCTS_FILE);
+    const localList: any[] = Array.isArray(productsByStore[storeId]) ? productsByStore[storeId] : [];
+    const byId = new Map<string, any>();
+    localList.forEach((p) => { if (p?.id) byId.set(String(p.id), p); });
+
+    try {
+      const supaClient = supabaseAdmin || (await import('./app/utils/supabase.server')).supabase;
+      if (supaClient) {
+        const { data: supaRows } = await supaClient
+          .from('products')
+          .select('*')
+          .eq('vendor_id', storeId)
+          .order('created_at', { ascending: false })
+          .limit(100);
+        if (Array.isArray(supaRows)) {
+          supaRows.forEach((r: any) => {
+            const skuStr = String(r.sku || '');
+            if (skuStr.startsWith('SHP-') || skuStr.startsWith('WC-') || r.category === 'Shopify' || r.category === 'WooCommerce') {
+              if (!byId.has(String(r.id))) {
+                byId.set(String(r.id), {
+                  id: String(r.id),
+                  storeId,
+                  name: r.name,
+                  category: r.category || 'Webhook',
+                  sellingPrice: Number(r.price) || 0,
+                  costPrice: 0,
+                  stock: Number(r.stock) || 0,
+                  barcode: skuStr,
+                  unit: 'pièce',
+                  photoUrl: r.image_url || '',
+                });
+              }
+            }
+          });
+        }
+      }
+    } catch {}
+
+    return res.json({
+      success: true,
+      hasShopifySecret: Boolean(storeSecrets.shopifySecret),
+      hasWooSecret: Boolean(storeSecrets.wooSecret),
+      syncedProducts: Array.from(byId.values()),
+    });
+  });
+
+  app.post('/api/webhooks/import-config/:storeId', async (req, res) => {
+    const owner = await resolveVerifiedUniverseOwner(req);
+    if (!owner) return res.status(401).json({ success: false, error: 'Authentification requise' });
+    const storeId = String(req.params.storeId || '').trim();
+    const isSuper = KNOWN_ADMIN_EMAILS.has(owner.email);
+    if (!isSuper && storeId !== owner.userId) {
+      const ownedMerchant = await verifyMerchantOwnership(storeId, owner.userId);
+      if (!ownedMerchant) {
+        return res.status(403).json({ success: false, error: 'Accès refusé : cette boutique ne vous appartient pas.' });
+      }
+    }
+    const { shopifySecret, wooSecret } = req.body || {};
+    const savedSecrets = await saveWebhookSecretsForStore(storeId, { shopifySecret, wooSecret });
+    return res.json({
+      success: true,
+      hasShopifySecret: Boolean(savedSecrets.shopifySecret),
+      hasWooSecret: Boolean(savedSecrets.wooSecret),
+    });
   });
 
   // GET /api/payment-links/:id (PUBLIC — résout un lien de paiement autonome pour le client payeur)
@@ -2134,8 +3199,7 @@ async function startServer() {
   }
   function saveStoredNfcTags(list: any[]) {
     try {
-      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-      fs.writeFileSync(nfcTagsFile, JSON.stringify(list, null, 2), 'utf8');
+      writePersistentJsonFile(nfcTagsFile, list);
     } catch {}
   }
 
@@ -2406,8 +3470,7 @@ async function startServer() {
   }
   function saveStoredGroupBuys(list: any[]) {
     try {
-      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-      fs.writeFileSync(groupBuysFile, JSON.stringify(list.slice(0, 500), null, 2), 'utf8');
+      writePersistentJsonFile(groupBuysFile, list.slice(0, 500));
     } catch {}
   }
 
@@ -2565,8 +3628,7 @@ async function startServer() {
         if (fs.existsSync(capiEventsFile)) {
           logs = JSON.parse(fs.readFileSync(capiEventsFile, 'utf8')) || [];
         }
-        if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-        fs.writeFileSync(capiEventsFile, JSON.stringify([record, ...logs.slice(0, 499)], null, 2), 'utf8');
+        writePersistentJsonFile(capiEventsFile, [record, ...logs.slice(0, 499)]);
       } catch {}
 
       return res.json({ success: true, eventId, dispatched });
@@ -2619,12 +3681,20 @@ async function startServer() {
     }
   });
 
-  // GET /api/minimarket/group-buy/:id (PUBLIC — consulte l'avancement d'un groupe)
+  // GET /api/minimarket/group-buy/:id (PUBLIC — consulte l'avancement d'un groupe avec contrôle d'expiration 24h)
   app.get('/api/minimarket/group-buy/:id', (req, res) => {
     const id = String(req.params.id || '').trim();
     const group = getStoredGroupBuys().find((g: any) => g.id === id);
     if (!group) {
       return res.status(404).json({ success: false, error: 'Groupe introuvable ou expiré' });
+    }
+    const expMs = group.expiresAt ? Date.parse(group.expiresAt) : 0;
+    if (expMs > 0 && Date.now() > expMs) {
+      return res.status(410).json({
+        success: false,
+        expired: true,
+        error: 'Ce groupe d’achat -20 % a expiré (délai de 24h dépassé).',
+      });
     }
     const joinedCount = Array.isArray(group.members) ? group.members.length : 1;
     const unlocked = joinedCount >= (group.requiredTotal || 3);
@@ -2642,7 +3712,7 @@ async function startServer() {
     });
   });
 
-  // POST /api/minimarket/group-buy/:id/join (PUBLIC — un ami rejoint le groupe via le lien WhatsApp)
+  // POST /api/minimarket/group-buy/:id/join (PUBLIC — un ami rejoint le groupe via le lien WhatsApp, refus 410 si expiré)
   app.post('/api/minimarket/group-buy/:id/join', (req, res) => {
     const id = String(req.params.id || '').trim();
     const visitorId = String(req.body?.visitorId || `v_${crypto.randomBytes(6).toString('hex')}`).trim();
@@ -2652,6 +3722,14 @@ async function startServer() {
       return res.status(404).json({ success: false, error: 'Groupe introuvable ou expiré' });
     }
     const group = all[idx];
+    const expMs = group.expiresAt ? Date.parse(group.expiresAt) : 0;
+    if (expMs > 0 && Date.now() > expMs) {
+      return res.status(410).json({
+        success: false,
+        expired: true,
+        error: 'Ce groupe d’achat -20 % a expiré (délai de 24h dépassé). Créez un nouveau groupe pour profiter de la remise.',
+      });
+    }
     const members: string[] = Array.isArray(group.members) ? group.members : [];
     if (!members.includes(visitorId)) {
       members.push(visitorId);
@@ -2693,8 +3771,7 @@ async function startServer() {
 
   const saveStoredCommentTriggers = (rules: any[]) => {
     try {
-      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(COMMENT_TRIGGERS_FILE, JSON.stringify(rules.slice(0, 1000), null, 2), 'utf-8');
+      writePersistentJsonFile(COMMENT_TRIGGERS_FILE, rules.slice(0, 1000));
     } catch (err) {
       console.warn('[CommentTrigger] Erreur sauvegarde:', err);
     }
@@ -2920,8 +3997,7 @@ async function startServer() {
 
   const saveStoredAffiliateSettings = (settings: any) => {
     try {
-      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(AFFILIATE_SETTINGS_FILE, JSON.stringify(settings, null, 2), 'utf-8');
+      writePersistentJsonFile(AFFILIATE_SETTINGS_FILE, settings);
     } catch (err) {
       console.warn('[AffiliateSettings] Erreur sauvegarde:', err);
     }
@@ -2946,8 +4022,7 @@ async function startServer() {
 
   const saveStoredAffiliateCommissions = (items: any[]) => {
     try {
-      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(AFFILIATE_COMMISSIONS_FILE, JSON.stringify(items.slice(0, 5000), null, 2), 'utf-8');
+      writePersistentJsonFile(AFFILIATE_COMMISSIONS_FILE, items.slice(0, 5000));
     } catch (err) {
       console.warn('[AffiliateLedger] Erreur sauvegarde:', err);
     }
@@ -2965,8 +4040,7 @@ async function startServer() {
 
   const saveStoredAffiliateReferrals = (items: any[]) => {
     try {
-      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(AFFILIATE_REFERRALS_FILE, JSON.stringify(items.slice(0, 5000), null, 2), 'utf-8');
+      writePersistentJsonFile(AFFILIATE_REFERRALS_FILE, items.slice(0, 5000));
     } catch (err) {
       console.warn('[AffiliateReferrals] Erreur sauvegarde:', err);
     }
@@ -2984,8 +4058,7 @@ async function startServer() {
 
   const saveStoredAffiliateWithdrawals = (items: any[]) => {
     try {
-      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(AFFILIATE_WITHDRAWALS_FILE, JSON.stringify(items.slice(0, 5000), null, 2), 'utf-8');
+      writePersistentJsonFile(AFFILIATE_WITHDRAWALS_FILE, items.slice(0, 5000));
     } catch (err) {
       console.warn('[AffiliateWithdrawals] Erreur sauvegarde:', err);
     }
@@ -3004,8 +4077,7 @@ async function startServer() {
 
   const saveStoredMiniMarketOrders = (orders: any[]) => {
     try {
-      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(MINIMARKET_ORDERS_FILE, JSON.stringify(orders.slice(0, 5000), null, 2), 'utf-8');
+      writePersistentJsonFile(MINIMARKET_ORDERS_FILE, orders.slice(0, 5000));
     } catch (err) {
       console.warn('[MiniMarketOrders] Erreur sauvegarde:', err);
     }
@@ -3111,6 +4183,212 @@ async function startServer() {
 
     return record;
   };
+
+  // ============================================================================
+  // POINTS 22 & 23 : ONBOARDING 90 JOURS (4 JALONS) & PRIMES AMBASSADEUR (50% CASH + 20% RÉCURRENTS)
+  // ============================================================================
+  const AMBASSADOR_MILESTONES_FILE = path.join(DATA_DIR, 'ambassador_onboarding_milestones.json');
+  const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+  const AMBASSADOR_MIN_WITHDRAWAL_XOF = 5000;
+
+  const getStoredAmbassadorMilestones = (): any[] => readJsonArrayFile(AMBASSADOR_MILESTONES_FILE);
+  const saveStoredAmbassadorMilestones = (list: any[]) => writeJsonArrayFile(AMBASSADOR_MILESTONES_FILE, list.slice(0, 5000));
+
+  const isAmbassadorCurrentlyActive = (ambassadorCode: string): { active: boolean; activeStoresCount: number; completedMilestonesCount: number } => {
+    const cleanCode = normalizeAffiliateKey(ambassadorCode);
+    const now = Date.now();
+    const milestones = getStoredAmbassadorMilestones().filter(
+      (m: any) => normalizeAffiliateKey(m.ambassadorCode || m.ambassadorId || '') === cleanCode
+    );
+    const recentMilestones = milestones.filter((m: any) => {
+      const updatedMs = m.updatedAt ? Date.parse(m.updatedAt) : 0;
+      return updatedMs > 0 && now - updatedMs <= NINETY_DAYS_MS;
+    });
+    const referrals = getStoredAffiliateReferrals().filter(
+      (r: any) => normalizeAffiliateKey(r.referrerCode || '') === cleanCode
+    );
+    const activeReferrals = referrals.filter((r: any) => {
+      const regMs = Number(r.registeredAt) || 0;
+      return String(r.status || '').toUpperCase() === 'ACTIVE' || (regMs > 0 && now - regMs <= NINETY_DAYS_MS);
+    });
+    const completedMilestonesCount = milestones.reduce((acc: number, m: any) => {
+      const steps = m.steps || {};
+      return acc + ['catalog_ready', 'first_sale', 'wallet_checked', 'first_withdrawal'].filter((k) => Boolean(steps[k])).length;
+    }, 0);
+    const activeStoresCount = Math.max(activeReferrals.length, recentMilestones.length);
+    return {
+      active: activeStoresCount > 0,
+      activeStoresCount,
+      completedMilestonesCount,
+    };
+  };
+
+  // GET /api/ambassador/onboarding-milestones — Liste les 4 étapes de maîtrise (90 jours) par boutique
+  app.get('/api/ambassador/onboarding-milestones', requireAuthenticatedUser, (req, res) => {
+    const rawCode = String(req.query.ambassadorCode || req.query.ambassadorId || (req as any).authUser?.id || '').trim();
+    const cleanCode = normalizeAffiliateKey(rawCode);
+    const all = getStoredAmbassadorMilestones().filter(
+      (m: any) => normalizeAffiliateKey(m.ambassadorCode || m.ambassadorId || '') === cleanCode
+    );
+    const statusInfo = isAmbassadorCurrentlyActive(cleanCode);
+    return res.json({
+      success: true,
+      ambassadorCode: cleanCode,
+      isAmbassadorActive: statusInfo.active,
+      activeStoresCount: statusInfo.activeStoresCount,
+      rates: {
+        firstPaymentCashPercent: 50,
+        recurringMonthlyPercent: 20,
+        minWithdrawalXof: AMBASSADOR_MIN_WITHDRAWAL_XOF,
+      },
+      milestones: all.map((m: any) => {
+        const startedMs = m.startedAt ? Date.parse(m.startedAt) : Date.now();
+        const elapsedDays = Math.floor((Date.now() - startedMs) / (24 * 60 * 60 * 1000));
+        const daysRemaining = Math.max(0, 90 - elapsedDays);
+        const steps = m.steps || {};
+        const completedCount = ['catalog_ready', 'first_sale', 'wallet_checked', 'first_withdrawal'].filter((k) => Boolean(steps[k])).length;
+        return {
+          ...m,
+          completedCount,
+          totalSteps: 4,
+          masteryCompleted: completedCount === 4,
+          daysRemaining,
+          mandateEligible: elapsedDays >= 90 || completedCount === 4,
+        };
+      }),
+    });
+  });
+
+  // POST /api/ambassador/onboarding-milestones — Valide l'une des 4 étapes de maîtrise (catalogue, 1re vente, solde, 1er retrait)
+  app.post('/api/ambassador/onboarding-milestones', requireAuthenticatedUser, (req, res) => {
+    const {
+      ambassadorCode = '',
+      storeId = '',
+      storeName = 'Boutique accompagnée',
+      stepKey = '',
+      completed = true,
+    } = req.body || {};
+
+    const cleanStoreId = String(storeId || '').trim();
+    const cleanCode = normalizeAffiliateKey(String(ambassadorCode || (req as any).authUser?.id || ''));
+    const allowedSteps = new Set(['catalog_ready', 'first_sale', 'wallet_checked', 'first_withdrawal']);
+
+    if (!cleanStoreId || !allowedSteps.has(String(stepKey))) {
+      return res.status(400).json({
+        success: false,
+        error: 'storeId et stepKey valide (catalog_ready | first_sale | wallet_checked | first_withdrawal) requis.',
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    const all = getStoredAmbassadorMilestones();
+    const idx = all.findIndex(
+      (m: any) =>
+        String(m.storeId) === cleanStoreId &&
+        normalizeAffiliateKey(m.ambassadorCode || m.ambassadorId || '') === cleanCode
+    );
+
+    let entry: any;
+    if (idx >= 0) {
+      entry = {
+        ...all[idx],
+        storeName: String(storeName || all[idx].storeName || 'Boutique'),
+        steps: {
+          ...(all[idx].steps || {}),
+          [stepKey]: Boolean(completed),
+        },
+        updatedAt: nowIso,
+      };
+      all[idx] = entry;
+    } else {
+      entry = {
+        ambassadorCode: cleanCode,
+        storeId: cleanStoreId,
+        storeName: String(storeName || 'Boutique'),
+        steps: {
+          catalog_ready: false,
+          first_sale: false,
+          wallet_checked: false,
+          first_withdrawal: false,
+          [stepKey]: Boolean(completed),
+        },
+        startedAt: nowIso,
+        updatedAt: nowIso,
+      };
+      all.unshift(entry);
+    }
+
+    saveStoredAmbassadorMilestones(all);
+    const completedCount = ['catalog_ready', 'first_sale', 'wallet_checked', 'first_withdrawal'].filter((k) => Boolean(entry.steps[k])).length;
+
+    return res.json({
+      success: true,
+      milestone: {
+        ...entry,
+        completedCount,
+        totalSteps: 4,
+        masteryCompleted: completedCount === 4,
+      },
+    });
+  });
+
+  // POST /api/ambassador/commission/record — Point 23 : 50 % cash sur 1er encaissement réel + 20 % récurrents conditionnés au statut Ambassadeur Actif
+  app.post('/api/ambassador/commission/record', requireAuthenticatedUser, (req, res) => {
+    const {
+      ambassadorCode = '',
+      orderRef = '',
+      orderTotal = 0,
+      isFirstPayment = true,
+      tenantId = '',
+      productName = 'Abonnement Boutique Nanasore',
+      customerName = 'Commerçant',
+      operator = 'MOBILE_MONEY',
+    } = req.body || {};
+
+    const cleanCode = normalizeAffiliateKey(String(ambassadorCode || ''));
+    const cleanOrderRef = String(orderRef || '').trim();
+    const cleanTotal = Math.round(Number(orderTotal) || 0);
+
+    if (!cleanCode || !cleanOrderRef || cleanTotal <= 0) {
+      return res.status(400).json({ success: false, error: 'ambassadorCode, orderRef et orderTotal (> 0) requis.' });
+    }
+
+    const firstPay = Boolean(isFirstPayment);
+    if (!firstPay) {
+      const activity = isAmbassadorCurrentlyActive(cleanCode);
+      if (!activity.active) {
+        return res.status(403).json({
+          success: false,
+          code: 'AMBASSADOR_INACTIVE',
+          error: 'Commission récurrente de 20 % suspendue : le statut Ambassadeur Actif (suivi actif sur 90 jours) est requis.',
+        });
+      }
+    }
+
+    const appliedRate = firstPay ? 50 : 20;
+    const record = creditAffiliateCommissionIdempotent({
+      affiliateHandle: cleanCode,
+      orderRef: cleanOrderRef,
+      orderTotal: cleanTotal,
+      commissionRate: appliedRate,
+      channel: 'SAAS',
+      productName: firstPay
+        ? `[PRIME 50% CASH] ${productName}`
+        : `[RÉCURRENT 20%] ${productName}`,
+      tenantId: String(tenantId || ''),
+      customerName: String(customerName || 'Commerçant'),
+      operator: String(operator || 'MOBILE_MONEY'),
+    });
+
+    return res.json({
+      success: true,
+      primeType: firstPay ? 'FIRST_PAYMENT_50_CASH' : 'RECURRING_20_ACTIVE',
+      commissionRatePercent: appliedRate,
+      commissionAmountXof: record?.commissionAmount || Math.round((cleanTotal * appliedRate) / 100),
+      minWithdrawalXof: AMBASSADOR_MIN_WITHDRAWAL_XOF,
+      record,
+    });
+  });
 
   const loadUnifiedAffiliateHubData = async (rawCode: string) => {
     const cleanUpper = normalizeAffiliateKey(rawCode);
@@ -3940,19 +5218,19 @@ async function startServer() {
       });
     }
 
-    // Crédit automatique du Wallet Marchand unifié (0% physique, 14% commission/formation/numérique)
+    // Crédit automatique du Wallet Marchand unifié UNIQUEMENT si le paiement est confirmé par le routeur
     let walletCredit: any = null;
-    if ((finalStatus === 'confirmed' || isPosCounterToken) && confirmedAmount > 0 && orderRecord.tenantId) {
+    if (finalStatus === 'confirmed' && confirmedAmount > 0 && orderRecord.tenantId) {
       try {
         walletCredit = await creditMerchantSaleToWallet({
           orderId,
           universeId: orderRecord.tenantId,
           grossAmount: confirmedAmount,
-          productType: String(body.product_type || (isPosCounterToken ? 'PHYSICAL' : '')),
+          productType: String(body.product_type || ''),
           productName: body.deal?.title || body.product_name || 'Commande Boutique',
           customerName: orderRecord.customerName,
           operator,
-          paymentMethod: isPosCounterToken ? 'PHYSICAL_POS_TOKEN' : 'MOBILE_MONEY',
+          paymentMethod: 'MOBILE_MONEY',
         });
       } catch (wErr: any) {
         console.warn('[PAYMENTS/TRIGGER] Wallet credit notice:', wErr?.message || wErr);
@@ -3969,13 +5247,14 @@ async function startServer() {
     });
   });
 
-  // POST /api/payments/confirm-sale — Crédite le Wallet Marchand après validation Checkout (SMS BF, Mobile Money ou Livraison physique)
+  // POST /api/payments/confirm-sale — Crédite le Wallet Marchand après validation Checkout vérifiée atomiquement côté serveur
   app.post('/api/payments/confirm-sale', async (req, res) => {
     try {
       const body = req.body || {};
-      const orderId = String(body.orderId || body.order_id || '').trim();
-      const transactionId = String(body.transactionId || body.transaction_id || '').trim();
-      const merchantId = String(body.merchantId || body.universeId || body.tenantId || '').trim();
+      const sanitizeToken = (v: any) => String(v || '').trim().replace(/[^a-zA-Z0-9_.:-]/g, '');
+      const orderId = sanitizeToken(body.orderId || body.order_id);
+      const transactionId = sanitizeToken(body.transactionId || body.transaction_id);
+      const merchantId = sanitizeToken(body.merchantId || body.universeId || body.tenantId);
       const requestedAmount = Math.max(0, Math.round(Number(body.amount) || 0));
       const productType = String(body.productType || '').toUpperCase().trim();
       const paymentMethod = String(body.paymentMethod || 'MOBILE_MONEY').toUpperCase().trim();
@@ -3984,28 +5263,78 @@ async function startServer() {
         return res.status(400).json({ success: false, error: 'Paramètres de vente incomplets.' });
       }
 
-      const isCodPhysical =
-        productType === 'PHYSICAL' &&
-        (paymentMethod === 'CASH_ON_DELIVERY' || paymentMethod === 'PHYSICAL_POS_TOKEN');
+      const isCodOrPos =
+        paymentMethod === 'CASH_ON_DELIVERY' || paymentMethod === 'PHYSICAL_POS_TOKEN';
 
-      let verified = isCodPhysical;
+      if (isCodOrPos) {
+        return res.json({
+          success: true,
+          credited: false,
+          reason: 'COD_DIRECT_MERCHANT_COLLECTION',
+          grossAmount: requestedAmount,
+          feeAmount: 0,
+          commissionRatePercent: 0,
+          netCreditXof: 0,
+        });
+      }
+
+      let verified = false;
       let confirmedAmount = requestedAmount;
 
-      if (!verified && supabaseAdmin && (transactionId || orderId)) {
-        const { data: smsRow } = await supabaseAdmin
-          .from('bf_sms_payments')
-          .select('transaction_id, amount, status, order_id')
-          .or(
-            transactionId
-              ? `transaction_id.eq.${transactionId},order_id.eq.${orderId}`
-              : `order_id.eq.${orderId}`
-          )
-          .limit(1)
-          .maybeSingle();
+      // 1. Vérification et consommation ATOMIQUE (FOR UPDATE) du SMS BF : empêche toute injection PostgREST et tout réemploi inter-commandes
+      if (supabaseAdmin && (transactionId || orderId)) {
+        const { data: rpcConsumed, error: rpcErr } = await supabaseAdmin.rpc(
+          'consume_bf_sms_payment_for_sale',
+          {
+            p_order_id: orderId,
+            p_transaction_id: transactionId || null,
+            p_expected_amount: requestedAmount,
+          }
+        );
 
-        if (smsRow && Number(smsRow.amount) >= requestedAmount) {
+        if (!rpcErr && rpcConsumed?.verified === true) {
           verified = true;
-          confirmedAmount = Math.round(Number(smsRow.amount));
+          confirmedAmount = Math.round(Number(rpcConsumed.amount) || requestedAmount);
+        } else if (rpcErr) {
+          // Repli sécurisé (zéro .or() interpolé) si la migration RPC n'est pas encore déployée
+          let smsRow: any = null;
+          if (transactionId) {
+            const { data } = await supabaseAdmin
+              .from('bf_sms_payments')
+              .select('id, transaction_id, amount, status, matched_order_id')
+              .eq('transaction_id', transactionId.toUpperCase())
+              .maybeSingle();
+            smsRow = data;
+          }
+          if (!smsRow) {
+            const { data } = await supabaseAdmin
+              .from('bf_sms_payments')
+              .select('id, transaction_id, amount, status, matched_order_id')
+              .eq('matched_order_id', orderId)
+              .maybeSingle();
+            smsRow = data;
+          }
+
+          const smsStatus = String(smsRow?.status || '').toUpperCase();
+          const isSmsRejected = ['FAILED', 'REJECTED', 'CANCELLED', 'CANCELED'].includes(smsStatus);
+          const alreadyBoundToOther =
+            Boolean(smsRow?.matched_order_id) && String(smsRow.matched_order_id) !== orderId;
+
+          if (smsRow && !isSmsRejected && !alreadyBoundToOther && Number(smsRow.amount) >= requestedAmount) {
+            // Verrouillage CAS atomique : un SMS ne peut jamais être lié à 2 commandes distinctes
+            const { data: claimed } = await supabaseAdmin
+              .from('bf_sms_payments')
+              .update({ status: 'consumed', matched_order_id: orderId, matched_at: new Date().toISOString() })
+              .eq('id', smsRow.id)
+              .in('status', ['unmatched', 'matched', 'consumed'])
+              .select('id, matched_order_id, amount')
+              .maybeSingle();
+
+            if (claimed && String(claimed.matched_order_id) === orderId) {
+              verified = true;
+              confirmedAmount = Math.round(Number(claimed.amount) || requestedAmount);
+            }
+          }
         }
       }
 
@@ -4065,8 +5394,7 @@ async function startServer() {
 
   const saveStoredLiveCodes = (items: any[]) => {
     try {
-      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(LIVE_MAGIC_CODES_FILE, JSON.stringify(items.slice(0, 5000), null, 2), 'utf-8');
+      writePersistentJsonFile(LIVE_MAGIC_CODES_FILE, items.slice(0, 5000));
     } catch (err) {
       console.warn('[LiveMagicCodes] Erreur sauvegarde:', err);
     }
@@ -4080,8 +5408,8 @@ async function startServer() {
     return String(Math.floor(100000 + Math.random() * 900000));
   };
 
-  // POST /api/live-codes/ensure — Génère ou récupère le Code Magique Live d'un tunnel / vendeur
-  app.post('/api/live-codes/ensure', (req, res) => {
+  // POST /api/live-codes/ensure — Génère ou récupère le Code Magique Live d'un tunnel / vendeur (protégé JWT)
+  app.post('/api/live-codes/ensure', requireAuthenticatedUser, (req, res) => {
     const {
       slug = 'vente',
       storeId = '',
@@ -4231,8 +5559,7 @@ async function startServer() {
 
   const writeJsonArrayFile = (filePath: string, items: any[]) => {
     try {
-      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(filePath, JSON.stringify(items.slice(0, 5000), null, 2), 'utf-8');
+      writePersistentJsonFile(filePath, items.slice(0, 5000));
     } catch (err) {
       console.warn('[DashboardAPI] Erreur écriture JSON:', err);
     }
@@ -4254,20 +5581,73 @@ async function startServer() {
     return crypto.timingSafeEqual(derived, expected);
   };
 
+  // Protection anti-brute-force stricte sur le Master PIN Wallet (max 5 échecs / 15 min par compte et par IP)
+  const PIN_MAX_ATTEMPTS = 5;
+  const PIN_LOCKOUT_MS = 15 * 60 * 1000;
+  const walletPinAttempts = new Map<string, { fails: number; lockedUntil: number; lastFailAt: number }>();
+
+  const getPinClientIp = (req: express.Request): string =>
+    String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || 'unknown';
+
+  const checkWalletPinLockout = (ownerKey: string, req: express.Request): { blocked: boolean; retryAfterSec: number } => {
+    const now = Date.now();
+    const keys = [`owner:${ownerKey}`, `ip:${getPinClientIp(req)}`];
+    for (const k of keys) {
+      const entry = walletPinAttempts.get(k);
+      if (entry && entry.lockedUntil > now) {
+        return { blocked: true, retryAfterSec: Math.ceil((entry.lockedUntil - now) / 1000) };
+      }
+    }
+    return { blocked: false, retryAfterSec: 0 };
+  };
+
+  const recordWalletPinFailure = (ownerKey: string, req: express.Request) => {
+    const now = Date.now();
+    if (walletPinAttempts.size > 5000) walletPinAttempts.clear();
+    const keys = [`owner:${ownerKey}`, `ip:${getPinClientIp(req)}`];
+    for (const k of keys) {
+      const prev = walletPinAttempts.get(k);
+      const resetExpired = !prev || now - prev.lastFailAt > PIN_LOCKOUT_MS;
+      const fails = resetExpired ? 1 : prev.fails + 1;
+      walletPinAttempts.set(k, {
+        fails,
+        lastFailAt: now,
+        lockedUntil: fails >= PIN_MAX_ATTEMPTS ? now + PIN_LOCKOUT_MS : 0,
+      });
+    }
+  };
+
+  const resetWalletPinFailures = (ownerKey: string, req: express.Request) => {
+    walletPinAttempts.delete(`owner:${ownerKey}`);
+    walletPinAttempts.delete(`ip:${getPinClientIp(req)}`);
+  };
+
   const getWalletPinRecord = async (ownerKey: string) => {
     const pins = readJsonArrayFile(WALLET_PINS_FILE);
     let rec = pins.find((p: any) => p.ownerKey === ownerKey) || null;
     if (!rec && supabaseAdmin) {
       try {
-        const { data } = await supabaseAdmin
-          .from('app_registry')
-          .select('config_json, value')
+        const { data: vaultRow } = await supabaseAdmin
+          .from('server_security_vault')
+          .select('secret_json')
           .eq('key', `wallet_pin_${ownerKey}`)
           .maybeSingle();
-        if (data?.config_json?.pinHash || data?.value?.pinHash) {
-          rec = data.config_json || data.value;
+        if (vaultRow?.secret_json?.pinHash) {
+          rec = vaultRow.secret_json;
         }
       } catch {}
+      if (!rec) {
+        try {
+          const { data } = await supabaseAdmin
+            .from('app_registry')
+            .select('config_json')
+            .eq('key', `wallet_pin_${ownerKey}`)
+            .maybeSingle();
+          if (data?.config_json?.pinHash) {
+            rec = data.config_json;
+          }
+        } catch {}
+      }
     }
     return rec;
   };
@@ -4620,7 +6000,7 @@ async function startServer() {
         .maybeSingle();
       if (!error && data) return data.metadata || data;
     }
-    return null;
+    return false;
   };
 
   /**
@@ -5068,7 +6448,62 @@ async function startServer() {
     const effectiveUniverseId = cleanUniverseId || ctx.universeId;
     const ownerKey = effectiveUniverseId || ctx.userId;
 
-    // 1. Contrôle Master PIN OBLIGATOIRE côté serveur (recherche par univers puis par utilisateur)
+    // 0. Contrôle strict des plafonds mensuels KYC UEMOA (1 000 000 XOF Particulier / 5 000 000 XOF Entreprise validée)
+    if (supabaseAdmin && ownerKey) {
+      try {
+        let resolvedTier: 'INDIVIDUAL' | 'ENTERPRISE' = 'INDIVIDUAL';
+        let customLimit: number | null = null;
+        for (const tbl of ['merchants', 'universes']) {
+          const { data: mRow } = await supabaseAdmin
+            .from(tbl)
+            .select('kyc, type, status, settings')
+            .eq('id', ownerKey)
+            .maybeSingle();
+          if (mRow) {
+            const kycObj: any = mRow.kyc || {};
+            const kycSt = String(kycObj.status || mRow.status || '').toLowerCase();
+            const isVerified = ['verified', 'approved', 'validated'].includes(kycSt);
+            const rawType = String(kycObj.accountType || kycObj.type || mRow.type || '').toLowerCase();
+            if (isVerified && ['entreprise', 'enterprise', 'company', 'business'].includes(rawType)) {
+              resolvedTier = 'ENTERPRISE';
+            }
+            const cLim = Number((mRow.settings as any)?.custom_monthly_limit_xof || 0);
+            if (cLim > 0) customLimit = cLim;
+            break;
+          }
+        }
+
+        const { data: limitCheck } = await supabaseAdmin.rpc('check_and_record_kyc_monthly_volume', {
+          p_tenant_id: ownerKey,
+          p_amount_xof: cleanAmount,
+          p_kyc_tier: resolvedTier,
+          p_custom_limit_xof: customLimit,
+          p_commit: false,
+        });
+        if (limitCheck && limitCheck.allowed === false) {
+          return res.status(403).json({
+            success: false,
+            code: 'ERROR_MONTHLY_VOLUME_LIMIT_REACHED',
+            error: 'ERROR_MONTHLY_VOLUME_LIMIT_REACHED',
+            message: `Plafond mensuel KYC UEMOA dépassé (${resolvedTier === 'ENTERPRISE' ? '5 000 000' : '1 000 000'} XOF/mois).`,
+            limit_details: limitCheck,
+          });
+        }
+      } catch {
+        // Ne bloque pas si la migration Point 5 n'est pas encore exécutée
+      }
+    }
+
+    // 1. Contrôle anti-brute-force + Master PIN OBLIGATOIRE côté serveur
+    const pinLock = checkWalletPinLockout(ownerKey, req);
+    if (pinLock.blocked) {
+      return res.status(429).json({
+        success: false,
+        code: 'PIN_TEMPORARILY_LOCKED',
+        error: `Trop de tentatives Master PIN erronées. Réessayez dans ${Math.ceil(pinLock.retryAfterSec / 60)} min.`,
+      });
+    }
+
     const pinRecord =
       (await getWalletPinRecord(ownerKey)) ||
       (ctx.userId && ctx.userId !== ownerKey ? await getWalletPinRecord(ctx.userId) : null);
@@ -5080,12 +6515,14 @@ async function startServer() {
       });
     }
     if (!pin || !verifyWalletPinHash(String(pin), pinRecord.pinHash)) {
+      recordWalletPinFailure(ownerKey, req);
       return res.status(403).json({
         success: false,
         code: 'INVALID_MASTER_PIN',
         error: 'Master PIN requis ou incorrect pour autoriser ce retrait.',
       });
     }
+    resetWalletPinFailures(ownerKey, req);
 
     // 2. Contrôle strict et débit atomique du solde réel côté serveur (refus 402 si solde insuffisant, 500 si échec DB)
     const lockKey = `wallet_${ownerKey}`;
@@ -5160,7 +6597,181 @@ async function startServer() {
         });
       }
 
-      return res.json({ success: true, payout: outcome.record, balanceXof: outcome.balanceXof, balances: outcome.balances });
+      // 3. Exécution réelle du décaissement Mobile Money via payment-service (SasPay Payout) + rollback automatique en cas d'échec
+      const payoutRec = outcome.record;
+      const paymentServiceBase = (
+        process.env.PAYMENT_SERVICE_URL ||
+        process.env.NANASWITCH_PAYMENT_URL ||
+        'https://p02--nanaswitch-bot--p8yx28yyjhbx.code.run'
+      ).replace(/\/+$/, '');
+      const internalPayoutSecret = String(
+        process.env.INTERNAL_ADMIN_KEY ||
+        process.env.ADMIN_API_KEY ||
+        process.env.INTERNAL_API_SECRET ||
+        ''
+      ).trim();
+
+      let finalBalanceXof = outcome.balanceXof;
+      let finalBalances = outcome.balances;
+
+      if (internalPayoutSecret && payoutRec?.id) {
+        try {
+          const payoutResp = await fetch(`${paymentServiceBase}/api/payment/saspay/payout`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-internal-admin-key': internalPayoutSecret,
+            },
+            body: JSON.stringify({
+              payoutId: payoutRec.id,
+              tenantId: effectiveUniverseId || ownerKey,
+              amount: payoutRec.netAmount || cleanAmount,
+              currency: payoutRec.currency || 'XOF',
+              country: payoutRec.countryCode || payoutRec.country || 'BF',
+              phone: payoutRec.destination,
+              beneficiaryPhone: payoutRec.destination,
+              beneficiaryName: payoutRec.beneficiary || 'Marchand Nanasore',
+              operator: payoutRec.operatorId || payoutRec.operatorName || 'ORANGE_MONEY',
+              description: `Retrait NaNa Wallet ${payoutRec.id}`,
+            }),
+            signal: AbortSignal.timeout(25000),
+          });
+          const payoutJson: any = await payoutResp.json().catch(() => ({}));
+
+          if (!payoutResp.ok || payoutJson?.success === false) {
+            const gatewayErr = payoutJson?.error || payoutJson?.message || `Échec décaissement passerelle (HTTP ${payoutResp.status})`;
+            // Remboursement atomique immédiat du solde débité pour ne jamais perdre de fonds
+            const refundId = `REFUND_${payoutRec.id}`;
+            const refunded = await applyAtomicWalletMutation({
+              txId: refundId,
+              universeId: effectiveUniverseId,
+              userId: ctx.userId,
+              type: 'CREDIT',
+              deltaXof: cleanAmount,
+              paymentReference: refundId,
+              status: 'COMPLETED',
+              txRecord: {
+                id: refundId,
+                type: 'CREDIT',
+                title: `Remboursement retrait échoué (${payoutRec.id})`,
+                subtitle: gatewayErr,
+                category: 'WITHDRAWAL_REFUND',
+                amount: cleanAmount,
+                currency: payoutRec.currency || 'XOF',
+                createdAt: new Date().toISOString(),
+              },
+            });
+            finalBalanceXof = refunded.balanceXof;
+            finalBalances = refunded.balances;
+            payoutRec.status = 'FAILED';
+            (payoutRec as any).gatewayError = gatewayErr;
+            if (supabaseAdmin) {
+              try {
+                await supabaseAdmin
+                  .from('wallet_transactions')
+                  .update({ status: 'FAILED', metadata: { ...payoutRec, gatewayError: gatewayErr } })
+                  .eq('id', payoutRec.id);
+              } catch {}
+            }
+            const allPayouts = readJsonArrayFile(PAYOUT_REQUESTS_FILE);
+            const pIdx = allPayouts.findIndex((p: any) => p.id === payoutRec.id);
+            if (pIdx >= 0) {
+              allPayouts[pIdx] = { ...allPayouts[pIdx], status: 'FAILED', gatewayError: gatewayErr };
+              writeJsonArrayFile(PAYOUT_REQUESTS_FILE, allPayouts);
+            }
+            return res.status(502).json({
+              success: false,
+              code: 'PAYOUT_GATEWAY_REJECTED',
+              refunded: true,
+              error: `Décaissement Mobile Money refusé : ${gatewayErr}. Votre solde (${cleanAmount.toLocaleString('fr-FR')} FCFA) a été immédiatement recrédité.`,
+              balanceXof: finalBalanceXof,
+              balances: finalBalances,
+            });
+          }
+
+          const gwStatus = String(payoutJson?.status || 'PROCESSING').toUpperCase();
+          payoutRec.status = ['SUCCESS', 'COMPLETED', 'PAID'].includes(gwStatus) ? 'COMPLETED' : 'PROCESSING';
+          (payoutRec as any).gatewayPayoutId = payoutJson?.payout_id || payoutJson?.id || null;
+          if (supabaseAdmin) {
+            try {
+              await supabaseAdmin
+                .from('wallet_transactions')
+                .update({
+                  status: payoutRec.status,
+                  metadata: { ...payoutRec, gatewayPayoutId: (payoutRec as any).gatewayPayoutId },
+                })
+                .eq('id', payoutRec.id);
+            } catch {}
+          }
+          const allPayouts = readJsonArrayFile(PAYOUT_REQUESTS_FILE);
+          const pIdx = allPayouts.findIndex((p: any) => p.id === payoutRec.id);
+          if (pIdx >= 0) {
+            allPayouts[pIdx] = { ...allPayouts[pIdx], status: payoutRec.status, gatewayPayoutId: (payoutRec as any).gatewayPayoutId };
+            writeJsonArrayFile(PAYOUT_REQUESTS_FILE, allPayouts);
+          }
+        } catch (gwErr: any) {
+          const errMsg = gwErr?.message || 'Passerelle de décaissement injoignable';
+          const refundId = `REFUND_${payoutRec.id}`;
+          const refunded = await applyAtomicWalletMutation({
+            txId: refundId,
+            universeId: effectiveUniverseId,
+            userId: ctx.userId,
+            type: 'CREDIT',
+            deltaXof: cleanAmount,
+            paymentReference: refundId,
+            status: 'COMPLETED',
+            txRecord: {
+              id: refundId,
+              type: 'CREDIT',
+              title: `Remboursement retrait échoué (${payoutRec.id})`,
+              subtitle: errMsg,
+              category: 'WITHDRAWAL_REFUND',
+              amount: cleanAmount,
+              currency: payoutRec.currency || 'XOF',
+              createdAt: new Date().toISOString(),
+            },
+          });
+          finalBalanceXof = refunded.balanceXof;
+          finalBalances = refunded.balances;
+          return res.status(502).json({
+            success: false,
+            code: 'PAYOUT_GATEWAY_UNREACHABLE',
+            refunded: true,
+            error: `Passerelle Mobile Money indisponible (${errMsg}). Votre solde a été immédiatement recrédité.`,
+            balanceXof: finalBalanceXof,
+            balances: finalBalances,
+          });
+        }
+      }
+
+      if (supabaseAdmin && ownerKey) {
+        try {
+          await supabaseAdmin.rpc('check_and_record_kyc_monthly_volume', {
+            p_tenant_id: ownerKey,
+            p_amount_xof: cleanAmount,
+            p_kyc_tier: 'ENTERPRISE',
+            p_custom_limit_xof: 999999999,
+            p_commit: true,
+          });
+        } catch {}
+      }
+
+      await recordSecurityAuditLog(req, {
+        tenantId: String(universeId || userId || ''),
+        action: 'WALLET_WITHDRAWAL_REQUEST',
+        severity: 'critical',
+        metadata: {
+          payoutId: payoutRec?.id || null,
+          gatewayPayoutId: (payoutRec as any)?.gatewayPayoutId || null,
+          status: payoutRec?.status || 'PENDING',
+          amount: Number(amount) || 0,
+          currency,
+          operatorName,
+          destinationMasked: destination ? `${String(destination).slice(0, 4)}***${String(destination).slice(-2)}` : '',
+        },
+      });
+
+      return res.json({ success: true, payout: payoutRec, balanceXof: finalBalanceXof, balances: finalBalances });
     } catch (err: any) {
       if (err?.code === 'INSUFFICIENT_BALANCE') {
         return res.status(402).json({ success: false, code: 'INSUFFICIENT_BALANCE', error: err.message });
@@ -5236,11 +6847,24 @@ async function startServer() {
   });
 
   // 2H.4 Synchronisation Paramètres Compte (merchants + universes + nanaswitch_merchants)
-  app.post('/api/merchant/settings/update', async (req, res) => {
+  app.post('/api/merchant/settings/update', requireAuthenticatedUser, async (req, res) => {
     const { universeId, kyc = {} } = req.body || {};
     if (!universeId) {
       return res.status(400).json({ success: false, error: 'universeId requis' });
     }
+    if (!(await verifyUserOwnsTenantScope(supabaseAdmin, req, String(universeId), null))) {
+      return res.status(403).json({ success: false, error: 'Modification des paramètres réservée au propriétaire du compte.' });
+    }
+    await recordSecurityAuditLog(req, {
+      tenantId: String(universeId),
+      action: kyc?.phone ? 'MOBILE_MONEY_NUMBER_CHANGE' : 'MERCHANT_SETTINGS_UPDATE',
+      severity: kyc?.phone ? 'critical' : 'warning',
+      metadata: {
+        phoneChanged: Boolean(kyc?.phone),
+        phoneMasked: kyc?.phone ? `${String(kyc.phone).slice(0, 4)}***${String(kyc.phone).slice(-2)}` : null,
+        emailChanged: Boolean(kyc?.companyEmail),
+      },
+    });
     const nowIso = new Date().toISOString();
     const results: Record<string, boolean> = {};
 
@@ -5312,7 +6936,425 @@ async function startServer() {
     return res.json({ success: true, dispute: row });
   });
 
+  // ============================================================================
+  // 2H.5b POINT 20 : MODÉRATION & SIGNALEMENT INSTANTANÉ DANS NANA MARKET
+  // ============================================================================
+  const MARKET_REPORTS_FILE = path.join(DATA_DIR, 'market_moderation_reports.json');
+
+  // POST /api/market/report (PUBLIC — signalement d'une boutique ou d'un produit frauduleux)
+  app.post('/api/market/report', async (req, res) => {
+    const {
+      targetType = 'store',
+      storeId = '',
+      storeSlug = '',
+      productId = '',
+      productName = '',
+      reason = '',
+      reporterContact = '',
+    } = req.body || {};
+
+    const cleanType = String(targetType).toLowerCase() === 'product' ? 'product' : 'store';
+    const cleanStoreId = String(storeId || storeSlug || '').trim();
+    const cleanProductId = String(productId || '').trim();
+    const cleanReason = String(reason || '').trim().slice(0, 600);
+
+    if (!cleanStoreId || !cleanReason) {
+      return res.status(400).json({ success: false, error: 'storeId et reason sont requis.' });
+    }
+    if (cleanType === 'product' && !cleanProductId) {
+      return res.status(400).json({ success: false, error: 'productId requis pour signaler un produit.' });
+    }
+
+    const report = {
+      id: `RPT-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+      targetType: cleanType,
+      storeId: cleanStoreId,
+      storeSlug: String(storeSlug || '').trim(),
+      productId: cleanProductId || null,
+      productName: String(productName || '').trim().slice(0, 180) || null,
+      reason: cleanReason,
+      reporterContact: String(reporterContact || '').trim().slice(0, 120) || null,
+      status: 'OPEN',
+      createdAt: new Date().toISOString(),
+    };
+
+    const existing = readJsonArrayFile(MARKET_REPORTS_FILE);
+    existing.unshift(report);
+    writeJsonArrayFile(MARKET_REPORTS_FILE, existing.slice(0, 500));
+
+    if (supabaseAdmin) {
+      try {
+        await supabaseAdmin.from('merchant_disputes').insert({
+          id: report.id,
+          tenant_id: cleanStoreId,
+          transaction_id: cleanProductId || null,
+          amount: 0,
+          currency: 'XOF',
+          reason: `[SIGNALEMENT_MARKET:${cleanType.toUpperCase()}] ${cleanReason}`,
+          status: 'OPEN',
+          created_at: report.createdAt,
+        });
+      } catch {}
+    }
+
+    return res.status(201).json({
+      success: true,
+      report,
+      message: 'Signalement transmis à l’équipe de modération Nanasore.',
+    });
+  });
+
+  // GET /api/admin/moderation/reports (Super Admin uniquement)
+  app.get('/api/admin/moderation/reports', requireAuthenticatedUser, async (req, res) => {
+    const authUser = (req as any).authUser;
+    const isAdmin = (req as any).isInternalAdmin || (authUser ? await isVerifiedSuperAdminUser(authUser) : false);
+    if (!isAdmin) {
+      return res.status(403).json({ success: false, error: 'Accès réservé au Super Admin.' });
+    }
+    const list = readJsonArrayFile(MARKET_REPORTS_FILE);
+    return res.json({ success: true, reports: list.slice(0, 200) });
+  });
+
+  // POST /api/admin/moderation/hide-store (Super Admin — masque ou rétablit instantanément une boutique dans NaNa Market)
+  app.post('/api/admin/moderation/hide-store', requireAuthenticatedUser, async (req, res) => {
+    const authUser = (req as any).authUser;
+    const isAdmin = (req as any).isInternalAdmin || (authUser ? await isVerifiedSuperAdminUser(authUser) : false);
+    if (!isAdmin) {
+      return res.status(403).json({ success: false, error: 'Accès réservé au Super Admin.' });
+    }
+
+    const { storeId = '', hide = true, reason = 'Modération Super Admin' } = req.body || {};
+    const cleanStoreId = String(storeId || '').trim();
+    if (!cleanStoreId) {
+      return res.status(400).json({ success: false, error: 'storeId requis.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    const shouldHide = Boolean(hide);
+    const nextCardStatus = shouldHide ? 'rejected' : 'published';
+
+    if (supabaseAdmin) {
+      try {
+        const { data: existingCard } = await supabaseAdmin
+          .from('app_registry')
+          .select('config_json')
+          .eq('tenant_id', cleanStoreId)
+          .eq('module_key', 'market_card')
+          .maybeSingle();
+
+        const nextConfig = {
+          ...((existingCard?.config_json && typeof existingCard.config_json === 'object') ? existingCard.config_json : {}),
+          storeId: cleanStoreId,
+          status: nextCardStatus,
+          isPublic: !shouldHide,
+          moderationHidden: shouldHide,
+          rejectionReason: shouldHide ? String(reason || '').slice(0, 300) : null,
+          moderatedAt: nowIso,
+        };
+
+        await supabaseAdmin
+          .from('app_registry')
+          .upsert(
+            {
+              tenant_id: cleanStoreId,
+              module_key: 'market_card',
+              config_json: nextConfig,
+              updated_at: nowIso,
+            },
+            { onConflict: 'tenant_id,module_key' }
+          );
+
+        await supabaseAdmin
+          .from('tenants')
+          .update({ status: shouldHide ? 'SUSPENDED' : 'ACTIVE', updated_at: nowIso })
+          .eq('id', cleanStoreId);
+      } catch (err: any) {
+        console.warn('[MODERATION HIDE STORE WARN]', err?.message || err);
+      }
+    }
+
+    await recordSecurityAuditLog(req, {
+      tenantId: cleanStoreId,
+      action: shouldHide ? 'MARKET_MODERATION_HIDE_STORE' : 'MARKET_MODERATION_RESTORE_STORE',
+      severity: 'critical',
+      metadata: { storeId: cleanStoreId, hide: shouldHide, reason },
+    });
+
+    return res.json({
+      success: true,
+      storeId: cleanStoreId,
+      hidden: shouldHide,
+      status: nextCardStatus,
+      message: shouldHide
+        ? 'Boutique masquée instantanément du flux public NaNa Market.'
+        : 'Boutique rétablie dans le flux public NaNa Market.',
+    });
+  });
+
+  // POST /api/admin/moderation/hide-product (Super Admin — masque ou rétablit instantanément un produit frauduleux)
+  app.post('/api/admin/moderation/hide-product', requireAuthenticatedUser, async (req, res) => {
+    const authUser = (req as any).authUser;
+    const isAdmin = (req as any).isInternalAdmin || (authUser ? await isVerifiedSuperAdminUser(authUser) : false);
+    if (!isAdmin) {
+      return res.status(403).json({ success: false, error: 'Accès réservé au Super Admin.' });
+    }
+
+    const { storeId = '', productId = '', hide = true, reason = 'Produit masqué par la modération' } = req.body || {};
+    const cleanStoreId = String(storeId || '').trim();
+    const cleanProductId = String(productId || '').trim();
+    if (!cleanProductId) {
+      return res.status(400).json({ success: false, error: 'productId requis.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    const shouldHide = Boolean(hide);
+
+    if (supabaseAdmin) {
+      try {
+        await supabaseAdmin
+          .from('products')
+          .update({ is_active: !shouldHide, updated_at: nowIso })
+          .eq('id', cleanProductId);
+      } catch {}
+
+      if (cleanStoreId) {
+        try {
+          const { data: regRow } = await supabaseAdmin
+            .from('app_registry')
+            .select('config_json')
+            .eq('tenant_id', cleanStoreId)
+            .eq('module_key', 'products')
+            .maybeSingle();
+
+          const cfg = regRow?.config_json as any;
+          if (cfg && Array.isArray(cfg.products)) {
+            const updatedProducts = cfg.products.map((p: any) =>
+              String(p?.id || '') === cleanProductId
+                ? {
+                    ...p,
+                    isActive: !shouldHide,
+                    is_active: !shouldHide,
+                    moderationHidden: shouldHide,
+                    moderationReason: shouldHide ? String(reason || '').slice(0, 300) : null,
+                  }
+                : p
+            );
+            await supabaseAdmin
+              .from('app_registry')
+              .update({ config_json: { ...cfg, products: updatedProducts }, updated_at: nowIso })
+              .eq('tenant_id', cleanStoreId)
+              .eq('module_key', 'products');
+          }
+        } catch {}
+      }
+    }
+
+    await recordSecurityAuditLog(req, {
+      tenantId: cleanStoreId || 'platform',
+      action: shouldHide ? 'MARKET_MODERATION_HIDE_PRODUCT' : 'MARKET_MODERATION_RESTORE_PRODUCT',
+      severity: 'critical',
+      metadata: { storeId: cleanStoreId, productId: cleanProductId, hide: shouldHide, reason },
+    });
+
+    return res.json({
+      success: true,
+      storeId: cleanStoreId,
+      productId: cleanProductId,
+      hidden: shouldHide,
+      message: shouldHide
+        ? 'Produit masqué instantanément du flux public NaNa Market.'
+        : 'Produit rétabli dans le flux public NaNa Market.',
+    });
+  });
+
   // 2H.6 Support Tickets + Escalade WhatsApp Officielle (+22666782920)
+  // + Point 31 : Page de statut publique & bandeau de maintenance programmable
+  const MAINTENANCE_STATUS_FILE = path.join(DATA_DIR, 'system_maintenance_status.json');
+
+  const readMaintenanceStatus = () => {
+    try {
+      if (fs.existsSync(MAINTENANCE_STATUS_FILE)) {
+        return JSON.parse(fs.readFileSync(MAINTENANCE_STATUS_FILE, 'utf-8'));
+      }
+    } catch {}
+    return {
+      active: false,
+      severity: 'info',
+      message: '',
+      scheduledStart: null,
+      scheduledEnd: null,
+      updatedAt: null,
+    };
+  };
+
+  app.get('/api/system/status', (_req, res) => {
+    const maintenance = readMaintenanceStatus();
+    return res.json({
+      success: true,
+      operational: !maintenance.active,
+      supportWhatsapp: `+${SUPPORT_WHATSAPP_NUMBER}`,
+      supportWhatsappLink: `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}`,
+      escalationProcedures: {
+        posBlocking: `Escalade prioritaire Caisse POS : WhatsApp +${SUPPORT_WHATSAPP_NUMBER} (joindre l'export diagnostic JSON).`,
+        withdrawalBlocking: `Escalade prioritaire Retrait NaNa Wallet : WhatsApp +${SUPPORT_WHATSAPP_NUMBER} avec référence PAYOUT.`,
+      },
+      maintenance,
+      checkedAt: new Date().toISOString(),
+    });
+  });
+
+  app.post('/api/admin/system/maintenance', requireAuthenticatedUser, async (req, res) => {
+    const authUser = (req as any).authUser;
+    const isAdmin = (req as any).isInternalAdmin || (authUser ? await isVerifiedSuperAdminUser(authUser) : false);
+    if (!isAdmin) {
+      return res.status(403).json({ success: false, error: 'Accès réservé au Super Admin.' });
+    }
+    const {
+      active = false,
+      severity = 'warning',
+      message = '',
+      scheduledStart = null,
+      scheduledEnd = null,
+    } = req.body || {};
+
+    const nextState = {
+      active: Boolean(active),
+      severity: ['info', 'warning', 'critical'].includes(String(severity)) ? String(severity) : 'warning',
+      message: String(message || '').trim().slice(0, 400),
+      scheduledStart: scheduledStart ? String(scheduledStart) : null,
+      scheduledEnd: scheduledEnd ? String(scheduledEnd) : null,
+      updatedAt: new Date().toISOString(),
+    };
+    writePersistentJsonFile(MAINTENANCE_STATUS_FILE, nextState);
+
+    await recordSecurityAuditLog(req, {
+      tenantId: 'platform',
+      action: nextState.active ? 'SYSTEM_MAINTENANCE_ENABLED' : 'SYSTEM_MAINTENANCE_DISABLED',
+      severity: 'warning',
+      metadata: nextState,
+    });
+
+    return res.json({ success: true, maintenance: nextState });
+  });
+
+  // ============================================================================
+  // Point 29 : Publication des documents légaux & consentement explicite horodaté
+  // ============================================================================
+  const LEGAL_CONSENTS_FILE = path.join(DATA_DIR, 'legal_consents.json');
+  const LEGAL_DOCUMENTS_VERSION = '2026.1';
+  const ALLOWED_LEGAL_DOCS = new Set(['CGU_CGV', 'PRIVACY_POLICY', 'AMBASSADOR_RULES', 'ESCROW_CLAUSES']);
+
+  app.get('/api/legal/documents', (_req, res) => {
+    return res.json({
+      success: true,
+      version: LEGAL_DOCUMENTS_VERSION,
+      updatedAt: '2026-12-13T00:00:00.000Z',
+      documents: [
+        {
+          code: 'CGU_CGV',
+          title: 'Conditions Générales d’Utilisation & de Vente (CGU/CGV)',
+          version: LEGAL_DOCUMENTS_VERSION,
+          mandatoryOnSignup: true,
+          summary:
+            'Cadre juridique OHADA/UEMOA des boutiques Nanasore, abonnements (Découverte 0 F, Caisse/Vitrine 5 000 F, Pro/Entreprise 10 000 F, packs évolutifs), commission 14 % sur digital/formations/AppStore, paiements Mobile Money & Escrow.',
+        },
+        {
+          code: 'PRIVACY_POLICY',
+          title: 'Politique de Confidentialité & Protection des Données',
+          version: LEGAL_DOCUMENTS_VERSION,
+          mandatoryOnSignup: true,
+          summary:
+            'Isolation multi-tenant stricte, stockage chiffré des pièces KYC/DocuSign via URL signées à durée limitée, journalisation d’audit et droits d’accès/suppression des données marchandes.',
+        },
+        {
+          code: 'AMBASSADOR_RULES',
+          title: 'Règles du Programme Ambassadeurs & Agences Locales',
+          version: LEGAL_DOCUMENTS_VERSION,
+          mandatoryOnSignup: false,
+          summary:
+            'Prime 50 % cash après encaissement réel + 20 % récurrents mensuels conditionnés au statut Ambassadeur Actif, seuil minimal de retrait 5 000 F CFA, onboarding 90 jours (4 jalons), mandat DocuSign révocable en 1 clic et interdiction stricte d’accès au NaNa Wallet marchand.',
+        },
+      ],
+    });
+  });
+
+  app.post('/api/legal/consent', async (req, res) => {
+    try {
+      const {
+        email = '',
+        userId = null,
+        tenantId = null,
+        documents = [],
+        version = LEGAL_DOCUMENTS_VERSION,
+        accepted = false,
+        acceptedAt = null,
+        context = 'signup',
+      } = req.body || {};
+
+      if (accepted !== true) {
+        return res.status(400).json({
+          success: false,
+          error: 'Le consentement explicite (case cochée) est obligatoire.',
+        });
+      }
+
+      const normalizedDocs = Array.isArray(documents)
+        ? Array.from(new Set(documents.map((d: any) => String(d).trim().toUpperCase()).filter((d: string) => ALLOWED_LEGAL_DOCS.has(d))))
+        : [];
+
+      if (normalizedDocs.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'Au moins un document légal valide (CGU_CGV, PRIVACY_POLICY, AMBASSADOR_RULES) est requis.',
+        });
+      }
+
+      const forwardedFor = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+      const clientIp = forwardedFor || req.socket?.remoteAddress || req.ip || 'unknown';
+      const userAgent = String(req.headers['user-agent'] || '').slice(0, 240);
+      const serverTimestamp = new Date().toISOString();
+
+      const record = {
+        id: `CONSENT-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+        userId: userId ? String(userId).trim() : null,
+        tenantId: tenantId ? String(tenantId).trim() : null,
+        email: String(email || '').trim().toLowerCase() || null,
+        documents: normalizedDocs,
+        version: String(version || LEGAL_DOCUMENTS_VERSION).slice(0, 32),
+        context: String(context || 'signup').slice(0, 48),
+        accepted: true,
+        clientAcceptedAt: acceptedAt ? String(acceptedAt) : serverTimestamp,
+        acceptedAt: serverTimestamp,
+        ip: clientIp,
+        userAgent,
+      };
+
+      const existing = readJsonArrayFile(LEGAL_CONSENTS_FILE);
+      existing.unshift(record);
+      writeJsonArrayFile(LEGAL_CONSENTS_FILE, existing.slice(0, 5000));
+
+      await recordSecurityAuditLog(req, {
+        tenantId: record.tenantId || 'platform',
+        actorUserId: record.userId || undefined,
+        actorEmail: record.email || undefined,
+        action: 'LEGAL_CONSENT_ACCEPTED',
+        severity: 'info',
+        metadata: {
+          consentId: record.id,
+          documents: record.documents,
+          version: record.version,
+          context: record.context,
+          acceptedAt: record.acceptedAt,
+        },
+      });
+
+      return res.json({ success: true, consent: record });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur enregistrement consentement légal' });
+    }
+  });
+
+
   app.get('/api/merchant/support/tickets', (req, res) => {
     const tenantId = String(req.query.tenantId || '').trim();
     let list = readJsonArrayFile(SUPPORT_TICKETS_FILE);
@@ -5396,6 +7438,7 @@ async function startServer() {
       modules = [],
       nodes = [],
       edges = [],
+      v2Meta = null,
     } = req.body || {};
 
     const cleanId = String(courseId || '').trim();
@@ -5436,10 +7479,10 @@ async function startServer() {
       id: cleanId,
       title: String(title).trim(),
       slug,
-      description: String(description || '').trim(),
+      description: String(description || v2Meta?.descriptionHtml || '').trim(),
       price: cleanPrice,
-      thumbnail_url: String(thumbnailUrl || ''),
-      category: String(category || 'Formation'),
+      thumbnail_url: String(thumbnailUrl || v2Meta?.bannerUrl || ''),
+      category: String(category || v2Meta?.category || 'Formation'),
       tenant_id: String(tenantId || ''),
       pricingModel: validModel,
       billingInterval: validModel === 'subscription' ? validInterval : null,
@@ -5450,6 +7493,7 @@ async function startServer() {
       modules,
       nodes,
       edges,
+      v2Meta: v2Meta || undefined,
       storefrontProductId: `course_prod_${cleanId}`,
       updated_at: nowIso,
     };
@@ -5480,6 +7524,7 @@ async function startServer() {
             modules,
             nodes,
             edges,
+            ...(v2Meta ? { v2Meta } : {}),
             pricingModel: record.pricingModel,
             billingInterval: record.billingInterval,
             liveEndsAt: record.liveEndsAt,
@@ -5569,6 +7614,47 @@ async function startServer() {
     return res.json({ success: true, courseId: cleanId, endedAt: nowIso, revokedCount });
   });
 
+  // POST /api/marketplace/negotiation/verify-token — Vérifie et consomme un token de Négociation Pro côté serveur
+  app.post('/api/marketplace/negotiation/verify-token', async (req, res) => {
+    const { productId, visitorKey, checkoutToken } = req.body || {};
+    const cleanProductId = String(productId || '').trim();
+    const cleanVisitorKey = String(visitorKey || '').trim();
+    const cleanToken = String(checkoutToken || '').trim();
+
+    if (!cleanProductId || !cleanVisitorKey || !cleanToken) {
+      return res.status(400).json({ valid: false, message: 'Paramètres de vérification manquants.' });
+    }
+    if (!supabaseAdmin) {
+      return res.status(503).json({ valid: false, message: 'Service de vérification temporairement indisponible.' });
+    }
+
+    try {
+      const { data, error } = await supabaseAdmin.rpc('verify_and_consume_negotiation_token', {
+        p_product_id: cleanProductId,
+        p_visitor_key: cleanVisitorKey,
+        p_checkout_token: cleanToken,
+      });
+
+      if (error || !data?.valid) {
+        return res.status(400).json({
+          valid: false,
+          message: data?.message || error?.message || 'Offre négociée invalide ou expirée.',
+        });
+      }
+
+      return res.json({
+        valid: true,
+        acceptedPrice: Number(data.acceptedPrice ?? data.accepted_price ?? 0),
+        sessionId: data.sessionId || data.session_id || null,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        valid: false,
+        message: err?.message || 'Erreur interne lors de la vérification du token.',
+      });
+    }
+  });
+
   // GET /api/lms/courses/published — Liste les cours publiés du Campus Privé prêts pour le Thème Digital Pro
   app.get('/api/lms/courses/published', async (req, res) => {
     const tenantId = String(req.query?.tenantId || '').trim();
@@ -5641,13 +7727,34 @@ async function startServer() {
   });
 
   // DELETE /api/lms/courses/:courseId — Supprime un cours du Campus ET son produit miroir en vitrine
-  app.delete('/api/lms/courses/:courseId', async (req, res) => {
+  app.delete('/api/lms/courses/:courseId', requireAuthenticatedUser, async (req, res) => {
     const cleanId = String(req.params.courseId || '').trim();
     if (!cleanId) {
       return res.status(400).json({ success: false, error: 'courseId requis' });
     }
 
-    const remaining = readJsonArrayFile(LMS_COURSES_FILE).filter((c: any) => c.id !== cleanId);
+    const existingList = readJsonArrayFile(LMS_COURSES_FILE);
+    const localCourse = existingList.find((c: any) => c.id === cleanId);
+    let ownerScope = String(localCourse?.tenant_id || localCourse?.instructor_id || '');
+
+    if (!ownerScope && supabaseAdmin) {
+      try {
+        const { data: dbCourse } = await supabaseAdmin
+          .from('courses')
+          .select('id, tenant_id, instructor_id')
+          .eq('id', cleanId)
+          .maybeSingle();
+        if (dbCourse) {
+          ownerScope = String(dbCourse.tenant_id || dbCourse.instructor_id || '');
+        }
+      } catch {}
+    }
+
+    if (!(await verifyUserOwnsTenantScope(supabaseAdmin, req, ownerScope, 'can_manage_products'))) {
+      return res.status(403).json({ success: false, error: 'Suppression interdite sur une formation d\'un autre tenant.' });
+    }
+
+    const remaining = existingList.filter((c: any) => c.id !== cleanId);
     writeJsonArrayFile(LMS_COURSES_FILE, remaining);
 
     if (supabaseAdmin) {
@@ -5740,11 +7847,29 @@ async function startServer() {
     }
 
     const all = readJsonArrayFile(LMS_STUDENTS_FILE);
-    const existing = all.find(
+    let existing = all.find(
       (s: any) =>
         (cleanEmail && s.email === cleanEmail) ||
         (cleanPhone.length >= 6 && normalizePhoneKey(s.phoneNumber) === cleanPhone)
     );
+    if (!existing && supabaseAdmin) {
+      try {
+        const lookupKeys = [
+          cleanEmail ? `lms_student_${cleanEmail}` : '',
+          cleanPhone.length >= 6 ? `lms_student_phone_${cleanPhone}` : '',
+        ].filter(Boolean);
+        if (lookupKeys.length > 0) {
+          const { data: vRows } = await supabaseAdmin
+            .from('server_security_vault')
+            .select('secret_json')
+            .in('key', lookupKeys)
+            .limit(1);
+          if (vRows && vRows.length > 0 && vRows[0]?.secret_json?.id) {
+            existing = vRows[0].secret_json;
+          }
+        }
+      } catch {}
+    }
     if (existing) {
       return res.status(409).json({
         success: false,
@@ -5775,6 +7900,30 @@ async function startServer() {
           created_at: nowIso,
         });
       } catch {}
+      try {
+        const vaultEntries: any[] = [];
+        if (cleanEmail) {
+          vaultEntries.push({
+            key: `lms_student_${cleanEmail}`,
+            category: 'lms_students',
+            tenant_id: student.id,
+            secret_json: student,
+            updated_at: nowIso,
+          });
+        }
+        if (cleanPhone.length >= 6) {
+          vaultEntries.push({
+            key: `lms_student_phone_${cleanPhone}`,
+            category: 'lms_students',
+            tenant_id: student.id,
+            secret_json: student,
+            updated_at: nowIso,
+          });
+        }
+        if (vaultEntries.length > 0) {
+          await supabaseAdmin.from('server_security_vault').upsert(vaultEntries);
+        }
+      } catch {}
     }
 
     const token = signStudentToken({
@@ -5788,7 +7937,7 @@ async function startServer() {
   });
 
   // POST /api/student/auth/login
-  app.post('/api/student/auth/login', (req, res) => {
+  app.post('/api/student/auth/login', async (req, res) => {
     const { identifier = '', password = '' } = req.body || {};
     const cleanId = String(identifier || '').trim().toLowerCase();
     const cleanPhone = normalizePhoneKey(identifier);
@@ -5797,11 +7946,32 @@ async function startServer() {
     }
 
     const all = readJsonArrayFile(LMS_STUDENTS_FILE);
-    const found = all.find(
+    let found = all.find(
       (s: any) =>
         (s.email && s.email.toLowerCase() === cleanId) ||
         (cleanPhone.length >= 6 && normalizePhoneKey(s.phoneNumber) === cleanPhone)
     );
+
+    if (!found && supabaseAdmin) {
+      try {
+        const lookupKeys = [
+          cleanId ? `lms_student_${cleanId}` : '',
+          cleanPhone.length >= 6 ? `lms_student_phone_${cleanPhone}` : '',
+        ].filter(Boolean);
+        if (lookupKeys.length > 0) {
+          const { data: vRows } = await supabaseAdmin
+            .from('server_security_vault')
+            .select('secret_json')
+            .in('key', lookupKeys)
+            .limit(1);
+          if (vRows && vRows.length > 0 && vRows[0]?.secret_json?.passwordHash) {
+            found = vRows[0].secret_json;
+            all.unshift(found);
+            writeJsonArrayFile(LMS_STUDENTS_FILE, all);
+          }
+        }
+      } catch {}
+    }
 
     if (!found || !verifyStudentPassword(String(password), found.passwordHash)) {
       return res.status(401).json({ success: false, error: 'Identifiant ou mot de passe incorrect.' });
@@ -5820,13 +7990,30 @@ async function startServer() {
         (normalizePhoneKey(found.phoneNumber).length >= 6 &&
           normalizePhoneKey(e.studentPhone) === normalizePhoneKey(found.phoneNumber))
     );
+    const enrolledIds = new Set<string>(enrollments.map((e: any) => String(e.courseId)));
+
+    if (supabaseAdmin) {
+      try {
+        const { data: dbEnr } = await supabaseAdmin
+          .from('enrollments')
+          .select('course_id, status')
+          .eq('student_id', found.id);
+        if (Array.isArray(dbEnr)) {
+          for (const row of dbEnr) {
+            if (row?.course_id && row.status !== 'EXPIRED') {
+              enrolledIds.add(String(row.course_id));
+            }
+          }
+        }
+      } catch {}
+    }
 
     const { passwordHash: _ignored, ...safeStudent } = found;
     return res.json({
       success: true,
       token,
       student: safeStudent,
-      enrolledCourseIds: Array.from(new Set(enrollments.map((e: any) => e.courseId))),
+      enrolledCourseIds: Array.from(enrolledIds),
     });
   });
 
@@ -7204,9 +9391,11 @@ async function startServer() {
     return res.json({ success: true, webinars: list.slice(0, 50) });
   });
 
-  // POST /api/lms/webinars/sync — Enregistre un webinaire ET l'injecte dans le cours associé si linkedCourseId fourni
-  app.post('/api/lms/webinars/sync', async (req, res) => {
+  // POST /api/lms/webinars/sync — Enregistre un webinaire ET l'injecte dans le cours associé si linkedCourseId fourni (protégé JWT)
+  app.post('/api/lms/webinars/sync', requireAuthenticatedUser, async (req, res) => {
     try {
+      const authUser = (req as any).authUser;
+      const isSuperAdmin = (req as any).isInternalAdmin || (authUser ? await isVerifiedSuperAdminUser(authUser) : false);
       const {
         webinarId = `web_${crypto.randomBytes(4).toString('hex')}`,
         merchantId = '',
@@ -7228,9 +9417,10 @@ async function startServer() {
           ? String(meetingUrl).trim()
           : `/wameet?room=${encodeURIComponent(cleanId)}&embed=1`;
 
+      const effectiveMerchantId = String(merchantId || authUser?.id || '');
       const webinarRecord = {
         id: cleanId,
-        merchantId: String(merchantId || ''),
+        merchantId: effectiveMerchantId,
         title: String(title).trim(),
         description: String(description || '').trim(),
         scheduledAt: String(scheduledAt),
@@ -7252,6 +9442,13 @@ async function startServer() {
       if (webinarRecord.linkedCourseId) {
         const courses = readJsonArrayFile(LMS_COURSES_FILE);
         const cIdx = courses.findIndex((c: any) => c.id === webinarRecord.linkedCourseId);
+        const courseOwnerId = cIdx >= 0 ? String(courses[cIdx].instructor_id || courses[cIdx].merchant_id || '') : '';
+        const canModifyCourse =
+          isSuperAdmin ||
+          !courseOwnerId ||
+          courseOwnerId === String(authUser?.id || '') ||
+          courseOwnerId === effectiveMerchantId;
+
         const liveLesson = {
           id: `lesson_live_${cleanId}`,
           title: `🔴 LIVE : ${webinarRecord.title}`,
@@ -7269,7 +9466,7 @@ async function startServer() {
           },
         };
 
-        if (cIdx >= 0) {
+        if (cIdx >= 0 && canModifyCourse) {
           const modules = Array.isArray(courses[cIdx].modules) ? [...courses[cIdx].modules] : [];
           let liveModIdx = modules.findIndex((m: any) => m.id === 'mod_live_sessions');
           if (liveModIdx === -1) {
@@ -7519,20 +9716,22 @@ async function startServer() {
     }
   });
 
-  // POST /api/live/launch-theme-session — Lance un Live depuis Salle VIP, Campus Social ou Campus Privé
+  // POST /api/live/launch-theme-session — Lance un Live depuis Salle VIP, Campus Social ou Campus Privé (protégé JWT)
   // et renvoie toujours l'URL du Thème dédié au Live (/live/:slug)
-  app.post('/api/live/launch-theme-session', async (req, res) => {
+  app.post('/api/live/launch-theme-session', requireAuthenticatedUser, async (req, res) => {
     try {
+      const authUser = (req as any).authUser;
       const {
         source = 'campus_social', // 'vip_room' | 'campus_social' | 'campus_private'
         roomId = '',
         channelId = '',
         courseId = '',
         title = 'Session Live Interactive',
-        hostId = 'host',
+        hostId = '',
         hostName = 'Formateur',
       } = req.body || {};
 
+      const verifiedHostId = String(authUser?.id || hostId || 'host');
       const slug =
         String(roomId || channelId || courseId || `live-${Date.now().toString(36)}`)
           .trim()
@@ -7543,7 +9742,7 @@ async function startServer() {
       // Enregistre la session dans lms_webinars.json + live_sessions
       const webinarRecord = {
         id: slug,
-        merchantId: String(hostId || 'default'),
+        merchantId: verifiedHostId,
         title: String(title).trim(),
         description: `Session en direct (${source}) animée par ${hostName}.`,
         scheduledAt: nowIso,
@@ -7563,8 +9762,8 @@ async function startServer() {
         try {
           await supabaseAdmin.from('live_sessions').upsert({
             id: slug,
-            tenant_id: String(hostId || 'default'),
-            host_id: String(hostId || 'host'),
+            tenant_id: verifiedHostId,
+            host_id: verifiedHostId,
             title: webinarRecord.title,
             description: webinarRecord.description,
             is_live: true,
@@ -7943,11 +10142,19 @@ async function startServer() {
   // ============================================================================
   const INSTRUCTOR_KYC_FILE = path.join(DATA_DIR, 'instructor_kyc_profiles.json');
 
-  app.get('/api/instructor/kyc', async (req, res) => {
+  app.get('/api/instructor/kyc', requireAuthenticatedUser, async (req, res) => {
     const instructorId = String(req.query.instructorId || '').trim();
     const email = String(req.query.email || '').trim().toLowerCase();
     if (!instructorId && !email) {
       return res.status(400).json({ success: false, error: 'instructorId ou email requis' });
+    }
+
+    const authUser = (req as any).authUser;
+    const isAdmin = Boolean((req as any).isInternalAdmin || (await isVerifiedSuperAdminUser(authUser)));
+    const authUid = String(authUser?.id || '');
+    const authEmail = String(authUser?.email || '').toLowerCase();
+    if (!isAdmin && instructorId !== authUid && (!email || email !== authEmail)) {
+      return res.status(403).json({ success: false, error: 'Accès interdit au dossier KYC d\'un autre formateur.' });
     }
 
     const list = readJsonArrayFile(INSTRUCTOR_KYC_FILE);
@@ -7973,7 +10180,7 @@ async function startServer() {
     return res.json({ success: true, profile: found || null });
   });
 
-  app.post('/api/instructor/kyc', async (req, res) => {
+  app.post('/api/instructor/kyc', requireAuthenticatedUser, async (req, res) => {
     const {
       instructorId = '',
       fullName = '',
@@ -7987,7 +10194,9 @@ async function startServer() {
       submitForValidation = true,
     } = req.body || {};
 
-    const cleanId = String(instructorId || email || '').trim();
+    const authUser = (req as any).authUser;
+    const isAdmin = Boolean((req as any).isInternalAdmin || (await isVerifiedSuperAdminUser(authUser)));
+    const cleanId = isAdmin ? String(instructorId || email || authUser?.id || '').trim() : String(authUser?.id || '').trim();
     if (!cleanId) {
       return res.status(400).json({ success: false, error: 'Identifiant formateur requis.' });
     }
@@ -8144,12 +10353,12 @@ async function startServer() {
     },
     {
       id: 'escrow-devis-pro',
-      name: 'DocuSign : Signature & Devis Pro',
+      name: 'Signature & Devis Pro',
       category: 'B2B & Juridique',
-      unitLabel: '1 document signé / exporté',
-      priceXof: 1000,
+      unitLabel: '1 signature certifiée',
+      priceXof: 300,
       supabaseModuleKey: 'escrow_devis_pro',
-      description: 'Signature électronique, scellement PDF et devis B2B certifiés.'
+      description: 'Signature électronique (300 F CFA / signature), scellement PDF et devis B2B certifiés.'
     },
     {
       id: 'salles-vip-live',
@@ -8264,7 +10473,26 @@ async function startServer() {
     });
   });
 
-  // POST /api/merchant/wallet/pin/set — Création ou modification du Master PIN (Authentifié + contrôle propriétaire)
+  // GET /api/merchant/wallet/pin/status — Vérifie si un Master PIN est déjà configuré pour l'utilisateur/univers authentifié
+  app.get('/api/merchant/wallet/pin/status', async (req, res) => {
+    const universeId = String(req.query?.universeId || '').trim();
+    const userId = String(req.query?.userId || '').trim();
+    const ctx = await paymentSecurity.requireAccountOwner(req, res, { universeId, userId });
+    if (!ctx) return;
+
+    const ownerKey = String(ctx.universeId || ctx.userId || '').trim();
+    if (!ownerKey) {
+      return res.json({ success: true, hasMasterPin: false });
+    }
+    const userPinRecord = ctx.userId ? await getWalletPinRecord(String(ctx.userId).trim()) : null;
+    const ownerPinRecord = ownerKey !== String(ctx.userId || '').trim() ? await getWalletPinRecord(ownerKey) : userPinRecord;
+    return res.json({
+      success: true,
+      hasMasterPin: Boolean(ownerPinRecord?.pinHash || userPinRecord?.pinHash),
+    });
+  });
+
+  // POST /api/merchant/wallet/pin/set — Création ou modification du Master PIN (Authentifié + contrôle propriétaire + anti-brute-force)
   app.post('/api/merchant/wallet/pin/set', async (req, res) => {
     const { universeId = '', userId = '', pin = '', currentPin = '' } = req.body || {};
     const ctx = await paymentSecurity.requireAccountOwner(req, res, { universeId, userId });
@@ -8280,11 +10508,22 @@ async function startServer() {
       return res.status(400).json({ success: false, error: 'Le Master PIN doit contenir entre 4 et 6 chiffres.' });
     }
 
+    const pinLock = checkWalletPinLockout(ownerKey, req);
+    if (pinLock.blocked) {
+      return res.status(429).json({
+        success: false,
+        code: 'PIN_TEMPORARILY_LOCKED',
+        error: `Trop de tentatives Master PIN erronées. Réessayez dans ${Math.ceil(pinLock.retryAfterSec / 60)} min.`,
+      });
+    }
+
     const existing = await getWalletPinRecord(ownerKey);
     if (existing?.pinHash) {
       if (!currentPin || !verifyWalletPinHash(String(currentPin), existing.pinHash)) {
+        recordWalletPinFailure(ownerKey, req);
         return res.status(403).json({ success: false, error: 'Master PIN actuel incorrect.' });
       }
+      resetWalletPinFailures(ownerKey, req);
     }
 
     const nowIso = new Date().toISOString();
@@ -8298,38 +10537,68 @@ async function startServer() {
     writeJsonArrayFile(WALLET_PINS_FILE, pins);
 
     if (supabaseAdmin) {
-      const { error: pinErr } = await supabaseAdmin.from('app_registry').upsert({
+      const { error: vaultErr } = await supabaseAdmin.from('server_security_vault').upsert({
         key: `wallet_pin_${ownerKey}`,
-        name: `Master PIN ${ownerKey}`,
-        module_key: 'wallet_security',
-        config_json: record,
-        value: record,
+        category: 'wallet_pin',
+        tenant_id: String(ctx.userId || ctx.universeId || 'default'),
+        secret_json: record,
         updated_at: nowIso,
-      });
-      if (pinErr) {
-        console.error('[WALLET PIN UPSERT ERROR]', pinErr.message);
-        return res.status(500).json({ success: false, error: `Impossible de sauvegarder le Master PIN (${pinErr.message})` });
+      }, { onConflict: 'key' });
+
+      if (vaultErr) {
+        const { error: pinErr } = await supabaseAdmin.from('app_registry').upsert({
+          key: `wallet_pin_${ownerKey}`,
+          name: `Master PIN ${ownerKey}`,
+          tenant_id: String(ctx.userId || ctx.universeId || 'default'),
+          module_key: 'wallet_security',
+          is_public: false,
+          config_json: record,
+          updated_at: nowIso,
+        }, { onConflict: 'key' });
+        if (pinErr) {
+          console.error('[WALLET PIN UPSERT ERROR]', pinErr.message);
+          return res.status(500).json({ success: false, error: `Impossible de sauvegarder le Master PIN (${pinErr.message})` });
+        }
       }
     }
+
+    await recordSecurityAuditLog(req, {
+      tenantId: ownerKey,
+      action: 'WALLET_PIN_CHANGED',
+      severity: 'critical',
+      metadata: { ownerKey },
+    });
 
     return res.json({ success: true, hasMasterPin: true });
   });
 
-  // POST /api/merchant/wallet/pin/verify — Vérification du Master PIN (Authentifié + contrôle propriétaire)
+  // POST /api/merchant/wallet/pin/verify — Vérification du Master PIN (Authentifié + contrôle propriétaire + anti-brute-force)
   app.post('/api/merchant/wallet/pin/verify', async (req, res) => {
     const { universeId = '', userId = '', pin = '' } = req.body || {};
     const ctx = await paymentSecurity.requireAccountOwner(req, res, { universeId, userId });
     if (!ctx) return;
 
     const ownerKey = String(ctx.universeId || ctx.userId || '').trim();
+    const pinLock = checkWalletPinLockout(ownerKey, req);
+    if (pinLock.blocked) {
+      return res.status(429).json({
+        success: false,
+        verified: false,
+        code: 'PIN_TEMPORARILY_LOCKED',
+        error: `Trop de tentatives Master PIN erronées. Réessayez dans ${Math.ceil(pinLock.retryAfterSec / 60)} min.`,
+      });
+    }
+
     const existing = await getWalletPinRecord(ownerKey);
     if (!existing?.pinHash) {
       return res.json({ success: true, verified: false, hasMasterPin: false });
     }
     const ok = verifyWalletPinHash(String(pin || ''), existing.pinHash);
     if (!ok) {
+      recordWalletPinFailure(ownerKey, req);
       return res.status(403).json({ success: false, verified: false, error: 'Master PIN incorrect.' });
     }
+    resetWalletPinFailures(ownerKey, req);
     return res.json({ success: true, verified: true, hasMasterPin: true });
   });
 
@@ -8356,12 +10625,23 @@ async function startServer() {
         return res.status(400).json({ success: false, error: 'Veuillez sélectionner au moins un module Pay-As-You-Go.' });
       }
 
-      // 1. Contrôle Master PIN si configuré
+      // 1. Contrôle anti-brute-force + Master PIN si configuré
+      const pinLock = checkWalletPinLockout(ownerKey, req);
+      if (pinLock.blocked) {
+        return res.status(429).json({
+          success: false,
+          code: 'PIN_TEMPORARILY_LOCKED',
+          error: `Trop de tentatives Master PIN erronées. Réessayez dans ${Math.ceil(pinLock.retryAfterSec / 60)} min.`,
+        });
+      }
+
       const pinRecord = await getWalletPinRecord(ownerKey);
       if (pinRecord?.pinHash) {
         if (!pin || !verifyWalletPinHash(String(pin), pinRecord.pinHash)) {
+          recordWalletPinFailure(ownerKey, req);
           return res.status(403).json({ success: false, code: 'INVALID_MASTER_PIN', error: 'Master PIN incorrect. Paiement refusé.' });
         }
+        resetWalletPinFailures(ownerKey, req);
       }
 
       // 2. Calcul serveur du montant total et contrôle strict du solde réel
@@ -8442,15 +10722,13 @@ async function startServer() {
         activatedModules.push(entRecord);
 
         if (supabaseAdmin) {
-          const { error: regErr } = await supabaseAdmin.from('app_registry').upsert({
+          await supabaseAdmin.from('server_security_vault').upsert({
             key: `payg_module_${ownerKey}_${mod.id}`,
-            name: `${mod.name} (${ownerKey})`,
-            module_key: mod.supabaseModuleKey,
-            config_json: entRecord,
-            value: entRecord,
+            category: 'payg_entitlements',
+            tenant_id: ownerKey,
+            secret_json: entRecord,
             updated_at: nowIso,
-          });
-          if (regErr) console.error('[PAYG APP_REGISTRY UPSERT ERROR]', regErr.message);
+          }, { onConflict: 'key' });
 
           const { error: entErr } = await supabaseAdmin.from('payg_entitlements').upsert({
             id: `${ownerKey}_${mod.id}`,
@@ -8620,6 +10898,41 @@ async function startServer() {
         code: 'DATABASE_PERSISTENCE_ERROR',
         error: err?.message || 'Erreur serveur lors de la vérification Pay-As-You-Go.',
       });
+    }
+  });
+
+  // Proxy audio CORS-safe pour les pistes PRO_AUDIO_LIBRARY du Studio Montage Vidéo
+  const STUDIO_AUDIO_PROXY_WHITELIST: Record<string, string> = {
+    pub_1: 'https://assets.mixkit.co/music/preview/mixkit-tech-house-vibes-130.mp3',
+    afro_1: 'https://assets.mixkit.co/music/preview/mixkit-happy-times-158.mp3',
+    corp_1: 'https://assets.mixkit.co/music/preview/mixkit-serene-view-443.mp3',
+    urg_1: 'https://assets.mixkit.co/music/preview/mixkit-game-level-music-689.mp3',
+    sfx_whoosh: 'https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3',
+    sfx_cash: 'https://assets.mixkit.co/active_storage/sfx/2018/2018-preview.mp3',
+  };
+
+  app.get('/api/studio/audio-proxy', async (req, res) => {
+    try {
+      const trackId = String(req.query.trackId || '').trim();
+      const targetUrl = STUDIO_AUDIO_PROXY_WHITELIST[trackId];
+      if (!targetUrl) {
+        return res.status(400).json({ success: false, error: 'trackId audio invalide ou non autorisé.' });
+      }
+
+      const upstreamRes = await fetch(targetUrl);
+      if (!upstreamRes.ok) {
+        return res.status(502).json({ success: false, error: `Impossible de récupérer la piste audio (${upstreamRes.status}).` });
+      }
+
+      const arrayBuf = await upstreamRes.arrayBuffer();
+      const buffer = Buffer.from(arrayBuf);
+      res.setHeader('Content-Type', upstreamRes.headers.get('content-type') || 'audio/mpeg');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      return res.send(buffer);
+    } catch (err: any) {
+      console.error('[STUDIO AUDIO PROXY ERROR]', err?.message || err);
+      return res.status(500).json({ success: false, error: 'Erreur serveur lors du proxy audio.' });
     }
   });
 
@@ -8869,11 +11182,12 @@ async function startServer() {
       }
 
       const hashedToken = linkData.properties.hashed_token;
-      confirmationUrl = hashedToken
-        ? `${callbackUrl}?token_hash=${encodeURIComponent(hashedToken)}&type=signup`
-        : linkData.properties.action_link;
       const userId = linkData.user?.id || '';
-      console.log(`[AUTH REGISTER] Lien cross-device Supabase (/auth/callback) généré pour ${email.trim()}`);
+      const cleanRegEmail = email.trim().toLowerCase();
+      confirmationUrl = hashedToken
+        ? `${callbackUrl}?token_hash=${encodeURIComponent(hashedToken)}&type=signup&email=${encodeURIComponent(cleanRegEmail)}${userId ? `&uid=${encodeURIComponent(userId)}` : ''}`
+        : linkData.properties.action_link;
+      console.log(`[AUTH REGISTER] Lien cross-device Supabase (/auth/callback) généré pour ${cleanRegEmail}`);
 
       // 3. Enregistrement / synchronisation du profil
       try {
@@ -9050,8 +11364,9 @@ async function startServer() {
       }
 
       const hashedToken = linkData.properties.hashed_token;
+      const resendUid = linkData.user?.id || '';
       const confirmationUrl = hashedToken
-        ? `${callbackUrl}?token_hash=${encodeURIComponent(hashedToken)}&type=magiclink`
+        ? `${callbackUrl}?token_hash=${encodeURIComponent(hashedToken)}&type=magiclink&email=${encodeURIComponent(cleanEmail)}${resendUid ? `&uid=${encodeURIComponent(resendUid)}` : ''}`
         : linkData.properties.action_link;
 
       try {
@@ -9079,21 +11394,61 @@ async function startServer() {
     }
   });
 
-  // Route legacy /api/auth/verify : ne valide JAMAIS sans jeton Supabase — transfère vers /auth/callback
+  // Route legacy /api/auth/verify | /auth/verify | /verify : transfère intégralement les jetons vers /auth/callback
   const handleAuthVerify = async (req: any, res: any) => {
     const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
     const host = req.headers['x-forwarded-host'] || req.get('host') || 'nanasore.com';
     const appUrl = (process.env.APP_URL || `${proto}://${host}`).replace(/\/$/, '');
     const qs = new URLSearchParams();
-    if (req.query?.token_hash) qs.set('token_hash', String(req.query.token_hash));
+    const resolvedTokenHash = req.query?.token_hash || req.query?.token || req.query?.oobCode;
+    if (resolvedTokenHash) qs.set('token_hash', String(resolvedTokenHash));
     if (req.query?.code) qs.set('code', String(req.query.code));
     if (req.query?.type) qs.set('type', String(req.query.type));
+    if (req.query?.email) qs.set('email', String(req.query.email));
+    if (req.query?.uid) qs.set('uid', String(req.query.uid));
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return res.redirect(`${appUrl}/auth/callback${suffix}`);
   };
 
   app.get('/api/auth/verify', handleAuthVerify);
   app.get('/auth/verify', handleAuthVerify);
+  app.get('/verify', handleAuthVerify);
+
+  // POST /api/auth/check-confirmation : vérifie côté serveur (sans créer de session non autorisée ni permettre l'énumération d'emails)
+  // Exige la correspondance exacte (UUID userId + email) de l'inscription en attente.
+  app.post('/api/auth/check-confirmation', async (req, res) => {
+    try {
+      const userId = String(req.body?.userId || '').trim();
+      const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(userId) || !cleanEmail || !cleanEmail.includes('@')) {
+        return res.status(400).json({ success: false, verified: false });
+      }
+      if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        return res.json({ success: false, fallbackRequired: true });
+      }
+      const { createClient } = await import('@supabase/supabase-js');
+      const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://wsxnznobeefrsoicjqte.supabase.co';
+      const adminClient = createClient(supabaseUrl, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data, error } = await adminClient.auth.admin.getUserById(userId);
+      if (error || !data?.user) {
+        return res.json({ success: true, verified: false });
+      }
+      const u = data.user as any;
+      if (String(u.email || '').trim().toLowerCase() !== cleanEmail) {
+        return res.json({ success: true, verified: false });
+      }
+      const isConfirmed = Boolean(u.email_confirmed_at || u.confirmed_at);
+      return res.json({
+        success: true,
+        verified: isConfirmed,
+      });
+    } catch {
+      return res.json({ success: false, fallbackRequired: true });
+    }
+  });
 
   // Route POST de confirmation programmatique d'un utilisateur Supabase
   app.post('/api/auth/confirm-user', requireAdminOrInternal, async (req, res) => {
@@ -9152,34 +11507,68 @@ async function startServer() {
     try {
       let fileName = req.body?.fileName;
       let fileType = req.body?.fileType;
+      let uploadContext = req.body?.context;
 
       // Extraction si corps multipart brut dans rawBody
-      if ((!fileName || !fileType) && (req as any).rawBody) {
+      if ((!fileName || !fileType || !uploadContext) && (req as any).rawBody) {
         const rawStr = (req as any).rawBody.toString('utf8');
         const nameMatch = rawStr.match(/name="fileName"[^\r\n]*[\r\n]+([^\r\n]+)/);
         const typeMatch = rawStr.match(/name="fileType"[^\r\n]*[\r\n]+([^\r\n]+)/);
-        if (nameMatch) fileName = nameMatch[1].trim();
-        if (typeMatch) fileType = typeMatch[1].trim();
+        const ctxMatch = rawStr.match(/name="context"[^\r\n]*[\r\n]+([^\r\n]+)/);
+        if (!fileName && nameMatch) fileName = nameMatch[1].trim();
+        if (!fileType && typeMatch) fileType = typeMatch[1].trim();
+        if (!uploadContext && ctxMatch) uploadContext = ctxMatch[1].trim();
       }
 
       fileName = fileName || `video_${Date.now()}.mp4`;
       fileType = fileType || 'video/mp4';
 
+      // PLR Phase 0 : on n'autorise que des médias vidéo/audio (empêche l'usage du bucket comme hébergeur de fichiers arbitraires)
+      if (!/^(video|audio)\/[a-z0-9.+-]+$/i.test(String(fileType))) {
+        return res.status(400).json({ success: false, error: 'Type de fichier non autorisé (vidéo ou audio uniquement).' });
+      }
+
       const region = process.env.AWS_REGION || process.env.VITE_AWS_REGION || 'eu-west-3';
       const bucket = process.env.AWS_BUCKET_NAME || process.env.VITE_AWS_BUCKET_NAME || 'nsore-video-storage';
-      const accessKeyId = process.env.AWS_ACCESS_KEY_ID || process.env.VITE_AWS_ACCESS_KEY_ID;
-      const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || process.env.VITE_AWS_SECRET_ACCESS_KEY;
-      
+      const accessKeyId = process.env.AWS_ACCESS_KEY_ID || '';
+      const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || '';
+      const isCourseForgePremium = String(uploadContext || '').trim() === 'course-forge-premium';
+      const cloudfrontDomain = isCourseForgePremium
+        ? String(process.env.CLOUDFRONT_DOMAIN || process.env.VITE_CLOUDFRONT_DOMAIN || '')
+            .trim()
+            .replace(/^https?:\/\//i, '')
+            .replace(/\/+$/, '')
+        : '';
+
       const cleanBase = fileName.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.[^.]+$/, '');
       const cleanName = `${cleanBase}.mp4`;
       const timestamp = Date.now();
-      const fileKey = `wa-videos/${timestamp}_${cleanName}`;
-      const compressedKey = `compressed-reels/${timestamp}_${cleanName}`;
-      const rawVideoUrl = `https://${bucket}.s3.${region}.amazonaws.com/${fileKey}`;
-      const finalVideoUrl = `https://${bucket}.s3.${region}.amazonaws.com/${compressedKey}`;
+
+      // Cours Premium Course Forge : stockage direct S3 `courses-premium/` + diffusion CloudFront (sans Lambda ni FFmpeg)
+      // PLR Phase 0 : les cours premium sont rangés par utilisateur authentifié (aucun écrasement/collision inter-comptes)
+      const ownerSegment = String((req as any).authUser?.id || 'internal').replace(/[^a-zA-Z0-9-]/g, '');
+      const fileKey = isCourseForgePremium
+        ? `courses-premium/${ownerSegment}/${timestamp}_${cleanName}`
+        : `wa-videos/${timestamp}_${cleanName}`;
+      const compressedKey = isCourseForgePremium
+        ? fileKey
+        : `compressed-reels/${timestamp}_${cleanName}`;
+      const s3Base = `https://${bucket}.s3.${region}.amazonaws.com`;
+      const deliveryBase = isCourseForgePremium && cloudfrontDomain
+        ? `https://${cloudfrontDomain}`
+        : s3Base;
+      const rawVideoUrl = `${s3Base}/${fileKey}`;
+      const finalVideoUrl = `${deliveryBase}/${compressedKey}`;
 
       if (!accessKeyId || !secretAccessKey) {
-        console.warn('[API S3 UPLOAD] Variables AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY non détectées dans .env, mode simulation prêt.');
+        if (process.env.NODE_ENV === 'production') {
+          return res.status(503).json({
+            success: false,
+            code: 'S3_NOT_CONFIGURED',
+            error: 'Clés AWS S3 manquantes sur le serveur (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY).'
+          });
+        }
+        console.warn('[API S3 UPLOAD] Variables AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY non détectées dans .env, mode simulation local.');
         return res.json({
           uploadUrl: `https://${bucket}.s3.${region}.amazonaws.com/${fileKey}?mock=true`,
           finalVideoUrl,
@@ -9214,6 +11603,74 @@ async function startServer() {
     }
   });
 
+  // ─── Route S3 Présignée Dédiée aux Images Produits WebP (/api/media/presign-image) ───
+  app.post('/api/media/presign-image', requireAuthenticatedUser, async (req, res) => {
+    try {
+      const rawName = String(req.body?.fileName || `product_${Date.now()}.webp`);
+      const contentType = String(req.body?.contentType || 'image/webp');
+      const allowedTypes = new Set(['image/webp', 'image/jpeg', 'image/png', 'image/avif']);
+      const safeContentType = allowedTypes.has(contentType) ? contentType : 'image/webp';
+      const ext = safeContentType === 'image/jpeg' ? 'jpg' : safeContentType === 'image/png' ? 'png' : safeContentType === 'image/avif' ? 'avif' : 'webp';
+      const rawFolder = String(req.body?.folder || 'product-images').replace(/[^a-zA-Z0-9_-]/g, '');
+      const folder = rawFolder || 'product-images';
+      const ownerSegment = String((req as any).authUser?.id || 'internal').replace(/[^a-zA-Z0-9-]/g, '');
+
+      const region = process.env.AWS_REGION || process.env.VITE_AWS_REGION || 'eu-west-3';
+      const bucket = process.env.AWS_BUCKET_NAME || process.env.VITE_AWS_BUCKET_NAME || 'nsore-video-storage';
+      const accessKeyId = process.env.AWS_ACCESS_KEY_ID || '';
+      const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || '';
+
+      if (!accessKeyId || !secretAccessKey) {
+        return res.status(503).json({
+          success: false,
+          code: 'S3_NOT_CONFIGURED',
+          error: 'AWS S3 non configuré sur le serveur.',
+        });
+      }
+
+      const cleanBase = rawName
+        .replace(/\.[^.]+$/, '')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 60) || 'img';
+      const fileKey = `${folder}/${ownerSegment}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${cleanBase}.${ext}`;
+
+      const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
+      const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
+
+      const s3Client = new S3Client({
+        region,
+        credentials: { accessKeyId, secretAccessKey },
+      });
+
+      const command = new PutObjectCommand({
+        Bucket: bucket,
+        Key: fileKey,
+        ContentType: safeContentType,
+        CacheControl: 'public, max-age=31536000, immutable',
+      });
+
+      const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 900 });
+      const cloudfrontDomain = String(process.env.CLOUDFRONT_DOMAIN || process.env.VITE_CLOUDFRONT_DOMAIN || '')
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/+$/, '');
+      const publicUrl = cloudfrontDomain
+        ? `https://${cloudfrontDomain}/${fileKey}`
+        : `https://${bucket}.s3.${region}.amazonaws.com/${fileKey}`;
+
+      return res.json({
+        success: true,
+        uploadUrl,
+        publicUrl,
+        fileKey,
+        contentType: safeContentType,
+      });
+    } catch (err: any) {
+      console.error('[API S3 IMAGE PRESIGN] Erreur:', err);
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur presign S3 image' });
+    }
+  });
+
   // ─── Route S3 Présignée /api/media/presign (VideoUploadModal & s3UploadService) ───
   app.post('/api/media/presign', requireAuthenticatedUser, async (req, res) => {
     try {
@@ -9225,8 +11682,8 @@ async function startServer() {
 
       const region = process.env.AWS_REGION || process.env.VITE_AWS_REGION || 'eu-west-3';
       const bucket = process.env.AWS_BUCKET_NAME || process.env.VITE_AWS_BUCKET_NAME || 'nsore-video-storage';
-      const accessKeyId = process.env.AWS_ACCESS_KEY_ID || process.env.VITE_AWS_ACCESS_KEY_ID;
-      const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || process.env.VITE_AWS_SECRET_ACCESS_KEY;
+      const accessKeyId = process.env.AWS_ACCESS_KEY_ID || '';
+      const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || '';
       const fileKey = `wa-videos/${timestamp}_${cleanName}`;
       const compressedKey = `compressed-reels/${timestamp}_${cleanName}`;
       const rawVideoUrl = `https://${bucket}.s3.${region}.amazonaws.com/${fileKey}`;
@@ -9312,6 +11769,8 @@ async function startServer() {
 
   // Moteur de Souscription VIP & Péage Wameet (Prompt 27)
   attachVipSubscriptionRoutes(app);
+  attachVipHostAccreditationRoutes(app);
+  attachCommissionRoutes(app);
 
   // Le Pont Backend Nanasore vers Wameet VIP (Prompt 30)
   attachWameetSyncRoutes(app);
@@ -9330,6 +11789,7 @@ async function startServer() {
 
   // Moteur de Croissance Commerciale & Conseiller d'Élite Agent Nsore (29 Modules & Closing)
   attachGrowthAdvisorRoutes(app);
+  attachLmsEnterpriseRoutes(app);
 
   // Moteur d'E-mailing Pro Marchand & Relais Brevo API v3 (Campagnes Ciblées & Quotas)
   attachCampaignsRoutes(app);
@@ -9337,7 +11797,38 @@ async function startServer() {
   // Moteur de Live Streaming WebRTC WHIP / HLS & Relais RTMP MediaMTX (Northflank)
   attachLiveRelayRoutes(app);
 
-  // Proxy sécurisé pour Nana-générateur vers backend AWS Lambda officiel (0 SSRF, 0 stockage Cloud vidéo)
+  // Moteur Escrow P2P Wameet (/api/escrow/initiate, /api/escrow/release, /api/escrow/webhook)
+  attachEscrowRoutes(app);
+
+  // Comptabilité SYSCOHADA Révisé persistante (/api/accounting/syscohada)
+  attachSyscohadaRoutes(app);
+
+  // Packs de Formation & Marque Blanche PLR (/api/plr/*)
+  attachPlrRoutes(app, { verifyStudentToken });
+
+  // Points 26 & 27 : Monitoring CPU/RAM/Disque, alertes 500 & sonde SSL multi-domaines
+  attachMonitoringRoutes(app);
+
+  // Rate-limiter dédié strict sur les routes IA & Lambda GPU (max 20 requêtes / min / IP)
+  const aiRateLimitMap = new Map<string, { count: number; resetAt: number }>();
+  const enforceAiRateLimit = (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || 'unknown';
+    const now = Date.now();
+    let rec = aiRateLimitMap.get(ip);
+    if (!rec || rec.resetAt <= now) {
+      if (aiRateLimitMap.size > 5000) aiRateLimitMap.clear();
+      rec = { count: 0, resetAt: now + 60_000 };
+      aiRateLimitMap.set(ip, rec);
+    }
+    rec.count += 1;
+    if (rec.count > 20) {
+      return res.status(429).json({ error: 'Limite de requêtes IA atteinte (max 20/min). Veuillez patienter.' });
+    }
+    return next();
+  };
+  app.use('/api/ai', enforceAiRateLimit);
+
+  // Proxy sécurisé pour Nana-générateur vers backend AWS Lambda officiel (0 SSRF, anti-vol de crédits GPU)
   const ALLOWED_LAMBDA_TYPES = new Set(['text', 'image', 'video', 'status', 'copy', 'script', 'flow']);
   const forwardToAwsLambda = async (req: express.Request, res: express.Response) => {
     try {
@@ -9354,38 +11845,74 @@ async function startServer() {
         return res.status(400).json({ error: `Type de requête IA non autorisé : ${reqType}` });
       }
 
-      // Consommation sécurisée côté serveur d'un crédit Pay-As-You-Go studio-video-ia si demandé
-      if (req.method === 'POST' && reqType === 'video' && bodyObj.usePaygCredit) {
-        const ownerKey = String(bodyObj.universeId || bodyObj.userId || '').trim();
-        if (!ownerKey) {
-          return res.status(400).json({ error: 'Identifiant marchand requis pour utiliser un crédit Pay-As-You-Go.' });
-        }
-        const allEnts = readJsonArrayFile(PAYG_ENTITLEMENTS_FILE);
-        const entIdx = allEnts.findIndex(
-          (e: any) =>
-            (e.ownerKey === ownerKey || e.universeId === ownerKey || e.userId === ownerKey) &&
-            e.moduleId === 'studio-video-ia' &&
-            (Number(e.credits) || 0) > 0
-        );
-        if (entIdx < 0) {
-          return res.status(402).json({
-            code: 'NO_PAYG_VIDEO_CREDIT',
-            error: 'Aucun crédit Studio Vidéo IA actif. Activez le module dans NaNa Wallet Marchand.'
-          });
-        }
-        allEnts[entIdx] = {
-          ...allEnts[entIdx],
-          credits: Math.max(0, (Number(allEnts[entIdx].credits) || 0) - 1),
-          lastUsedAt: new Date().toISOString()
-        };
-        writeJsonArrayFile(PAYG_ENTITLEMENTS_FILE, allEnts);
-        if (supabaseAdmin) {
-          try {
-            await supabaseAdmin
+      // Pour toute génération d'image ou de vidéo GPU : authentification obligatoire !
+      if (req.method === 'POST' && (reqType === 'video' || reqType === 'image')) {
+        const ctx = await paymentSecurity.requireAccountOwner(req, res, {
+          universeId: bodyObj.universeId,
+          userId: bodyObj.userId,
+        });
+        if (!ctx) return;
+
+        // Pour la vidéo GPU : consommation OBLIGATOIRE d'un crédit Pay-As-You-Go studio-video-ia du compte authentifié (sauf Super Admin)
+        if (reqType === 'video' && !ctx.isAdmin) {
+          const ownerKey = String(ctx.universeId || ctx.userId || '').trim();
+          if (!ownerKey) {
+            return res.status(400).json({ error: 'Identifiant marchand requis pour générer une vidéo IA.' });
+          }
+          const allEnts = readJsonArrayFile(PAYG_ENTITLEMENTS_FILE);
+          const entIdx = allEnts.findIndex(
+            (e: any) =>
+              (e.ownerKey === ownerKey || e.universeId === ownerKey || e.userId === ownerKey) &&
+              e.moduleId === 'studio-video-ia' &&
+              (Number(e.credits) || 0) > 0
+          );
+
+          let consumedInDb = false;
+          if (entIdx < 0 && supabaseAdmin) {
+            const { data: dbEnt } = await supabaseAdmin
               .from('payg_entitlements')
-              .update({ credits: allEnts[entIdx].credits, updated_at: new Date().toISOString() })
-              .eq('id', `${allEnts[entIdx].ownerKey}_studio-video-ia`);
-          } catch {}
+              .select('id, credits, remaining_credits')
+              .eq('id', `${ownerKey}_studio-video-ia`)
+              .maybeSingle();
+            const avail = Number(dbEnt?.remaining_credits ?? dbEnt?.credits ?? 0);
+            if (dbEnt && avail > 0) {
+              await supabaseAdmin
+                .from('payg_entitlements')
+                .update({
+                  credits: avail - 1,
+                  remaining_credits: avail - 1,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq('id', dbEnt.id);
+              consumedInDb = true;
+            }
+          }
+
+          if (entIdx < 0 && !consumedInDb) {
+            return res.status(402).json({
+              code: 'NO_PAYG_VIDEO_CREDIT',
+              error: 'Aucun crédit Studio Vidéo IA actif sur votre compte. Activez le module dans NaNa Wallet Marchand.'
+            });
+          }
+
+          if (entIdx >= 0) {
+            const nextCredits = Math.max(0, (Number(allEnts[entIdx].credits) || 0) - 1);
+            allEnts[entIdx] = {
+              ...allEnts[entIdx],
+              credits: nextCredits,
+              remainingCredits: nextCredits,
+              lastUsedAt: new Date().toISOString()
+            };
+            writeJsonArrayFile(PAYG_ENTITLEMENTS_FILE, allEnts);
+            if (supabaseAdmin) {
+              try {
+                await supabaseAdmin
+                  .from('payg_entitlements')
+                  .update({ credits: nextCredits, remaining_credits: nextCredits, updated_at: new Date().toISOString() })
+                  .eq('id', `${allEnts[entIdx].ownerKey}_studio-video-ia`);
+              } catch {}
+            }
+          }
         }
       }
 
@@ -9414,7 +11941,7 @@ async function startServer() {
     }
   };
 
-  app.all('/aws-lambda*', forwardToAwsLambda);
+  app.all('/aws-lambda*', enforceAiRateLimit, forwardToAwsLambda);
   app.post('/api/ai/lambda', forwardToAwsLambda);
 
   // POST /api/ai/backdrop-generate — Utilise Gemini déjà présent pour concevoir un décor Studio YouTubeur
@@ -9430,7 +11957,7 @@ async function startServer() {
       let refinedPrompt = `Photorealistic professional YouTube studio backdrop: ${rawPrompt}. Empty background with NO people, NO text, soft cinematic bokeh depth of field, balanced studio lighting, ultra clean 4k.`;
 
       try {
-        const ai = getGeminiClient();
+        const ai = getGenAI();
         if (ai) {
           const gemRes = await ai.models.generateContent({
             model: 'gemini-2.5-flash',
@@ -9465,11 +11992,11 @@ async function startServer() {
       });
 
       const data: any = await lambdaRes.json().catch(() => null);
-      const imageUrl = Array.isArray(data?.output)
+      const rawImageUrl = Array.isArray(data?.output)
         ? data.output[0]
         : (data?.output || data?.imageUrl || data?.url || '');
 
-      if (!lambdaRes.ok || !imageUrl) {
+      if (!lambdaRes.ok || !rawImageUrl) {
         return res.status(502).json({
           success: false,
           refinedPrompt,
@@ -9477,13 +12004,68 @@ async function startServer() {
         });
       }
 
+      // Conversion serveur en Data URI Base64 pour garantir 0 blocage CORS dans <canvas>
+      let finalImageUrl = String(rawImageUrl).trim();
+      if (/^https?:\/\//i.test(finalImageUrl)) {
+        try {
+          const imgFetch = await fetch(finalImageUrl, { signal: AbortSignal.timeout(15000) });
+          if (imgFetch.ok) {
+            const contentType = imgFetch.headers.get('content-type') || 'image/png';
+            if (contentType.startsWith('image/')) {
+              const buf = Buffer.from(await imgFetch.arrayBuffer());
+              if (buf.length > 0 && buf.length <= 8 * 1024 * 1024) {
+                finalImageUrl = `data:${contentType.split(';')[0]};base64,${buf.toString('base64')}`;
+              }
+            }
+          }
+        } catch (proxyErr) {
+          console.warn('[BACKDROP PROXY INLINE]', proxyErr);
+        }
+      }
+
       return res.json({
         success: true,
-        imageUrl,
+        imageUrl: finalImageUrl,
         refinedPrompt
       });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err?.message || 'Erreur génération décor IA.' });
+    }
+  });
+
+  // GET /api/ai/backdrop-proxy — Proxy CORS-safe pour charger les décors Studio dans <canvas>
+  app.get('/api/ai/backdrop-proxy', async (req, res) => {
+    try {
+      const target = String(req.query?.url || '').trim();
+      if (!/^https?:\/\//i.test(target)) {
+        return res.status(400).json({ success: false, error: 'URL invalide.' });
+      }
+      const parsed = new URL(target);
+      const host = parsed.hostname.toLowerCase();
+      if (
+        !host ||
+        host === 'localhost' ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        /^127\.|^10\.|^192\.168\.|^169\.254\.|^0\.|^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+      ) {
+        return res.status(403).json({ success: false, error: 'Hôte interdit.' });
+      }
+      const upstream = await fetch(target, { signal: AbortSignal.timeout(12000) });
+      if (!upstream.ok) {
+        return res.status(502).json({ success: false, error: `HTTP ${upstream.status}` });
+      }
+      const ct = upstream.headers.get('content-type') || 'image/jpeg';
+      if (!ct.startsWith('image/')) {
+        return res.status(415).json({ success: false, error: 'Contenu non-image.' });
+      }
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.setHeader('Content-Type', ct);
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.send(buf);
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Erreur proxy image.' });
     }
   });
 
@@ -9667,7 +12249,6 @@ async function startServer() {
         req.headers['x-webhook-signature'] ||
         req.headers['x-sebpay-signature'] ||
         req.headers['x-saspay-signature'] ||
-        req.headers['x-fedapay-signature'] ||
         req.headers['x-c-signature'] ||
         req.headers['x-cinetpay-signature'] ||
         req.headers['x-signature-sha256'] ||
@@ -10529,6 +13110,234 @@ Produit 100% authentique. Commandez dès maintenant en toute confiance avec livr
     }
   });
 
+  // AI Rich Text Product / Service / Digital Description Generator (Gemini)
+  app.post('/api/ai/product-description', async (req, res) => {
+    try {
+      const {
+        productName = '',
+        category = '',
+        price = 0,
+        offerType = 'ecommerce',
+        tone = 'persuasif',
+        userPrompt = '',
+        existingDescription = '',
+        imageUrl = '',
+        imageBase64 = '',
+        mode = 'generate',
+      } = req.body || {};
+
+      const cleanName = String(productName || '').trim();
+      const cleanBrief = String(userPrompt || '').trim();
+      const cleanCategory = String(category || '').trim();
+      const cleanExisting = String(existingDescription || '').trim();
+      const cleanImageUrl = String(imageUrl || '').trim();
+      const cleanImageBase64 = String(imageBase64 || '').trim();
+
+      if (!cleanName && !cleanBrief && !cleanExisting && !cleanImageUrl && !cleanImageBase64) {
+        return res.status(400).json({ error: 'Veuillez renseigner un nom, un brief ou une photo produit pour lancer l’IA.' });
+      }
+
+      const subject = cleanName || cleanBrief.slice(0, 80) || 'ce produit';
+      const formattedPrice = Number(price) > 0 ? `${Number(price).toLocaleString('fr-FR')} F CFA` : '';
+
+      // Même résolution propre de clé API que Aïcha & Directeur de Croissance
+      const apiKey = (
+        process.env.GEMINI_API_KEY ||
+        process.env.VITE_GEMINI_API_KEY ||
+        process.env.GOOGLE_API_KEY ||
+        ''
+      )
+        .replace(/^["'\s]+|["'\s]+$/g, '')
+        .trim();
+
+      // Préparation Vision multimodale : scanner réellement la photo du produit si fournie
+      let inlineImagePart: { inlineData: { mimeType: string; data: string } } | null = null;
+      try {
+        if (cleanImageBase64) {
+          const match = cleanImageBase64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+          if (match) {
+            inlineImagePart = { inlineData: { mimeType: match[1], data: match[2] } };
+          } else {
+            inlineImagePart = { inlineData: { mimeType: 'image/jpeg', data: cleanImageBase64 } };
+          }
+        } else if (cleanImageUrl && /^data:image\//i.test(cleanImageUrl)) {
+          const match = cleanImageUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+          if (match) {
+            inlineImagePart = { inlineData: { mimeType: match[1], data: match[2] } };
+          }
+        } else if (cleanImageUrl && /^https?:\/\//i.test(cleanImageUrl)) {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 5000);
+          const imgRes = await fetch(cleanImageUrl, { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (imgRes.ok) {
+            const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
+            if (contentType.startsWith('image/')) {
+              const arrBuf = await imgRes.arrayBuffer();
+              if (arrBuf.byteLength > 0 && arrBuf.byteLength <= 6 * 1024 * 1024) {
+                inlineImagePart = {
+                  inlineData: {
+                    mimeType: contentType.split(';')[0].trim(),
+                    data: Buffer.from(arrBuf).toString('base64'),
+                  },
+                };
+              }
+            }
+          }
+        }
+      } catch (imgFetchErr: any) {
+        console.warn('[/api/ai/product-description] Image scan skipped:', imgFetchErr?.message || imgFetchErr);
+      }
+
+      const toneGuide: Record<string, string> = {
+        persuasif: 'Promotionnel, moderne, direct et orienté achat immédiat sur mobile.',
+        luxe: 'Raffiné, sobre, élégant et concis.',
+        court: 'Ultra-court, percutant, lisible en 3 secondes sur téléphone.',
+        service: 'Professionnel, orienté résultat et prise de contact rapide.',
+        digital: 'Dynamique, clair, orienté bénéfice et accès immédiat.',
+      };
+      const selectedTone = toneGuide[String(tone || 'persuasif').toLowerCase()] || toneGuide.persuasif;
+
+      if (apiKey && apiKey !== 'MY_GEMINI_API_KEY') {
+        const promptText = `Tu es un expert en copywriting e-commerce mobile (style Shopify / Apple / boutiques premium).
+${inlineImagePart ? `SCAN VISUEL OBLIGATOIRE : Observe attentivement la photo du produit fournie (forme, couleur, matière, détails visibles, usage réel) et décris CE PRODUIT PRÉCIS — n'invente rien qui contredise l'image.` : ''}
+${mode === 'improve' && cleanExisting
+  ? `MISSION : Réécris et raccourcis proprement la description existante en un format promotionnel court et design :\n${cleanExisting.slice(0, 1500)}`
+  : `MISSION : Rédige une COURTE description promotionnelle design, 100% originale et spécifique à ce produit (PAS LONGUE, zéro blabla générique).`}
+
+INFOS PRODUIT :
+- Nom : ${cleanName || '(à déduire de l’image si vide)'}
+- Catégorie : ${cleanCategory || 'Général'}
+- Type : ${offerType}
+- Prix : ${formattedPrice || 'Non précisé'}
+- Style : ${selectedTone}
+${cleanBrief ? `- Précisions vendeur : ${cleanBrief}` : ''}
+
+RÈGLES STRICTES DE LONGUEUR & DESIGN :
+1. MAXIMUM 80 à 110 mots au total (doit se lire en 5 secondes sur un écran de téléphone).
+2. Structure HTML propre (uniquement <h3>, <p>, <strong>, <ul>, <li> — aucun <style>, aucun <div> inutile) :
+   - Un titre court et vendeur en <h3> (max 8 mots)
+   - 1 seule phrase d'accroche promotionnelle en <p> (max 20 mots)
+   - Une liste à puces <ul> de 3 à 4 points forts courts (<li><strong>Mot-clé :</strong> bénéfice concret en 6-10 mots</li>)
+   - 1 courte ligne finale d'incitation en <p> (ex: livraison rapide / stock limité / commande WhatsApp directe)
+
+RÉPONDS UNIQUEMENT EN JSON VALIDE (sans texte avant ni après) :
+{
+  "suggestedName": "Nom court et vendeur du produit (utile si le nom était vide)",
+  "html": "<h3>...</h3><p>...</p><ul><li><strong>...</strong> ...</li></ul><p>...</p>",
+  "keyFeatures": ["Point fort 1 (max 45 car.)", "Point fort 2", "Point fort 3"],
+  "badge": "1 à 2 mots max (ex: Nouveauté, Top Vente, Promo)"
+}`;
+
+        const userParts: any[] = [];
+        if (inlineImagePart) userParts.push(inlineImagePart);
+        userParts.push({ text: promptText });
+
+        const candidateModels = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+
+        for (const model of candidateModels) {
+          for (const apiVersion of ['v1beta', 'v1'] as const) {
+            try {
+              const endpoint = `https://generativelanguage.googleapis.com/${apiVersion}/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+              const apiRes = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ role: 'user', parts: userParts }],
+                  generationConfig: {
+                    temperature: 0.7,
+                    maxOutputTokens: 900,
+                  },
+                }),
+              });
+
+              if (!apiRes.ok) continue;
+              const apiJson: any = await apiRes.json();
+              const rawText = (apiJson?.candidates?.[0]?.content?.parts || [])
+                .map((p: any) => p?.text || '')
+                .join('')
+                .trim();
+
+              if (!rawText) continue;
+
+              const cleaned = rawText
+                .replace(/^```json\s*/i, '')
+                .replace(/^```\s*/i, '')
+                .replace(/\s*```$/i, '')
+                .trim();
+              const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+              if (!jsonMatch) continue;
+
+              const parsed = JSON.parse(jsonMatch[0]);
+              if (parsed && typeof parsed.html === 'string' && parsed.html.trim().length > 20) {
+                return res.json({
+                  success: true,
+                  source: inlineImagePart ? `gemini-vision:${model}` : `gemini:${model}`,
+                  scannedImage: Boolean(inlineImagePart),
+                  suggestedName: typeof parsed.suggestedName === 'string' ? parsed.suggestedName.trim().slice(0, 80) : '',
+                  html: parsed.html.trim(),
+                  keyFeatures: Array.isArray(parsed.keyFeatures)
+                    ? parsed.keyFeatures.map((f: any) => String(f || '').trim()).filter(Boolean).slice(0, 4)
+                    : [],
+                  badge: typeof parsed.badge === 'string' ? parsed.badge.trim().slice(0, 24) : '',
+                });
+              }
+            } catch (gemErr: any) {
+              console.warn(`[/api/ai/product-description] ${model}(${apiVersion}) failed:`, gemErr?.message || gemErr);
+            }
+          }
+        }
+      }
+
+      // Fallback contextuel uniquement si Gemini est indisponible (adapté au brief et au type d'offre)
+      const briefBullets = cleanBrief
+        ? cleanBrief
+            .split(/[,;\n•]+/)
+            .map((s) => s.trim())
+            .filter((s) => s.length > 2)
+            .slice(0, 4)
+        : [];
+
+      const defaultBullets =
+        offerType === 'service'
+          ? [
+              `Accompagnement sur-mesure pour ${subject}`,
+              'Méthodologie claire avec suivi étape par étape',
+              'Devis transparent et délais respectés',
+            ]
+          : offerType === 'digital'
+          ? [
+              `Accès immédiat après commande à ${subject}`,
+              'Contenu structuré, actionnable et consultable sur mobile & PC',
+              'Mises à jour et support inclus',
+            ]
+          : [
+              `${subject} sélectionné avec soin (${cleanCategory || 'Collection Officielle'})`,
+              formattedPrice ? `Tarif direct boutique : ${formattedPrice}` : 'Excellent rapport qualité-prix',
+              'Commande rapide et livraison suivie',
+            ];
+
+      const finalBullets = briefBullets.length > 0 ? briefBullets : defaultBullets;
+      const fallbackHtml = `<h2>${subject}</h2>
+<p>${cleanBrief ? `${cleanBrief}. ` : ''}Découvrez <strong>${subject}</strong>${cleanCategory ? ` dans notre sélection <strong>${cleanCategory}</strong>` : ''}${formattedPrice ? `, disponible à <strong>${formattedPrice}</strong>` : ''}.</p>
+<h3>Points clés</h3>
+<ul>
+${finalBullets.map((b) => `  <li>${b}</li>`).join('\n')}
+</ul>`;
+
+      return res.json({
+        success: true,
+        source: 'contextual-fallback',
+        html: fallbackHtml,
+        keyFeatures: finalBullets.slice(0, 3),
+        badge: offerType === 'digital' ? 'Accès Instant' : offerType === 'service' ? 'Sur-Mesure' : 'Nouveau',
+      });
+    } catch (err: any) {
+      console.error('Product description AI route error:', err);
+      return res.status(500).json({ error: err?.message || 'Erreur lors de la génération IA' });
+    }
+  });
+
   // Module CV Pro : Reformulation IA des réalisations d'expériences
   app.post('/api/ai/resume-enhance', async (req, res) => {
     try {
@@ -11279,11 +14088,13 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
 
           // 2. Si le devoir est validé, mise à jour de la progression de l'étudiant dans enrollments
           if (evaluationReport.passed && courseId && studentId && lessonId) {
+            const safeStudentId = String(studentId || '').replace(/[^a-zA-Z0-9@._-]/g, '');
+            const isEmailId = safeStudentId.includes('@');
             const { data: currentEnroll } = await supabase
               .from('enrollments')
               .select('id, completed_lessons')
               .eq('course_id', courseId)
-              .or(`user_id.eq.${studentId},user_email.eq.${studentId}`)
+              .eq(isEmailId ? 'user_email' : 'user_id', safeStudentId)
               .maybeSingle();
 
             let lessonsList: string[] = currentEnroll?.completed_lessons || [];
@@ -11292,10 +14103,10 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
             }
 
             await supabase.from('enrollments').upsert({
-              id: currentEnroll?.id || `${courseId}_${studentId}`,
+              id: currentEnroll?.id || `${courseId}_${safeStudentId}`,
               course_id: courseId,
-              user_id: studentId.includes('-') && studentId.length === 36 ? studentId : undefined,
-              user_email: studentId.includes('@') ? studentId : `student_${studentId}@nanasore.internal`,
+              user_id: safeStudentId.includes('-') && safeStudentId.length === 36 ? safeStudentId : undefined,
+              user_email: isEmailId ? safeStudentId : `student_${safeStudentId}@nanasore.internal`,
               completed_lessons: lessonsList,
               status: 'active',
               updated_at: nowIso
@@ -11319,22 +14130,50 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
   });
 
   // =========================================================================
-  // 3.6. ENDPOINTS: CLOUDFLARE R2 VAULT PRESIGNED & REGISTER
+  // 3.6. ENDPOINTS: CLOUDFLARE R2 VAULT PRESIGNED & REGISTER (AUTH + JETON SIGNÉ + CAP 50 Mo)
   // =========================================================================
+  const MAX_VAULT_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 Mo strict (anti-OOM)
+
+  const signVaultUploadToken = (fileKey: string, expMs: number): string =>
+    crypto
+      .createHmac('sha256', PAYMENT_WEBHOOK_SECRET)
+      .update(`vault_put:${fileKey}:${expMs}`)
+      .digest('hex');
+
+  const verifyVaultUploadToken = (fileKey: string, expStr: string, sig: string): boolean => {
+    const expMs = Number(expStr || 0);
+    if (!fileKey || !sig || !Number.isFinite(expMs) || Date.now() > expMs) return false;
+    const expected = signVaultUploadToken(fileKey, expMs);
+    return timingSafeEqualsServer(sig, expected);
+  };
+
   app.post('/api/r2/presigned-url', async (req, res) => {
     try {
-      const { fileName, fileType, role = 'professeur', userId = 'user_01', courseId = 'general', assignmentId = 'devoir' } = req.body;
+      const supaUser = await resolveSupabaseUserFromRequest(req);
+      const studentSession = extractStudentSession(req);
+      const internalSecret = process.env.ADMIN_API_KEY || process.env.INTERNAL_API_SECRET || '';
+      const providedKey = String(req.headers['x-admin-api-key'] || req.headers['x-internal-secret'] || '');
+      const isInternal = Boolean(internalSecret && providedKey && timingSafeEqualsServer(providedKey, internalSecret));
+
+      if (!supaUser && !studentSession && !isInternal) {
+        return res.status(401).json({ error: 'Authentification requise pour téléverser dans le Coffre Cloud.' });
+      }
+
+      const { fileName, fileType, role = 'professeur', courseId = 'general', assignmentId = 'devoir' } = req.body || {};
+      const verifiedActorId = String(supaUser?.id || studentSession?.studentId || 'internal').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const cleanCourseId = String(courseId || 'general').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const cleanAssignmentId = String(assignmentId || 'devoir').replace(/[^a-zA-Z0-9_-]/g, '_');
       const timestamp = Date.now();
-      const sanitizedName = (fileName || 'document.pdf').replace(/[^a-zA-Z0-9.-]/g, '_');
+      const sanitizedName = String(fileName || 'document.pdf').replace(/[^a-zA-Z0-9.-]/g, '_');
       const zipFileName = sanitizedName.endsWith('.zip') ? sanitizedName : `${sanitizedName}.zip`;
 
       let fileKey = '';
-      if (role === 'professeur') {
-        fileKey = `academic/courses/${userId}/${courseId}/${timestamp}-${zipFileName}`;
-      } else if (role === 'vendor') {
-        fileKey = `products/vendors/${userId}/${timestamp}-${zipFileName}`;
+      if (role === 'professeur' && (supaUser || isInternal)) {
+        fileKey = `academic/courses/${verifiedActorId}/${cleanCourseId}/${timestamp}-${zipFileName}`;
+      } else if (role === 'vendor' && (supaUser || isInternal)) {
+        fileKey = `products/vendors/${verifiedActorId}/${timestamp}-${zipFileName}`;
       } else {
-        fileKey = `academic/submissions/${userId}/${assignmentId}/${timestamp}-${zipFileName}`;
+        fileKey = `academic/submissions/${verifiedActorId}/${cleanAssignmentId}/${timestamp}-${zipFileName}`;
       }
 
       // Si R2 est configuré dans le serveur
@@ -11350,10 +14189,12 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
         });
       }
 
-      // Fallback Stockage Coffre Serveur Réel (écrit réellement les octets dans DATA_DIR/vault_files)
+      // Fallback Stockage Coffre Serveur Réel signé HMAC (expiration 30 min)
+      const expMs = Date.now() + 30 * 60 * 1000;
+      const sig = signVaultUploadToken(fileKey, expMs);
       return res.json({
         success: true,
-        uploadUrl: `/api/vault/upload?key=${encodeURIComponent(fileKey)}`,
+        uploadUrl: `/api/vault/upload?key=${encodeURIComponent(fileKey)}&exp=${expMs}&sig=${sig}`,
         fileKey,
         bucket: 'nanasore-digital-vault',
         simulated: false,
@@ -11365,7 +14206,7 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
     }
   });
 
-  // Stockage binaire réel dans le Coffre Serveur (DATA_DIR/vault_files) — zéro faux 200 OK
+  // Stockage binaire réel dans le Coffre Serveur (DATA_DIR/vault_files) — authentifié/signé + écriture streamée plafonnée à 50 Mo
   const VAULT_FILES_DIR = path.join(DATA_DIR, 'vault_files');
   const DIGITAL_DELIVERIES_FILE = path.join(DATA_DIR, 'digital_deliveries.json');
   const sanitizeVaultKey = (rawKey: string) =>
@@ -11374,33 +14215,87 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
       .replace(/^\/+/, '')
       .replace(/[^a-zA-Z0-9._\/-]/g, '_');
 
-  const handleRealVaultUpload = (req: any, res: any) => {
+  const escapeEmailHtml = (input: any): string =>
+    String(input ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const handleRealVaultUpload = async (req: any, res: any) => {
     const rawKey = String(req.query?.key || '').trim();
     if (!rawKey) {
       return res.status(400).json({ success: false, error: 'Paramètre key requis.' });
     }
     const safeKey = sanitizeVaultKey(rawKey);
-    const fullPath = path.join(VAULT_FILES_DIR, safeKey);
+    const hasSignedToken = verifyVaultUploadToken(
+      rawKey,
+      String(req.query?.exp || ''),
+      String(req.query?.sig || '')
+    );
+    if (!hasSignedToken) {
+      const supaUser = await resolveSupabaseUserFromRequest(req);
+      if (!supaUser) {
+        return res.status(401).json({ success: false, error: 'Jeton d\'upload manquant, expiré ou invalide.' });
+      }
+    }
+
+    const declaredLength = Number(req.headers['content-length'] || 0);
+    if (declaredLength > MAX_VAULT_UPLOAD_BYTES) {
+      return res.status(413).json({ success: false, error: 'Fichier trop volumineux (maximum 50 Mo).' });
+    }
+
+    const fullPath = path.resolve(VAULT_FILES_DIR, safeKey);
+    const resolvedVaultRoot = path.resolve(VAULT_FILES_DIR);
+    if (!fullPath.startsWith(resolvedVaultRoot + path.sep)) {
+      return res.status(403).json({ success: false, error: 'Chemin de stockage interdit.' });
+    }
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
 
-    const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-    req.on('end', () => {
-      try {
-        const buffer = Buffer.concat(chunks);
-        fs.writeFileSync(fullPath, buffer);
-        return res.json({
-          success: true,
-          fileKey: safeKey,
-          bytesStored: buffer.length,
-          message: 'Fichier stocké dans le Coffre Cloud avec succès'
-        });
-      } catch (err: any) {
-        return res.status(500).json({ success: false, error: err?.message || 'Erreur écriture fichier.' });
+    let totalBytes = 0;
+    let aborted = false;
+    const writeStream = fs.createWriteStream(fullPath);
+
+    req.on('data', (chunk: Buffer) => {
+      if (aborted) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buf.length;
+      if (totalBytes > MAX_VAULT_UPLOAD_BYTES) {
+        aborted = true;
+        writeStream.destroy();
+        try { fs.unlinkSync(fullPath); } catch {}
+        if (!res.headersSent) {
+          res.status(413).json({ success: false, error: 'Limite maximale de 50 Mo dépassée.' });
+        }
+        req.destroy();
+        return;
       }
+      writeStream.write(buf);
     });
+
+    req.on('end', () => {
+      if (aborted) return;
+      writeStream.end(() => {
+        if (!res.headersSent) {
+          res.json({
+            success: true,
+            fileKey: safeKey,
+            bytesStored: totalBytes,
+            message: 'Fichier stocké dans le Coffre Cloud avec succès'
+          });
+        }
+      });
+    });
+
     req.on('error', (err: any) => {
-      return res.status(500).json({ success: false, error: err?.message || 'Erreur flux upload.' });
+      if (aborted) return;
+      aborted = true;
+      writeStream.destroy();
+      try { fs.unlinkSync(fullPath); } catch {}
+      if (!res.headersSent) {
+        res.status(500).json({ success: false, error: err?.message || 'Erreur flux upload.' });
+      }
     });
   };
 
@@ -11408,7 +14303,7 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
   app.put('/api/r2/upload-simulation', handleRealVaultUpload);
 
   // =========================================================================
-  // 3.7. LIVRAISON NUMÉRIQUE DOUBLE ACCÈS (EMAIL + LIEN DIRECT /download/:orderId)
+  // 3.7. LIVRAISON NUMÉRIQUE DOUBLE ACCÈS (AUTH OU PAIEMENT VÉRIFIÉ + ANTI-INJECTION HTML)
   // =========================================================================
   app.post('/api/digital/register-delivery', async (req, res) => {
     try {
@@ -11428,12 +14323,65 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
         storeName = 'Boutique Agréée',
       } = req.body || {};
 
-      const cleanOrderId = String(orderId || `CMD-${Date.now().toString().slice(-6)}`).trim();
+      const cleanOrderId = String(orderId || '').trim().replace(/[^a-zA-Z0-9_.:-]/g, '');
+      if (!cleanOrderId) {
+        return res.status(400).json({ success: false, error: 'Identifiant de commande (orderId) requis.' });
+      }
+
+      // Autorisation stricte : appelant authentifié (marchand/interne) OU commande payée vérifiée côté serveur
+      const supaUser = await resolveSupabaseUserFromRequest(req);
+      const internalSecret = process.env.ADMIN_API_KEY || process.env.INTERNAL_API_SECRET || '';
+      const providedKey = String(req.headers['x-admin-api-key'] || req.headers['x-internal-secret'] || '');
+      const isInternal = Boolean(internalSecret && providedKey && timingSafeEqualsServer(providedKey, internalSecret));
+
+      let isPaidOrderVerified = Boolean(supaUser || isInternal);
+      if (!isPaidOrderVerified) {
+        const verifiedPay = await paymentSecurity.verifyPayment({
+          orderId: cleanOrderId,
+          expectedAmount: 100,
+          expectedCurrency: 'XOF',
+        });
+        if (verifiedPay.verified) {
+          isPaidOrderVerified = true;
+        } else if (supabaseAdmin) {
+          const { data: paidOrder } = await supabaseAdmin
+            .from('orders')
+            .select('id, status, payment_status')
+            .eq('id', cleanOrderId)
+            .maybeSingle();
+          if (
+            paidOrder &&
+            (String(paidOrder.payment_status || '').toLowerCase() === 'paid' ||
+              ['paid', 'completed'].includes(String(paidOrder.status || '').toLowerCase()))
+          ) {
+            isPaidOrderVerified = true;
+          } else {
+            const { data: matchedSms } = await supabaseAdmin
+              .from('bf_sms_payments')
+              .select('id')
+              .eq('matched_order_id', cleanOrderId)
+              .in('status', ['matched', 'consumed'])
+              .maybeSingle();
+            if (matchedSms?.id) {
+              isPaidOrderVerified = true;
+            }
+          }
+        }
+      }
+
+      if (!isPaidOrderVerified) {
+        return res.status(403).json({
+          success: false,
+          code: 'DELIVERY_NOT_AUTHORIZED',
+          error: 'Livraison refusée : paiement de la commande non vérifié ou authentification requise.',
+        });
+      }
+
       const isCampusOrVip = deliveryMode === 'campus_private' || deliveryMode === 'vip_room';
       const canDownload = typeof allowDownload === 'boolean' ? allowDownload : !isCampusOrVip;
 
-      const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
-      const host = (req.headers['x-forwarded-host'] as string) || req.get('host') || 'nanasore.com';
+      const proto = req.protocol === 'http' ? 'http' : 'https';
+      const host = String(req.get('host') || 'nanasore.com').replace(/[^a-zA-Z0-9.:-]/g, '');
       const baseUrl = `${proto}://${host}`;
       const downloadUrl = `/download/${encodeURIComponent(cleanOrderId)}`;
       const absoluteDownloadUrl = `${baseUrl}${downloadUrl}`;
@@ -11441,13 +14389,17 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
 
       let emailSent = false;
       const brevoKey = process.env.BREVO_SMTP_KEY || process.env.BREVO_API_KEY;
-      if (canDownload && customerEmail && String(customerEmail).includes('@') && brevoKey) {
+      if (canDownload && customerEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(customerEmail).trim()) && brevoKey) {
         try {
+          const safeCustName = escapeEmailHtml(customerName);
+          const safeOrder = escapeEmailHtml(cleanOrderId);
+          const safeStore = escapeEmailHtml(storeName);
+          const safeProd = escapeEmailHtml(productName);
           const emailHtml = `
             <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;border:1px solid #e2e8f0;border-radius:16px;">
               <h2 style="color:#0056D2;margin-top:0;">Vos accès sont prêts 🎉</h2>
-              <p>Bonjour <strong>${String(customerName)}</strong>,</p>
-              <p>Merci pour votre commande <strong>${cleanOrderId}</strong> chez <strong>${String(storeName)}</strong> pour <strong>${String(productName)}</strong>.</p>
+              <p>Bonjour <strong>${safeCustName}</strong>,</p>
+              <p>Merci pour votre commande <strong>${safeOrder}</strong> chez <strong>${safeStore}</strong> pour <strong>${safeProd}</strong>.</p>
               <p>Vous disposez d'un double accès sécurisé :</p>
               <p style="margin:20px 0;">
                 <a href="${absoluteDownloadUrl}" style="display:inline-block;padding:12px 20px;background:#0056D2;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:bold;">
@@ -11467,9 +14419,9 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
               'content-type': 'application/json',
             },
             body: JSON.stringify({
-              sender: { name: String(storeName || 'Nanasore'), email: 'contact@nanasore.com' },
-              to: [{ email: String(customerEmail).trim(), name: String(customerName) }],
-              subject: `Vos accès de téléchargement — ${String(productName)} (${cleanOrderId})`,
+              sender: { name: String(storeName || 'Nanasore').slice(0, 80), email: 'contact@nanasore.com' },
+              to: [{ email: String(customerEmail).trim(), name: String(customerName).slice(0, 80) }],
+              subject: `Vos accès de téléchargement — ${String(productName).slice(0, 80)} (${cleanOrderId})`,
               htmlContent: emailHtml,
             }),
           });
@@ -11542,17 +14494,28 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
   app.get('/api/digital/deliveries', async (req, res) => {
     const emailFilter = String(req.query?.email || '').trim().toLowerCase();
     const phoneFilter = String(req.query?.phone || '').replace(/[^0-9]/g, '');
-    let list = readJsonArrayFile(DIGITAL_DELIVERIES_FILE);
 
-    if (emailFilter || phoneFilter) {
-      list = list.filter((d: any) => {
-        const matchEmail = emailFilter && String(d.customerEmail || '').toLowerCase() === emailFilter;
-        const matchPhone =
-          phoneFilter.length >= 6 &&
-          String(d.customerPhone || '').replace(/[^0-9]/g, '').endsWith(phoneFilter);
-        return matchEmail || matchPhone;
-      });
+    // Interdiction formelle de lister toutes les livraisons sans filtre précis (sauf Super-Admin authentifié)
+    if (!emailFilter && phoneFilter.length < 8) {
+      const supaUser = await resolveSupabaseUserFromRequest(req);
+      const isSuper = supaUser ? await isVerifiedSuperAdminUser(supaUser) : false;
+      if (!isSuper) {
+        return res.status(400).json({
+          success: false,
+          deliveries: [],
+          error: 'Veuillez saisir votre adresse e-mail ou numéro de téléphone complet pour retrouver vos achats.',
+        });
+      }
+      return res.json({ success: true, deliveries: readJsonArrayFile(DIGITAL_DELIVERIES_FILE).slice(0, 50) });
     }
+
+    const list = readJsonArrayFile(DIGITAL_DELIVERIES_FILE).filter((d: any) => {
+      const matchEmail = emailFilter && emailFilter.includes('@') && String(d.customerEmail || '').toLowerCase() === emailFilter;
+      const matchPhone =
+        phoneFilter.length >= 8 &&
+        String(d.customerPhone || '').replace(/[^0-9]/g, '').endsWith(phoneFilter.slice(-8));
+      return matchEmail || matchPhone;
+    });
 
     return res.json({ success: true, deliveries: list.slice(0, 50) });
   });
@@ -11566,12 +14529,15 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
         return res.status(400).json({ success: false, error: 'Identifiant de commande requis.' });
       }
 
+      const isPaidStatus = (val: any) =>
+        ['paid', 'completed', 'approved', 'success', 'succeeded', 'delivered'].includes(String(val || '').trim().toLowerCase());
+
       // 1. Recherche dans digital_deliveries.json
       let delivery: any = readJsonArrayFile(DIGITAL_DELIVERIES_FILE).find(
         (d: any) => d.orderId === orderId || d.id === orderId
       );
 
-      // 2. Fallback recherche dans Supabase digital_deliveries ou orders
+      // 2. Fallback recherche dans Supabase digital_deliveries ou orders (avec vérification stricte du paiement)
       if (!delivery && supabaseAdmin) {
         try {
           const { data: dRow } = await supabaseAdmin
@@ -11588,14 +14554,22 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
               fileKey: dRow.file_key,
               fileUrl: dRow.file_url,
               fileName: dRow.file_name,
+              paymentStatus: dRow.payment_status || dRow.status || 'paid',
             };
           } else {
             const { data: oRow } = await supabaseAdmin
               .from('orders')
-              .select('id, file_key, items, status')
+              .select('id, file_key, items, status, payment_status')
               .eq('id', orderId)
               .maybeSingle();
             if (oRow && oRow.file_key) {
+              if (!isPaidStatus(oRow.payment_status) && !isPaidStatus(oRow.status)) {
+                return res.status(403).json({
+                  success: false,
+                  code: 'PAYMENT_REQUIRED',
+                  error: 'Paiement non confirmé : le téléchargement est bloqué tant que la commande n\'est pas payée.',
+                });
+              }
               delivery = {
                 orderId: oRow.id,
                 productName: (Array.isArray(oRow.items) && oRow.items[0]?.name) || 'Produit Numérique',
@@ -11603,6 +14577,7 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
                 allowDownload: true,
                 fileKey: oRow.file_key,
                 fileName: path.basename(String(oRow.file_key)),
+                paymentStatus: oRow.payment_status || oRow.status,
               };
             }
           }
@@ -11613,6 +14588,14 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
         return res.status(404).json({
           success: false,
           error: `Aucun fichier téléchargeable trouvé pour la commande ${orderId}.`,
+        });
+      }
+
+      if (delivery.paymentStatus && !isPaidStatus(delivery.paymentStatus)) {
+        return res.status(403).json({
+          success: false,
+          code: 'PAYMENT_REQUIRED',
+          error: 'Paiement non confirmé pour cette livraison numérique.',
         });
       }
 
@@ -11645,20 +14628,20 @@ Réponds UNIQUEMENT au format JSON STRICT sans markdown entourant :
           return res.sendFile(localPath);
         }
 
-        // 6. Si Cloudflare R2 configuré → génère une vraie Signed URL 1h et redirige
+        // 6. Si Cloudflare R2 configuré → génère une vraie Signed URL 15 min (900s) et redirige
         if (process.env.R2_ENDPOINT_URL && process.env.R2_ACCESS_KEY_ID) {
           const { getSecureDownloadUrl } = await import('./lib/r2');
-          const signedUrl = await getSecureDownloadUrl(delivery.fileKey, 3600);
+          const signedUrl = await getSecureDownloadUrl(delivery.fileKey, 900);
           return res.redirect(302, signedUrl);
         }
 
-        // 7. Si Supabase Storage configuré → génère une Signed URL sur products_digital ou academic_uploads
+        // 7. Si Supabase Storage configuré → génère une Signed URL 15 min (900s) sur products_digital ou academic_uploads
         if (supabaseAdmin) {
           for (const bucket of ['products_digital', 'academic_uploads']) {
             try {
               const { data: signed } = await supabaseAdmin.storage
                 .from(bucket)
-                .createSignedUrl(delivery.fileKey, 3600);
+                .createSignedUrl(delivery.fileKey, 900);
               if (signed?.signedUrl) {
                 return res.redirect(302, signed.signedUrl);
               }
@@ -12189,7 +15172,7 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
 
   // =========================================================================
   // Endpoint Brevo Emailing Transactionnel & Notifications (v3 REST API)
-  // Expéditeur par défaut : Nanasore Team <admin@nanasore.com>
+  // Expéditeur par défaut : Nanasore Team <contact@nanasore.com>
   // =========================================================================
   app.post('/api/email/send', requireAuthenticatedUser, async (req, res) => {
     try {
@@ -12290,7 +15273,7 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
       // 1. Route BREVO (v3 REST API)
       if (provider === 'BREVO' || (!provider && process.env.BREVO_API_KEY)) {
         const brevoKey = config.apiKey || process.env.BREVO_API_KEY;
-        if (brevoKey && !brevoKey.startsWith('xkeysib-demo') && brevoKey !== 'xkeysib-78b190f845a7201c-sec49281') {
+        if (brevoKey && !brevoKey.startsWith('xkeysib-demo')) {
           try {
             const brevoResp = await fetch('https://api.brevo.com/v3/transactionalSMS/sms', {
               method: 'POST',
@@ -12401,14 +15384,21 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
         }
       }
 
-      // 4. Mode Bac à Sable / Simulation Réaliste Télécom
+      // 4. Mode Bac à Sable (uniquement hors production)
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({
+          success: false,
+          code: 'SMS_PROVIDER_NOT_CONFIGURED',
+          error: 'Aucune passerelle SMS réelle configurée ou valide (BREVO_API_KEY ou TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN requis).'
+        });
+      }
       const simAckId = `SMS-${provider.substring(0, 3)}-${Math.floor(100000 + Math.random() * 900000)}`;
       return res.json({
         success: true,
         provider,
         ackId: simAckId,
         simulated: true,
-        message: `Message transmis à la passerelle télécom vers ${to} (Mode bac à sable / Simulation réaliste).`
+        message: `Message transmis à la passerelle télécom vers ${to} (Mode bac à sable local).`
       });
     } catch (err: any) {
       console.error('[SERVER SMS HANDLER ERROR]', err);
@@ -12416,8 +15406,8 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
     }
   });
 
-  // Endpoint Vérification Réelle WooCommerce REST API v3
-  app.post('/api/woocommerce/test', async (req, res) => {
+  // Endpoint Vérification Réelle WooCommerce REST API v3 (Authentifié + protection anti-SSRF stricte)
+  app.post('/api/woocommerce/test', requireAuthenticatedUser, async (req, res) => {
     try {
       const { siteUrl, consumerKey, consumerSecret } = req.body || {};
 
@@ -12441,14 +15431,22 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
         });
       }
 
-      let cleanUrl = siteUrl.trim();
+      let cleanUrl = String(siteUrl || '').trim();
       if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
         cleanUrl = 'https://' + cleanUrl;
       }
       cleanUrl = cleanUrl.replace(/\/+$/, '');
 
+      const safeParsed = await resolveSafePublicUrl(cleanUrl);
+      if (!safeParsed) {
+        return res.status(400).json({
+          success: false,
+          message: 'URL WordPress invalide ou adresse réseau privée refusée.'
+        });
+      }
+
       const authHeader = 'Basic ' + Buffer.from(`${consumerKey.trim()}:${consumerSecret.trim()}`).toString('base64');
-      const testEndpoint = `${cleanUrl}/wp-json/wc/v3/products?per_page=1`;
+      const testEndpoint = `${safeParsed.origin}${safeParsed.pathname.replace(/\/+$/, '')}/wp-json/wc/v3/products?per_page=1`;
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 8000);
@@ -12456,6 +15454,7 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
       try {
         const response = await fetch(testEndpoint, {
           method: 'GET',
+          redirect: 'error',
           headers: {
             'Authorization': authHeader,
             'User-Agent': 'Nanasore-WooCommerce-Connector/2.0'
@@ -12506,6 +15505,1518 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
     } catch (err: any) {
       console.error('[WOOCOMMERCE TEST ERROR]', err);
       return res.status(500).json({ success: false, message: err.message || 'Erreur serveur interne test WooCommerce.' });
+    }
+  });
+
+  // ============================================================================
+  // PUBLICATION 1-CLIC (/api/deploy) + DOMAINES CUSTOM + FALLBACK SPA + BAAS CLOUD
+  // ============================================================================
+  const DEPLOYED_APPS_DIR = path.join(DATA_DIR, 'deployed_apps');
+  const BAAS_DATA_DIR = path.join(DATA_DIR, 'baas_data');
+  const BAAS_ENV_SECRET = process.env.SESSION_SECRET || process.env.JWT_SECRET;
+  if (!BAAS_ENV_SECRET) {
+    console.warn('[BAAS] SESSION_SECRET/JWT_SECRET absent : secret aléatoire temporaire (les sessions BaaS expirent au redémarrage).');
+  }
+  const BAAS_SECRET = BAAS_ENV_SECRET || crypto.randomBytes(32).toString('hex');
+
+  // --- Sécurité BaaS : tokens signés (HMAC) avec expiration, comparaison à temps constant ---
+  const BAAS_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+  const baasSignToken = (payload: Record<string, any>) => {
+    const now = Date.now();
+    const body = Buffer.from(JSON.stringify({ ...payload, iat: now, exp: now + BAAS_TOKEN_TTL_MS })).toString('base64url');
+    const sig = crypto.createHmac('sha256', BAAS_SECRET).update(body).digest('base64url');
+    return `${body}.${sig}`;
+  };
+
+  const baasVerifyToken = (authHeader?: string, projectId?: string): Record<string, any> | null => {
+    if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+    const token = authHeader.slice(7).trim();
+    const parts = token.split('.');
+    if (parts.length !== 2) return null;
+    const [body, sig] = parts;
+    const expected = crypto.createHmac('sha256', BAAS_SECRET).update(body).digest('base64url');
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    try {
+      const claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+      if (typeof claims.exp !== 'number' || claims.exp < Date.now()) return null;
+      if (projectId && claims.projectId !== projectId) return null; // token d'un autre projet
+      return claims;
+    } catch {
+      return null;
+    }
+  };
+
+  // --- Mots de passe : scrypt + sel aléatoire (les anciens hash SHA-256 sont migrés à la connexion) ---
+  const baasHashPassword = (password: string): string => {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+    return `scrypt$${salt}$${derived}`;
+  };
+
+  const baasVerifyPassword = (password: string, stored: string): { ok: boolean; legacy: boolean } => {
+    if (typeof stored === 'string' && stored.startsWith('scrypt$')) {
+      const [, salt, hash] = stored.split('$');
+      const derived = crypto.scryptSync(password, salt, 64);
+      const expected = Buffer.from(hash, 'hex');
+      return { ok: expected.length === derived.length && crypto.timingSafeEqual(derived, expected), legacy: false };
+    }
+    const legacyHash = crypto.createHash('sha256').update(password).digest('hex');
+    const a = Buffer.from(legacyHash);
+    const b = Buffer.from(String(stored || ''));
+    return { ok: a.length === b.length && crypto.timingSafeEqual(a, b), legacy: true };
+  };
+
+  // --- Anti brute-force : 10 tentatives / 15 min par IP + projet + email ---
+  const baasAttempts = new Map<string, { count: number; resetAt: number }>();
+  const baasRateLimited = (key: string): boolean => {
+    const now = Date.now();
+    const rec = baasAttempts.get(key);
+    if (!rec || rec.resetAt < now) {
+      baasAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      return false;
+    }
+    rec.count += 1;
+    return rec.count > 10;
+  };
+  const baasRateReset = (key: string) => baasAttempts.delete(key);
+
+  // --- Verrou d'écriture par collection (évite les écritures concurrentes qui s'écrasent) ---
+  const baasLocks = new Map<string, Promise<any>>();
+  const baasWithLock = async <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
+    const prev = baasLocks.get(key) || Promise.resolve();
+    const run = prev.catch(() => {}).then(fn);
+    baasLocks.set(key, run);
+    try {
+      return await run;
+    } finally {
+      if (baasLocks.get(key) === run) baasLocks.delete(key);
+    }
+  };
+
+  const saveCloudRegistry = async (key: string, value: any) => {
+    try {
+      if (supabaseAdmin) {
+        await supabaseAdmin
+          .from('flexstudio_kv_store')
+          .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+      }
+    } catch (_) {}
+  };
+
+  const loadCloudRegistry = async (key: string): Promise<any | null> => {
+    try {
+      if (supabaseAdmin) {
+        const { data } = await supabaseAdmin
+          .from('flexstudio_kv_store')
+          .select('value')
+          .eq('key', key)
+          .maybeSingle();
+        if (data?.value !== undefined) {
+          return typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+        }
+      }
+    } catch (_) {}
+    return null;
+  };
+
+  const sanitizeDeployPath = (rawPath: string): string | null => {
+    const clean = String(rawPath || '')
+      .replace(/\\/g, '/')
+      .replace(/^\/+/, '')
+      .replace(/\0/g, '');
+    if (!clean) return null;
+    const parts = clean.split('/').filter(Boolean);
+    if (parts.length === 0 || parts.some((seg) => seg === '.' || seg === '..')) return null;
+    return parts.join('/');
+  };
+
+  const STATIC_ASSET_EXTS = new Set([
+    '.js', '.mjs', '.cjs', '.css', '.map', '.json', '.xml', '.txt',
+    '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.ico', '.avif',
+    '.woff', '.woff2', '.ttf', '.eot', '.mp4', '.webm', '.mp3', '.pdf', '.wasm'
+  ]);
+
+  const servePublishedAppHtml = async (safeSub: string, reqPath: string, res: any) => {
+    const csp = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://esm.sh https://cdn.jsdelivr.net https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com",
+      "style-src 'self' 'unsafe-inline' https://esm.sh https://cdn.jsdelivr.net https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "img-src 'self' https: data: blob:",
+      "connect-src 'self' https:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'self'"
+    ].join('; ');
+    res.setHeader('Content-Security-Policy', csp);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+    const appDir = path.resolve(DEPLOYED_APPS_DIR, safeSub);
+    const cleanSubPath = sanitizeDeployPath(reqPath || 'index.html') || 'index.html';
+
+    const tryDiskFile = (rel: string): string | null => {
+      const candidate = path.resolve(appDir, rel);
+      if (!candidate.startsWith(appDir + path.sep)) return null;
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+      return null;
+    };
+
+    // 1. Fichier exact sur disque (ex: styles.css, app.js, assets/logo.png, about.html)
+    const exactDisk = tryDiskFile(cleanSubPath);
+    if (exactDisk) { res.sendFile(exactDisk); return true; }
+
+    // 2. Restauration depuis le registre cloud si le disque est vide (cold start)
+    const cloudBundle = await loadCloudRegistry(`deployed_app_${safeSub}`);
+    if (cloudBundle?.files && typeof cloudBundle.files === 'object') {
+      try {
+        fs.mkdirSync(appDir, { recursive: true });
+        for (const [rel, val] of Object.entries(cloudBundle.files)) {
+          const safeRel = sanitizeDeployPath(rel);
+          if (!safeRel) continue;
+          const dest = path.resolve(appDir, safeRel);
+          if (!dest.startsWith(appDir + path.sep)) continue;
+          fs.mkdirSync(path.dirname(dest), { recursive: true });
+          if (typeof val === 'string') {
+            fs.writeFileSync(dest, val, 'utf8');
+          } else if (val && typeof (val as any).content === 'string') {
+            const enc = (val as any).encoding === 'base64' ? 'base64' : 'utf8';
+            fs.writeFileSync(dest, (val as any).content, enc);
+          }
+        }
+      } catch (_) {}
+      const restoredDisk = tryDiskFile(cleanSubPath);
+      if (restoredDisk) { res.sendFile(restoredDisk); return true; }
+    }
+
+    // 3. Si c'est un asset statique manquant, ne pas renvoyer index.html (évite erreur MIME)
+    const ext = path.extname(cleanSubPath).toLowerCase();
+    if (ext && STATIC_ASSET_EXTS.has(ext)) {
+      res.status(404).send('Fichier introuvable.');
+      return true;
+    }
+
+    // 4. Fallback SPA vers index.html (routes client /dashboard, /produit/:id…)
+    const indexFile = tryDiskFile('index.html');
+    if (indexFile) { res.sendFile(indexFile); return true; }
+    if (cloudBundle?.indexHtml) {
+      try {
+        fs.mkdirSync(appDir, { recursive: true });
+        fs.writeFileSync(path.join(appDir, 'index.html'), cloudBundle.indexHtml, 'utf8');
+      } catch (_) {}
+      res.type('text/html').send(cloudBundle.indexHtml);
+      return true;
+    }
+    return null;
+  };
+
+  // Routage automatique des domaines personnalisés vers leur app publiée (/app/:subdomain)
+  app.use(async (req, res, next) => {
+    if (req.path.startsWith('/api/') || req.path.startsWith('/app/')) return next();
+    const rawHost = String(req.headers.host || '').split(':')[0].toLowerCase().trim();
+    if (!rawHost || rawHost === 'localhost' || rawHost.endsWith('.onrender.com')) return next();
+    const mapped = await loadCloudRegistry(`custom_app_domain_${rawHost}`);
+    if (mapped?.subdomain) {
+      const served = await servePublishedAppHtml(mapped.subdomain, req.path, res);
+      if (served) return;
+    }
+    return next();
+  });
+
+  app.post('/api/deploy', async (req, res) => {
+    try {
+      const { subdomain, files } = req.body || {};
+      const safeSub = String(subdomain || 'app')
+        .toLowerCase()
+        .replace(/[^a-z0-9-]/g, '-')
+        .replace(/^-+|-+$/g, '') || 'app';
+      if (!files || typeof files !== 'object' || Array.isArray(files)) {
+        return res.status(400).json({ message: 'Objet files requis pour le déploiement.' });
+      }
+      const rawIndex = files['index.html'];
+      const indexHtml = typeof rawIndex === 'string' ? rawIndex : rawIndex?.content;
+      if (!indexHtml || typeof indexHtml !== 'string') {
+        return res.status(400).json({ message: 'index.html requis pour le déploiement.' });
+      }
+
+      const entries = Object.entries(files);
+      if (entries.length > 200) {
+        return res.status(400).json({ message: 'Maximum 200 fichiers par déploiement.' });
+      }
+
+      const appDir = path.resolve(DEPLOYED_APPS_DIR, safeSub);
+      fs.mkdirSync(appDir, { recursive: true });
+
+      const persistedFiles: Record<string, string | { content: string; encoding: 'base64' | 'utf8' }> = {};
+      let totalBytes = 0;
+      const MAX_TOTAL_BYTES = 10 * 1024 * 1024;
+      const deployedPaths: string[] = [];
+
+      for (const [rawRel, rawVal] of entries) {
+        const safeRel = sanitizeDeployPath(rawRel);
+        if (!safeRel) {
+          return res.status(400).json({ message: `Chemin de fichier invalide : ${rawRel}` });
+        }
+        const dest = path.resolve(appDir, safeRel);
+        if (!dest.startsWith(appDir + path.sep)) {
+          return res.status(400).json({ message: `Chemin interdit : ${rawRel}` });
+        }
+        let buf: Buffer;
+        if (typeof rawVal === 'string') {
+          buf = Buffer.from(rawVal, 'utf8');
+          persistedFiles[safeRel] = rawVal;
+        } else if (rawVal && typeof (rawVal as any).content === 'string') {
+          const enc = (rawVal as any).encoding === 'base64' ? 'base64' : 'utf8';
+          buf = Buffer.from((rawVal as any).content, enc);
+          persistedFiles[safeRel] = { content: (rawVal as any).content, encoding: enc };
+        } else {
+          continue;
+        }
+        totalBytes += buf.length;
+        if (totalBytes > MAX_TOTAL_BYTES) {
+          return res.status(413).json({ message: 'Taille totale du déploiement limitée à 10 Mo.' });
+        }
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, buf);
+        deployedPaths.push(safeRel);
+      }
+
+      await saveCloudRegistry(`deployed_app_${safeSub}`, {
+        subdomain: safeSub,
+        indexHtml,
+        files: persistedFiles,
+        updatedAt: new Date().toISOString(),
+      });
+      const deploymentId = `dep_${Date.now().toString(36)}`;
+      const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
+      const host = req.headers.host || '';
+      const distinctSitesOrigin = String(process.env.PUBLIC_SITES_ORIGIN || '').replace(/\/+$/, '');
+      const publicUrl = distinctSitesOrigin
+        ? `${distinctSitesOrigin}/app/${safeSub}`
+        : host
+        ? `${proto}://${host}/app/${safeSub}`
+        : `/app/${safeSub}`;
+      return res.json({ publicUrl, deploymentId, subdomain: safeSub, fileCount: deployedPaths.length, files: deployedPaths });
+    } catch (err: any) {
+      console.error('[DEPLOY ERROR]', err);
+      return res.status(500).json({ message: err.message || 'Erreur lors du déploiement.' });
+    }
+  });
+
+  app.post('/api/deploy/domain', async (req, res) => {
+    try {
+      const domain = String(req.body?.domain || '').toLowerCase().replace(/^https?:\/\//, '').split('/')[0].trim();
+      const subdomain = String(req.body?.subdomain || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+      if (!domain || !subdomain) {
+        return res.status(400).json({ message: 'Domaine et sous-domaine requis.' });
+      }
+      await saveCloudRegistry(`custom_app_domain_${domain}`, { domain, subdomain, updatedAt: new Date().toISOString() });
+      return res.json({ ok: true, domain, subdomain });
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message || 'Erreur liaison domaine.' });
+    }
+  });
+
+  app.get(['/app/:subdomain', '/app/:subdomain/*'], async (req, res, next) => {
+    const safeSub = String(req.params.subdomain || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '');
+    if (!safeSub) return next();
+    const prefix = `/app/${req.params.subdomain}`;
+    const subPath = req.path.startsWith(prefix) ? req.path.slice(prefix.length) : '';
+    const served = await servePublishedAppHtml(safeSub, subPath, res);
+    if (!served) {
+      return res.status(404).send('Application non publiée.');
+    }
+  });
+
+  const readBaasCollection = async (projectId: string, col: string): Promise<any[]> => {
+    const colFile = path.join(BAAS_DATA_DIR, projectId, `${col}.json`);
+    if (fs.existsSync(colFile)) {
+      return JSON.parse(fs.readFileSync(colFile, 'utf8'));
+    }
+    const cloudRows = await loadCloudRegistry(`baas_${projectId}_${col}`);
+    if (Array.isArray(cloudRows)) {
+      try {
+        fs.mkdirSync(path.join(BAAS_DATA_DIR, projectId), { recursive: true });
+        fs.writeFileSync(colFile, JSON.stringify(cloudRows, null, 2), 'utf8');
+      } catch (_) {}
+      return cloudRows;
+    }
+    return [];
+  };
+
+  const writeBaasCollection = async (projectId: string, col: string, rows: any[]) => {
+    const projDir = path.join(BAAS_DATA_DIR, projectId);
+    fs.mkdirSync(projDir, { recursive: true });
+    fs.writeFileSync(path.join(projDir, `${col}.json`), JSON.stringify(rows, null, 2), 'utf8');
+    await saveCloudRegistry(`baas_${projectId}_${col}`, rows);
+  };
+
+  // ============================================================================
+  // BAAS — AUTH SÉCURISÉE + CRUD COMPLET DES COLLECTIONS (règles d'accès par collection)
+  // ============================================================================
+  const baasProjectId = (req: any): string =>
+    String(req.headers['x-project-id'] || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
+  const baasCollectionName = (raw: any): string =>
+    String(raw || 'items').replace(/[^a-zA-Z0-9_-]/g, '') || 'items';
+  const BAAS_MAX_ROWS = 10000;
+  const BAAS_MAX_ITEM_BYTES = 64 * 1024;
+  const BAAS_PROTECTED_FIELDS = ['id', 'createdBy', 'createdAt', 'updatedAt', 'updatedBy'];
+  const BAAS_ACCESS_LEVELS = ['public', 'auth', 'owner', 'admin'] as const;
+  type BaasLevel = (typeof BAAS_ACCESS_LEVELS)[number];
+  type BaasRules = { read: BaasLevel; create: BaasLevel; update: BaasLevel; delete: BaasLevel };
+  // Défaut : lecture & création publiques (formulaires, listes), modification/suppression réservées au propriétaire ou admin.
+  const BAAS_DEFAULT_RULES: BaasRules = { read: 'public', create: 'public', update: 'owner', delete: 'owner' };
+
+  const baasValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
+
+  const baasLoadRules = async (projectId: string, col: string): Promise<BaasRules> => {
+    const all = await readBaasCollection(projectId, '_rules');
+    const found = all.find((r) => r.id === col);
+    return { ...BAAS_DEFAULT_RULES, ...(found?.rules || {}) };
+  };
+
+  const baasAuthorize = (
+    level: BaasLevel,
+    claims: Record<string, any> | null,
+    row?: any
+  ): { ok: boolean; status: number; message: string } => {
+    if (level === 'public') return { ok: true, status: 200, message: '' };
+    if (!claims) return { ok: false, status: 401, message: 'Authentification requise.' };
+    if (level === 'auth') return { ok: true, status: 200, message: '' };
+    if (claims.role === 'admin') return { ok: true, status: 200, message: '' };
+    if (level === 'admin') return { ok: false, status: 403, message: 'Réservé aux administrateurs.' };
+    // owner
+    if (row && row.createdBy && row.createdBy === claims.sub) return { ok: true, status: 200, message: '' };
+    if (!row) return { ok: true, status: 200, message: '' };
+    return { ok: false, status: 403, message: 'Vous ne pouvez modifier que vos propres éléments.' };
+  };
+
+  const baasCleanBody = (body: any): Record<string, any> | null => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(body)) {
+      if (BAAS_PROTECTED_FIELDS.includes(k) || k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      out[k] = v;
+    }
+    if (Buffer.byteLength(JSON.stringify(out), 'utf8') > BAAS_MAX_ITEM_BYTES) return null;
+    return out;
+  };
+
+  const baasSession = (req: any, projectId: string) => baasVerifyToken(req.headers.authorization, projectId);
+
+  app.post('/api/baas/auth/register', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const password = String(req.body?.password || '');
+      const name = String(req.body?.name || '').trim().slice(0, 100);
+      if (!baasValidEmail(email)) return res.status(400).json({ message: 'Email invalide.' });
+      if (password.length < 8 || password.length > 200) {
+        return res.status(400).json({ message: 'Le mot de passe doit contenir au moins 8 caractères.' });
+      }
+      if (baasRateLimited(`reg:${req.ip}:${projectId}`)) {
+        return res.status(429).json({ message: 'Trop de tentatives. Réessayez dans quelques minutes.' });
+      }
+      const user = await baasWithLock(`${projectId}/_users`, async () => {
+        const users = await readBaasCollection(projectId, '_users');
+        if (users.some((u) => String(u.email).toLowerCase() === email)) return null;
+        const created = {
+          id: `usr_${crypto.randomBytes(8).toString('hex')}`,
+          email,
+          name,
+          role: users.length === 0 ? 'admin' : 'user', // 1er compte du projet = admin
+          passwordHash: baasHashPassword(password),
+          createdAt: new Date().toISOString(),
+        };
+        users.push(created);
+        await writeBaasCollection(projectId, '_users', users);
+        return created;
+      });
+      if (!user) return res.status(409).json({ message: 'Un compte existe déjà avec cet email.' });
+      const token = baasSignToken({ sub: user.id, email: user.email, role: user.role, projectId });
+      return res.status(201).json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role } });
+    } catch (err: any) {
+      return res.status(500).json({ message: 'Erreur inscription BaaS.' });
+    }
+  });
+
+  app.post('/api/baas/auth/login', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const password = String(req.body?.password || '');
+      const rlKey = `login:${req.ip}:${projectId}:${email}`;
+      if (baasRateLimited(rlKey)) {
+        return res.status(429).json({ message: 'Trop de tentatives. Réessayez dans quelques minutes.' });
+      }
+      const result = await baasWithLock(`${projectId}/_users`, async () => {
+        const users = await readBaasCollection(projectId, '_users');
+        const found = users.find((u) => String(u.email).toLowerCase() === email);
+        // Hash factice si l'utilisateur n'existe pas : même temps de réponse
+        const check = baasVerifyPassword(password, found?.passwordHash || 'scrypt$00$00');
+        if (!found || !check.ok) return null;
+        if (check.legacy) {
+          found.passwordHash = baasHashPassword(password); // migration SHA-256 → scrypt
+          await writeBaasCollection(projectId, '_users', users);
+        }
+        return found;
+      });
+      if (!result) return res.status(401).json({ message: 'Identifiants invalides.' });
+      baasRateReset(rlKey);
+      const role = result.role || 'user';
+      const token = baasSignToken({ sub: result.id, email: result.email, role, projectId });
+      return res.json({ token, user: { id: result.id, email: result.email, name: result.name, role } });
+    } catch (err: any) {
+      return res.status(500).json({ message: 'Erreur connexion BaaS.' });
+    }
+  });
+
+  app.get('/api/baas/auth/me', async (req, res) => {
+    const projectId = baasProjectId(req);
+    const claims = baasSession(req, projectId);
+    if (!claims) return res.status(401).json({ message: 'Session invalide ou expirée.' });
+    const users = await readBaasCollection(projectId, '_users');
+    const u = users.find((x) => x.id === claims.sub);
+    if (!u) return res.status(401).json({ message: 'Compte introuvable.' });
+    return res.json({ user: { id: u.id, email: u.email, name: u.name, role: u.role || 'user' } });
+  });
+
+  app.post('/api/baas/auth/change-password', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const claims = baasSession(req, projectId);
+      if (!claims) return res.status(401).json({ message: 'Authentification requise.' });
+      const current = String(req.body?.currentPassword || '');
+      const next = String(req.body?.newPassword || '');
+      if (next.length < 8 || next.length > 200) {
+        return res.status(400).json({ message: 'Le nouveau mot de passe doit contenir au moins 8 caractères.' });
+      }
+      const ok = await baasWithLock(`${projectId}/_users`, async () => {
+        const users = await readBaasCollection(projectId, '_users');
+        const u = users.find((x) => x.id === claims.sub);
+        if (!u || !baasVerifyPassword(current, u.passwordHash).ok) return false;
+        u.passwordHash = baasHashPassword(next);
+        await writeBaasCollection(projectId, '_users', users);
+        return true;
+      });
+      if (!ok) return res.status(403).json({ message: 'Mot de passe actuel incorrect.' });
+      return res.json({ ok: true });
+    } catch {
+      return res.status(500).json({ message: 'Erreur changement de mot de passe.' });
+    }
+  });
+
+  // Liste des collections du projet + leurs règles (admin uniquement)
+  app.get('/api/baas/collections', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const claims = baasSession(req, projectId);
+      if (claims?.role !== 'admin') return res.status(403).json({ message: 'Réservé aux administrateurs.' });
+      const projDir = path.join(BAAS_DATA_DIR, projectId);
+      const names = new Set<string>();
+      if (fs.existsSync(projDir)) {
+        for (const f of fs.readdirSync(projDir)) {
+          if (f.endsWith('.json') && !f.startsWith('_')) {
+            names.add(f.replace(/\.json$/, ''));
+          }
+        }
+      }
+      const allRules = await readBaasCollection(projectId, '_rules');
+      for (const r of allRules) {
+        if (r?.id && !String(r.id).startsWith('_')) names.add(String(r.id));
+      }
+      const list = await Promise.all(
+        Array.from(names).sort().map(async (name) => {
+          const rows = await readBaasCollection(projectId, name);
+          const rules = await baasLoadRules(projectId, name);
+          return { name, count: rows.length, rules };
+        })
+      );
+      return res.json(list);
+    } catch {
+      return res.status(500).json({ message: 'Erreur liste des collections.' });
+    }
+  });
+
+  // Liste : filtres ?champ=valeur, ?_q=texte, ?_sort=champ&_order=asc|desc, ?_limit=&_offset= (tableau + X-Total-Count)
+  app.get('/api/baas/collections/:collection', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      if (col.startsWith('_')) return res.status(403).json({ message: 'Accès interdit.' });
+      const claims = baasSession(req, projectId);
+      if (req.headers.authorization && !claims) return res.status(401).json({ message: 'Token BaaS invalide ou expiré.' });
+      const rules = await baasLoadRules(projectId, col);
+      const authz = baasAuthorize(rules.read, claims);
+      if (!authz.ok) return res.status(authz.status).json({ message: authz.message });
+      let rows = await readBaasCollection(projectId, col);
+      // 'owner' en lecture : chacun ne voit que ses éléments
+      if (rules.read === 'owner' && claims?.role !== 'admin') rows = rows.filter((r) => r.createdBy === claims?.sub);
+
+      const q = req.query as Record<string, any>;
+      const reserved = ['_q', '_sort', '_order', '_limit', '_offset'];
+      for (const [k, v] of Object.entries(q)) {
+        if (reserved.includes(k) || typeof v !== 'string') continue;
+        rows = rows.filter((r) => String(r[k]) === v);
+      }
+      if (typeof q._q === 'string' && q._q.trim()) {
+        const needle = q._q.trim().toLowerCase();
+        rows = rows.filter((r) => JSON.stringify(r).toLowerCase().includes(needle));
+      }
+      if (typeof q._sort === 'string' && q._sort) {
+        const dir = q._order === 'desc' ? -1 : 1;
+        const f = q._sort;
+        rows = [...rows].sort((a, b) => (a[f] > b[f] ? dir : a[f] < b[f] ? -dir : 0));
+      }
+      const total = rows.length;
+      const offset = Math.max(0, parseInt(String(q._offset ?? '0'), 10) || 0);
+      const limit = Math.min(1000, Math.max(1, parseInt(String(q._limit ?? '1000'), 10) || 1000));
+      res.setHeader('X-Total-Count', String(total));
+      res.setHeader('Access-Control-Expose-Headers', 'X-Total-Count');
+      return res.json(rows.slice(offset, offset + limit));
+    } catch (err: any) {
+      return res.status(500).json({ message: 'Erreur lecture collection.' });
+    }
+  });
+
+  app.get('/api/baas/collections/:collection/:id', async (req, res, next) => {
+    if (req.params.id === '_rules') return next();
+    try {
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      if (col.startsWith('_')) return res.status(403).json({ message: 'Accès interdit.' });
+      const claims = baasSession(req, projectId);
+      if (req.headers.authorization && !claims) return res.status(401).json({ message: 'Token BaaS invalide ou expiré.' });
+      const rules = await baasLoadRules(projectId, col);
+      const rows = await readBaasCollection(projectId, col);
+      const row = rows.find((r) => r.id === req.params.id);
+      if (!row) return res.status(404).json({ message: 'Élément introuvable.' });
+      const authz = baasAuthorize(rules.read, claims, row);
+      if (!authz.ok) return res.status(authz.status).json({ message: authz.message });
+      return res.json(row);
+    } catch {
+      return res.status(500).json({ message: 'Erreur lecture élément.' });
+    }
+  });
+
+  app.post('/api/baas/collections/:collection', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      if (col.startsWith('_')) return res.status(403).json({ message: 'Accès interdit.' });
+      const claims = baasSession(req, projectId);
+      if (req.headers.authorization && !claims) return res.status(401).json({ message: 'Token BaaS invalide ou expiré.' });
+      const rules = await baasLoadRules(projectId, col);
+      const authz = baasAuthorize(rules.create === 'owner' ? 'auth' : rules.create, claims);
+      if (!authz.ok) return res.status(authz.status).json({ message: authz.message });
+      const body = baasCleanBody(req.body);
+      if (!body) return res.status(400).json({ message: 'Corps invalide ou trop volumineux (64 Ko max).' });
+      const created = await baasWithLock(`${projectId}/${col}`, async () => {
+        const rows = await readBaasCollection(projectId, col);
+        if (rows.length >= BAAS_MAX_ROWS) return null;
+        const item = {
+          ...body,
+          id: `item_${crypto.randomBytes(8).toString('hex')}`,
+          createdBy: claims?.sub || null,
+          createdAt: new Date().toISOString(),
+        };
+        rows.push(item);
+        await writeBaasCollection(projectId, col, rows);
+        return item;
+      });
+      if (!created) return res.status(413).json({ message: `Collection pleine (${BAAS_MAX_ROWS} éléments max).` });
+      return res.status(201).json(created);
+    } catch (err: any) {
+      return res.status(500).json({ message: 'Erreur écriture collection.' });
+    }
+  });
+
+  const baasUpdateHandler = (merge: boolean) => async (req: any, res: any, next: any) => {
+    if (req.params.id === '_rules') return next();
+    try {
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      if (col.startsWith('_')) return res.status(403).json({ message: 'Accès interdit.' });
+      const claims = baasSession(req, projectId);
+      if (req.headers.authorization && !claims) return res.status(401).json({ message: 'Token BaaS invalide ou expiré.' });
+      const body = baasCleanBody(req.body);
+      if (!body) return res.status(400).json({ message: 'Corps invalide ou trop volumineux (64 Ko max).' });
+      const rules = await baasLoadRules(projectId, col);
+      const out = await baasWithLock(`${projectId}/${col}`, async () => {
+        const rows = await readBaasCollection(projectId, col);
+        const idx = rows.findIndex((r) => r.id === req.params.id);
+        if (idx < 0) return { status: 404, message: 'Élément introuvable.' };
+        const authz = baasAuthorize(rules.update, claims, rows[idx]);
+        if (!authz.ok) return { status: authz.status, message: authz.message };
+        const prev = rows[idx];
+        const next = {
+          ...(merge ? prev : {}),
+          ...body,
+          id: prev.id,
+          createdBy: prev.createdBy ?? null,
+          createdAt: prev.createdAt,
+          updatedAt: new Date().toISOString(),
+          updatedBy: claims?.sub || null,
+        };
+        rows[idx] = next;
+        await writeBaasCollection(projectId, col, rows);
+        return { status: 200, item: next };
+      });
+      if ('message' in out) return res.status(out.status).json({ message: out.message });
+      return res.json(out.item);
+    } catch {
+      return res.status(500).json({ message: 'Erreur mise à jour élément.' });
+    }
+  };
+  app.put('/api/baas/collections/:collection/:id', baasUpdateHandler(false));
+  app.patch('/api/baas/collections/:collection/:id', baasUpdateHandler(true));
+
+  app.delete('/api/baas/collections/:collection/:id', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      if (col.startsWith('_')) return res.status(403).json({ message: 'Accès interdit.' });
+      const claims = baasSession(req, projectId);
+      if (req.headers.authorization && !claims) return res.status(401).json({ message: 'Token BaaS invalide ou expiré.' });
+      const rules = await baasLoadRules(projectId, col);
+      const out = await baasWithLock(`${projectId}/${col}`, async () => {
+        const rows = await readBaasCollection(projectId, col);
+        const idx = rows.findIndex((r) => r.id === req.params.id);
+        if (idx < 0) return { status: 404, message: 'Élément introuvable.' };
+        const authz = baasAuthorize(rules.delete, claims, rows[idx]);
+        if (!authz.ok) return { status: authz.status, message: authz.message };
+        rows.splice(idx, 1);
+        await writeBaasCollection(projectId, col, rows);
+        return { status: 200 };
+      });
+      if ('message' in out) return res.status(out.status).json({ message: out.message });
+      return res.json({ ok: true });
+    } catch {
+      return res.status(500).json({ message: 'Erreur suppression élément.' });
+    }
+  });
+
+  // Règles d'accès d'une collection (admin du projet uniquement)
+  app.get('/api/baas/collections/:collection/_rules', async (req, res) => {
+    const projectId = baasProjectId(req);
+    const col = baasCollectionName(req.params.collection);
+    const claims = baasSession(req, projectId);
+    if (claims?.role !== 'admin') return res.status(403).json({ message: 'Réservé aux administrateurs.' });
+    return res.json(await baasLoadRules(projectId, col));
+  });
+
+  app.put('/api/baas/collections/:collection/_rules', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      const claims = baasSession(req, projectId);
+      if (claims?.role !== 'admin') return res.status(403).json({ message: 'Réservé aux administrateurs.' });
+      const rules: Partial<BaasRules> = {};
+      for (const op of ['read', 'create', 'update', 'delete'] as const) {
+        const v = req.body?.[op];
+        if (v !== undefined) {
+          if (!BAAS_ACCESS_LEVELS.includes(v)) return res.status(400).json({ message: `Niveau invalide pour ${op}.` });
+          rules[op] = v;
+        }
+      }
+      await baasWithLock(`${projectId}/_rules`, async () => {
+        const all = await readBaasCollection(projectId, '_rules');
+        const i = all.findIndex((r) => r.id === col);
+        const entry = { id: col, rules: { ...(i >= 0 ? all[i].rules : {}), ...rules } };
+        if (i >= 0) all[i] = entry;
+        else all.push(entry);
+        await writeBaasCollection(projectId, '_rules', all);
+      });
+      return res.json(await baasLoadRules(projectId, col));
+    } catch {
+      return res.status(500).json({ message: 'Erreur mise à jour des règles.' });
+    }
+  });
+
+  app.post('/api/baas/collections/:collection/init', async (req, res) => {
+    try {
+      const projectId = baasProjectId(req);
+      const col = baasCollectionName(req.params.collection);
+      if (col.startsWith('_')) return res.status(403).json({ message: 'Accès interdit.' });
+      await baasWithLock(`${projectId}/${col}`, async () => {
+        const existing = await readBaasCollection(projectId, col);
+        if (existing.length === 0) {
+          const seed = Array.isArray(req.body?.seedItems) ? req.body.seedItems.slice(0, 200) : [];
+          const rows = seed
+            .map((s: any) => baasCleanBody(s))
+            .filter(Boolean)
+            .map((s: any) => ({
+              ...s,
+              id: `item_${crypto.randomBytes(8).toString('hex')}`,
+              createdBy: null,
+              createdAt: new Date().toISOString(),
+            }));
+          await writeBaasCollection(projectId, col, rows);
+        }
+      });
+      return res.json({ ok: true, collection: col });
+    } catch {
+      return res.status(500).json({ message: 'Erreur init collection.' });
+    }
+  });
+
+  // ============================================================================
+  // FLEXMARKET PRO API — PERSISTANCE SUPABASE (TEMPLATES, ACHATS, REVENUS 80/20)
+  // ============================================================================
+  app.get('/api/marketplace/templates', async (_req, res) => {
+    try {
+      if (!supabaseAdmin) {
+        return res.json({ ok: true, templates: [] });
+      }
+      const { data, error } = await supabaseAdmin
+        .from('flexmarket_templates')
+        .select('*')
+        .eq('status', 'approved')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (error) {
+        return res.json({ ok: true, templates: [], warning: error.message });
+      }
+      return res.json({ ok: true, templates: data || [] });
+    } catch (err: any) {
+      return res.json({ ok: true, templates: [], warning: err?.message });
+    }
+  });
+
+  app.post('/api/marketplace/templates', async (req, res) => {
+    try {
+      const tpl = req.body || {};
+      if (!tpl.id || !tpl.title) {
+        return res.status(400).json({ message: 'id et title requis.' });
+      }
+      if (!supabaseAdmin) {
+        return res.json({ ok: true, template: tpl, localOnly: true });
+      }
+      const row = {
+        id: String(tpl.id),
+        title: String(tpl.title),
+        cat: ['app', 'funnel', 'site', 'theme'].includes(tpl.cat) ? tpl.cat : 'site',
+        cat_label: String(tpl.catLabel || 'Site Web'),
+        price_fcfa: Math.max(0, Number(tpl.priceFcfa ?? (tpl.price ? Math.round(tpl.price * 655) : 0))),
+        price_eur: Math.max(0, Number(tpl.price || 0)),
+        rating: Number(tpl.rating || 5.0),
+        clones_count: Number(tpl.clones || 1),
+        author_id: tpl.authorId ? String(tpl.authorId) : null,
+        author_name: String(tpl.author || 'Mon Studio'),
+        verified: true,
+        description: String(tpl.desc || ''),
+        tags: Array.isArray(tpl.tags) ? tpl.tags : [],
+        thumb_type: String(tpl.thumbType || 'bento'),
+        primary_color: String(tpl.primaryColor || '#1d4ed8'),
+        accent_color: String(tpl.accentColor || '#6366f1'),
+        bg_color: String(tpl.bgColor || '#08080c'),
+        routes: Array.isArray(tpl.routes) ? tpl.routes : ['/'],
+        app_state: tpl.appState && typeof tpl.appState === 'object' ? tpl.appState : {},
+        specs: tpl.specs && typeof tpl.specs === 'object' ? tpl.specs : {},
+        blocks: Array.isArray(tpl.blocks) ? tpl.blocks : [],
+        status: 'approved',
+        updated_at: new Date().toISOString()
+      };
+      const { data, error } = await supabaseAdmin
+        .from('flexmarket_templates')
+        .upsert(row, { onConflict: 'id' })
+        .select()
+        .single();
+      if (error) {
+        return res.status(200).json({ ok: false, warning: error.message, template: row });
+      }
+      return res.json({ ok: true, template: data });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur publication template.' });
+    }
+  });
+
+  app.delete('/api/marketplace/templates/:id', async (req, res) => {
+    try {
+      const tplId = String(req.params.id || '').trim();
+      if (!tplId) {
+        return res.status(400).json({ message: 'ID template requis.' });
+      }
+      if (!supabaseAdmin) {
+        return res.json({ ok: true, deleted: tplId, localOnly: true });
+      }
+      const { error } = await supabaseAdmin
+        .from('flexmarket_templates')
+        .delete()
+        .eq('id', tplId);
+      if (error) {
+        return res.status(200).json({ ok: false, warning: error.message });
+      }
+      return res.json({ ok: true, deleted: tplId });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur suppression template.' });
+    }
+  });
+
+  app.post('/api/marketplace/purchase', async (req, res) => {
+    try {
+      const {
+        templateId,
+        templateTitle,
+        buyerId = null,
+        buyerEmail = null,
+        authorId = null,
+        authorName = 'NaNaSwitch Official',
+        amountFcfa = 0,
+        paymentProvider = 'UltimateCheckout',
+        paymentReference = null
+      } = req.body || {};
+      if (!templateId) {
+        return res.status(400).json({ message: 'templateId requis.' });
+      }
+      const amount = Math.max(0, Math.round(Number(amountFcfa) || 0));
+      const creatorShare = Math.floor(amount * (1 - 0.14)); // 14 % commission officielle (src/config/commissionRates.ts)
+      const platformFee = Math.max(0, amount - creatorShare);
+
+      if (!supabaseAdmin) {
+        return res.json({
+          ok: true,
+          localOnly: true,
+          purchase: {
+            template_id: templateId,
+            amount_fcfa: amount,
+            creator_share_fcfa: creatorShare,
+            platform_fee_fcfa: platformFee
+          }
+        });
+      }
+
+      const { data, error } = await supabaseAdmin.rpc('record_flexmarket_purchase', {
+        p_template_id: String(templateId),
+        p_template_title: String(templateTitle || templateId),
+        p_buyer_id: buyerId ? String(buyerId) : null,
+        p_buyer_email: buyerEmail ? String(buyerEmail) : null,
+        p_author_id: authorId ? String(authorId) : null,
+        p_author_name: String(authorName || 'NaNaSwitch Official'),
+        p_amount_fcfa: amount,
+        p_payment_provider: String(paymentProvider || 'UltimateCheckout'),
+        p_payment_reference: paymentReference ? String(paymentReference) : null
+      });
+
+      // Crédit automatique du Wallet créateur (80% net) si authorId est identifié
+      let resolvedAuthorId = authorId ? String(authorId).trim() : '';
+      if (!resolvedAuthorId) {
+        try {
+          const { data: tplRow } = await supabaseAdmin
+            .from('flexmarket_templates')
+            .select('author_id')
+            .eq('id', String(templateId))
+            .maybeSingle();
+          if (tplRow?.author_id) resolvedAuthorId = String(tplRow.author_id).trim();
+        } catch {}
+      }
+
+      let walletCredit: any = null;
+      if (resolvedAuthorId && creatorShare > 0) {
+        try {
+          const orderRef = paymentReference
+            ? `flexmkt_${String(paymentReference)}`
+            : `flexmkt_${String(templateId)}_${Date.now()}`;
+          walletCredit = await creditMerchantSaleToWallet({
+            orderId: orderRef,
+            userId: resolvedAuthorId,
+            grossAmount: creatorShare,
+            productType: 'PHYSICAL', // 0% frais additionnels : le split 80/20 est déjà appliqué
+            productName: `Vente FlexMarket Pro (80%) : ${String(templateTitle || templateId)}`,
+            customerName: buyerEmail ? String(buyerEmail) : 'Acheteur FlexMarket',
+            operator: String(paymentProvider || 'UltimateCheckout'),
+            paymentMethod: 'FLEXMARKET_PAYOUT'
+          });
+        } catch (wErr: any) {
+          walletCredit = { credited: false, reason: wErr?.message || 'WALLET_CREDIT_ERROR' };
+        }
+      }
+
+      if (error) {
+        return res.status(200).json({ ok: false, warning: error.message, walletCredit });
+      }
+      return res.json({ ok: true, purchase: data, walletCredit });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur enregistrement achat.' });
+    }
+  });
+
+  app.get('/api/marketplace/earnings', async (req, res) => {
+    try {
+      const authorName = String(req.query.authorName || '').trim();
+      const authorId = String(req.query.authorId || '').trim();
+      if (!supabaseAdmin) {
+        return res.json({ ok: true, purchases: [] });
+      }
+      let query = supabaseAdmin
+        .from('flexmarket_purchases')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (authorId) {
+        query = query.eq('author_id', authorId);
+      } else if (authorName) {
+        query = query.eq('author_name', authorName);
+      }
+      const { data, error } = await query;
+      if (error) {
+        return res.json({ ok: true, purchases: [], warning: error.message });
+      }
+      return res.json({ ok: true, purchases: data || [] });
+    } catch (err: any) {
+      return res.json({ ok: true, purchases: [], warning: err?.message });
+    }
+  });
+
+  // ============================================================================
+  // APPSFORGER — VERSIONING VISUEL LÉGER (/api/builder/versions)
+  // ============================================================================
+  app.get('/api/builder/versions', async (req, res) => {
+    try {
+      const projectId = String(req.query.projectId || '').trim();
+      if (!projectId || !supabaseAdmin) {
+        return res.json({ ok: true, versions: [] });
+      }
+      const { data, error } = await supabaseAdmin
+        .from('builder_versions')
+        .select('*')
+        .eq('project_id', projectId)
+        .gte('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) {
+        return res.json({ ok: true, versions: [], warning: error.message });
+      }
+      return res.json({ ok: true, versions: data || [] });
+    } catch (err: any) {
+      return res.json({ ok: true, versions: [], warning: err?.message });
+    }
+  });
+
+  app.post('/api/builder/versions', async (req, res) => {
+    try {
+      const {
+        projectId,
+        versionLabel = 'v1.0',
+        summary = '',
+        sourceType = 'manual',
+        isPublished = false,
+        contentHash,
+        authorId = null,
+        authorName = 'Créateur',
+        snapshot
+      } = req.body || {};
+
+      if (!projectId || !snapshot || !contentHash) {
+        return res.status(400).json({ message: 'projectId, snapshot et contentHash requis.' });
+      }
+      if (!supabaseAdmin) {
+        return res.json({ ok: true, localOnly: true });
+      }
+
+      // Déduplication : éviter d'écrire si la dernière version a exactement le même hash
+      const { data: latest } = await supabaseAdmin
+        .from('builder_versions')
+        .select('id, content_hash')
+        .eq('project_id', String(projectId))
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (latest && latest.content_hash === String(contentHash) && !isPublished) {
+        return res.json({ ok: true, deduplicated: true, version: latest });
+      }
+
+      const ttlDays = isPublished ? 90 : 14;
+      const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000).toISOString();
+
+      const { data, error } = await supabaseAdmin
+        .from('builder_versions')
+        .insert({
+          project_id: String(projectId),
+          version_label: String(versionLabel),
+          summary: String(summary || ''),
+          source_type: ['manual', 'publish', 'ai_agent', 'rollback_backup'].includes(sourceType)
+            ? sourceType
+            : 'manual',
+          is_published: Boolean(isPublished),
+          content_hash: String(contentHash),
+          author_id: authorId ? String(authorId) : null,
+          author_name: String(authorName || 'Créateur'),
+          snapshot,
+          expires_at: expiresAt
+        })
+        .select()
+        .single();
+
+      if (error) {
+        return res.status(200).json({ ok: false, warning: error.message });
+      }
+      return res.json({ ok: true, version: data });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur sauvegarde version.' });
+    }
+  });
+
+  // ============================================================================
+  // PROXY SÉCURISÉ AGENT IA (/api/ai-agent) — GARDE LES CLÉS CÔTÉ SERVEUR
+  // ============================================================================
+  app.post('/api/ai-agent', async (req, res) => {
+    try {
+      const {
+        prompt,
+        provider = 'gemini',
+        tree,
+        appStateKeys = [],
+        declaredRoutes = ['/'],
+        lastRuntimeError,
+        attachments = []
+      } = req.body || {};
+      if (!prompt || typeof prompt !== 'string') {
+        return res.status(400).json({ message: 'Prompt requis.' });
+      }
+
+      const safeAttachments = Array.isArray(attachments) ? attachments.slice(0, 5) : [];
+      const skillTextBlock = safeAttachments
+        .filter((a: any) => a?.kind !== 'image' && typeof a?.textContent === 'string' && a.textContent.trim())
+        .map((a: any) => `\n\n[SKILL / FICHIER JOINT : ${String(a.name || 'fichier')}]\n${String(a.textContent).slice(0, 12000)}`)
+        .join('');
+      const imageAttachments = safeAttachments.filter(
+        (a: any) => a?.kind === 'image' && typeof a?.dataUrl === 'string' && a.dataUrl.startsWith('data:image/')
+      );
+
+      const systemInstruction = `Tu es l'architecte code du constructeur FlexStudio. Réponds UNIQUEMENT en JSON valide sans markdown :
+{
+  "explanation": "résumé court en français",
+  "toolCalls": [
+    { "name": "set_app_state", "args": { "path": "cle", "value": {} } },
+    { "name": "add_route", "args": { "path": "/nouvelle-route" } },
+    { "name": "create_baas_collection", "args": { "collection": "nom", "seedItems": [] } }
+  ],
+  "workflowActions": [],
+  "updatedTree": null,
+  "customCode": ""
+}
+CAPACITÉS NATIVES :
+- Blocs : flex_container (columns 1..6, direction, gap, repeatOn, visibleIf, isForm, onSubmitWorkflow), custom_tsx_app, hero_studio_showcase_3d, pricing_table, booking_whatsapp_momo.
+- Classes CSS SaaS : .saas-bento-grid, .saas-bento-item, .saas-glass, .saas-spotlight, .saas-mesh-bg, .saas-input, .saas-select, .saas-pricing-switch.
+- Routes déclarées : ${JSON.stringify(declaredRoutes)} (supporte /produit/:id via routeParams.id).
+- Variables AppState actuelles : ${JSON.stringify(appStateKeys)}.
+- Endpoints BaaS : POST /api/baas/auth/login, POST /api/baas/auth/register, GET/POST /api/baas/collections/:collection.
+RÈGLES STRICTES :
+1. N'expose jamais de clé secrète dans AppState ou les headers.
+2. Toute variable utilisée dans bindPath ou repeatOn doit être initialisée via toolCalls (set_app_state).
+3. Si tu écris du React TSX dans customCode, monte le composant sur document.getElementById('root').
+${lastRuntimeError ? `Erreur détectée dans le sandbox à corriger : ${lastRuntimeError}` : ''}`;
+
+      const userContent = `Demande : ${prompt}${skillTextBlock}\nContexte arbre (résumé) : ${JSON.stringify(tree || {}).slice(0, 4000)}`;
+
+      let rawText = '';
+      if (provider === 'openai') {
+        const key = process.env.OPENAI_API_KEY;
+        if (!key) return res.status(503).json({ message: 'OPENAI_API_KEY non configurée côté serveur.' });
+        const openAiUserContent: any =
+          imageAttachments.length > 0
+            ? [
+                { type: 'text', text: userContent },
+                ...imageAttachments.map((img: any) => ({
+                  type: 'image_url',
+                  image_url: { url: img.dataUrl }
+                }))
+              ]
+            : userContent;
+        const r = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: systemInstruction },
+              { role: 'user', content: openAiUserContent },
+            ],
+          }),
+        });
+        const j: any = await r.json();
+        if (!r.ok) return res.status(r.status).json({ message: j?.error?.message || 'Erreur OpenAI' });
+        rawText = j?.choices?.[0]?.message?.content || '{}';
+      } else if (provider === 'anthropic') {
+        const key = process.env.ANTHROPIC_API_KEY;
+        if (!key) return res.status(503).json({ message: 'ANTHROPIC_API_KEY non configurée côté serveur.' });
+        const r = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+          },
+          body: JSON.stringify({
+            model: 'claude-3-5-sonnet-latest',
+            max_tokens: 4096,
+            system: systemInstruction,
+            messages: [{ role: 'user', content: userContent }],
+          }),
+        });
+        const j: any = await r.json();
+        if (!r.ok) return res.status(r.status).json({ message: j?.error?.message || 'Erreur Anthropic' });
+        rawText = j?.content?.[0]?.text || '{}';
+      } else {
+        const key = (
+          process.env.GEMINI_API_KEY ||
+          process.env.VITE_GEMINI_API_KEY ||
+          process.env.GOOGLE_API_KEY ||
+          ''
+        )
+          .replace(/^["'\s]+|["'\s]+$/g, '')
+          .trim();
+        if (!key || key === 'MY_GEMINI_API_KEY') {
+          return res.status(503).json({ message: 'GEMINI_API_KEY non configurée côté serveur.' });
+        }
+
+        const candidateModels = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+        const errors: string[] = [];
+
+        const geminiParts: any[] = [{ text: `${systemInstruction}\n\n${userContent}` }];
+        for (const img of imageAttachments) {
+          const match = String(img.dataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+          if (match) {
+            geminiParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+          }
+        }
+
+        const tryAgentGemini = async (model: string, ver: 'v1beta' | 'v1' = 'v1beta'): Promise<string> => {
+          const cleanModel = model.replace(/^models\//, '');
+          const r = await fetch(
+            `https://generativelanguage.googleapis.com/${ver}/models/${cleanModel}:generateContent?key=${encodeURIComponent(key)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: geminiParts }],
+                generationConfig: {
+                  maxOutputTokens: 8192,
+                  ...(ver === 'v1beta' ? { responseMimeType: 'application/json' } : {})
+                }
+              })
+            }
+          );
+          const j: any = await r.json().catch(() => ({}));
+          if (!r.ok) {
+            errors.push(`${cleanModel}(${ver}): ${r.status} ${String(j?.error?.message || '').slice(0, 60)}`);
+            return '';
+          }
+          const parts = j?.candidates?.[0]?.content?.parts;
+          return Array.isArray(parts)
+            ? parts.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('').trim()
+            : '';
+        };
+
+        for (const m of candidateModels) {
+          try {
+            const txt = await tryAgentGemini(m, 'v1beta');
+            if (txt) {
+              rawText = txt;
+              break;
+            }
+          } catch (e: any) {
+            errors.push(`${m}: ${String(e?.message || 'NET_ERR').slice(0, 50)}`);
+          }
+        }
+
+        if (!rawText) {
+          for (const ver of ['v1beta', 'v1'] as const) {
+            try {
+              const listRes = await fetch(`https://generativelanguage.googleapis.com/${ver}/models?key=${encodeURIComponent(key)}`);
+              if (!listRes.ok) continue;
+              const listJson: any = await listRes.json();
+              const available: string[] = (listJson?.models || [])
+                .filter((m: any) => Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                .map((m: any) => String(m.name || '').replace(/^models\//, ''))
+                .filter(Boolean);
+              const ranked = [
+                ...available.filter((n) => n.includes('flash') && !n.includes('vision') && !n.includes('image') && !n.includes('tts')),
+                ...available.filter((n) => n.includes('pro') && !n.includes('vision')),
+                ...available
+              ];
+              for (const m of ranked.slice(0, 4)) {
+                const txt = await tryAgentGemini(m, ver);
+                if (txt) {
+                  rawText = txt;
+                  break;
+                }
+              }
+              if (rawText) break;
+            } catch {}
+          }
+        }
+
+        if (!rawText) {
+          return res.status(502).json({
+            message: `Erreur Gemini Agent (${errors.slice(0, 2).join(' | ') || 'aucun modèle disponible'})`
+          });
+        }
+      }
+
+      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      let parsed: any;
+      try {
+        parsed = JSON.parse(cleaned);
+      } catch {
+        parsed = { explanation: 'Réponse générée', customCode: rawText };
+      }
+      if (parsed?.updatedTree && typeof parsed.updatedTree === 'object') {
+        try {
+          const { runPrePublishAudit } = await import('./src/components/storeBuilder/prePublishAudit');
+          const fakeAppState = Object.fromEntries((appStateKeys || []).map((k: string) => [k, true]));
+          const audit = runPrePublishAudit({
+            blocksByPage: parsed.updatedTree,
+            appState: fakeAppState,
+            declaredRoutes,
+            seo: { title: 'Preview', description: 'Preview' },
+            subdomain: 'preview-app',
+            hasSpaFallback: true,
+          });
+          parsed.auditWarnings = audit.issues;
+        } catch (_) {}
+      }
+      return res.json(parsed);
+    } catch (err: any) {
+      console.error('[AI AGENT ERROR]', err);
+      return res.status(500).json({ message: err.message || 'Erreur interne Agent IA.' });
+    }
+  });
+
+  // ============================================================================
+  // SENTINELLE IA — VEILLE CRASHS, DIAGNOSTIC & PULL REQUEST GITHUB AUTO
+  // ============================================================================
+  const sentinelIncidents: any[] = [];
+
+  app.post('/api/sentinel/report', (req, res) => {
+    try {
+      const { source = 'client_window', moduleName, message, stack, componentStack, url } = req.body || {};
+      const cleanMsg = String(message || '').trim().slice(0, 600);
+      if (!cleanMsg) return res.status(400).json({ message: 'message requis' });
+
+      const now = new Date().toISOString();
+      const existing = sentinelIncidents.find(
+        (it) => it.message === cleanMsg && it.moduleName === (moduleName || undefined) && it.source === source
+      );
+      if (existing) {
+        existing.occurrences += 1;
+        existing.lastSeenAt = now;
+        if (stack && !existing.stack) existing.stack = String(stack).slice(0, 3000);
+        return res.json({ ok: true, incident: existing });
+      }
+
+      const incident = {
+        id: `inc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        source,
+        moduleName: moduleName ? String(moduleName) : undefined,
+        message: cleanMsg,
+        stack: stack ? String(stack).slice(0, 3000) : '',
+        componentStack: componentStack ? String(componentStack).slice(0, 2000) : '',
+        url: url ? String(url).slice(0, 300) : '',
+        occurrences: 1,
+        firstSeenAt: now,
+        lastSeenAt: now,
+        status: 'open',
+      };
+      sentinelIncidents.unshift(incident);
+      if (sentinelIncidents.length > 60) sentinelIncidents.length = 60;
+      return res.json({ ok: true, incident });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur Sentinelle report' });
+    }
+  });
+
+  app.get('/api/sentinel/incidents', (_req, res) => {
+    return res.json({ ok: true, incidents: sentinelIncidents });
+  });
+
+  app.post('/api/sentinel/diagnose/:id', async (req, res) => {
+    try {
+      const inc = sentinelIncidents.find((i) => i.id === req.params.id);
+      if (!inc) return res.status(404).json({ message: 'Incident introuvable.' });
+
+      const key = (
+        process.env.GEMINI_API_KEY ||
+        process.env.VITE_GEMINI_API_KEY ||
+        process.env.GOOGLE_API_KEY ||
+        ''
+      )
+        .replace(/^["'\s]+|["'\s]+$/g, '')
+        .trim();
+      if (!key || key === 'MY_GEMINI_API_KEY') {
+        return res.status(503).json({ message: 'GEMINI_API_KEY non configurée côté serveur.' });
+      }
+
+      const diagPrompt = `Tu es l'ingénieur Sentinelle Senior de Nanasore (React 18 + TypeScript/JSX + Express/Node 22).
+Analyse ce crash réel en production et réponds UNIQUEMENT en JSON valide sans markdown :
+{
+  "summary": "Explication claire de la cause racine en français",
+  "probableFiles": ["src/..."],
+  "recommendedPatch": "Diff ou code exact de correction prêt à appliquer"
+}
+Incident :
+- Source : ${inc.source}
+- Module : ${inc.moduleName || 'Global'}
+- URL : ${inc.url || 'N/A'}
+- Message : ${inc.message}
+- Stack : ${(inc.stack || '').slice(0, 2000)}
+- ComponentStack : ${(inc.componentStack || '').slice(0, 1200)}`;
+
+      const models = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+      let rawText = '';
+      let modelUsed = '';
+
+      for (const m of models) {
+        try {
+          const r = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: diagPrompt }] }],
+                generationConfig: { maxOutputTokens: 4096, responseMimeType: 'application/json' },
+              }),
+            }
+          );
+          if (!r.ok) continue;
+          const j: any = await r.json();
+          const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (txt.trim()) {
+            rawText = txt.trim();
+            modelUsed = m;
+            break;
+          }
+        } catch {}
+      }
+
+      if (!rawText) {
+        return res.status(502).json({ message: 'Le moteur IA n’a pas pu diagnostiquer cet incident.' });
+      }
+
+      let parsed: any = {};
+      try {
+        parsed = JSON.parse(rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim());
+      } catch {
+        parsed = { summary: rawText, probableFiles: [], recommendedPatch: '' };
+      }
+
+      inc.diagnosis = {
+        summary: String(parsed.summary || 'Analyse générée.'),
+        probableFiles: Array.isArray(parsed.probableFiles) ? parsed.probableFiles : [],
+        recommendedPatch: String(parsed.recommendedPatch || ''),
+        modelUsed,
+        diagnosedAt: new Date().toISOString(),
+      };
+      if (inc.status === 'open') inc.status = 'diagnosed';
+      return res.json({ ok: true, incident: inc });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur diagnostic Sentinelle.' });
+    }
+  });
+
+  app.post('/api/sentinel/create-pr/:id', async (req, res) => {
+    try {
+      const inc = sentinelIncidents.find((i) => i.id === req.params.id);
+      if (!inc) return res.status(404).json({ message: 'Incident introuvable.' });
+
+      const ghToken = (process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '').trim();
+      const ghRepo = (process.env.GITHUB_REPO || 'tinnel-cyber/nanaswitch-bot-render').trim();
+      if (!ghToken) {
+        return res.status(503).json({
+          message: 'Variable GITHUB_TOKEN manquante sur le serveur Northflank pour ouvrir une Pull Request GitHub.',
+        });
+      }
+
+      const ghHeaders = {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${ghToken}`,
+        'Content-Type': 'application/json',
+        'User-Agent': 'Nanasore-Sentinel-Agent',
+      };
+
+      const refRes = await fetch(`https://api.github.com/repos/${ghRepo}/git/ref/heads/main`, { headers: ghHeaders });
+      const refJson: any = await refRes.json().catch(() => ({}));
+      if (!refRes.ok || !refJson?.object?.sha) {
+        return res.status(502).json({ message: `Impossible de lire la branche main sur ${ghRepo}.` });
+      }
+      const baseSha = refJson.object.sha;
+      const branchName = `sentinel/fix-${inc.id}`;
+
+      const createRefRes = await fetch(`https://api.github.com/repos/${ghRepo}/git/refs`, {
+        method: 'POST',
+        headers: ghHeaders,
+        body: JSON.stringify({ ref: `refs/heads/${branchName}`, sha: baseSha }),
+      });
+      if (!createRefRes.ok && createRefRes.status !== 422) {
+        const ej: any = await createRefRes.json().catch(() => ({}));
+        return res.status(502).json({ message: ej?.message || 'Erreur création branche GitHub.' });
+      }
+
+      const mdContent = [
+        `# Correctif Sentinelle IA — ${inc.id}`,
+        '',
+        `- **Source** : \`${inc.source}\``,
+        `- **Module** : \`${inc.moduleName || 'Global'}\``,
+        `- **Message** : ${inc.message}`,
+        `- **Occurrences** : ${inc.occurrences}`,
+        '',
+        '## Diagnostic IA',
+        inc.diagnosis?.summary || 'Diagnostic non exécuté avant PR.',
+        '',
+        '## Fichiers probables',
+        ...(inc.diagnosis?.probableFiles || []).map((f: string) => `- \`${f}\``),
+        '',
+        '## Patch recommandé',
+        '```diff',
+        inc.diagnosis?.recommendedPatch || '// Aucun patch fourni',
+        '```',
+      ].join('\n');
+
+      const putRes = await fetch(`https://api.github.com/repos/${ghRepo}/contents/.sentinel-patches/${inc.id}.md`, {
+        method: 'PUT',
+        headers: ghHeaders,
+        body: JSON.stringify({
+          message: `chore(sentinel): AI crash diagnosis & patch for ${inc.id}`,
+          content: Buffer.from(mdContent, 'utf8').toString('base64'),
+          branch: branchName,
+        }),
+      });
+      if (!putRes.ok) {
+        const pj: any = await putRes.json().catch(() => ({}));
+        return res.status(502).json({ message: pj?.message || 'Erreur commit patch sur GitHub.' });
+      }
+
+      const prRes = await fetch(`https://api.github.com/repos/${ghRepo}/pulls`, {
+        method: 'POST',
+        headers: ghHeaders,
+        body: JSON.stringify({
+          title: `[Sentinelle IA] Fix: ${inc.message.slice(0, 72)}`,
+          head: branchName,
+          base: 'main',
+          body: `Pull Request générée automatiquement par la Sentinelle IA Nanasore.\n\n### Cause racine\n${inc.diagnosis?.summary || inc.message}\n\nRelisez le patch dans \`.sentinel-patches/${inc.id}.md\` avant de fusionner.`,
+        }),
+      });
+      const prJson: any = await prRes.json().catch(() => ({}));
+      if (!prRes.ok) {
+        return res.status(502).json({ message: prJson?.message || 'Erreur ouverture Pull Request GitHub.' });
+      }
+
+      inc.status = 'pr_opened';
+      inc.prUrl = prJson.html_url;
+      inc.prNumber = prJson.number;
+      return res.json({ ok: true, incident: inc });
+    } catch (err: any) {
+      return res.status(500).json({ message: err?.message || 'Erreur création Pull Request.' });
     }
   });
 
@@ -12578,6 +17089,50 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
       })
     );
 
+    // Cache court (2 min) pour les aperçus Open Graph (Facebook Status, WhatsApp, Telegram)
+    const ogMetaCache = new Map<string, { ts: number; title: string; desc: string; image: string; type: string }>();
+
+    const escapeHtmlAttr = (val: string) =>
+      String(val || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    const applyOgTagsToHtml = (
+      htmlIn: string,
+      meta: { title: string; desc: string; image: string; url: string; type?: string }
+    ) => {
+      const t = escapeHtmlAttr(meta.title);
+      const d = escapeHtmlAttr(meta.desc);
+      const img = escapeHtmlAttr(meta.image);
+      const u = escapeHtmlAttr(meta.url);
+      const tp = escapeHtmlAttr(meta.type || 'website');
+
+      let out = htmlIn.replace(/<title>.*?<\/title>/i, `<title>${t}</title>`);
+
+      const upsertMeta = (attr: 'property' | 'name', key: string, content: string) => {
+        const regex = new RegExp(`<meta\\s+${attr}="${key}"[^>]*>`, 'i');
+        const tag = `<meta ${attr}="${key}" content="${content}" />`;
+        if (regex.test(out)) {
+          out = out.replace(regex, tag);
+        } else {
+          out = out.replace(/<\/head>/i, `    ${tag}\n  </head>`);
+        }
+      };
+
+      upsertMeta('property', 'og:title', t);
+      upsertMeta('property', 'og:description', d);
+      upsertMeta('property', 'og:image', img);
+      upsertMeta('property', 'og:image:secure_url', img);
+      upsertMeta('property', 'og:url', u);
+      upsertMeta('property', 'og:type', tp);
+      upsertMeta('name', 'twitter:card', 'summary_large_image');
+      upsertMeta('name', 'twitter:title', t);
+      upsertMeta('name', 'twitter:description', d);
+      upsertMeta('name', 'twitter:image', img);
+      return out;
+    };
     app.get('*', async (req, res) => {
       const theme = extractThemeFromReq(req);
       const indexPath = path.join(distPath, 'index.html');
@@ -12588,27 +17143,178 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
         }
         let html = injectThemeIntoHtml(template, theme);
 
-        // Balises OpenGraph dynamiques pour les liens partagés sur WhatsApp (/live/:storeSlug)
+        // Manifest PWA dédié pour /nana-wallet dès le chargement initial HTML (évite tout conflit avec Nanasore /)
+        if (req.path.startsWith('/nana-wallet')) {
+          html = html
+            .replace(/\/manifest\.json(\?[^"]*)?/gi, '/manifest-wallet.json?v=wallet_v3')
+            .replace(/\/apple-touch-icon\.png(\?[^"]*)?/gi, '/wallet-icon-192.png?v=wallet_v3')
+            .replace(/<title>.*?<\/title>/i, '<title>Nanawallet — Portefeuille Unifié</title>')
+            .replace(/content="#1E3A8A"/gi, 'content="#2563EB"');
+        }
+
+        const host = req.get('host') || 'nanasore.com';
+        const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
+        const fullRequestUrl = `${proto}://${host}${req.originalUrl || req.path}`;
+
+        // 1. Balises OpenGraph dynamiques pour /live/:storeSlug
         const liveMatch = req.path.match(/^\/live\/([^/?#]+)/i);
         if (liveMatch && liveMatch[1]) {
           const rawSlug = decodeURIComponent(liveMatch[1]).replace(/[<>"'&]/g, '');
           const displayStore = rawSlug
             .replace(/[-_]+/g, ' ')
             .replace(/\b\w/g, (c) => c.toUpperCase());
-          const host = req.get('host') || 'nanasore.com';
-          const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
-          const livePageUrl = `${proto}://${host}/live/${encodeURIComponent(rawSlug)}`;
-          const ogTitle = `🔴 EN DIRECT — ${displayStore} | Live Shopping Nanasore`;
-          const ogDesc = `Rejoignez le Live Shopping en direct de ${displayStore} sur Nanasore : démonstrations en temps réel et commande 1-clic Mobile Money !`;
-          const ogImage = `${proto}://${host}/pwa-512x512.png`;
+          html = applyOgTagsToHtml(html, {
+            title: `🔴 EN DIRECT — ${displayStore} | Live Shopping Nanasore`,
+            desc: `Rejoignez le Live Shopping en direct de ${displayStore} sur Nanasore : démonstrations en temps réel et commande 1-clic Mobile Money !`,
+            image: `${proto}://${host}/pwa-512x512.png`,
+            url: `${proto}://${host}/live/${encodeURIComponent(rawSlug)}`,
+            type: 'video.other',
+          });
+        } else if (/^\/(?:market|directory|annuaire|market-directory)\/?$/i.test(req.path)) {
+          // 2. Balises OpenGraph pour la Marketplace NaNa Market
+          html = applyOgTagsToHtml(html, {
+            title: 'NaNa Market — Boutiques, Produits & Prestations de Service',
+            desc: 'Explorez les boutiques vérifiées, produits, prestations et offres digitales avec commande rapide Mobile Money.',
+            image: `${proto}://${host}/market-icon-512.png`,
+            url: fullRequestUrl,
+            type: 'website',
+          });
+        } else {
+          // 3. Balises OpenGraph dynamiques pour les Vitrines & Vues Larges Produits (Statut Facebook, WhatsApp, Telegram...)
+          try {
+            const themePrefixRegex = /^(?:mr|el|ac|se|dp|et|ms|mp|eo|ep|be|lp|sl|sp|mc|gs|b\d+|[ivxlcdm]+|l{1,3})$/i;
+            let storeSlugFromUrl: string | null = null;
+            let productParamFromUrl: string | null =
+              String(req.query?.product || req.query?.produit || req.query?.p || '').trim() || null;
 
-          html = html
-            .replace(/<title>.*?<\/title>/i, `<title>${ogTitle}</title>`)
-            .replace(/<meta\s+property="og:title"[^>]*>/i, `<meta property="og:title" content="${ogTitle}" />`)
-            .replace(/<meta\s+property="og:description"[^>]*>/i, `<meta property="og:description" content="${ogDesc}" />`)
-            .replace(/<meta\s+property="og:image"[^>]*>/i, `<meta property="og:image" content="${ogImage}" />`)
-            .replace(/<meta\s+property="og:url"[^>]*>/i, `<meta property="og:url" content="${livePageUrl}" />`)
-            .replace(/<meta\s+property="og:type"[^>]*>/i, `<meta property="og:type" content="video.other" />`);
+            const themeProdMatch = req.path.match(/^\/([a-z0-9]+)\/([^/?#]+)\/(?:p|produit|produits)\/([^/?#]+)/i);
+            const themeStoreMatch = req.path.match(/^\/([a-z0-9]+)\/([^/?#]+)/i);
+            const shopProdMatch = req.path.match(/^\/(?:s|shop|boutique|store|vitrine)\/([^/?#]+)\/(?:p|produit|produits)\/([^/?#]+)/i);
+            const shopStoreMatch = req.path.match(/^\/(?:s|shop|boutique|store|vitrine)\/([^/?#]+)/i);
+
+            if (themeProdMatch && themePrefixRegex.test(themeProdMatch[1])) {
+              storeSlugFromUrl = decodeURIComponent(themeProdMatch[2]);
+              productParamFromUrl = decodeURIComponent(themeProdMatch[3]);
+            } else if (shopProdMatch) {
+              storeSlugFromUrl = decodeURIComponent(shopProdMatch[1]);
+              productParamFromUrl = decodeURIComponent(shopProdMatch[2]);
+            } else if (shopStoreMatch) {
+              storeSlugFromUrl = decodeURIComponent(shopStoreMatch[1]);
+            } else if (
+              themeStoreMatch &&
+              themePrefixRegex.test(themeStoreMatch[1]) &&
+              !req.path.startsWith('/dashboard')
+            ) {
+              storeSlugFromUrl = decodeURIComponent(themeStoreMatch[2]);
+            }
+
+            if (storeSlugFromUrl && supabaseAdmin) {
+              const cleanSlug = storeSlugFromUrl.trim().replace(/^store-/, '');
+              const cacheKey = `${cleanSlug.toLowerCase()}::${(productParamFromUrl || '').toLowerCase()}`;
+              const cachedOg = ogMetaCache.get(cacheKey);
+              let resolvedMeta =
+                cachedOg && Date.now() - cachedOg.ts < 120_000 ? cachedOg : null;
+
+              if (!resolvedMeta) {
+                const candidateTenants = Array.from(new Set([storeSlugFromUrl, cleanSlug, `store-${cleanSlug}`]));
+                const lookupPromise = (async () => {
+                  const [themeRes, prodRegRes] = await Promise.all([
+                    supabaseAdmin
+                      .from('app_registry')
+                      .select('tenant_id, config_json')
+                      .eq('module_key', 'theme_config')
+                      .in('tenant_id', candidateTenants)
+                      .limit(2),
+                    supabaseAdmin
+                      .from('app_registry')
+                      .select('tenant_id, config_json')
+                      .eq('module_key', 'products')
+                      .in('tenant_id', candidateTenants)
+                      .limit(2),
+                  ]);
+
+                  const themeCfg = (themeRes.data?.[0]?.config_json as any) || {};
+                  const customCfg = themeCfg.customConfig || {};
+                  const storeName = String(
+                    customCfg.storeName || themeCfg.storeName || cleanSlug.replace(/[-_]+/g, ' ')
+                  ).trim();
+                  const fallbackStoreImg =
+                    [customCfg.heroBannerImageUrl, customCfg.logoUrl, themeCfg.bannerImage].find(
+                      (u) => typeof u === 'string' && /^https?:\/\//i.test(u)
+                    ) || `${proto}://${host}/market-icon-512.png`;
+
+                  let matchedProduct: any = null;
+                  if (productParamFromUrl) {
+                    const targetLower = productParamFromUrl.toLowerCase();
+                    for (const row of prodRegRes.data || []) {
+                      const list = Array.isArray(row?.config_json?.products) ? row.config_json.products : [];
+                      matchedProduct = list.find(
+                        (p: any) =>
+                          String(p?.id || '').toLowerCase() === targetLower ||
+                          String(p?.slug || '').toLowerCase() === targetLower ||
+                          String(p?.productSlug || '').toLowerCase() === targetLower
+                      );
+                      if (matchedProduct) break;
+                    }
+                  }
+
+                  if (matchedProduct) {
+                    const prodPrice = Number(matchedProduct.sellingPrice ?? matchedProduct.price ?? 0);
+                    const priceLabel = prodPrice > 0 ? ` — ${prodPrice.toLocaleString('fr-FR')} FCFA` : '';
+                    const prodImg =
+                      [matchedProduct.photoUrl, matchedProduct.image, matchedProduct.imageUrl, matchedProduct.image_url].find(
+                        (u) => typeof u === 'string' && /^https?:\/\//i.test(u)
+                      ) || fallbackStoreImg;
+                    const rawDesc = String(
+                      matchedProduct.shortDescription || matchedProduct.description || ''
+                    )
+                      .replace(/<[^>]*>/g, ' ')
+                      .replace(/\s+/g, ' ')
+                      .trim()
+                      .slice(0, 160);
+
+                    return {
+                      ts: Date.now(),
+                      title: `${matchedProduct.name}${priceLabel} | ${storeName}`,
+                      desc:
+                        rawDesc ||
+                        `Commandez ${matchedProduct.name} chez ${storeName} sur NaNa Market (paiement Mobile Money & livraison rapide).`,
+                      image: prodImg,
+                      type: 'product',
+                    };
+                  }
+
+                  return {
+                    ts: Date.now(),
+                    title: `${storeName} — Boutique Officielle | NaNa Market`,
+                    desc:
+                      String(customCfg.heroDescription || customCfg.welcomeText || '').slice(0, 160) ||
+                      `Découvrez les produits et offres de ${storeName} sur NaNa Market.`,
+                    image: fallbackStoreImg,
+                    type: 'website',
+                  };
+                })();
+
+                const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500));
+                resolvedMeta = await Promise.race([lookupPromise, timeoutPromise]);
+                if (resolvedMeta) {
+                  ogMetaCache.set(cacheKey, resolvedMeta);
+                }
+              }
+
+              if (resolvedMeta) {
+                html = applyOgTagsToHtml(html, {
+                  title: resolvedMeta.title,
+                  desc: resolvedMeta.desc,
+                  image: resolvedMeta.image,
+                  url: fullRequestUrl,
+                  type: resolvedMeta.type,
+                });
+              }
+            }
+          } catch (ogErr) {
+            console.warn('[OG-META] Notice:', (ogErr as any)?.message || ogErr);
+          }
         }
 
         res.setHeader('Content-Type', 'text/html');

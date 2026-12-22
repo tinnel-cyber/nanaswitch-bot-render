@@ -38,7 +38,8 @@ export type ProFeatureKey =
   | 'AI_PRODUCT_DESCRIPTION'
   | 'AI_IMAGE_GENERATION'
   | 'AI_VIDEO_AVATAR'
-  | 'AI_GRADING_ENGINE';
+  | 'AI_GRADING_ENGINE'
+  | 'PWA_WEBAPP_EXPORT';
 
 export type LimiterKey =
   | 'PRODUCTS'
@@ -212,6 +213,13 @@ export const PRO_FEATURES_CATALOG: Record<ProFeatureKey, ProFeatureMetadata> = {
     category: 'LMS',
     recommendedPlan: 'pro',
     description: 'Évaluez automatiquement les devoirs et quiz de vos étudiants selon vos critères pédagogiques personnalisés via Google AI Studio.'
+  },
+  PWA_WEBAPP_EXPORT: {
+    key: 'PWA_WEBAPP_EXPORT',
+    label: 'Export Application Web Installable (PWA + Manifest + Service Worker)',
+    category: 'MARKETING',
+    recommendedPlan: 'pro',
+    description: 'Transformez et exportez votre site ou tunnel en véritable Application Web installable sur iOS, Android et Desktop avec manifest.webmanifest et sw.js hors-ligne.'
   }
 };
 
@@ -1018,8 +1026,8 @@ export const MODULAR_PILLARS: ModularPillarOption[] = [
   },
   {
     id: 'formateur_lms',
-    title: 'Formateur et ses modules uniquement',
-    shortDesc: 'Cours vidéo privés, hébergement PDF, examens interactifs, diplômes QR-Code et masterclasses Wameet.',
+    title: 'Formateur Pro, Marketplace Perso & Site Complet',
+    shortDesc: 'Académie LMS (cours vidéo, examens, diplômes QR, Wameet), Marketplace personnelle grand entrepôt ou site complet Entreprise/Institution (clinique, hôtel, fintech...).',
     starterPrice: 10000,
     businessPrice: 20000,
     enterprisePrice: 40000,

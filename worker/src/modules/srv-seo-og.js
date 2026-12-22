@@ -10,6 +10,8 @@ const SOCIAL_BOTS_USER_AGENTS = [
   "twitterbot",
   "linkedinbot",
   "telegrambot",
+  "discordbot",
+  "tiktok",
   "pinterest",
   "slackbot",
   "googlebot",
@@ -111,11 +113,16 @@ export async function handleSeoOgModule(request, env, ctx) {
  * Générateur HTML de balises Open Graph dynamiques à l'Edge
  */
 function buildOpenGraphHtml(data, currentUrl) {
-  const title = data.title || "Nanasore - Multi-Tenant Commerce & Business Suite";
-  const description = data.description || "Découvrez nos offres, cours, lives et services sur Nanasore.";
-  const image = data.image || "https://nanasore.com/assets/og-default.jpg";
-  const type = data.type || "website";
-  const siteName = data.site_name || "Nanasore Ecosystem";
+  const title = data.title || "Mouhoun — Boutiques, Produits & Services";
+  const description = data.description || "Découvrez nos offres, boutiques, produits et services sur Mouhoun.";
+  const image = data.image || "https://nanasore.com/og-banner.jpg";
+  const video = data.video || data.videoUrl || "";
+  const type = data.type || (video ? "video.other" : "product");
+  const siteName = data.site_name || "Mouhoun";
+
+  const videoTags = video
+    ? `\n  <meta property="og:video" content="${escapeHtml(video)}">\n  <meta property="og:video:secure_url" content="${escapeHtml(video)}">\n  <meta property="og:video:type" content="video/mp4">\n  <meta property="og:video:width" content="720">\n  <meta property="og:video:height" content="1280">`
+    : "";
 
   return `<!DOCTYPE html>
 <html lang="fr">
@@ -124,13 +131,16 @@ function buildOpenGraphHtml(data, currentUrl) {
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}">
   
-  <!-- Open Graph / Facebook / WhatsApp -->
+  <!-- Open Graph / Facebook / WhatsApp / Telegram / TikTok -->
   <meta property="og:type" content="${escapeHtml(type)}">
   <meta property="og:url" content="${escapeHtml(currentUrl)}">
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${escapeHtml(image)}">
-  <meta property="og:site_name" content="${escapeHtml(siteName)}">
+  <meta property="og:image:secure_url" content="${escapeHtml(image)}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:site_name" content="${escapeHtml(siteName)}">${videoTags}
   
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">

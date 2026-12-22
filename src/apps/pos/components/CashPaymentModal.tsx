@@ -85,8 +85,8 @@ export const CashPaymentModal: React.FC<CashPaymentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-3 select-none">
-      <div className="w-full max-w-sm bg-slate-900 border border-slate-700/80 rounded-3xl p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 bg-[#0F2147]/78 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-3 select-none">
+      <div className="w-full max-w-sm bg-[#132A57] border border-slate-700/80 rounded-3xl p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="flex items-center justify-between pb-2 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -111,7 +111,7 @@ export const CashPaymentModal: React.FC<CashPaymentModalProps> = ({
         {/* Active Seller Badge / Warning if no seller */}
         <div className="mt-2.5">
           {activeSeller ? (
-            <div className="p-2 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+            <div className="p-2 rounded-xl bg-[#10244C] border border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2 min-w-0">
                 <div className="w-6 h-6 rounded-full bg-emerald-600/30 text-emerald-300 font-bold text-[11px] flex items-center justify-center border border-emerald-500/40 shrink-0">
                   {(activeSeller?.name || 'V').charAt(0)}
@@ -168,7 +168,7 @@ export const CashPaymentModal: React.FC<CashPaymentModalProps> = ({
 
         {/* Total & Change Section */}
         <div className="py-2.5">
-          <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800 text-center space-y-2">
+          <div className="bg-[#10244C] p-3 rounded-2xl border border-slate-800 text-center space-y-2">
             <div>
               <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                 Total à Encaisser
@@ -213,7 +213,7 @@ export const CashPaymentModal: React.FC<CashPaymentModalProps> = ({
                 type="number"
                 value={givenAmount || ''}
                 onChange={(e) => setGivenAmount(Math.max(0, parseInt(e.target.value) || 0))}
-                className="w-full py-2.5 px-3 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono font-bold text-lg focus:outline-none focus:border-emerald-500 transition-colors"
+                className="w-full py-2.5 px-3 rounded-xl bg-[#10244C] border border-slate-700 text-white font-mono font-bold text-lg focus:outline-none focus:border-emerald-500 transition-colors"
                 placeholder="0"
                 min={0}
               />
@@ -270,7 +270,7 @@ export const CashPaymentModal: React.FC<CashPaymentModalProps> = ({
               className={`flex-1 py-2 px-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                 isSellerValid
                   ? 'bg-slate-800 hover:bg-slate-750 text-blue-300 border-blue-500/30 active:scale-95 cursor-pointer'
-                  : 'bg-slate-850 text-slate-500 border-slate-800 cursor-not-allowed opacity-60'
+                  : 'bg-[#163166] text-slate-500 border-slate-800 cursor-not-allowed opacity-60'
               }`}
               title="Ouvrir l'impression thermique formatée (80mm / 58mm)"
             >
@@ -285,7 +285,7 @@ export const CashPaymentModal: React.FC<CashPaymentModalProps> = ({
               className={`flex-1 py-2 px-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                 isSellerValid
                   ? 'bg-slate-800 hover:bg-slate-750 text-emerald-300 border-emerald-500/30 active:scale-95 cursor-pointer'
-                  : 'bg-slate-850 text-slate-500 border-slate-800 cursor-not-allowed opacity-60'
+                  : 'bg-[#163166] text-slate-500 border-slate-800 cursor-not-allowed opacity-60'
               }`}
               title="Télécharger la facture en PDF (jsPDF)"
             >

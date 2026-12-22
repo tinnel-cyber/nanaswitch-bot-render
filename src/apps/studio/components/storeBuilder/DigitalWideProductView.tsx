@@ -29,6 +29,7 @@ import {
   getSmartRichDescription, 
   AdaptiveProductRichText 
 } from './AdaptiveProductRichText';
+import { MerchantOtherProductsMarquee } from '../../../../components/common/MerchantOtherProductsMarquee';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 import { triggerOpenFunnel, hasExplicitProductFunnel } from '../../../../themes/themeUtils';
 import { addToSmartCart } from './SmartSlideOutCartDrawer';
@@ -305,7 +306,10 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
 
   // Résolution de l'URL vidéo (YouTube, Vimeo, MP4)
   const videoSource = useMemo(() => {
-    const candidate = product.routineVideoUrls?.[0] || product.videoUrl || '';
+    const slideVideo = Array.isArray((product as any).mediaSlides)
+      ? (product as any).mediaSlides.find((s: any) => s?.type === 'video' && s?.url)?.url
+      : '';
+    const candidate = product.routineVideoUrls?.[0] || product.videoUrl || slideVideo || '';
     if (!candidate) return null;
 
     // Détection YouTube
@@ -322,7 +326,7 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
 
     // MP4 ou direct video
     return { type: 'mp4', url: candidate };
-  }, [product.routineVideoUrls, product.videoUrl]);
+  }, [product.routineVideoUrls, product.videoUrl, (product as any).mediaSlides]);
 
   // Produits recommandés pour la section "You May Also Like"
   const relatedProducts = useMemo(() => {
@@ -545,7 +549,7 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
 
             {/* 🎬 GRANDE VIDÉO AVEC THUMBNAIL INTERNE = IMAGE DE L'AFFICHE 1080x1080 */}
             <div className="w-full rounded-2xl overflow-hidden border-2 border-blue-100 shadow-xl bg-slate-950 relative aspect-square max-h-[560px] flex items-center justify-center select-none group">
-              {isPlayingVideo ? (
+              {isPlayingVideo && Boolean((product as any).showDigitalVideoPreview) ? (
                 /* ÉTAT VIDÉO EN COURS DE LECTURE */
                 <div className="w-full h-full relative bg-slate-950 flex items-center justify-center">
                   {videoSource?.type === 'youtube' ? (
@@ -631,8 +635,8 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
                     </div>
                   )}
                 </div>
-              ) : (
-                /* 🔥 THUMBNAIL INTERNE : POSTER = AFFICHE DU PRODUIT */
+              ) : Boolean((product as any).showDigitalVideoPreview) ? (
+                /* 🔥 THUMBNAIL AVEC VIDÉO ACTIVÉE PAR LE MARCHAND */
                 <div 
                   onClick={() => {
                     playTapBeep();
@@ -663,6 +667,23 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
                       <span>Regarder la vidéo de présentation</span>
                     </div>
                   </div>
+
+                  {/* Badge en haut à droite */}
+                  <div className="absolute top-4 right-4 z-10">
+                    <span className="bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-md flex items-center gap-1.5">
+                      <GraduationCap className="w-3.5 h-3.5" />
+                      <span>{product.badge || 'Certifié Nanasore'}</span>
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                /* 🖼️ AFFICHE PRODUIT LARGE UNIQUEMENT (bouton vidéo non togglé : zéro clignotant / zéro signal vidéo) */
+                <div className="w-full h-full relative flex items-center justify-center bg-slate-100">
+                  <img
+                    src={selectedImage}
+                    alt={product.name}
+                    className="w-full h-full object-cover"
+                  />
 
                   {/* Badge en haut à droite */}
                   <div className="absolute top-4 right-4 z-10">
@@ -800,22 +821,7 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
                 <span>Acheter / Réserver sur Wameet Direct</span>
               </button>
 
-              {/* Bouton 2b : 📹 Voir en Direct / Live Shopping Natif WebRTC */}
-              {product.hasLiveDemo !== false && (
-                <div className="w-full">
-                  <BuyerLiveCallButton
-                    productId={product.id}
-                    productName={product.name}
-                    productPrice={product.price}
-                    productImage={product.image}
-                    storeName={storeName}
-                    whatsappPhone={effectiveWPhone}
-                    sellerId={effectiveMerchantId}
-                    buttonText="Voir en Direct • Live Shopping"
-                    className="w-full py-3 bg-gradient-to-r from-rose-600 via-rose-500 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-sm rounded-xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-98 border border-white/20"
-                  />
-                </div>
-              )}
+              {/* Produits digitaux (Digital Pro) : pas de Voir Direct avant achat */}
 
               {/* Bouton 3 : 🛒 Ajouter au panier */}
               <button
@@ -952,6 +958,14 @@ export const DigitalWideProductView: React.FC<DigitalWideProductViewProps> = ({
                 <AdaptiveProductRichText
                   html={getSmartRichDescription(product)}
                   themeVariant="digital"
+                />
+                <MerchantOtherProductsMarquee
+                  currentProductId={product.id}
+                  allProducts={allProducts}
+                  storeName={storeName}
+                  onSelectProduct={(nextProd) => {
+                    onSelectProduct?.(nextProd);
+                  }}
                 />
               </div>
             ) : (

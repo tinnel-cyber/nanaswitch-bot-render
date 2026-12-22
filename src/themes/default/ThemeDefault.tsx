@@ -14,11 +14,14 @@ import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProduct
 import { AdaptiveHeaderEngine } from '../../components/storeBuilder/headers/AdaptiveHeaderEngine';
 import { AdaptiveFooterEngine } from '../../components/storeBuilder/footers/AdaptiveFooterEngine';
 import { LiveEditable } from '../../components/storeBuilder/LiveEditable';
+import { BuyerLiveCallButton } from '../../components/live/BuyerLiveCallButton';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
 
 
 const DEFAULT_PAYMENT_TICKER = "⚡ PROMO FLASH : LIVRAISON OFFERTE DÈS 10 000 F CFA AUJOURD'HUI ! • PAIEMENT À LA RÉCEPTION (WAVE / ORANGE MONEY / CASH) • COMMANDE RAPIDE EN 1 CLIC SUR WHATSAPP • SERVICE CLIENT 7J/7";
 
 export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
   // S'assurer que isAdminPreview est défini (par défaut false si non fourni)
   const isAdminPreview = Boolean(
     props.isAdminPreview ??
@@ -585,20 +588,34 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
               >
                 Détails
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playTapBeep();
-                  if (onBuyNow) {
-                    onBuyNow(specialOfferProduct, 1);
-                  } else {
-                    onAddToCart?.(specialOfferProduct, 1);
-                  }
-                }}
-                className="flex-1 sm:flex-initial px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer shadow-md"
-              >
-                Commander
-              </button>
+              {Boolean((specialOfferProduct as any).hasLiveDemo) ? (
+                <BuyerLiveCallButton
+                  productId={specialOfferProduct.id}
+                  productName={specialOfferProduct.name}
+                  productPrice={specialOfferProduct.price}
+                  productImage={specialOfferProduct.image}
+                  storeName={storeConfig.storeName}
+                  whatsappPhone={storeConfig.whatsappPhone || ''}
+                  sellerId={storeConfig.id || storeConfig.slug}
+                  buttonText="Voir en Direct"
+                  className="flex-1 sm:flex-initial px-5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 backdrop-blur-md border border-rose-400/50 text-rose-600 dark:text-rose-200 font-black text-xs transition cursor-pointer shadow-md shadow-rose-500/15 flex items-center justify-center gap-1.5"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    if (onBuyNow) {
+                      onBuyNow(specialOfferProduct, 1);
+                    } else {
+                      onAddToCart?.(specialOfferProduct, 1);
+                    }
+                  }}
+                  className="flex-1 sm:flex-initial px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer shadow-md"
+                >
+                  Commander
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -707,7 +724,7 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                     playTapBeep();
                     onSelectProduct(prod);
                   }}
-                  className="w-full rounded-2xl p-2.5 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:scale-[1.01] hover:z-30 group relative bg-card border border-theme hover:border-emerald-500 shadow-xs hover:shadow-md"
+                  className="w-full rounded-2xl p-0 overflow-hidden flex flex-col justify-between cursor-pointer transition-all duration-200 hover:scale-[1.01] hover:z-30 group relative bg-card border border-theme hover:border-emerald-500 shadow-xs hover:shadow-md"
                 >
                   <AdminProductQuickBar
                     product={prod}
@@ -720,23 +737,23 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                   <Interactive3dLoupeImage
                     src={prod.image || ''}
                     alt={prod.name}
-                    containerClassName="w-full h-24 sm:h-28 rounded-xl mb-1.5 bg-secondary"
+                    containerClassName="w-full aspect-square bg-secondary"
                     className="w-full h-full object-cover"
-                    borderRadius="0.75rem"
+                    borderRadius="0"
                     maxScale={1.42}
                     maxRotate={15}
                   >
                     {discount > 0 ? (
-                      <span className="absolute top-1 left-1 bg-rose-600 text-white text-[8.5px] font-black px-1.5 py-0.5 rounded-md shadow-md uppercase tracking-tight z-10 pointer-events-none">
+                      <span className="absolute top-1.5 left-1.5 bg-rose-600 text-white text-[8.5px] font-black px-1.5 py-0.5 rounded-md shadow-md uppercase tracking-tight z-10 pointer-events-none">
                         -{discount}%
                       </span>
                     ) : prod.badge ? (
-                      <span className="absolute top-1 left-1 bg-amber-500 text-slate-950 text-[8.5px] font-black px-1.5 py-0.5 rounded-md shadow-md uppercase z-10 pointer-events-none">
+                      <span className="absolute top-1.5 left-1.5 bg-amber-500 text-slate-950 text-[8.5px] font-black px-1.5 py-0.5 rounded-md shadow-md uppercase z-10 pointer-events-none">
                         {prod.badge}
                       </span>
                     ) : null}
 
-                    <div className="absolute top-1 right-1 backdrop-blur-xs text-[8px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-1 z-10 pointer-events-none bg-card/90 text-emerald-500 border border-theme/60">
+                    <div className="absolute top-1.5 right-1.5 backdrop-blur-xs text-[8px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-1 z-10 pointer-events-none bg-card/90 text-emerald-500 border border-theme/60">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                       En stock
                     </div>
@@ -748,7 +765,7 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                         playTapBeep();
                         onSelectProduct(prod);
                       }}
-                      className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md text-[8.5px] font-bold backdrop-blur-xs border shadow-xs flex items-center gap-1 transition-all z-20 cursor-pointer pointer-events-auto bg-card/90 text-body hover:bg-emerald-600 hover:text-white border-theme"
+                      className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[8.5px] font-bold backdrop-blur-xs border shadow-xs flex items-center gap-1 transition-all z-20 cursor-pointer pointer-events-auto bg-card/90 text-body hover:bg-emerald-600 hover:text-white border-theme"
                       title={`Aperçu rapide : ${prod.name}`}
                     >
                       <Eye className="w-2.5 h-2.5 text-emerald-500" />
@@ -756,7 +773,7 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                     </button>
                   </Interactive3dLoupeImage>
 
-                  <div className="space-y-0.5">
+                  <div className="p-2.5 space-y-0.5">
                     <span className="text-[9px] font-bold uppercase tracking-wider block text-muted">
                       {prod.category}
                     </span>
@@ -821,19 +838,45 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                         <ShoppingBag className="w-3 h-3" />
                       </button>
 
-                      <a
-                        href={getProductWhatsAppUrl(prod)}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          playTapBeep();
-                        }}
-                        className="p-1.5 rounded-lg border border-theme bg-card hover:bg-card-hover text-emerald-500 active:scale-95 transition shrink-0"
-                        title="Commander sur WhatsApp"
-                      >
-                        <PhoneCall className="w-3 h-3" />
-                      </a>
+                      {Boolean(prod.hasLiveDemo) ? (
+                        <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                          <BuyerLiveCallButton
+                            productId={prod.id}
+                            productName={prod.name}
+                            productPrice={prod.price}
+                            productImage={prod.image}
+                            storeName={storeConfig.storeName}
+                            whatsappPhone={storeConfig.whatsappPhone || ''}
+                            sellerId={storeConfig.id || storeConfig.slug}
+                            buttonText="Direct"
+                            className="py-1.5 px-2 rounded-lg backdrop-blur-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/45 text-rose-600 dark:text-rose-200 font-black text-[9.5px] flex items-center justify-center gap-1 shadow-xs active:scale-95 transition cursor-pointer"
+                          />
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            playTapBeep();
+                            setWaOrderPayload({
+                              storeId: (storeConfig as any)?.id || (storeConfig as any)?.storeId || storeConfig.slug || '',
+                              storeName: customConfig?.storeName || storeConfig.storeName || 'Boutique',
+                              vendorWhatsapp: String(storeConfig.whatsappPhone || '').replace(/[^0-9]/g, ''),
+                              productId: prod.id,
+                              productName: prod.name,
+                              productPrice: Number(prod.price) || 0,
+                              productImage: prod.image,
+                              quantity: 1,
+                              variantLabel: prod.category,
+                              productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                            });
+                          }}
+                          className="p-1.5 rounded-lg border border-theme bg-card hover:bg-card-hover text-emerald-500 active:scale-95 transition shrink-0 cursor-pointer"
+                          title="Commander sur WhatsApp"
+                        >
+                          <PhoneCall className="w-3 h-3" />
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <div className="mt-2 space-y-1.5">
@@ -1003,7 +1046,7 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                   playTapBeep();
                   onSelectProduct(prod);
                 }}
-                className="rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:scale-[1.01] hover:z-30 group relative bg-card border border-theme hover:border-emerald-500 shadow-xs hover:shadow-lg"
+                className="rounded-2xl p-0 overflow-hidden flex flex-col justify-between cursor-pointer transition-all duration-200 hover:scale-[1.01] hover:z-30 group relative bg-card border border-theme hover:border-emerald-500 shadow-xs hover:shadow-lg"
               >
                 <AdminProductQuickBar
                   product={prod}
@@ -1016,24 +1059,24 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                 <Interactive3dLoupeImage
                   src={prod.image || ''}
                   alt={prod.name}
-                  containerClassName="w-full h-32 sm:h-36 rounded-xl mb-2 bg-secondary"
+                  containerClassName="w-full aspect-square bg-secondary"
                   className="w-full h-full object-cover"
-                  borderRadius="0.75rem"
+                  borderRadius="0"
                   maxScale={1.42}
                   maxRotate={15}
                 >
 
                   {discount > 0 ? (
-                    <div className="absolute top-1.5 left-1.5 z-10 pointer-events-none bg-rose-600 text-white text-[9.5px] font-black px-2 py-0.5 rounded-lg shadow-md uppercase tracking-tight">
+                    <div className="absolute top-2 left-2 z-10 pointer-events-none bg-rose-600 text-white text-[9.5px] font-black px-2 py-0.5 rounded-lg shadow-md uppercase tracking-tight">
                       -{discount}%
                     </div>
                   ) : prod.badge ? (
-                    <div className="absolute top-1.5 left-1.5 z-10 pointer-events-none bg-amber-500 text-slate-950 text-[9.5px] font-black px-2 py-0.5 rounded-lg shadow-md uppercase">
+                    <div className="absolute top-2 left-2 z-10 pointer-events-none bg-amber-500 text-slate-950 text-[9.5px] font-black px-2 py-0.5 rounded-lg shadow-md uppercase">
                       {prod.badge}
                     </div>
                   ) : null}
 
-                  <div className="absolute top-1.5 right-1.5 backdrop-blur-xs text-[8.5px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-1 z-10 pointer-events-none bg-card/90 text-emerald-500 border border-theme/60">
+                  <div className="absolute top-2 right-2 backdrop-blur-xs text-[8.5px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-1 z-10 pointer-events-none bg-card/90 text-emerald-500 border border-theme/60">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     En stock
                   </div>
@@ -1045,7 +1088,7 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                       playTapBeep();
                       onSelectProduct(prod);
                     }}
-                    className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-lg text-[9px] sm:text-[9.5px] font-bold backdrop-blur-xs border shadow-xs flex items-center gap-1 transition-all z-20 cursor-pointer group/qv pointer-events-auto bg-card/90 text-body hover:bg-emerald-600 hover:text-white border-theme"
+                    className="absolute bottom-2 left-2 px-2 py-0.5 rounded-lg text-[9px] sm:text-[9.5px] font-bold backdrop-blur-xs border shadow-xs flex items-center gap-1 transition-all z-20 cursor-pointer group/qv pointer-events-auto bg-card/90 text-body hover:bg-emerald-600 hover:text-white border-theme"
                     title={`Aperçu rapide : ${prod.name}`}
                     aria-label={`Aperçu rapide : ${prod.name}`}
                   >
@@ -1054,7 +1097,7 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                   </button>
                 </Interactive3dLoupeImage>
 
-                <div className="space-y-1">
+                <div className="p-2.5 sm:p-3 space-y-1">
                   <span className="text-[9.5px] font-bold uppercase tracking-wider block text-muted">
                     {prod.category}
                   </span>
@@ -1143,19 +1186,45 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
                       </button>
                     )}
 
-                    <a
-                      href={getProductWhatsAppUrl(prod)}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playTapBeep();
-                      }}
-                      className="p-2 rounded-xl border border-theme bg-card hover:bg-card-hover text-emerald-500 active:scale-95 transition shrink-0"
-                      title="Commander sur WhatsApp"
-                    >
-                      <PhoneCall className="w-3.5 h-3.5" />
-                    </a>
+                    {Boolean(prod.hasLiveDemo) ? (
+                      <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                        <BuyerLiveCallButton
+                          productId={prod.id}
+                          productName={prod.name}
+                          productPrice={prod.price}
+                          productImage={prod.image}
+                          storeName={storeConfig.storeName}
+                          whatsappPhone={storeConfig.whatsappPhone || ''}
+                          sellerId={storeConfig.id || storeConfig.slug}
+                          buttonText="Direct"
+                          className="py-1.5 px-2.5 rounded-xl backdrop-blur-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/45 text-rose-600 dark:text-rose-200 font-black text-[10.5px] flex items-center justify-center gap-1 shadow-xs active:scale-95 transition cursor-pointer"
+                        />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          playTapBeep();
+                          setWaOrderPayload({
+                            storeId: (storeConfig as any)?.id || (storeConfig as any)?.storeId || storeConfig.slug || '',
+                            storeName: customConfig?.storeName || storeConfig.storeName || 'Boutique',
+                            vendorWhatsapp: String(storeConfig.whatsappPhone || '').replace(/[^0-9]/g, ''),
+                            productId: prod.id,
+                            productName: prod.name,
+                            productPrice: Number(prod.price) || 0,
+                            productImage: prod.image,
+                            quantity: 1,
+                            variantLabel: prod.category,
+                            productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                          });
+                        }}
+                        className="p-2 rounded-xl border border-theme bg-card hover:bg-card-hover text-emerald-500 active:scale-95 transition shrink-0 cursor-pointer"
+                        title="Commander sur WhatsApp"
+                      >
+                        <PhoneCall className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-2.5 space-y-1.5">
@@ -1360,6 +1429,12 @@ export const ThemeDefault: React.FC<StoreThemeProps> = (props) => {
           )}
         </footer>
       )}
+
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
+      />
     </main>
   );
 };

@@ -27,6 +27,14 @@ import { VoiceSimulationReportModal } from './arena/VoiceSimulationReportModal';
 import { LiquidSyllabusSidebar } from './LiquidSyllabusSidebar';
 import { PersonalizedRemediationView } from './PersonalizedRemediationView';
 import { StudentLessonViewerRealtime } from './StudentLessonViewerRealtime';
+import { emitXapiStatement } from './enterprise/xapiClient';
+import {
+  downloadLessonForOffline,
+  isLessonCachedOffline,
+  removeOfflineLesson,
+} from './offline/offlineLessonsCache';
+import { ProctoredExamModal } from './enterprise/ProctoredExamModal';
+import { issueVerifiableCertificate } from '../../services/lmsProductionDataService';
 import { 
   buildInitialLearningPath, 
   requestRemediationModule, 
@@ -35,6 +43,10 @@ import {
 } from '../../../../services/remediationService';
 import { awardReputationPoints } from '../../../../services/communityService';
 import { supabase } from '../../../../lib/supabase';
+import { renderRichCourseHtml } from '../../utils/richCourseContent';
+import { LiveEventLandingBlock } from './blocks/live-landing-builder';
+import { AssignmentStudentView } from './blocks/assignment-block-builder';
+import { bookCourseLiveSession, submitRichAssignmentWork } from '../../../../services/lmsService';
 
 const ConfettiCelebration = React.lazy(() => 
   import('./ConfettiCelebration').then(m => ({ default: m.ConfettiCelebration }))
@@ -77,9 +89,18 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
 }) => {
   const isFree = isFreePlan(subscription || currentUser?.subscription);
   const [course, setCourse] = useState<Course>(() => getMockCourseById(courseId));
-  // Contrôle d'accès vérifié côté serveur (fini le contournement via localStorage)
+  const [isDownloadingOffline, setIsDownloadingOffline] = useState(false);
+  const [offlineVersionTick, setOfflineVersionTick] = useState(0);
+  const [offlineFeedback, setOfflineFeedback] = useState<string | null>(null);
+  const [isProctoredExamOpen, setIsProctoredExamOpen] = useState(false);
+  // Contrôle d'accès vérifié côté serveur : seuls le Super Admin ou le propriétaire réel du cours ont l'aperçu staff
   const isStaffPreview = Boolean(
-    currentUser && ['admin', 'superadmin', 'instructor', 'owner', 'merchant'].includes(String((currentUser as any)?.role || '').toLowerCase())
+    currentUser &&
+      ((currentUser as any)?.isSuperAdmin ||
+        String((currentUser as any)?.role || '').toUpperCase() === 'SUPER_ADMIN' ||
+        (currentUser.id &&
+          ((course as any)?.instructorId === currentUser.id ||
+            (currentUser.storeId && (course as any)?.tenantId === currentUser.storeId))))
   );
   const [isEnrolled, setIsEnrolled] = useState<boolean>(isStaffPreview);
   const [accessMeta, setAccessMeta] = useState<{
@@ -279,7 +300,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
     };
   }, []);
 
-  // Synchronisation dynamique du cours et de l'inscription depuis Firestore / Cache
+  // Synchronisation dynamique du cours et de l'inscription depuis Supabase / Cache
   useEffect(() => {
     let isMounted = true;
 
@@ -318,20 +339,14 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
         return updatedCourse;
       });
     }).catch(err => {
-      console.warn("Échec chargement structure cours Firestore :", err);
+      console.warn("Échec chargement structure cours Supabase :", err);
     });
 
-    // 2. Chargement de l'inscription réelle de l'étudiant
+    // 2. Chargement de la progression locale (ne déverrouille JAMAIS l'inscription sans validation serveur)
     const studentUid = currentUser?.id || (currentUser as any)?.uid || (typeof window !== 'undefined' ? localStorage.getItem('nana_student_id') : null) || 'student-guest';
     loadStudentEnrollment(courseId, studentUid).then(loadedEnrollment => {
       if (!isMounted || !loadedEnrollment) return;
       setEnrollment(loadedEnrollment);
-      if (loadedEnrollment.isCompleted || (loadedEnrollment.completedLessonIds && loadedEnrollment.completedLessonIds.length > 0)) {
-        setIsEnrolled(true);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(`nana_course_enrolled_${courseId}`, 'true');
-        }
-      }
     }).catch(err => {
       console.warn("Échec chargement inscription étudiante :", err);
     });
@@ -434,9 +449,8 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
   }, [course?.modules, enrollmentTimestamp, enrollment?.completedLessonIds]);
 
   const getLessonLockStatus = useCallback((lesson: CourseLesson, moduleIndex: number) => {
-    // Les formateurs et administrateurs ont accès complet
-    const isStaff = currentUser?.role === 'instructor' || currentUser?.role === 'admin' || (currentUser as any)?.isSuperAdmin;
-    if (isStaff) return { unlocked: true };
+    // Seuls le Super Admin ou le propriétaire réel du cours ont l'accès complet sans souscription
+    if (isStaffPreview) return { unlocked: true };
 
     // Les leçons en aperçu gratuit sont toujours ouvertes à tous
     if (lesson?.isFreePreview) return { unlocked: true };
@@ -472,6 +486,14 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
       nextIds = enrollment.completedLessonIds.filter(id => id !== lessonId);
     } else {
       nextIds = [...enrollment.completedLessonIds, lessonId];
+      emitXapiStatement({
+        actorName: currentUser?.name || currentUser?.email || enrollment.studentId || 'Apprenant',
+        actorEmail: currentUser?.email,
+        verbId: 'completed',
+        activityId: `https://nana.academy/course/${courseId}/lesson/${lessonId}`,
+        activityName: allLessons.find((l) => l.id === lessonId)?.title || `Leçon ${lessonId}`,
+        completion: true,
+      });
     }
 
     const updated: StudentEnrollment = {
@@ -488,8 +510,18 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
       })
       .catch(() => {});
 
-    // Si tout le cours est validé, déclencher la fête et les confettis !
+    // Si tout le cours est validé, déclencher la fête, émettre le certificat vérifiable et afficher les confettis !
     if (nextIds.length === allLessons.length && !isAlready) {
+      issueVerifiableCertificate({
+        certSerial: `NANA-${courseId.slice(0, 6).toUpperCase()}-${(currentUser?.id || 'STD').slice(0, 6).toUpperCase()}`,
+        courseId,
+        courseTitle: course?.title || 'Formation Certifiante NaNa Académie',
+        studentId: currentUser?.id || enrollment.studentId || 'student',
+        studentName: currentUser?.name || currentUser?.email || 'Apprenant Certifié',
+        studentEmail: currentUser?.email || '',
+        instructorName: (course as any)?.instructor || 'NaNa Académie',
+        scorePercentage: 100,
+      });
       setShowConfetti(true);
       setActiveTab('CERTIFICATE');
     }
@@ -789,7 +821,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
       onBackToCourse={onBackToCourse}
       fallbackTitle={`Incident d'affichage : ${course?.title || 'Espace Étudiant'}`}
     >
-      <div className={`min-h-screen min-h-[100dvh] w-full bg-[#070b14] text-slate-100 flex flex-col font-sans select-none overflow-x-hidden ${className}`}>
+      <div className={`min-h-screen min-h-[100dvh] w-full bg-[#F8F9FA] text-[#0F172A] flex flex-col font-sans antialiased selection:bg-[#1D4ED8] selection:text-white select-none overflow-x-hidden ${className}`}>
       {/* Animation de confettis festifs */}
       {showConfetti && (
         <React.Suspense fallback={null}>
@@ -799,8 +831,8 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
 
       {/* Bandeau d'expiration / renouvellement d'abonnement ou fin de Live */}
       {accessMeta.expired && !isStaffPreview && (
-        <div className="px-4 py-3 bg-gradient-to-r from-rose-950 via-red-950 to-amber-950 border-b border-rose-500/40 flex flex-wrap items-center justify-between gap-3 z-50">
-          <div className="text-xs text-rose-100">
+        <div className="px-4 py-3 bg-rose-50 border-b border-rose-200 flex flex-wrap items-center justify-between gap-3 z-50">
+          <div className="text-xs text-rose-800">
             {accessMeta.reason === 'LIVE_ENDED' ? (
               <span>
                 🔴 <strong>Session Live terminée</strong>
@@ -821,7 +853,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
             <button
               type="button"
               onClick={() => setIsRenewModalOpen(true)}
-              className="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-lg cursor-pointer transition"
+              className="px-4 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs shadow-xs cursor-pointer transition"
             >
               🔄 Renouveler mon abonnement
             </button>
@@ -830,7 +862,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
       )}
 
       {!accessMeta.expired && accessMeta.expiresAt && !isStaffPreview && (
-        <div className="px-4 py-1.5 bg-indigo-950/70 border-b border-indigo-500/30 flex items-center justify-between text-[11px] text-indigo-200">
+        <div className="px-4 py-1.5 bg-blue-50 border-b border-blue-200 flex items-center justify-between text-[11px] text-[#1D4ED8]">
           <span>
             📅 {accessMeta.pricingModel === 'live_event' ? 'Fin de la session Live' : 'Votre abonnement expire le'}{' '}
             <strong>
@@ -841,7 +873,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
             <button
               type="button"
               onClick={() => setIsRenewModalOpen(true)}
-              className="text-amber-300 hover:text-amber-200 font-black underline cursor-pointer"
+              className="text-[#1D4ED8] hover:text-blue-800 font-black underline cursor-pointer"
             >
               🔄 Prolonger maintenant
             </button>
@@ -851,7 +883,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
 
       {/* Modale de Renouvellement d'Abonnement via UltimateCheckout */}
       {isRenewModalOpen && (
-        <div className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-[130] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="w-full max-w-2xl">
             <UltimateCheckout
               isOpen={true}
@@ -880,97 +912,99 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
         </div>
       )}
 
-      {/* 1. Header du Campus Virtuel */}
-      <header className="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800/80 px-3 sm:px-4 py-2.5 flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      {/* 1. Header du Campus Virtuel — même design propre que le Tableau de Bord Étudiant */}
+      <header className="sticky top-0 z-40 bg-white border-b border-[#E2E8F0] px-3 sm:px-6 py-2.5 flex items-center justify-between shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           {onBackToCourse ? (
             <button
               type="button"
               onClick={() => { playTapBeep(); onBackToCourse(); }}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5 text-xs font-bold min-h-[40px]"
+              className="p-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] border border-[#E2E8F0] transition cursor-pointer flex items-center gap-1.5 text-xs font-bold min-h-[40px] shrink-0"
               title="Retour à la présentation du cours"
             >
-              <ArrowLeft className="w-4 h-4 text-emerald-400" />
+              <ArrowLeft className="w-4 h-4 text-[#1D4ED8]" />
               <span className="hidden sm:inline">Présentation</span>
             </button>
           ) : onBackToStore && (
             <button
               type="button"
               onClick={() => { playTapBeep(); onBackToStore(); }}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5 text-xs font-bold min-h-[40px]"
+              className="p-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] border border-[#E2E8F0] transition cursor-pointer flex items-center gap-1.5 text-xs font-bold min-h-[40px] shrink-0"
             >
-              <ArrowLeft className="w-4 h-4 text-emerald-400" />
+              <ArrowLeft className="w-4 h-4 text-[#1D4ED8]" />
               <span className="hidden sm:inline">Boutique</span>
             </button>
           )}
 
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-[10.5px] font-black border border-indigo-500/30">
-              CAMPUS VIRTUEL
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1D4ED8] text-[10px] font-black uppercase tracking-wider border border-blue-200 shrink-0">
+              Campus Privé
             </span>
-            <span className="text-xs font-bold text-white truncate max-w-[220px] hidden md:inline">
+            <span className="text-xs sm:text-sm font-extrabold text-[#0F172A] truncate max-w-[240px] hidden md:inline">
               {course.title}
             </span>
           </div>
         </div>
 
         {/* Barre de Progression & Certificat */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl">
-            <div className="w-20 sm:w-28 h-2 bg-slate-800 rounded-full overflow-hidden">
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 bg-[#F8F9FA] border border-[#E2E8F0] px-3 py-1.5 rounded-xl">
+            <div className="w-20 sm:w-28 h-2 bg-slate-200 rounded-full overflow-hidden">
               <div 
-                className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500" 
+                className="h-full bg-[#1D4ED8] transition-all duration-500 rounded-full" 
                 style={{ width: `${progressPercentage}%` }} 
               />
             </div>
-            <span className="text-xs font-black text-emerald-400">{progressPercentage}%</span>
+            <span className="text-xs font-black text-[#1D4ED8]">{progressPercentage}%</span>
           </div>
 
           <button
             type="button"
             onClick={() => { playTapBeep(); setActiveTab('CERTIFICATE'); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition cursor-pointer min-h-[38px] ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer min-h-[38px] ${
               isCourseFullyCompleted
-                ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-lg shadow-amber-950/50 animate-pulse'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
+                ? 'bg-[#1D4ED8] hover:bg-blue-700 text-white shadow-xs animate-pulse'
+                : 'bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] border border-blue-200'
             }`}
           >
             <Award className="w-4 h-4" />
             <span className="hidden sm:inline">Certificat</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              playTapBeep();
-              if (typeof window !== 'undefined') {
-                window.history.pushState({}, '', '/instructor');
-                window.dispatchEvent(new PopStateEvent('popstate'));
-              }
-            }}
-            className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-bold transition flex items-center gap-1 min-h-[38px] cursor-pointer"
-            title="Espace Formateur & Centre de Correction"
-          >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">Correction</span>
-          </button>
+          {isStaffPreview && (
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                if (typeof window !== 'undefined') {
+                  window.history.pushState({}, '', '/instructor');
+                  window.dispatchEvent(new PopStateEvent('popstate'));
+                }
+              }}
+              className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition flex items-center gap-1 min-h-[38px] cursor-pointer"
+              title="Espace Formateur & Centre de Correction"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Correction</span>
+            </button>
+          )}
         </div>
       </header>
 
-      {/* 2. Partie Supérieure : Lecteur Vidéo Sticky / Fixe */}
-      <section className="shrink-0 bg-black border-b border-slate-800 relative z-20">
-        <div className="max-w-4xl mx-auto flex flex-col">
+      {/* 2. Partie Supérieure : Lecteur Vidéo */}
+      <section className="shrink-0 bg-white border-b border-[#E2E8F0] relative z-20">
+        <div className="max-w-4xl mx-auto flex flex-col px-3 pt-3 pb-1 sm:px-4 sm:pt-4">
           {/* Conteneur Vidéo ou Écran de Verrouillage Drip/Linéaire */}
-          <div className="w-full aspect-video bg-slate-950 relative overflow-hidden">
+          <div className="w-full aspect-video bg-slate-900 rounded-2xl relative overflow-hidden border border-[#E2E8F0] shadow-sm">
             {!activeLessonLock.unlocked ? (
-              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-3 bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800">
-                <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-3 bg-[#F8F9FA]">
+                <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-[#1D4ED8]">
                   <Lock className="w-7 h-7" />
                 </div>
-                <h3 className="text-base sm:text-lg font-black text-white">
+                <h3 className="text-base sm:text-lg font-black text-[#0F172A]">
                   {(activeLessonLock as any).isEnrollmentRequired ? "Contenu Réservé aux Membres Inscrits" : "Leçon Protégée"}
                 </h3>
-                <p className="text-xs text-amber-300 font-semibold max-w-md bg-amber-500/10 px-4 py-2 rounded-xl border border-amber-500/20">
+                <p className="text-xs text-amber-800 font-semibold max-w-md bg-amber-50 px-4 py-2 rounded-xl border border-amber-200">
                   {activeLessonLock.reason || 'Cette leçon est verrouillée.'}
                 </p>
                 {(activeLessonLock as any).isEnrollmentRequired ? (
@@ -978,19 +1012,19 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                     <button
                       type="button"
                       onClick={() => setIsCheckoutOpen(true)}
-                      className="px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs sm:text-sm shadow-xl shadow-amber-500/20 hover:scale-105 active:scale-95 transition flex items-center gap-2 cursor-pointer"
+                      className="px-6 py-3 rounded-2xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm shadow-sm hover:shadow-md active:scale-95 transition flex items-center gap-2 cursor-pointer"
                     >
-                      <Sparkles className="w-4 h-4 text-slate-950" />
+                      <CheckCircle2 className="w-4 h-4 text-white" />
                       <span>S'inscrire et Débloquer la Masterclass 🚀</span>
                     </button>
                     {course?.price && (
-                      <span className="text-[11px] font-mono text-slate-400">
+                      <span className="text-[11px] font-mono text-slate-500">
                         Tarif officiel : {formatCFA(course.price)} • Accès immédiat
                       </span>
                     )}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-slate-400 max-w-sm">
+                  <p className="text-[11px] text-slate-500 max-w-sm">
                     Progression séquentielle ou déblocage échelonné (Drip Content). Validez les leçons antérieures pour débloquer cet accès.
                   </p>
                 )}
@@ -1004,45 +1038,42 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                 onSessionComplete={() => handleToggleCompleteLesson(activeLesson.id)}
               />
             ) : (activeLesson.liveSessionConfig?.provider === 'ZOOM' || activeLesson.liveSessionConfig?.provider === 'GOOGLE_MEET') ? (
-              <div className="w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 text-center space-y-3 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950 relative overflow-hidden">
-                {/* Glow décoratif */}
-                <div className="absolute -top-10 -right-10 w-40 h-40 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
-
+              <div className="w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 text-center space-y-3 bg-[#F8F9FA] relative overflow-hidden">
                 {/* Badge en direct */}
                 <div className="flex items-center gap-2">
                   <span className={`px-2.5 py-1 rounded-full text-[10px] font-black border flex items-center gap-1.5 ${
                     activeLesson.liveSessionConfig.provider === 'ZOOM'
-                      ? 'bg-blue-500/20 text-blue-300 border-blue-500/40 shadow-lg shadow-blue-500/10'
-                      : 'bg-teal-500/20 text-teal-300 border-teal-500/40 shadow-lg shadow-teal-500/10'
+                      ? 'bg-blue-50 text-[#1D4ED8] border-blue-200'
+                      : 'bg-teal-50 text-teal-700 border-teal-200'
                   }`}>
                     {activeLesson.liveSessionConfig.provider === 'ZOOM' ? (
-                      <Video className="w-3.5 h-3.5 text-blue-400" />
+                      <Video className="w-3.5 h-3.5 text-[#1D4ED8]" />
                     ) : (
-                      <Globe className="w-3.5 h-3.5 text-teal-400" />
+                      <Globe className="w-3.5 h-3.5 text-teal-600" />
                     )}
                     <span>SALLE D'ATTENTE SÉCURISÉE • {activeLesson.liveSessionConfig.provider}</span>
                   </span>
 
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
                 </div>
 
-                <h3 className="text-sm sm:text-lg font-black text-white max-w-lg leading-snug">
+                <h3 className="text-sm sm:text-lg font-black text-[#0F172A] max-w-lg leading-snug">
                   {activeLesson.title}
                 </h3>
 
                 {/* Détails de la réunion */}
-                <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-center gap-4 text-xs font-mono max-w-md w-full flex-wrap">
+                <div className="p-3 rounded-2xl bg-white border border-[#E2E8F0] flex items-center justify-center gap-4 text-xs font-mono max-w-md w-full flex-wrap shadow-2xs">
                   {activeLesson.liveSessionConfig.meetingId && (
-                    <div className="flex items-center gap-1.5 text-slate-300">
-                      <span className="text-[11px] text-slate-500 uppercase font-sans">ID :</span>
-                      <strong className="text-white">{activeLesson.liveSessionConfig.meetingId}</strong>
+                    <div className="flex items-center gap-1.5 text-slate-600">
+                      <span className="text-[11px] text-slate-400 uppercase font-sans">ID :</span>
+                      <strong className="text-[#0F172A]">{activeLesson.liveSessionConfig.meetingId}</strong>
                     </div>
                   )}
 
                   {activeLesson.liveSessionConfig.passcode && (
-                    <div className="flex items-center gap-1.5 text-slate-300">
-                      <span className="text-[11px] text-slate-500 uppercase font-sans">Code PIN :</span>
-                      <strong className="text-amber-400 font-bold">{activeLesson.liveSessionConfig.passcode}</strong>
+                    <div className="flex items-center gap-1.5 text-slate-600">
+                      <span className="text-[11px] text-slate-400 uppercase font-sans">Code PIN :</span>
+                      <strong className="text-[#1D4ED8] font-bold">{activeLesson.liveSessionConfig.passcode}</strong>
                       <button
                         type="button"
                         onClick={() => {
@@ -1051,10 +1082,10 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                           playValidationBeep();
                           setTimeout(() => setCopiedMeetingCode(false), 2000);
                         }}
-                        className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+                        className="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-[#0F172A] cursor-pointer"
                         title="Copier le code secret"
                       >
-                        {copiedMeetingCode ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        {copiedMeetingCode ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
                       </button>
                     </div>
                   )}
@@ -1067,10 +1098,10 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => playTapBeep()}
-                    className={`px-5 py-2.5 rounded-2xl font-black text-xs text-white shadow-xl flex items-center gap-2 transition hover:scale-105 active:scale-95 cursor-pointer ${
+                    className={`px-5 py-2.5 rounded-2xl font-extrabold text-xs text-white shadow-sm flex items-center gap-2 transition hover:scale-105 active:scale-95 cursor-pointer ${
                       activeLesson.liveSessionConfig.provider === 'ZOOM'
-                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 shadow-blue-600/30'
-                        : 'bg-gradient-to-r from-teal-600 to-emerald-600 shadow-teal-600/30'
+                        ? 'bg-[#1D4ED8] hover:bg-blue-700'
+                        : 'bg-teal-600 hover:bg-teal-700'
                     }`}
                   >
                     <ExternalLink className="w-4 h-4" />
@@ -1081,34 +1112,34 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                     <button
                       type="button"
                       onClick={() => handleToggleCompleteLesson(activeLesson.id)}
-                      className="px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                      className="px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-50 text-[#0F172A] border border-[#E2E8F0] text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                     >
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                       <span>Confirmer Présence</span>
                     </button>
                   ) : (
-                    <span className="px-3 py-2 rounded-2xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-black flex items-center gap-1">
+                    <span className="px-3 py-2 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-black flex items-center gap-1">
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Présence Validée ✓</span>
                     </span>
                   )}
                 </div>
 
-                <p className="text-[10.5px] text-slate-400 max-w-sm pt-1">
+                <p className="text-[10.5px] text-slate-500 max-w-sm pt-1">
                   En direct avec M. Ibrahim Konkobo. Votre présence est enregistrée automatiquement dans votre dossier académique.
                 </p>
               </div>
             ) : (activeLesson.type === 'voiceSimulation' || activeLesson.voiceSimulationConfig) ? (
-              <div className="w-full h-full min-h-[320px] flex flex-col items-center justify-center p-6 text-center space-y-4 bg-gradient-to-b from-purple-950/40 via-slate-900 to-slate-950 border border-purple-500/20">
-                <div className="w-16 h-16 rounded-3xl bg-purple-500/20 text-purple-400 flex items-center justify-center border border-purple-500/30 shadow-lg shadow-purple-500/10">
-                  <Mic className="w-8 h-8 animate-pulse text-purple-300" />
+              <div className="w-full h-full min-h-[320px] flex flex-col items-center justify-center p-6 text-center space-y-4 bg-[#F8F9FA]">
+                <div className="w-16 h-16 rounded-3xl bg-blue-50 text-[#1D4ED8] flex items-center justify-center border border-blue-200 shadow-xs">
+                  <Mic className="w-8 h-8 animate-pulse text-[#1D4ED8]" />
                 </div>
                 <div className="space-y-1">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-50 text-[#1D4ED8] border border-blue-200">
                     Arène Vocale IA NaNa
                   </span>
-                  <h3 className="text-base sm:text-lg font-black text-white">{activeLesson.title}</h3>
-                  <p className="text-xs text-slate-400 max-w-md">
+                  <h3 className="text-base sm:text-lg font-black text-[#0F172A]">{activeLesson.title}</h3>
+                  <p className="text-xs text-slate-500 max-w-md">
                     {activeLesson.voiceSimulationConfig?.scenarioContext || "Mise en situation réelle interactive avec l'agent vocal NaNa AI. Testez vos compétences de négociation et de vente en direct."}
                   </p>
                 </div>
@@ -1121,7 +1152,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                     }
                     setActiveTab('ARENA');
                   }}
-                  className="px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-xs rounded-2xl shadow-xl shadow-purple-600/30 flex items-center gap-2 transition hover:scale-105 active:scale-95 cursor-pointer"
+                  className="px-6 py-3 bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs rounded-2xl shadow-sm flex items-center gap-2 transition hover:scale-105 active:scale-95 cursor-pointer"
                 >
                   <Mic className="w-4 h-4" />
                   <span>Entrer dans l'Arène Vocale IA</span>
@@ -1140,12 +1171,12 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                 aspectRatio="16:9"
               />
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-3 bg-gradient-to-b from-slate-900 to-slate-950">
-                <div className="w-14 h-14 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center border border-indigo-500/30">
+              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-3 bg-[#F8F9FA]">
+                <div className="w-14 h-14 rounded-2xl bg-blue-50 text-[#1D4ED8] flex items-center justify-center border border-blue-200">
                   {activeLesson.quiz ? <HelpCircle className="w-8 h-8" /> : <FileText className="w-8 h-8" />}
                 </div>
-                <h3 className="text-base sm:text-lg font-black text-white">{activeLesson.title}</h3>
-                <p className="text-xs text-slate-400 max-w-md">
+                <h3 className="text-base sm:text-lg font-black text-[#0F172A]">{activeLesson.title}</h3>
+                <p className="text-xs text-slate-500 max-w-md">
                   {activeLesson.quiz 
                     ? "Cette session comporte un quiz interactif d'évaluation des compétences. Répondez aux questions ci-dessous pour valider votre progression." 
                     : "Cette leçon pratique nécessite la réalisation d'un atelier et le dépôt de votre devoir pour correction."}
@@ -1153,7 +1184,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                 <button
                   type="button"
                   onClick={() => setActiveTab(activeLesson.quiz ? 'QUIZ' : 'ASSIGNMENTS')}
-                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs rounded-xl transition cursor-pointer"
+                  className="px-5 py-2.5 bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl transition cursor-pointer shadow-xs"
                 >
                   {activeLesson.quiz ? "Ouvrir le Quiz" : "Accéder au Devoir"}
                 </button>
@@ -1162,12 +1193,12 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
           </div>
 
           {/* Barre de Contrôle Immédiate de la Leçon */}
-          <div className="p-3 sm:p-4 bg-slate-900 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800">
+          <div className="p-3 sm:py-4 sm:px-0 bg-white flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-indigo-400">
+              <span className="text-[10px] font-black uppercase tracking-wider text-[#1D4ED8]">
                 Leçon {currentLessonIndex + 1} sur {allLessons.length}
               </span>
-              <h2 className="text-xs sm:text-sm font-black text-white truncate max-w-sm sm:max-w-md">
+              <h2 className="text-xs sm:text-sm font-black text-[#0F172A] truncate max-w-sm sm:max-w-md">
                 {activeLesson.title}
               </h2>
             </div>
@@ -1177,7 +1208,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                 type="button"
                 onClick={handlePrevLesson}
                 disabled={currentLessonIndex === 0}
-                className="p-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-white rounded-xl text-xs font-bold transition min-h-[40px] min-w-[40px] flex items-center justify-center cursor-pointer"
+                className="p-2 bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] disabled:opacity-35 text-[#0F172A] rounded-xl text-xs font-bold transition min-h-[40px] min-w-[40px] flex items-center justify-center cursor-pointer"
                 title="Leçon précédente"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -1186,10 +1217,10 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
               <button
                 type="button"
                 onClick={() => activeLesson?.id && handleToggleCompleteLesson(activeLesson.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition cursor-pointer min-h-[40px] ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer min-h-[40px] ${
                   (activeLesson?.id && enrollment?.completedLessonIds?.includes(activeLesson.id))
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-md'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-[#1D4ED8] hover:bg-blue-700 text-white shadow-xs'
                 }`}
               >
                 <CheckCircle2 className="w-4 h-4" />
@@ -1202,18 +1233,167 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                 type="button"
                 onClick={handleNextLesson}
                 disabled={currentLessonIndex === allLessons.length - 1}
-                className="p-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-white rounded-xl text-xs font-bold transition min-h-[40px] min-w-[40px] flex items-center justify-center cursor-pointer"
+                className="p-2 bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] disabled:opacity-35 text-[#0F172A] rounded-xl text-xs font-bold transition min-h-[40px] min-w-[40px] flex items-center justify-center cursor-pointer"
                 title="Leçon suivante"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
+
+              {activeLesson?.videoUrl && (
+                <button
+                  type="button"
+                  disabled={isDownloadingOffline}
+                  onClick={async () => {
+                    if (!activeLesson?.id || !activeLesson?.videoUrl) return;
+                    const cached = isLessonCachedOffline(activeLesson.id);
+                    if (cached) {
+                      await removeOfflineLesson(activeLesson.id);
+                      setOfflineVersionTick((t) => t + 1);
+                      setOfflineFeedback('🗑️ Leçon retirée du mode hors-ligne.');
+                      setTimeout(() => setOfflineFeedback(null), 2500);
+                      return;
+                    }
+                    setIsDownloadingOffline(true);
+                    const res = await downloadLessonForOffline({
+                      lessonId: activeLesson.id,
+                      courseId: course.id,
+                      courseTitle: course.title,
+                      lessonTitle: activeLesson.title,
+                      videoUrl: activeLesson.videoUrl,
+                    });
+                    setIsDownloadingOffline(false);
+                    setOfflineVersionTick((t) => t + 1);
+                    setOfflineFeedback(
+                      res.ok
+                        ? '📥 Leçon téléchargée pour lecture sans data !'
+                        : `⚠️ ${res.error || 'Téléchargement impossible (CORS/réseau)'}`
+                    );
+                    setTimeout(() => setOfflineFeedback(null), 3500);
+                  }}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer min-h-[40px] border ${
+                    activeLesson?.id && (offlineVersionTick >= 0) && isLessonCachedOffline(activeLesson.id)
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 border-[#E2E8F0]'
+                  }`}
+                  title="Télécharger la vidéo en Wi-Fi pour étudier sans connexion"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">
+                    {isDownloadingOffline
+                      ? 'Téléchargement...'
+                      : activeLesson?.id && isLessonCachedOffline(activeLesson.id)
+                        ? 'Hors-Ligne ✓'
+                        : 'Hors-Ligne (Wi-Fi)'}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setIsProctoredExamOpen(true)}
+                className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer min-h-[40px]"
+                title="Passer l'examen chronométré anti-triche"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Examen Surveillé</span>
+              </button>
             </div>
+            {offlineFeedback && (
+              <div className="mt-2 text-[11px] font-bold text-emerald-700">{offlineFeedback}</div>
+            )}
           </div>
+
+          {/* Landing Page Live complète (live-landing-builder) */}
+          {activeLesson.liveBlockData && (
+            <div className="px-2 sm:px-0 py-4 bg-white border-t border-[#E2E8F0]">
+              <LiveEventLandingBlock
+                data={activeLesson.liveBlockData}
+                onBook={async (slot) => {
+                  await bookCourseLiveSession({
+                    liveBlockId: activeLesson.liveBlockData!.id,
+                    slot,
+                  });
+                }}
+                onJoin={() => {
+                  const live = activeLesson.liveBlockData!;
+                  if (live.status === 'replay' && live.replayUrl) {
+                    window.open(live.replayUrl, '_blank', 'noopener,noreferrer');
+                    return;
+                  }
+                  if (live.joinUrl) {
+                    window.open(live.joinUrl, '_blank', 'noopener,noreferrer');
+                    return;
+                  }
+                  // Connexion directe à notre application Nana Live native
+                  const roomSlug = encodeURIComponent(live.id || activeLesson.id || course.id);
+                  if (live.channel === 'jitsi') {
+                    window.open(`https://meet.jit.si/nana-${roomSlug}`, '_blank', 'noopener,noreferrer');
+                  } else {
+                    window.open(`/live/${roomSlug}`, '_blank', 'noopener,noreferrer');
+                  }
+                }}
+              />
+            </div>
+          )}
+
+          {/* Vue Devoir Riche & Soumission Complète (assignment-block-builder) */}
+          {activeLesson.assignmentBlockData && (
+            <div className="px-2 sm:px-0 py-4 bg-white border-t border-[#E2E8F0]">
+              <AssignmentStudentView
+                data={activeLesson.assignmentBlockData}
+                onSubmitWork={async (payload) => {
+                  await submitRichAssignmentWork({
+                    courseId: course.id,
+                    lessonId: activeLesson.id,
+                    assignmentId: payload.assignmentId,
+                    textResponseHtml: payload.textResponseHtml,
+                    externalLink: payload.externalLink,
+                    attachedFiles: payload.attachedFiles.map((f) => ({
+                      name: f.name,
+                      size: f.size,
+                      type: f.type,
+                    })),
+                  });
+                }}
+              />
+            </div>
+          )}
+
+          {/* Chapitres Vidéo Horodatés (Course Builder Pro v2) */}
+          {activeLesson.videoChapters && activeLesson.videoChapters.length > 0 && (
+            <div className="px-3 sm:px-0 py-2.5 bg-white border-t border-[#E2E8F0] flex items-center gap-2 overflow-x-auto">
+              <span className="text-[11px] font-extrabold text-[#1D4ED8] shrink-0 flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5" /> Chapitres :
+              </span>
+              {activeLesson.videoChapters.map((ch) => (
+                <span
+                  key={ch.id}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8F9FA] border border-[#E2E8F0] text-xs font-semibold text-[#0F172A] shrink-0"
+                >
+                  <span className="font-mono font-extrabold text-[#1D4ED8]">{ch.time}</span>
+                  <span>{ch.title}</span>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Blocs de Contenu Riche H1–H5 & Shortcodes Nanasore (Course Builder Pro v2) */}
+          {activeLesson.contentBlocks && activeLesson.contentBlocks.length > 0 && (
+            <div className="px-3 sm:px-5 py-4 bg-white border-t border-[#E2E8F0] space-y-3">
+              {activeLesson.contentBlocks.map((blk) => (
+                <div
+                  key={blk.id}
+                  className="prose prose-sm max-w-none text-slate-800"
+                  dangerouslySetInnerHTML={{ __html: renderRichCourseHtml(blk.html) }}
+                />
+              ))}
+            </div>
+          )}
 
           {/* Ressources Téléchargeables Liées à la Leçon (Banque de Contenu) */}
           {activeLesson.attachments && activeLesson.attachments.length > 0 && (
-            <div className="px-3 sm:px-4 py-2.5 bg-slate-950/90 border-t border-slate-800/80 flex items-center gap-3 overflow-x-auto">
-              <div className="flex items-center gap-1.5 text-xs text-indigo-400 font-bold shrink-0">
+            <div className="px-3 sm:px-0 py-2.5 bg-white border-t border-[#E2E8F0] flex items-center gap-3 overflow-x-auto">
+              <div className="flex items-center gap-1.5 text-xs text-[#1D4ED8] font-bold shrink-0">
                 <Paperclip className="w-3.5 h-3.5" />
                 <span>Ressources ({activeLesson.attachments.length}) :</span>
               </div>
@@ -1221,14 +1401,14 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                 {activeLesson.attachments.map((asset) => (
                   <a
                     key={asset.id}
-                    href={asset.url || (asset as any).fileUrl || '#'}
+                    href={asset.downloadUrl || (asset as any).url || (asset as any).fileUrl || '#'}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold border border-slate-700 hover:border-indigo-500/50 transition"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8F9FA] hover:bg-blue-50 text-[#0F172A] text-xs font-semibold border border-[#E2E8F0] hover:border-blue-200 transition"
                   >
-                    <Download className="w-3 h-3 text-emerald-400" />
+                    <Download className="w-3 h-3 text-[#1D4ED8]" />
                     <span className="truncate max-w-[140px]">{asset.title}</span>
-                    <span className="text-[10px] text-slate-400 uppercase">({asset.fileType})</span>
+                    <span className="text-[10px] text-slate-500 uppercase">({asset.fileType})</span>
                   </a>
                 ))}
               </div>
@@ -1236,7 +1416,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
           )}
 
           {/* Module Realtime Supabase : Suivi et validation instantanée */}
-          <div className="px-3 sm:px-4 pb-3 bg-slate-900 border-t border-slate-800/60 pt-2">
+          <div className="px-3 sm:px-0 pb-4 bg-white border-t border-[#E2E8F0] pt-3">
             <StudentLessonViewerRealtime
               userId={currentUser?.id || enrollment.studentId || 'std-guest'}
               courseId={course.id}
@@ -1252,14 +1432,14 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
       {/* 3. Partie Inférieure : Système d'Onglets Fluide */}
       <section className="flex-1 flex flex-col max-w-4xl w-full mx-auto">
         {/* Barre de Sélection des Onglets - Ultra Fluide et Défilable */}
-        <div className="flex items-center border-b border-slate-800 bg-slate-950/80 shrink-0 overflow-x-auto no-scrollbar scroll-smooth">
+        <div className="flex items-center border-b border-[#E2E8F0] bg-white shrink-0 overflow-x-auto no-scrollbar scroll-smooth sm:rounded-t-2xl sm:mt-4 sm:border sm:border-b-[#E2E8F0]">
           <button
             type="button"
             onClick={() => { playTapBeep(); setActiveRemediationId(null); setActiveTab('SYLLABUS'); }}
-            className={`px-4 py-3 text-xs font-black flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
+            className={`px-4 py-3 text-xs font-extrabold flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
               activeTab === 'SYLLABUS'
-                ? 'border-indigo-500 text-indigo-400 bg-indigo-500/10'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#1D4ED8] text-[#1D4ED8] bg-blue-50/70'
+                : 'border-transparent text-slate-500 hover:text-[#0F172A] hover:bg-slate-50'
             }`}
           >
             <BookOpen className="w-4 h-4" />
@@ -1277,15 +1457,15 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
               setActiveRemediationId(null); 
               setActiveTab('COMMUNITY'); 
             }}
-            className={`px-4 py-3 text-xs font-black flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
+            className={`px-4 py-3 text-xs font-extrabold flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
               activeTab === 'COMMUNITY'
-                ? 'border-cyan-500 text-cyan-400 bg-cyan-500/10'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#1D4ED8] text-[#1D4ED8] bg-blue-50/70'
+                : 'border-transparent text-slate-500 hover:text-[#0F172A] hover:bg-slate-50'
             }`}
           >
             <Users className="w-4 h-4" />
             <span>Campus Social</span>
-            {isFree && <Crown className="w-3.5 h-3.5 text-amber-400 animate-pulse ml-0.5" />}
+            {isFree && <Crown className="w-3.5 h-3.5 text-amber-500 animate-pulse ml-0.5" />}
           </button>
 
           <button
@@ -1299,15 +1479,15 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
               setActiveRemediationId(null); 
               setActiveTab('ARENA'); 
             }}
-            className={`px-4 py-3 text-xs font-black flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
+            className={`px-4 py-3 text-xs font-extrabold flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
               activeTab === 'ARENA'
-                ? 'border-purple-500 text-purple-400 bg-purple-500/10'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#1D4ED8] text-[#1D4ED8] bg-blue-50/70'
+                : 'border-transparent text-slate-500 hover:text-[#0F172A] hover:bg-slate-50'
             }`}
           >
             <Mic className="w-4 h-4" />
             <span>Arène Vocale IA</span>
-            {isFree && <Crown className="w-3.5 h-3.5 text-amber-400 animate-pulse ml-0.5" />}
+            {isFree && <Crown className="w-3.5 h-3.5 text-amber-500 animate-pulse ml-0.5" />}
           </button>
 
           <button
@@ -1321,24 +1501,24 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
               setActiveRemediationId(null); 
               setActiveTab('CHAT'); 
             }}
-            className={`px-4 py-3 text-xs font-black flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
+            className={`px-4 py-3 text-xs font-extrabold flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
               activeTab === 'CHAT'
-                ? 'border-indigo-500 text-indigo-400 bg-indigo-500/10'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#1D4ED8] text-[#1D4ED8] bg-blue-50/70'
+                : 'border-transparent text-slate-500 hover:text-[#0F172A] hover:bg-slate-50'
             }`}
           >
             <MessageSquare className="w-4 h-4" />
             <span>Chat & Q&A</span>
-            {isFree && <Crown className="w-3.5 h-3.5 text-amber-400 animate-pulse ml-0.5" />}
+            {isFree && <Crown className="w-3.5 h-3.5 text-amber-500 animate-pulse ml-0.5" />}
           </button>
 
           <button
             type="button"
             onClick={() => { playTapBeep(); setActiveRemediationId(null); setActiveTab('ASSIGNMENTS'); }}
-            className={`px-4 py-3 text-xs font-black flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
+            className={`px-4 py-3 text-xs font-extrabold flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
               activeTab === 'ASSIGNMENTS'
-                ? 'border-rose-500 text-rose-400 bg-rose-500/10'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#1D4ED8] text-[#1D4ED8] bg-blue-50/70'
+                : 'border-transparent text-slate-500 hover:text-[#0F172A] hover:bg-slate-50'
             }`}
           >
             <FileText className="w-4 h-4" />
@@ -1356,15 +1536,15 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
               setActiveRemediationId(null); 
               setActiveTab('QUIZ'); 
             }}
-            className={`px-4 py-3 text-xs font-black flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
+            className={`px-4 py-3 text-xs font-extrabold flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
               activeTab === 'QUIZ'
-                ? 'border-amber-500 text-amber-400 bg-amber-500/10'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#1D4ED8] text-[#1D4ED8] bg-blue-50/70'
+                : 'border-transparent text-slate-500 hover:text-[#0F172A] hover:bg-slate-50'
             }`}
           >
             <HelpCircle className="w-4 h-4" />
             <span>Quiz</span>
-            {isFree && <Crown className="w-3.5 h-3.5 text-amber-400 animate-pulse ml-0.5" />}
+            {isFree && <Crown className="w-3.5 h-3.5 text-amber-500 animate-pulse ml-0.5" />}
           </button>
 
           <button
@@ -1374,10 +1554,10 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
               setActiveRemediationId(null); 
               setActiveTab('CERTIFICATE'); 
             }}
-            className={`px-4 py-3 text-xs font-black flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
+            className={`px-4 py-3 text-xs font-extrabold flex items-center justify-center gap-1.5 border-b-2 transition cursor-pointer min-h-[44px] whitespace-nowrap ${
               activeTab === 'CERTIFICATE'
-                ? 'border-amber-500 text-amber-400 bg-amber-500/10'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#1D4ED8] text-[#1D4ED8] bg-blue-50/70'
+                : 'border-transparent text-slate-500 hover:text-[#0F172A] hover:bg-slate-50'
             }`}
           >
             <Award className="w-4 h-4" />
@@ -1389,23 +1569,44 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
         <div className="flex-1 p-4 sm:p-6 space-y-4 pb-28">
           {/* Alerte Visuelle de Génération de Révision Adaptative NaNa AI */}
           {isGeneratingRemediation && (
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-purple-900/60 via-indigo-900/60 to-purple-900/60 border border-purple-500/50 flex items-center gap-3 animate-pulse shadow-lg shadow-purple-950/40">
-              <Sparkles className="w-6 h-6 text-purple-400 shrink-0 animate-spin" />
+            <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 flex items-center gap-3 animate-pulse shadow-xs">
+              <RefreshCw className="w-6 h-6 text-[#1D4ED8] shrink-0 animate-spin" />
               <div>
-                <p className="text-xs font-black text-white">NaNa AI analyse vos réponses...</p>
-                <p className="text-[11px] text-purple-200">Génération d'un module de révision ciblé et mutation en direct de votre parcours d'apprentissage.</p>
+                <p className="text-xs font-black text-[#0F172A]">NaNa AI analyse vos réponses...</p>
+                <p className="text-[11px] text-slate-600">Génération d'un module de révision ciblé et mutation en direct de votre parcours d'apprentissage.</p>
               </div>
             </div>
           )}
 
           {/* Si un module de remédiation personnalisé est actif */}
           {activeRemediationId && remediationsMap[activeRemediationId] ? (
-            <div className="rounded-3xl bg-slate-900 border border-purple-500/30 overflow-hidden shadow-2xl">
+            <div className="rounded-2xl bg-white border border-[#E2E8F0] overflow-hidden shadow-sm">
               <PersonalizedRemediationView
                 remediation={remediationsMap[activeRemediationId]}
                 onComplete={() => handleCompleteRemediation(activeRemediationId)}
                 onBackToCourse={() => setActiveRemediationId(null)}
               />
+            </div>
+          ) : activeTab !== 'SYLLABUS' && !isEnrolled ? (
+            <div className="rounded-2xl bg-white border border-[#E2E8F0] p-8 sm:p-10 text-center space-y-4 shadow-sm">
+              <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-200 text-[#1D4ED8] flex items-center justify-center mx-auto">
+                <Lock className="w-7 h-7" />
+              </div>
+              <div className="max-w-md mx-auto space-y-2">
+                <h3 className="text-base sm:text-lg font-black text-[#0F172A]">
+                  Espace Campus Privé réservé aux inscrits
+                </h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Souscrivez à la formation <strong>{course.title}</strong> pour débloquer le Campus Social, l&apos;Arène Vocale IA, le Chat Formateur, les Devoirs, les Quiz et le Diplôme certifié.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCheckoutOpen(true)}
+                className="px-6 py-3 rounded-2xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm shadow-xs hover:shadow-md transition cursor-pointer"
+              >
+                Souscrire à cette formation maintenant →
+              </button>
             </div>
           ) : (
             <>
@@ -1414,12 +1615,12 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-black text-white">NaNa AI Liquid Syllabus</h3>
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                      <h3 className="text-sm font-black text-[#0F172A]">NaNa AI Liquid Syllabus</h3>
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-50 text-[#1D4ED8] border border-blue-200">
                         Adaptatif
                       </span>
                     </div>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs font-semibold text-slate-500">
                       {enrollment?.completedLessonIds?.length || 0} sur {allLessons?.length || 0} leçons validées
                     </span>
                   </div>
@@ -1454,7 +1655,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
               {/* ONGLET 3 : ARÈNE DE SIMULATION VOCALE IA */}
               {activeTab === 'ARENA' && (
                 <div className="space-y-4">
-                  <div className="rounded-3xl border border-slate-800 bg-slate-950/80 p-2 sm:p-4 overflow-hidden shadow-2xl">
+                  <div className="rounded-2xl border border-[#E2E8F0] bg-white p-2 sm:p-4 overflow-hidden shadow-sm">
                     <VoiceSimulationArena
                       scenario={activeVoiceScenario}
                       studentId={currentUser?.id || enrollment.studentId}
@@ -1478,43 +1679,43 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
 
           {/* ONGLET 2 : LIVE CHAT & Q&A AVEC LE PROFESSEUR */}
           {activeTab === 'CHAT' && (
-            <div className="flex flex-col h-[400px] rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
-              <div className="p-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+            <div className="flex flex-col h-[400px] rounded-2xl bg-white border border-[#E2E8F0] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="p-3 bg-[#F8F9FA] border-b border-[#E2E8F0] flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-indigo-600/30 text-indigo-400 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-full bg-blue-50 border border-blue-200 text-[#1D4ED8] flex items-center justify-center">
                     <MessageSquare className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-black text-white">Salon Q&A Académique</h4>
-                    <p className="text-[10.5px] text-slate-400">Échanges avec {course.instructor.name}</p>
+                    <h4 className="text-xs font-black text-[#0F172A]">Salon Q&A Académique</h4>
+                    <p className="text-[10.5px] text-slate-500">Échanges avec {course.instructor.name}</p>
                   </div>
                 </div>
-                <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                   Enseignant Connecté
                 </span>
               </div>
 
               {/* Flux des messages */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#F8F9FA]/40">
                 {chatMessages.map((msg) => (
                   <div key={msg.id} className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-white">{msg.sender}</span>
+                      <span className="text-xs font-bold text-[#0F172A]">{msg.sender}</span>
                       {msg.role === 'PROFESSOR' ? (
-                        <span className="px-2 py-0.2 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9.5px] font-black uppercase">
+                        <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-700 text-[9.5px] font-black uppercase">
                           Formateur Référent
                         </span>
                       ) : (
-                        <span className="px-2 py-0.2 rounded-md bg-indigo-500/20 text-indigo-300 text-[9.5px] font-bold uppercase">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#1D4ED8] text-[9.5px] font-bold uppercase">
                           Étudiant
                         </span>
                       )}
-                      <span className="text-[10px] text-slate-500">{msg.time}</span>
+                      <span className="text-[10px] text-slate-400">{msg.time}</span>
                     </div>
                     <p className={`text-xs p-3 rounded-2xl leading-relaxed ${
                       msg.role === 'PROFESSOR'
-                        ? 'bg-gradient-to-r from-amber-950/40 to-slate-900 border border-amber-500/30 text-slate-200'
-                        : 'bg-slate-950 border border-slate-800 text-slate-300'
+                        ? 'bg-blue-50/70 border border-blue-200 text-[#0F172A]'
+                        : 'bg-white border border-[#E2E8F0] text-slate-700'
                     }`}>
                       {msg.text}
                     </p>
@@ -1523,17 +1724,17 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
               </div>
 
               {/* Envoi de Message */}
-              <form onSubmit={handleSendChat} className="p-3 bg-slate-950 border-t border-slate-800 flex gap-2">
+              <form onSubmit={handleSendChat} className="p-3 bg-white border-t border-[#E2E8F0] flex gap-2">
                 <input
                   type="text"
                   value={newChatText}
                   onChange={(e) => setNewChatText(e.target.value)}
                   placeholder="Posez votre question académique au professeur..."
-                  className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none min-h-[44px]"
+                  className="flex-1 bg-[#F8F9FA] border border-[#E2E8F0] rounded-xl px-3.5 py-2 text-xs text-[#0F172A] placeholder:text-slate-400 focus:bg-white focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/10 focus:outline-none min-h-[44px]"
                 />
                 <button
                   type="submit"
-                  className="px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white rounded-xl text-xs font-bold transition flex items-center justify-center min-h-[44px] cursor-pointer"
+                  className="px-4 bg-[#1D4ED8] hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold transition flex items-center justify-center min-h-[44px] cursor-pointer shadow-xs"
                 >
                   <Send className="w-4 h-4" />
                 </button>
@@ -1545,9 +1746,9 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
           {activeTab === 'ASSIGNMENTS' && (
             <div className="space-y-5">
               {/* Ressources du cours */}
-              <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+              <div className="rounded-2xl bg-white border border-[#E2E8F0] p-4 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
                 <div className="flex items-center justify-between pb-1">
-                  <h4 className="text-xs font-black uppercase tracking-wider text-indigo-400 flex items-center gap-1.5">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-[#1D4ED8] flex items-center gap-1.5">
                     <Download className="w-4 h-4" />
                     <span>Supports & Fiches Pédagogiques Associées</span>
                   </h4>
@@ -1555,10 +1756,10 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                     href="/academic/upload?role=professeur"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 text-[11px] font-bold transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] border border-blue-200 text-[11px] font-bold transition cursor-pointer"
                     title="Ajouter un support via l'Espace Upload Académique R2"
                   >
-                    <UploadCloud className="w-3.5 h-3.5 text-blue-400" />
+                    <UploadCloud className="w-3.5 h-3.5 text-[#1D4ED8]" />
                     <span>Upload Professeur R2</span>
                   </a>
                 </div>
@@ -1566,11 +1767,11 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                 {activeLesson.resources && activeLesson.resources.length > 0 ? (
                   <div className="space-y-2">
                     {activeLesson.resources.map((res) => (
-                      <div key={res.id} className="p-3 bg-slate-950 rounded-xl border border-slate-800 flex items-center justify-between gap-3">
+                      <div key={res.id} className="p-3 bg-[#F8F9FA] rounded-xl border border-[#E2E8F0] flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5">
-                          <FileText className="w-4 h-4 text-rose-400 shrink-0" />
+                          <FileText className="w-4 h-4 text-[#1D4ED8] shrink-0" />
                           <div>
-                            <p className="text-xs font-bold text-white">{res.title}</p>
+                            <p className="text-xs font-bold text-[#0F172A]">{res.title}</p>
                             <p className="text-[10px] text-slate-500">{res.fileType} • {res.fileSize}</p>
                           </div>
                         </div>
@@ -1579,7 +1780,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                           href={res.downloadUrl}
                           download
                           onClick={playValidationBeep}
-                          className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg flex items-center gap-1 transition"
+                          className="px-3 py-1.5 bg-white hover:bg-blue-50 text-[#1D4ED8] border border-blue-200 text-xs font-bold rounded-lg flex items-center gap-1 transition"
                         >
                           <Download className="w-3.5 h-3.5" />
                           <span>Télécharger</span>
@@ -1588,19 +1789,19 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-400">Aucun document téléchargeable spécifique pour ce chapitre.</p>
+                  <p className="text-xs text-slate-500">Aucun document téléchargeable spécifique pour ce chapitre.</p>
                 )}
               </div>
 
               {/* Zone de Dépôt de Devoir Pratique */}
-              <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-4">
+              <div className="rounded-2xl bg-white border border-[#E2E8F0] p-4 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="space-y-1">
-                    <h4 className="text-xs font-black uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
-                      <UploadCloud className="w-4 h-4" />
+                    <h4 className="text-xs font-black uppercase tracking-wider text-[#0F172A] flex items-center gap-1.5">
+                      <UploadCloud className="w-4 h-4 text-[#1D4ED8]" />
                       <span>Dépôt du Devoir Pratique (Cas Réel)</span>
                     </h4>
-                    <p className="text-xs text-slate-300">
+                    <p className="text-xs text-slate-600">
                       {activeLesson.assignment 
                         ? activeLesson.assignment.instructions 
                         : "Soumettez vos captures d'écran de caisse ou documents de synthèse pour validation par le formateur."}
@@ -1610,25 +1811,25 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                     href="/academic/upload?role=etudiant"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 text-xs font-bold transition shrink-0 self-start sm:self-auto cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] border border-blue-200 text-xs font-bold transition shrink-0 self-start sm:self-auto cursor-pointer"
                     title="Déposer via l'Espace Upload Académique R2 avec compression ZIP"
                   >
-                    <UploadCloud className="w-3.5 h-3.5 text-blue-400" />
+                    <UploadCloud className="w-3.5 h-3.5 text-[#1D4ED8]" />
                     <span>Upload R2 Sécurisé</span>
                   </a>
                 </div>
 
                 {isAiGradingHomework ? (
-                  <div className="p-6 rounded-xl bg-amber-500/10 border border-amber-500/30 text-center space-y-3 animate-pulse">
-                    <div className="w-10 h-10 mx-auto rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
-                      <Sparkles className="w-5 h-5 animate-spin" />
+                  <div className="p-6 rounded-xl bg-blue-50 border border-blue-200 text-center space-y-3 animate-pulse">
+                    <div className="w-10 h-10 mx-auto rounded-xl bg-white border border-blue-200 flex items-center justify-center text-[#1D4ED8]">
+                      <RefreshCw className="w-5 h-5 animate-spin" />
                     </div>
                     <div className="space-y-1">
-                      <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/30">
+                      <span className="px-2 py-0.5 rounded-full bg-white text-[#1D4ED8] text-[10px] font-bold border border-blue-200">
                         Google AI Studio • Mode IA Elite 👑
                       </span>
-                      <h5 className="text-xs font-black text-white">Correction par l&apos;IA en cours...</h5>
-                      <p className="text-[11px] text-slate-400">
+                      <h5 className="text-xs font-black text-[#0F172A]">Correction par l&apos;IA en cours...</h5>
+                      <p className="text-[11px] text-slate-600">
                         Analyse du fichier et validation par rapport aux critères pédagogiques du formateur
                       </p>
                     </div>
@@ -1636,16 +1837,16 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                 ) : homeworkSubmitted ? (
                   <div className={`p-5 rounded-2xl border space-y-4 text-left ${
                     aiGradingReport?.passed !== false
-                      ? 'bg-emerald-950/20 border-emerald-500/30'
-                      : 'bg-amber-950/20 border-amber-500/30'
+                      ? 'bg-emerald-50/50 border-emerald-200'
+                      : 'bg-amber-50/50 border-amber-200'
                   }`}>
                     {/* Header Score & Statut */}
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-800/80 pb-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#E2E8F0] pb-3">
                       <div className="flex items-center gap-3">
                         <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                           aiGradingReport?.passed !== false
-                            ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-400'
-                            : 'bg-amber-500/20 border border-amber-500/40 text-amber-400'
+                            ? 'bg-emerald-50 border border-emerald-200 text-emerald-600'
+                            : 'bg-amber-50 border border-amber-200 text-amber-600'
                         }`}>
                           {aiGradingReport?.passed !== false ? (
                             <CheckCircle2 className="w-5 h-5" />
@@ -1657,37 +1858,37 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                           <div className="flex items-center gap-2">
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
                               aiGradingReport?.passed !== false
-                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                                : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-amber-50 text-amber-700 border-amber-200'
                             }`}>
                               {aiGradingReport?.passed !== false ? 'Validé' : 'À perfectionner'}
                             </span>
-                            <span className="text-[11px] text-slate-400 font-medium">
+                            <span className="text-[11px] text-slate-500 font-medium">
                               {uploadedFileName || 'Devoir soumis'}
                             </span>
                           </div>
-                          <h5 className="text-xs font-black text-white mt-0.5">
+                          <h5 className="text-xs font-black text-[#0F172A] mt-0.5">
                             Évaluation Pédagogique Certifiée
                           </h5>
                         </div>
                       </div>
 
                       {/* Note sur 20 */}
-                      <div className="flex items-center gap-2 self-start sm:self-auto bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-1.5">
-                        <span className="text-[11px] text-slate-400 font-bold uppercase">Note :</span>
+                      <div className="flex items-center gap-2 self-start sm:self-auto bg-white border border-[#E2E8F0] rounded-xl px-3.5 py-1.5">
+                        <span className="text-[11px] text-slate-500 font-bold uppercase">Note :</span>
                         <span className={`text-base font-black ${
-                          (aiGradingReport?.grade ?? 16) >= 10 ? 'text-emerald-400' : 'text-amber-400'
+                          (aiGradingReport?.grade ?? 16) >= 10 ? 'text-emerald-600' : 'text-amber-600'
                         }`}>
                           {aiGradingReport?.grade ?? 16}
                         </span>
-                        <span className="text-xs text-slate-500 font-bold">/ {aiGradingReport?.maxScore ?? 20}</span>
+                        <span className="text-xs text-slate-400 font-bold">/ {aiGradingReport?.maxScore ?? 20}</span>
                       </div>
                     </div>
 
                     {/* Synthèse globale */}
-                    <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs text-slate-200 leading-relaxed">
-                      <div className="flex items-center gap-1.5 text-indigo-400 font-bold text-[11px] uppercase tracking-wider mb-1">
-                        <Sparkles className="w-3.5 h-3.5" />
+                    <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] text-xs text-slate-700 leading-relaxed">
+                      <div className="flex items-center gap-1.5 text-[#1D4ED8] font-bold text-[11px] uppercase tracking-wider mb-1">
+                        <MessageSquare className="w-3.5 h-3.5" />
                         <span>Commentaire du Correcteur</span>
                       </div>
                       <p>{aiGradingReport?.feedback || aiHomeworkFeedback || "Devoir conforme aux exigences du module."}</p>
@@ -1697,15 +1898,15 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                     {aiGradingReport?.aiRubrics && (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                         {aiGradingReport.aiRubrics.strengths && aiGradingReport.aiRubrics.strengths.length > 0 && (
-                          <div className="p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/20 space-y-1.5">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1">
+                          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 flex items-center gap-1">
                               <CheckCircle2 className="w-3 h-3" />
                               <span>Points Forts Détectés</span>
                             </span>
-                            <ul className="space-y-1 text-[11px] text-slate-300">
+                            <ul className="space-y-1 text-[11px] text-slate-700">
                               {aiGradingReport.aiRubrics.strengths.map((s, idx) => (
                                 <li key={idx} className="flex items-start gap-1.5">
-                                  <span className="text-emerald-400 mt-0.5">•</span>
+                                  <span className="text-emerald-600 mt-0.5">•</span>
                                   <span>{s}</span>
                                 </li>
                               ))}
@@ -1714,15 +1915,15 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                         )}
 
                         {aiGradingReport.aiRubrics.recommendations && aiGradingReport.aiRubrics.recommendations.length > 0 && (
-                          <div className="p-3 rounded-xl bg-indigo-950/30 border border-indigo-500/20 space-y-1.5">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-indigo-300 flex items-center gap-1">
-                              <Sparkles className="w-3 h-3" />
+                          <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 space-y-1.5">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-[#1D4ED8] flex items-center gap-1">
+                              <BookOpen className="w-3 h-3" />
                               <span>Conseils du Formateur</span>
                             </span>
-                            <ul className="space-y-1 text-[11px] text-slate-300">
+                            <ul className="space-y-1 text-[11px] text-slate-700">
                               {aiGradingReport.aiRubrics.recommendations.map((r, idx) => (
                                 <li key={idx} className="flex items-start gap-1.5">
-                                  <span className="text-indigo-400 mt-0.5">•</span>
+                                  <span className="text-[#1D4ED8] mt-0.5">•</span>
                                   <span>{r}</span>
                                 </li>
                               ))}
@@ -1733,9 +1934,9 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                     )}
 
                     {/* Footer : Correcteur & Action de Nouvelle Soumission */}
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 text-[11px] text-slate-400 border-t border-slate-800/60">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 text-[11px] text-slate-500 border-t border-[#E2E8F0]">
                       <span>
-                        Évalué par : <strong className="text-slate-200">{aiGradingReport?.gradedByName || "IA Pédagogique Académique (Gemini)"}</strong>
+                        Évalué par : <strong className="text-[#0F172A]">{aiGradingReport?.gradedByName || "IA Pédagogique Académique (Gemini)"}</strong>
                       </span>
                       <button
                         type="button"
@@ -1743,7 +1944,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                           setHomeworkSubmitted(false);
                           setAiGradingReport(null);
                         }}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-400 hover:text-indigo-300 underline underline-offset-4 cursor-pointer self-start sm:self-auto"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1D4ED8] hover:text-blue-700 underline underline-offset-4 cursor-pointer self-start sm:self-auto"
                       >
                         <UploadCloud className="w-3.5 h-3.5" />
                         <span>Rendre une nouvelle copie révisée</span>
@@ -1751,9 +1952,9 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                     </div>
                   </div>
                 ) : (
-                  <label className="border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer bg-slate-950/60 transition group">
-                    <UploadCloud className="w-8 h-8 text-slate-400 group-hover:text-indigo-400 transition" />
-                    <span className="text-xs font-bold text-slate-200">
+                  <label className="border-2 border-dashed border-[#CBD5E1] hover:border-[#1D4ED8] rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer bg-[#F8F9FA] hover:bg-blue-50/40 transition group">
+                    <UploadCloud className="w-8 h-8 text-slate-400 group-hover:text-[#1D4ED8] transition" />
+                    <span className="text-xs font-bold text-[#0F172A]">
                       {isUploadingHomework ? "Téléversement sécurisé..." : "Cliquez ou glissez-déposez votre devoir ici"}
                     </span>
                     <span className="text-[10px] text-slate-500">Formats acceptés : PDF, XLSX, DOCX, PNG (Max 25 Mo)</span>
@@ -1773,17 +1974,17 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
           {activeTab === 'QUIZ' && (
             <div className="space-y-5">
               {activeLesson.quiz ? (
-                <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5">
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div className="rounded-2xl bg-white border border-[#E2E8F0] p-5 space-y-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
                     <div>
-                      <h4 className="text-sm font-black text-white">{activeLesson.quiz.title}</h4>
-                      <p className="text-xs text-slate-400">Seuil de réussite requis : {activeLesson.quiz.passingScorePercentage}%</p>
+                      <h4 className="text-sm font-black text-[#0F172A]">{activeLesson.quiz.title}</h4>
+                      <p className="text-xs text-slate-500">Seuil de réussite requis : {activeLesson.quiz.passingScorePercentage}%</p>
                     </div>
                     {quizScore !== null && (
                       <span className={`px-3 py-1 rounded-full text-xs font-black ${
                         quizScore >= activeLesson.quiz.passingScorePercentage
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                          : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200'
                       }`}>
                         Score : {quizScore}%
                       </span>
@@ -1792,20 +1993,20 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
 
                   {/* État de chargement IA : Correction par l'IA en cours... */}
                   {isAiGradingQuiz ? (
-                    <div className="p-8 sm:p-12 rounded-2xl bg-slate-950 border border-amber-500/40 text-center space-y-4 animate-fadeIn">
-                      <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-xl shadow-amber-500/10 animate-bounce">
-                        <Sparkles className="w-7 h-7" />
+                    <div className="p-8 sm:p-12 rounded-2xl bg-[#F8F9FA] border border-blue-200 text-center space-y-4 animate-fadeIn">
+                      <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-[#1D4ED8] shadow-xs animate-bounce">
+                        <Award className="w-7 h-7" />
                       </div>
                       <div className="space-y-1.5">
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-black">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#1D4ED8] text-xs font-black">
                           <Crown className="w-3.5 h-3.5" />
                           <span>Mode IA Elite • Google AI Studio</span>
                         </div>
-                        <h4 className="text-base font-black text-white">Correction par l&apos;IA en cours...</h4>
-                        <p className="text-xs text-slate-300 max-w-md mx-auto">{aiGradingStage}</p>
+                        <h4 className="text-base font-black text-[#0F172A]">Correction par l&apos;IA en cours...</h4>
+                        <p className="text-xs text-slate-600 max-w-md mx-auto">{aiGradingStage}</p>
                       </div>
-                      <div className="w-48 mx-auto bg-slate-800 rounded-full h-1.5 overflow-hidden">
-                        <div className="h-full bg-gradient-to-r from-amber-500 to-indigo-500 animate-pulse w-3/4 rounded-full" />
+                      <div className="w-48 mx-auto bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                        <div className="h-full bg-[#1D4ED8] animate-pulse w-3/4 rounded-full" />
                       </div>
                     </div>
                   ) : (
@@ -1814,24 +2015,24 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                       {quizSubmitted && aiGradingFeedback && (
                         <div className={`p-4 rounded-2xl border space-y-3 animate-fadeIn ${
                           aiGradingFeedback.status === 'EXCELLENT' 
-                            ? 'bg-amber-500/10 border-amber-500/30 text-amber-200' 
-                            : 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900' 
+                            : 'bg-rose-50 border-rose-200 text-rose-900'
                         }`}>
                           <div className="flex items-center justify-between flex-wrap gap-2">
                             <div className="flex items-center gap-2">
-                              <Crown className="w-4 h-4 text-amber-400" />
-                              <span className="text-xs font-black text-white">
+                              <Crown className="w-4 h-4 text-amber-500" />
+                              <span className="text-xs font-black text-[#0F172A]">
                                 Rapport d&apos;évaluation IA Elite (Google AI Studio)
                               </span>
                             </div>
-                            <span className="px-2 py-0.5 rounded-full bg-black/40 text-[10px] font-mono border border-slate-700 text-slate-300">
+                            <span className="px-2 py-0.5 rounded-full bg-white text-[10px] font-mono border border-[#E2E8F0] text-slate-600">
                               Critères instructeur appliqués
                             </span>
                           </div>
-                          <p className="text-xs font-medium text-slate-200">{aiGradingFeedback.summary}</p>
+                          <p className="text-xs font-medium text-slate-700">{aiGradingFeedback.summary}</p>
                           <div className="flex items-center gap-1.5 flex-wrap pt-1">
                             {aiGradingFeedback.criteriaMatched.map((crit, idx) => (
-                              <span key={idx} className="px-2 py-0.5 rounded-md bg-slate-900/80 text-[10px] font-semibold text-slate-300 border border-slate-700">
+                              <span key={idx} className="px-2 py-0.5 rounded-md bg-white text-[10px] font-semibold text-slate-700 border border-[#E2E8F0]">
                                 {crit}
                               </span>
                             ))}
@@ -1846,24 +2047,24 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                       const isCorrect = selected === q.correctOptionIndex;
 
                       return (
-                        <div key={q.id} className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
-                          <p className="text-xs sm:text-sm font-bold text-white">
-                            <span className="text-amber-400 mr-1.5 font-black">{qIdx + 1}.</span>
+                        <div key={q.id} className="p-4 bg-[#F8F9FA] rounded-2xl border border-[#E2E8F0] space-y-3">
+                          <p className="text-xs sm:text-sm font-bold text-[#0F172A]">
+                            <span className="text-[#1D4ED8] mr-1.5 font-black">{qIdx + 1}.</span>
                             {q.questionText}
                           </p>
 
                           <div className="space-y-2">
                             {q.options.map((option, optIdx) => {
-                              let optionStyle = 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700';
+                              let optionStyle = 'bg-white border-[#E2E8F0] text-slate-700 hover:border-blue-300 hover:bg-blue-50/40';
 
                               if (quizSubmitted) {
                                 if (optIdx === q.correctOptionIndex) {
-                                  optionStyle = 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200 font-bold';
+                                  optionStyle = 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold';
                                 } else if (selected === optIdx) {
-                                  optionStyle = 'bg-rose-500/20 border-rose-500/50 text-rose-200';
+                                  optionStyle = 'bg-rose-50 border-rose-300 text-rose-800';
                                 }
                               } else if (selected === optIdx) {
-                                optionStyle = 'bg-indigo-500/20 border-indigo-500 text-white font-bold';
+                                optionStyle = 'bg-blue-50 border-[#1D4ED8] text-[#1D4ED8] font-bold';
                               }
 
                               return (
@@ -1879,7 +2080,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                                   className={`w-full text-left p-3 rounded-xl border text-xs flex items-center gap-2.5 transition ${optionStyle}`}
                                 >
                                   <div className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] ${
-                                    selected === optIdx ? 'border-indigo-400 bg-indigo-500 text-white' : 'border-slate-600'
+                                    selected === optIdx ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white' : 'border-slate-300 text-slate-500'
                                   }`}>
                                     {String.fromCharCode(65 + optIdx)}
                                   </div>
@@ -1891,11 +2092,11 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
 
                           {/* Explication Pédagogique après soumission */}
                           {quizSubmitted && (
-                            <div className={`p-3 rounded-xl text-xs space-y-1 ${
-                              isCorrect ? 'bg-emerald-500/10 text-emerald-300' : 'bg-rose-500/10 text-rose-300'
+                            <div className={`p-3 rounded-xl text-xs space-y-1 border ${
+                              isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
                             }`}>
                               <p className="font-bold">{isCorrect ? "✓ Bonne réponse !" : "✗ Réponse incorrecte"}</p>
-                              <p className="text-[11px] text-slate-300">{q.explanation}</p>
+                              <p className="text-[11px] text-slate-600">{q.explanation}</p>
                             </div>
                           )}
                         </div>
@@ -1913,7 +2114,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                             setSelectedAnswers({});
                             setAiGradingFeedback(null);
                           }}
-                          className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl transition cursor-pointer"
+                          className="px-5 py-2.5 bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-[#0F172A] font-bold text-xs rounded-xl transition cursor-pointer"
                         >
                           Repasser l'évaluation
                         </button>
@@ -1921,7 +2122,7 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                         <button
                           type="submit"
                           disabled={Object.keys(selectedAnswers).length < activeLesson.quiz.questions.length}
-                          className="px-6 py-3 bg-gradient-to-r from-amber-500 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-white font-black text-xs rounded-xl shadow-lg transition cursor-pointer disabled:opacity-40"
+                          className="px-6 py-3 bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl shadow-xs hover:shadow-md transition cursor-pointer disabled:opacity-40"
                         >
                           Valider mes Réponses
                         </button>
@@ -1932,8 +2133,8 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
                   )}
                 </div>
               ) : (
-                <div className="p-8 rounded-2xl bg-slate-900 border border-slate-800 text-center space-y-2">
-                  <p className="text-xs text-slate-400">Ce chapitre ne comporte pas de quiz d'évaluation.</p>
+                <div className="p-8 rounded-2xl bg-white border border-[#E2E8F0] text-center space-y-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <p className="text-xs text-slate-500">Ce chapitre ne comporte pas de quiz d'évaluation.</p>
                 </div>
               )}
             </div>
@@ -1943,8 +2144,8 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
           {activeTab === 'CERTIFICATE' && (
             <div className="space-y-4">
               <div className="text-center space-y-1">
-                <h3 className="text-lg font-black text-white">Délivrance de votre Certificat Académique</h3>
-                <p className="text-xs text-slate-400">
+                <h3 className="text-lg font-black text-[#0F172A]">Délivrance de votre Certificat Académique</h3>
+                <p className="text-xs text-slate-500">
                   {isCourseFullyCompleted 
                     ? "Félicitations ! Vous avez validé 100% de la formation. Votre diplôme officiel est prêt."
                     : "Votre certificat se débloque au fur et à mesure de votre progression. Vous pouvez déjà le prévisualiser ci-dessous."}
@@ -1952,9 +2153,9 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
               </div>
 
               <React.Suspense fallback={
-                <div className="w-full h-80 rounded-3xl bg-slate-900/60 border border-slate-800 flex flex-col items-center justify-center gap-3">
-                  <div className="w-8 h-8 border-3 border-emerald-500/30 border-t-emerald-400 rounded-full animate-spin" />
-                  <span className="text-xs font-bold text-slate-400">Génération sécurisée du certificat officiel...</span>
+                <div className="w-full h-80 rounded-2xl bg-white border border-[#E2E8F0] flex flex-col items-center justify-center gap-3">
+                  <div className="w-8 h-8 border-3 border-blue-200 border-t-[#1D4ED8] rounded-full animate-spin" />
+                  <span className="text-xs font-bold text-slate-500">Génération sécurisée du certificat officiel...</span>
                 </div>
               }>
                 <CertificateGenerator
@@ -2012,20 +2213,22 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
         }}
       />
 
-      {/* Bouton d'édition rapide Funnel Builder pour Administrateur / Équipe */}
-      <button
-        type="button"
-        onClick={() => {
-          playTapBeep();
-          if (typeof window !== 'undefined') {
-            window.location.href = '/builder?edit=campus-landing';
-          }
-        }}
-        className="fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-2xl shadow-blue-500/40 border border-blue-400/40 flex items-center gap-1.5 transition-all hover:scale-105 active:scale-95 cursor-pointer backdrop-blur-md"
-      >
-        <span>✏️</span>
-        <span>Modifier cette page</span>
-      </button>
+      {/* Bouton d'édition rapide Funnel Builder uniquement pour Administrateur / Propriétaire du cours */}
+      {isStaffPreview && (
+        <button
+          type="button"
+          onClick={() => {
+            playTapBeep();
+            if (typeof window !== 'undefined') {
+              window.location.href = '/builder?edit=campus-landing';
+            }
+          }}
+          className="fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-2xl shadow-blue-500/40 border border-blue-400/40 flex items-center gap-1.5 transition-all hover:scale-105 active:scale-95 cursor-pointer backdrop-blur-md"
+        >
+          <span>✏️</span>
+          <span>Modifier cette page</span>
+        </button>
+      )}
 
       {/* Modale d'inscription & paiement immédiat (Paywall Sécurisé) */}
       <React.Suspense fallback={null}>
@@ -2050,6 +2253,19 @@ export const VirtualCampusView: React.FC<VirtualCampusViewProps> = React.memo(({
           />
         )}
       </React.Suspense>
+      <ProctoredExamModal
+        isOpen={isProctoredExamOpen}
+        onClose={() => setIsProctoredExamOpen(false)}
+        courseId={course.id}
+        lessonId={activeLesson?.id || 'final-exam'}
+        studentId={currentUser?.id || enrollment.studentId || 'student'}
+        studentName={currentUser?.name || currentUser?.email || 'Apprenant'}
+        onExamSubmitted={({ passed }) => {
+          if (passed && activeLesson?.id && !enrollment.completedLessonIds.includes(activeLesson.id)) {
+            handleToggleCompleteLesson(activeLesson.id);
+          }
+        }}
+      />
     </div>
     </ClassroomErrorBoundary>
   );

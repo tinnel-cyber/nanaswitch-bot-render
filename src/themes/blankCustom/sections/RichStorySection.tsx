@@ -1,4 +1,5 @@
 import React from 'react';
+import { SHOPIFY_BANNER_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { Heart, Sparkles, Award } from 'lucide-react';
 import { CustomThemeSection } from '../../../types';
 import { MoodStyleConfig } from '../moodStyles';
@@ -21,7 +22,7 @@ export const RichStorySection: React.FC<RichStorySectionProps> = ({
   const title = section.title || cfg.title || "Notre Histoire & Nos Engagements";
   const subtitle = section.subtitle || cfg.subtitle || "L'EXCELLENCE & L'AUTHENTICITÉ AVANT TOUT";
   const content = cfg.content || "Depuis nos débuts, notre engagement est simple : dénicher des produits de haute qualité et les rendre accessibles avec un service de livraison irréprochable et un suivi personnalisé pour chaque client.";
-  const imageUrl = cfg.imageUrl || "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?w=800&auto=format&fit=crop&q=80";
+  const imageUrl = cfg.imageUrl || SHOPIFY_BANNER_PLACEHOLDER_LIGHT;
   const imagePosition = cfg.imagePosition || 'right'; // 'left' | 'right'
 
   return (

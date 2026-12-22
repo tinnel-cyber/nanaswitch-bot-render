@@ -2044,6 +2044,35 @@ export const FunnelBuilder = ({
 
   // Sauvegarde
   const handleSave = async () => {
+    if (!isPublicView) {
+      try {
+        const storedUser = JSON.parse(localStorage.getItem('nana_store_auth_user') || 'null');
+        const storedSub = storedUser?.subscription || JSON.parse(localStorage.getItem('nana_store_sub') || 'null');
+        const isSuperAdmin = storedUser?.role === 'super_admin' || storedUser?.role === 'SUPER_ADMIN';
+        const isPaidSub = Boolean(
+          isSuperAdmin ||
+          (storedSub &&
+            String(storedSub.status || '').toUpperCase() === 'ACTIVE' &&
+            !String(storedSub.plan || storedSub.planId || '').toLowerCase().includes('free') &&
+            !String(storedSub.plan || storedSub.planId || '').toLowerCase().includes('zero') &&
+            !String(storedSub.plan || storedSub.planId || '').toLowerCase().includes('pay-as-you-go'))
+        );
+        if (!isPaidSub) {
+          const { consumePaygModuleUsage } = await import('../../services/paygBillingService');
+          const paygRes = await consumePaygModuleUsage({
+            ownerKey: storedUser?.storeId || storedUser?.uid || storedUser?.id || '',
+            moduleId: 'sales-funnel-pro',
+            actionLabel: 'Publication Tunnel de Vente Modulaire',
+            hasActivePaidSubscription: false,
+            isSuperAdmin: false,
+          });
+          if (!paygRes.allowed) {
+            alert(paygRes.message || 'Solde NaNa Wallet insuffisant (5 000 F CFA requis pour publier un tunnel de vente).');
+            return;
+          }
+        }
+      } catch {}
+    }
     try { playCashChime(); } catch (e) {}
     setSaveStatus('saving');
 
@@ -4707,10 +4736,14 @@ export const FunnelBuilder = ({
 
       case 'raw_html_block': {
         if (viewMode === 'preview') {
+          const safeRawHtml = String(data.rawHtml || '')
+            .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+            .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+            .replace(/javascript\s*:/gi, 'blocked:');
           return (
             <div
               className="w-full my-2"
-              dangerouslySetInnerHTML={{ __html: data.rawHtml || '' }}
+              dangerouslySetInnerHTML={{ __html: safeRawHtml }}
             />
           );
         }
@@ -5690,7 +5723,7 @@ export const FunnelBuilder = ({
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">
-                      {preset.category === 'light_modern' ? '☀️ Clair' : '✨ Profond'}
+                      {preset.category === 'light_modern' ? '☀️ Clair' : 'Profond'}
                     </span>
                     {funnelSettings.themePreset === preset.name && (
                       <Check className="w-3.5 h-3.5 text-amber-400" />
@@ -12289,7 +12322,12 @@ export const FunnelBuilder = ({
                   )}
                   <div
                     className="w-full text-slate-200 overflow-x-auto"
-                    dangerouslySetInnerHTML={{ __html: customHTML }}
+                    dangerouslySetInnerHTML={{
+                      __html: String(customHTML || '')
+                        .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+                        .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+                        .replace(/javascript\s*:/gi, 'blocked:'),
+                    }}
                   />
                 </div>
               )}

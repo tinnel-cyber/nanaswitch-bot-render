@@ -26,7 +26,8 @@ import {
   Layers
 } from 'lucide-react';
 import { StoreThemeProps } from '../../types/theme';
-import { CustomSectionInstance, CustomSectionType, StoreProductItem } from '../../types';
+import { CustomSectionInstance, CustomSectionType, StoreProductItem, StoreTemplateKey, StoreCurrencyCode } from '../../types';
+import { STORE_CURRENCIES, setActiveStoreCurrency, useStoreCurrency } from '../../utils/currencyEngine';
 import { 
   resolveCustomThemeMood, 
   getMoodCssVariables, 
@@ -37,7 +38,10 @@ import {
   ARCHITECT_MODULES, 
   ModuleDefinition, 
   ARCHITECT_RECOMMENDED_SECTIONS, 
-  RECOMMENDED_DEFAULT_SECTIONS 
+  RECOMMENDED_DEFAULT_SECTIONS,
+  DEFAULT_PRODUCT_TEMPLATE_SECTIONS,
+  DEFAULT_COLLECTION_TEMPLATE_SECTIONS,
+  DEFAULT_CART_TEMPLATE_SECTIONS
 } from './architectModules';
 import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProductQuickBar';
 import { AdminSectionEditTrigger } from '../../components/storeBuilder/AdminSectionEditTrigger';
@@ -55,7 +59,10 @@ import {
   SmartFaqConciergeModule,
   GlowingCosmeticsGrid,
   DigitalSquareGrid,
-  OmniLiveStudioModule
+  OmniLiveStudioModule,
+  ModularProductSection,
+  CartTemplateSection,
+  SectionChildBlocksWrapper
 } from './fundamentalModules';
 import {
   VoiceNotePitchModule,
@@ -67,6 +74,7 @@ import {
   VipMysteryScratchModule
 } from './exclusiveModules';
 import { ARCHITECT_BLUEPRINTS, ArchitectBlueprint } from './blueprints';
+import { StoreExtensionsRuntime } from './StoreExtensionsRuntime';
 import { ShopifyWideProductView } from '../../components/storeBuilder/ShopifyWideProductView';
 import { GlowingWideProductView } from '../../components/storeBuilder/GlowingWideProductView';
 import { DigitalWideProductView } from '../../components/storeBuilder/DigitalWideProductView';
@@ -101,6 +109,7 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
     onBuyNow,
     onOpenTunnel,
     onPreviewFunnel,
+    selectedProduct,
     onSelectProduct,
     onEditProduct,
     onSelectCustomizerSection,
@@ -130,9 +139,70 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
   const cssVariables = useMemo(() => getMoodCssVariables(currentMood), [currentMood]);
   const buttonRadiusClass = useMemo(() => getButtonRadiusClass(currentMood.buttonRadius), [currentMood.buttonRadius]);
 
-  // État local d'ouverture de la Vue Produit Grande Largeur Shopify ("Derrière la Porte" du Module grid)
-  const [activeDoorProduct, setActiveDoorProduct] = useState<StoreProductItem | null>(null);
+  // État local d'ouverture de la Vue Produit Grande Largeur ("Derrière la Porte" du Module grid)
+  const [activeDoorProduct, setActiveDoorProduct] = useState<StoreProductItem | null>(() => selectedProduct || null);
   const [activeDoorViewType, setActiveDoorViewType] = useState<'shopify_standard' | 'glowing_cosmetics' | 'digital_square'>('shopify_standard');
+  const [activeTemplate, setActiveTemplate] = useState<StoreTemplateKey>('home');
+  const [activeProductTemplateId, setActiveProductTemplateId] = useState<string | null>(null);
+
+  // Synchronisation automatique avec selectedProduct transmis par deep-link (Marketplace / URL ?product=...)
+  useEffect(() => {
+    if (selectedProduct) {
+      setActiveDoorProduct((prev) => (prev?.id === selectedProduct.id ? prev : selectedProduct));
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    } else if (selectedProduct === null) {
+      setActiveDoorProduct(null);
+    }
+  }, [selectedProduct]);
+  const [activeCustomPageSlug, setActiveCustomPageSlug] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const qPage = params.get('page');
+    if (qPage) return qPage;
+    const match = window.location.pathname.match(/\/pages\/([^/?#]+)/);
+    return match ? decodeURIComponent(match[1]) : null;
+  });
+
+  // Écoute du sélecteur de template depuis CustomThemeBuilderSidebar (Accueil / Produit / Collection / Panier / Pages Libres)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleTemplateSwitch = (e: Event) => {
+      const evt = e as CustomEvent<{
+        template: StoreTemplateKey | 'pages';
+        productTemplateId?: string | null;
+        pageSlug?: string | null;
+      }>;
+      const tpl = evt.detail?.template;
+      if (!tpl) return;
+      if (tpl === 'pages') {
+        setActiveCustomPageSlug(evt.detail?.pageSlug || null);
+        setActiveProductTemplateId(null);
+        setActiveDoorProduct(null);
+        setActiveTemplate('home');
+        return;
+      }
+      setActiveCustomPageSlug(null);
+      setActiveTemplate(tpl);
+      setActiveProductTemplateId(evt.detail?.productTemplateId || null);
+      if (tpl === 'product') {
+        setActiveDoorProduct((prev) => prev || allProducts[0] || {
+          id: 'preview_pdp_1',
+          name: 'Produit Aperçu (Fiche Modulaire)',
+          price: 15000,
+          originalPrice: 22000,
+          category: 'Aperçu Studio',
+          stock: 8,
+          description: 'Aperçu en direct de votre Page Produit Modulaire. Personnalisez et réordonnez les sous-blocs dans la barre latérale.'
+        });
+      } else {
+        setActiveDoorProduct(null);
+      }
+    };
+    window.addEventListener('nana_studio_switch_template', handleTemplateSwitch);
+    return () => window.removeEventListener('nana_studio_switch_template', handleTemplateSwitch);
+  }, [allProducts]);
 
   // Moteur de Pixels Publicitaires (Meta, TikTok, Google)
   useEffect(() => {
@@ -149,7 +219,96 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
     storeConfig?.tiktokPixelId
   ]);
 
-  const rawSections: CustomSectionInstance[] = (customConfig?.customSections as any[]) || [];
+  const effectiveTemplateKey: StoreTemplateKey = activeDoorProduct ? 'product' : activeTemplate;
+
+  const activeCustomPage = useMemo(() => {
+    if (!activeCustomPageSlug) return null;
+    const found = customConfig?.customPages?.find((p) => p.slug === activeCustomPageSlug);
+    if (!found) return null;
+    if (isPublicView && !found.published) return null;
+    return found;
+  }, [activeCustomPageSlug, customConfig?.customPages, isPublicView]);
+
+  const activeCurrency = useStoreCurrency(customConfig?.multiCurrency?.defaultCurrency || 'FCFA');
+
+  // SEO dynamique par page libre (title, meta description, OpenGraph)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const storeDisplayName = customConfig?.storeName || storeConfig?.storeName || 'Ma Boutique';
+    const defaultTitle =
+      customConfig?.siteSettings?.seoTitle ||
+      `${storeDisplayName} — Boutique Officielle`;
+    const nextTitle = activeCustomPage
+      ? (activeCustomPage.seoTitle?.trim() || `${activeCustomPage.title} — ${storeDisplayName}`)
+      : defaultTitle;
+    document.title = nextTitle;
+
+    const upsertMeta = (attr: 'name' | 'property', key: string, value?: string) => {
+      if (!value) return;
+      let el = document.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', value);
+    };
+
+    const desc = activeCustomPage?.seoDescription?.trim() || customConfig?.siteSettings?.seoDescription;
+    upsertMeta('name', 'description', desc);
+    upsertMeta('property', 'og:title', nextTitle);
+    upsertMeta('property', 'og:description', desc);
+    if (activeCustomPage?.ogImage?.trim()) {
+      upsertMeta('property', 'og:image', activeCustomPage.ogImage.trim());
+    }
+  }, [activeCustomPage, customConfig?.siteSettings?.seoTitle, customConfig?.siteSettings?.seoDescription, customConfig?.storeName, storeConfig?.storeName]);
+
+  const matchedProductTemplate = useMemo(() => {
+    const list = customConfig?.customProductTemplates || [];
+    if (activeProductTemplateId) {
+      return list.find((t) => t.id === activeProductTemplateId) || null;
+    }
+    if (activeDoorProduct) {
+      return list.find((t) => t.assignedProductIds?.includes(activeDoorProduct.id)) || null;
+    }
+    return null;
+  }, [customConfig?.customProductTemplates, activeProductTemplateId, activeDoorProduct]);
+
+  const rawSections: CustomSectionInstance[] = useMemo(() => {
+    if (activeCustomPage) {
+      return activeCustomPage.sections || [];
+    }
+    const templates = customConfig?.pageTemplates;
+    if (effectiveTemplateKey === 'product') {
+      if (matchedProductTemplate && matchedProductTemplate.sections.length > 0) {
+        return matchedProductTemplate.sections;
+      }
+      return (templates?.product && templates.product.length > 0)
+        ? templates.product
+        : DEFAULT_PRODUCT_TEMPLATE_SECTIONS;
+    }
+    if (effectiveTemplateKey === 'collection') {
+      return (templates?.collection && templates.collection.length > 0)
+        ? templates.collection
+        : DEFAULT_COLLECTION_TEMPLATE_SECTIONS;
+    }
+    if (effectiveTemplateKey === 'cart') {
+      return (templates?.cart && templates.cart.length > 0)
+        ? templates.cart
+        : DEFAULT_CART_TEMPLATE_SECTIONS;
+    }
+    const homeList = templates?.home && templates.home.length > 0
+      ? templates.home
+      : ((customConfig?.customSections as any[]) || []);
+    return homeList;
+  }, [
+    activeCustomPage,
+    matchedProductTemplate,
+    customConfig?.pageTemplates,
+    customConfig?.customSections,
+    effectiveTemplateKey
+  ]);
+
   const hasSections = rawSections.length > 0;
 
   // Côté public : si vide, injecte le layout recommandé pour que la boutique soit toujours opérationnelle
@@ -311,6 +470,7 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
   const handleCloseDoor = useCallback(() => {
     playTapBeep();
     setActiveDoorProduct(null);
+    onSelectProduct?.(null);
     if (typeof window !== 'undefined') {
       const currentUrl = new URL(window.location.href);
       if (currentUrl.searchParams.has('product') || currentUrl.searchParams.has('produit') || currentUrl.searchParams.has('p')) {
@@ -321,7 +481,7 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, []);
+  }, [onSelectProduct]);
 
   const handleProductTrigger = (product: any, viewType?: 'shopify_standard' | 'glowing_cosmetics' | 'digital_square') => {
     playTapBeep();
@@ -368,13 +528,29 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
           color: var(--theme-text, #F8FAFC);
         }
       `}</style>
-      {/* SYSTÈME DES 6 EN-TÊTES PREMIUM NANASORE (<AdaptiveHeaderEngine />) */}
-      {!activeDoorProduct && (
+      {/* MARKETPLACE D'EXTENSIONS VITRINE ACTIVÉES (masqué sur toile vierge studio) */}
+      {(hasSections || isPublicView) && (
+        <StoreExtensionsRuntime
+          config={customConfig}
+          moodStyle={moodStyle}
+          whatsappPhone={effectiveWhatsapp}
+          products={allProducts}
+          isPublicView={isPublicView}
+        />
+      )}
+
+      {/* SYSTÈME DES 9 EN-TÊTES PREMIUM NANASORE (<AdaptiveHeaderEngine />) — masqué si toile vierge ou header_block dédié */}
+      {!activeDoorProduct && (hasSections || isPublicView) && !effectiveSections.some(s => s.type === 'header_block') && (
         <div className="relative group/header-section">
           <AdminSectionEditTrigger
             label="✏️ En-tête & Barre de Navigation"
             targetAccordion={1}
-            onSelectSection={onSelectCustomizerSection}
+            onSelectSection={(acc) => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('nana_architect_open_popup', { detail: { popup: 'header', tab: 'options' } }));
+              }
+              onSelectCustomizerSection?.(acc);
+            }}
             isPublicView={isPublicView}
             isAdminPreview={isAdminPreview}
           />
@@ -388,6 +564,9 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
             onResetToHome={() => {
               playTapBeep();
               setActiveDoorProduct(null);
+              setActiveCustomPageSlug(null);
+              setActiveProductTemplateId(null);
+              setActiveTemplate('home');
             }}
             isPublicView={isPublicView}
             isAdminPreview={isAdminPreview}
@@ -395,9 +574,37 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
         </div>
       )}
 
-      {/* 3. Zone Centrale Interactive (Dropzone & Modules) OU Vue Produit Grande Largeur Shopify */}
+      {/* Bandeau Page Libre (/pages/:slug) */}
+      {activeCustomPage && (
+        <div className="w-full px-4 sm:px-6 py-2.5 border-b border-[var(--theme-border)] bg-[var(--theme-surface)] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs font-black uppercase tracking-wider opacity-60">Page</span>
+            <span className="text-sm font-bold truncate">{activeCustomPage.title}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setActiveCustomPageSlug(null);
+              if (typeof window !== 'undefined' && window.location.search.includes('page=')) {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('page');
+                window.history.replaceState({}, '', url.toString());
+              }
+            }}
+            className="text-xs font-bold px-3 py-1.5 rounded-lg border border-[var(--theme-border)] hover:opacity-80 cursor-pointer shrink-0"
+          >
+            ← Retour à l&apos;accueil
+          </button>
+        </div>
+      )}
+
+      {/* 3. Zone Centrale Interactive (Multi-Templates Accueil / Produit / Collection / Panier / Pages) */}
       <main className="w-full">
-        {activeDoorProduct ? (
+        {activeDoorProduct &&
+        activeTemplate !== 'product' &&
+        !matchedProductTemplate &&
+        !(customConfig?.pageTemplates?.product && customConfig.pageTemplates.product.length > 0) ? (
           activeDoorViewType === 'digital_square' ? (
             /* VUE ARRIÈRE GRANDE LARGEUR PRODUITS NUMÉRIQUES & FORMATIONS 1080x1080 */
             <DigitalWideProductView
@@ -627,16 +834,55 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
           const meta = ARCHITECT_MODULES.find(m => m.type === sec.type);
           const isFirst = idx === 0;
           const isLast = idx === effectiveSections.length - 1;
+          const secVisClass =
+            sec.visibility === 'mobile'
+              ? 'block lg:hidden'
+              : sec.visibility === 'desktop'
+              ? 'hidden lg:block'
+              : 'block';
+
+          const st = sec.styleSettings;
+          const clampNum = (val: number | undefined, min: number, max: number) =>
+            typeof val === 'number' && Number.isFinite(val) ? Math.min(max, Math.max(min, val)) : undefined;
+          const padTop = clampNum(st?.paddingTopPx, 0, 80);
+          const padBot = clampNum(st?.paddingBottomPx, 0, 80);
+          const radiusPx = clampNum(st?.borderRadiusPx, 0, 32);
+          const maxWidthClass =
+            st?.maxWidth === 'compact'
+              ? 'max-w-3xl mx-auto px-3 sm:px-4'
+              : st?.maxWidth === 'standard'
+              ? 'max-w-7xl mx-auto px-3 sm:px-4'
+              : st?.maxWidth === 'wide'
+              ? 'max-w-[1440px] mx-auto px-3 sm:px-4'
+              : 'w-full';
+          const shadowClass =
+            st?.shadow === 'soft'
+              ? 'shadow-md'
+              : st?.shadow === 'strong'
+              ? 'shadow-2xl'
+              : '';
+          const alignClass =
+            st?.textAlign === 'left'
+              ? 'text-left'
+              : st?.textAlign === 'center'
+              ? 'text-center'
+              : st?.textAlign === 'right'
+              ? 'text-right'
+              : '';
 
           return (
             <div 
               key={sec.id}
               id={`section-${sec.id}`}
-              className="relative group/section"
+              className={`relative group/section overflow-x-hidden ${secVisClass} ${alignClass}`}
+              style={{
+                ...(padTop !== undefined ? { paddingTop: `${padTop}px` } : {}),
+                ...(padBot !== undefined ? { paddingBottom: `${padBot}px` } : {}),
+              }}
             >
               {/* Séparateur d'insertion "➕ Insérer un module ici" entre sections (Studio uniquement) */}
               {isAdminPreview && (
-                <div className="h-6 -my-3 relative z-30 opacity-0 group-hover/section:opacity-100 transition-opacity flex items-center justify-center pointer-events-auto">
+                <div className="h-6 -my-3 relative z-30 opacity-95 md:opacity-0 md:group-hover/section:opacity-100 transition-opacity flex items-center justify-center pointer-events-auto">
                   <button
                     type="button"
                     onClick={() => handleInsertAt(idx)}
@@ -648,74 +894,83 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
                 </div>
               )}
 
-              {/* Cadre de survol bleu interactif Studio */}
-              <div className={`relative transition-all duration-150 ${
-                isAdminPreview ? 'group-hover/section:ring-2 group-hover/section:ring-blue-500 group-hover/section:shadow-xl' : ''
-              }`}>
-                {/* Barre d'outils flottante supérieure droite (Studio uniquement) */}
+              {/* Cadre de survol bleu interactif Studio + Contrôle Largeur/Arrondi/Ombre Encadré */}
+              <div
+                className={`relative transition-all duration-150 ${maxWidthClass} ${shadowClass} ${
+                  radiusPx && radiusPx > 0 ? 'overflow-hidden' : ''
+                } ${
+                  isAdminPreview ? 'ring-1 ring-blue-500/30 md:ring-0 md:group-hover/section:ring-2 md:group-hover/section:ring-blue-500 md:group-hover/section:shadow-xl' : ''
+                }`}
+                style={{
+                  ...(radiusPx !== undefined && radiusPx > 0 ? { borderRadius: `${radiusPx}px` } : {}),
+                }}
+              >
+                {/* Barre d'outils flottante supérieure (Toujours visible sur mobile/tactile, au survol sur desktop) */}
                 {isAdminPreview && (
-                  <div className="absolute top-3 right-3 z-30 opacity-0 group-hover/section:opacity-100 transition-opacity flex items-center gap-1 bg-slate-950/95 backdrop-blur-md border border-slate-700 rounded-xl p-1 shadow-2xl text-white select-none">
-                    <span className="text-[10px] font-black text-blue-400 px-2 py-0.5 rounded bg-blue-950/60 border border-blue-800/40 font-mono">
+                  <div className="md:absolute md:top-3 md:right-3 relative z-30 opacity-100 md:opacity-0 md:group-hover/section:opacity-100 transition-opacity flex flex-wrap items-center justify-between md:justify-end gap-1 bg-slate-950/95 backdrop-blur-md border-b md:border border-slate-700 md:rounded-xl px-2 py-1.5 md:p-1 shadow-xl text-white select-none">
+                    <span className="text-[10px] font-black text-blue-400 px-2 py-0.5 rounded bg-blue-950/60 border border-blue-800/40 font-mono truncate max-w-[160px]">
                       #{idx + 1} {meta?.icon || '📦'} {meta?.title || sec.type}
                     </span>
 
-                    <button
-                      type="button"
-                      disabled={isFirst}
-                      onClick={() => handleMove(idx, 'up')}
-                      title="Monter ce module"
-                      className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
-                        isFirst ? 'text-slate-600 opacity-40 cursor-not-allowed' : 'text-slate-300 hover:text-white hover:bg-slate-800'
-                      }`}
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={isFirst}
+                        onClick={() => handleMove(idx, 'up')}
+                        title="Monter ce module"
+                        className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
+                          isFirst ? 'text-slate-600 opacity-40 cursor-not-allowed' : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                        }`}
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={isLast}
-                      onClick={() => handleMove(idx, 'down')}
-                      title="Descendre ce module"
-                      className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
-                        isLast ? 'text-slate-600 opacity-40 cursor-not-allowed' : 'text-slate-300 hover:text-white hover:bg-slate-800'
-                      }`}
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isLast}
+                        onClick={() => handleMove(idx, 'down')}
+                        title="Descendre ce module"
+                        className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
+                          isLast ? 'text-slate-600 opacity-40 cursor-not-allowed' : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                        }`}
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleDuplicate(idx)}
-                      title="Dupliquer ce module"
-                      className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDuplicate(idx)}
+                        title="Dupliquer ce module"
+                        className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (props.onConfigureCustomSection) {
-                          props.onConfigureCustomSection(sec.id);
-                        } else {
-                          onSelectCustomizerSection?.(idx);
-                        }
-                      }}
-                      title="Personnaliser ce bloc"
-                      className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] flex items-center gap-1 transition cursor-pointer shadow-md active:scale-95"
-                    >
-                      <Settings className="w-3 h-3" />
-                      <span>Modifier</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (props.onConfigureCustomSection) {
+                            props.onConfigureCustomSection(sec.id);
+                          } else {
+                            onSelectCustomizerSection?.(idx);
+                          }
+                        }}
+                        title="Personnaliser ce bloc"
+                        className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] flex items-center gap-1 transition cursor-pointer shadow-md active:scale-95"
+                      >
+                        <Settings className="w-3 h-3" />
+                        <span>Modifier</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(idx)}
-                      title="Supprimer ce module"
-                      className="p-1.5 rounded-lg text-rose-400 hover:text-rose-200 hover:bg-rose-950/60 transition cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(idx)}
+                        title="Supprimer ce module"
+                        className="p-1.5 rounded-lg text-rose-400 hover:text-rose-200 hover:bg-rose-950/60 transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -726,10 +981,17 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
                     moodStyle={moodStyle}
                     buttonRadiusClass={buttonRadiusClass}
                     products={allProducts}
+                    activeProduct={activeDoorProduct}
                     categories={categories}
                     storeSlug={storeSlug}
                     storeName={effectiveStoreName}
                     whatsappPhone={effectiveWhatsapp}
+                    onBack={handleCloseDoor}
+                    onAddToCart={(p: any, qty: number = 1) => {
+                      playValidationBeep();
+                      addToSmartCart(p, qty);
+                      props.onAddToCart?.(p, qty);
+                    }}
                     onBuyNow={onBuyNow || props.onBuyNow}
                     onOpenTunnel={onOpenTunnel || ((p) => triggerOpenFunnel(p.linkedFunnelId || p.id, p.name, p))}
                     onProductClick={handleProductTrigger}
@@ -748,30 +1010,37 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
         )}
       </main>
 
-      {/* 4. Moteur de Pied de Page Adaptatif (Footer Engine - 3 Modèles Premium Nanasore) */}
-      <div className="relative group/footer-section">
-        <AdminSectionEditTrigger
-          label="✏️ Pied de page & Contact"
-          targetAccordion={5}
-          onSelectSection={onSelectCustomizerSection}
-          isPublicView={isPublicView}
-          isAdminPreview={isAdminPreview}
-        />
-        <AdaptiveFooterEngine
-          config={customConfig || {}}
-          products={allProducts}
-          storeSlug={storeSlug}
-          categories={categories}
-          onOpenFunnel={onOpenTunnel ? ((p: StoreProductItem) => onOpenTunnel(p)) : ((p: StoreProductItem) => onProductClick(p))}
-          onSelectCategory={(cat) => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('nana_filter_category', { detail: { category: cat } }));
-            }
-          }}
-          isPublicView={isPublicView}
-          isAdminPreview={isAdminPreview}
-        />
-      </div>
+      {/* 4. Moteur de Pied de Page Adaptatif (Footer Engine — masqué si toile vierge ou footer_block dédié) */}
+      {(hasSections || isPublicView) && !effectiveSections.some(s => s.type === 'footer_block') && (
+        <div className="relative group/footer-section">
+          <AdminSectionEditTrigger
+            label="✏️ Pied de page & Contact"
+            targetAccordion={5}
+            onSelectSection={(acc) => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('nana_architect_open_popup', { detail: { popup: 'footer', tab: 'options' } }));
+              }
+              onSelectCustomizerSection?.(acc);
+            }}
+            isPublicView={isPublicView}
+            isAdminPreview={isAdminPreview}
+          />
+          <AdaptiveFooterEngine
+            config={customConfig || {}}
+            products={allProducts}
+            storeSlug={storeSlug}
+            categories={categories}
+            onOpenFunnel={onOpenTunnel ? ((p: StoreProductItem) => onOpenTunnel(p)) : ((p: StoreProductItem) => onProductClick(p))}
+            onSelectCategory={(cat) => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('nana_filter_category', { detail: { category: cat } }));
+              }
+            }}
+            isPublicView={isPublicView}
+            isAdminPreview={isAdminPreview}
+          />
+        </div>
+      )}
 
       {/* 5. TIROIR PANIER GLOBAL MULTI-PRODUITS NANASORE (Checkout Express + WhatsApp + Upsell) */}
       <SmartSlideOutCartDrawer
@@ -781,6 +1050,33 @@ export const ThemeBlankCustom: React.FC<StoreThemeProps> = (props) => {
         products={allProducts}
         onOpenFunnel={onOpenTunnel || handleProductTrigger}
       />
+
+      {/* Sélecteur Multi-Devises Vitrine */}
+      {customConfig?.multiCurrency?.enabled && (
+        <div className="fixed bottom-20 lg:bottom-5 left-4 z-40">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-bold text-slate-800 dark:text-slate-100">
+            <span>{STORE_CURRENCIES[activeCurrency]?.flag || '💱'}</span>
+            <select
+              aria-label="Choisir la devise"
+              value={activeCurrency}
+              onChange={(e) => {
+                playTapBeep();
+                setActiveStoreCurrency(e.target.value as StoreCurrencyCode);
+              }}
+              className="bg-transparent outline-none cursor-pointer font-extrabold text-[11.5px]"
+            >
+              {(customConfig.multiCurrency.availableCurrencies && customConfig.multiCurrency.availableCurrencies.length > 0
+                ? customConfig.multiCurrency.availableCurrencies
+                : (['FCFA', 'EUR', 'USD', 'GHS', 'NGN'] as StoreCurrencyCode[])
+              ).map((code) => (
+                <option key={code} value={code} className="text-slate-900 bg-white">
+                  {STORE_CURRENCIES[code]?.flag} {code} ({STORE_CURRENCIES[code]?.symbol})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
 
       {/* 6. BARRE DE NAVIGATION MOBILE BASSE STYLE APP IOS / ANDROID (5 Onglets au Pouce) */}
       {!activeDoorProduct && customConfig?.showMobileBottomBar !== false && (
@@ -826,10 +1122,13 @@ interface RenderArchitectSectionProps {
   moodStyle: any;
   buttonRadiusClass: string;
   products: any[];
+  activeProduct?: StoreProductItem | null;
   categories: string[];
   storeSlug?: string;
   storeName?: string;
   whatsappPhone?: string;
+  onBack?: () => void;
+  onAddToCart?: (p: any, qty?: number) => void;
   onBuyNow?: (p: any, qty?: number) => void;
   onOpenTunnel?: (p: any) => void;
   onProductClick: (p: any, viewType?: 'shopify_standard' | 'glowing_cosmetics' | 'digital_square') => void;
@@ -845,10 +1144,13 @@ const RenderArchitectSection: React.FC<RenderArchitectSectionProps> = ({
   moodStyle,
   buttonRadiusClass,
   products = [],
+  activeProduct = null,
   categories = [],
   storeSlug = 'boutique',
   storeName = 'Ma Boutique',
   whatsappPhone = '',
+  onBack,
+  onAddToCart,
   onBuyNow,
   onOpenTunnel,
   onProductClick,
@@ -859,9 +1161,56 @@ const RenderArchitectSection: React.FC<RenderArchitectSectionProps> = ({
   isAdminPreview = false
 }) => {
   const cfg = section.settings || section.config || {};
-  const targetProduct = products.find(p => p.id === cfg.productId) || products[0];
+  const targetProduct = activeProduct || products.find(p => p.id === cfg.productId) || products[0];
 
-  switch (section.type) {
+  const renderInnerSection = () => {
+    switch (section.type) {
+    // 0. Page Produit Modulaire (PDP à sous-blocs réorganisables)
+    case 'pdp_main_showcase':
+      return (
+        <ModularProductSection
+          section={section}
+          product={
+            targetProduct || {
+              id: 'preview_pdp_1',
+              name: 'Produit Aperçu (Fiche Modulaire)',
+              price: 15000,
+              originalPrice: 22000,
+              category: 'Boutique',
+              stock: 8,
+              description: 'Sélectionnez ou créez un produit pour visualiser sa fiche complète.'
+            }
+          }
+          moodStyle={moodStyle}
+          buttonRadiusClass={buttonRadiusClass}
+          storeId={storeSlug}
+          storeName={storeName}
+          whatsappPhone={whatsappPhone}
+          onBack={onBack}
+          onAddToCart={onAddToCart}
+          onBuyNow={onBuyNow}
+          isPublicView={isPublicView}
+          isAdminPreview={isAdminPreview}
+        />
+      );
+
+    // 0B. Panier Modulaire (sous-blocs réorganisables)
+    case 'cart_main_showcase':
+      return (
+        <CartTemplateSection
+          section={section}
+          moodStyle={moodStyle}
+          buttonRadiusClass={buttonRadiusClass}
+          onCheckout={(items) => {
+            if (items && items.length > 0 && onBuyNow) {
+              const total = items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.quantity) || 1), 0);
+              onBuyNow({ ...items[0], price: total, name: items.length > 1 ? `Panier (${items.length} articles)` : items[0].name }, 1);
+            }
+          }}
+          isAdminPreview={isAdminPreview}
+        />
+      );
+
     // 1. Bento Hero
     case 'bento_hero':
     case 'hero_split_banner':
@@ -1182,9 +1531,66 @@ const RenderArchitectSection: React.FC<RenderArchitectSectionProps> = ({
         />
       );
 
+    case 'header_block':
+      return (
+        <AdaptiveHeaderEngine
+          config={{ ...(customConfig || {}), headerStyle: section.settings?.headerStyle || customConfig?.headerStyle || 'mega_hub_marketplace' }}
+          products={allProducts}
+          categories={categories}
+          storeSlug={storeSlug}
+          onOpenFunnel={onOpenTunnel || onProductClick}
+          onSelectProduct={(p) => onProductClick(p)}
+          isPublicView={isPublicView}
+          isAdminPreview={isAdminPreview}
+        />
+      );
+
+    case 'footer_block':
+      return (
+        <AdaptiveFooterEngine
+          config={{ ...(customConfig || {}), footerStyle: section.settings?.footerStyle || customConfig?.footerStyle || 'bento_map_trust_footer' }}
+          products={allProducts}
+          storeSlug={storeSlug}
+          categories={categories}
+          onOpenFunnel={onOpenTunnel || onProductClick}
+          isPublicView={isPublicView}
+          isAdminPreview={isAdminPreview}
+        />
+      );
+
     default:
       return null;
+    }
+  };
+
+  const innerContent = renderInnerSection();
+  if (!innerContent) return null;
+
+  const hasDedicatedBlocks =
+    section.type === 'pdp_main_showcase' ||
+    section.type === 'cart_main_showcase' ||
+    section.type === 'bento_hero' ||
+    section.type === 'hero_split_banner';
+
+  if (hasDedicatedBlocks) {
+    return innerContent;
   }
+
+  return (
+    <SectionChildBlocksWrapper
+      section={section}
+      mood={moodStyle}
+      onCtaClick={() => {
+        if (targetProduct && onProductClick) {
+          onProductClick(targetProduct);
+        } else if (typeof document !== 'undefined') {
+          document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+        }
+      }}
+    >
+      {innerContent}
+    </SectionChildBlocksWrapper>
+  );
 };
 
 export default ThemeBlankCustom;

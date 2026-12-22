@@ -33,6 +33,7 @@ export interface VendorCommandBarProps {
   isCustomizerOpen: boolean;
   onToggleCustomizer: () => void;
   onOpenThemes: () => void;
+  onOpenMarketplace?: () => void;
   onOpenAddProduct: () => void;
   onOpenQuickCatalog?: () => void;
   productCount?: number;
@@ -66,6 +67,7 @@ export const VendorCommandBar: React.FC<VendorCommandBarProps> = ({
   isCustomizerOpen,
   onToggleCustomizer,
   onOpenThemes,
+  onOpenMarketplace,
   onOpenAddProduct,
   onOpenQuickCatalog,
   productCount,
@@ -93,7 +95,6 @@ export const VendorCommandBar: React.FC<VendorCommandBarProps> = ({
   const themePrefix = getThemeRoutePrefix(activeThemeId);
   const publicShopUrl = buildPublicShopUrl(cleanStoreSlug, { themeId: activeThemeId });
   const livePreviewShopUrl = buildPublicShopUrl(cleanStoreSlug, { themeId: activeThemeId, relativeOrigin: true });
-  const sandboxUrl = `/${themePrefix}/sandbox`;
   const activeThemeDef = getThemeDefinition(activeThemeId);
   const rawThemeName = activeThemeDef?.name || 'Standard Élite';
   const themeDisplayName = rawThemeName.includes('(') ? rawThemeName.split('(')[0].trim() : rawThemeName;
@@ -308,6 +309,20 @@ export const VendorCommandBar: React.FC<VendorCommandBarProps> = ({
             <span>🎨 Thèmes</span>
           </button>
 
+          {onOpenMarketplace && (
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                onOpenMarketplace();
+              }}
+              className="bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 px-3 sm:px-3.5 py-2 rounded-lg text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
+              title="Acheter un thème sur le Theme Marketplace ou installer des Extensions externes"
+            >
+              <span>🏪 Marketplace &amp; Apps</span>
+            </button>
+          )}
+
           {/* Bouton ⚙️ Paramètres du Site (SEO, Emailing, Pixels, Légal) */}
           {onOpenSiteSettings && (
             <button
@@ -425,21 +440,6 @@ export const VendorCommandBar: React.FC<VendorCommandBarProps> = ({
               )}
             </button>
           )}
-
-          {/* Bouton Sandbox Super-Admin / Prévisualisation Brouillon sans tenant */}
-          <a
-            href={sandboxUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => playTapBeep()}
-            className="bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 border border-amber-500/40 px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
-            title="Tester le brouillon en direct en mode Sandbox Super-Admin (ex: /et/sandbox) sans être bloqué par un tenant"
-          >
-            <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-            <span className="hidden md:inline">🧪 Tester en direct</span>
-            <span className="md:hidden">🧪 Sandbox</span>
-          </a>
-
           <a
             href={livePreviewShopUrl}
             target="_blank"

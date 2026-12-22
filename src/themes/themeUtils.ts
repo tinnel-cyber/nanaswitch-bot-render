@@ -17,6 +17,125 @@ export function hasExplicitProductFunnel(product: any): boolean {
   return false;
 }
 
+export type ProductOfferKind = 'digital' | 'service' | 'physical';
+
+const DIGITAL_HINT_REGEX = /\b(digital|num[eé]rique|ebook|e-book|formation|cours|masterclass|template|mod[eè]le|pdf|guide|logiciel|saas|pack\s*digital|audio|podcast|webinaire|webinar|pdf|t[eé]l[eé]chargeable)\b/i;
+const SERVICE_HINT_REGEX = /\b(service|prestation|coaching|consultation|audit|agence|shooting|design|montage|d[eé]veloppement|maintenance|r[eé]paration|coiffure|maquillage|traiteur|[eé]v[eé]nement|installation|nettoyage|plomberie|architecture|devis)\b/i;
+
+/**
+ * Détermine si un produit est digital, une prestation de service, ou un produit physique.
+ */
+export function resolveProductOfferKind(
+  product: any,
+  storeContext?: { storeThemeId?: string; merchantType?: string }
+): ProductOfferKind {
+  if (product && typeof product === 'object') {
+    const explicit = String(product.offerType || product.productType || product.type || '').toLowerCase().trim();
+    if (explicit === 'digital' || explicit === 'ebook' || explicit === 'course' || explicit === 'formation') return 'digital';
+    if (explicit === 'service' || explicit === 'prestation' || explicit === 'booking') return 'service';
+    if (explicit === 'physical' || explicit === 'physique') return 'physical';
+
+    if (
+      product.isDigital === true ||
+      product.showDigitalVideoPreview === true ||
+      Boolean(product.digitalFileUrl) ||
+      Boolean(product.downloadUrl) ||
+      Boolean(product.courseId)
+    ) {
+      return 'digital';
+    }
+    if (product.isService === true || product.linkedToLiveCoaching === true) {
+      return 'service';
+    }
+  }
+
+  const themeHint = String(storeContext?.storeThemeId || '').toLowerCase();
+  if (themeHint.includes('digital') || storeContext?.merchantType === 'digital_creator') return 'digital';
+  if (themeHint.includes('service')) return 'service';
+
+  if (product && typeof product === 'object') {
+    const text = `${product.category || ''} ${product.name || ''} ${product.badge || ''}`;
+    if (DIGITAL_HINT_REGEX.test(text)) return 'digital';
+    if (SERVICE_HINT_REGEX.test(text)) return 'service';
+  }
+
+  return 'physical';
+}
+
+export function isDigitalProduct(
+  product: any,
+  storeContext?: { storeThemeId?: string; merchantType?: string }
+): boolean {
+  return resolveProductOfferKind(product, storeContext) === 'digital';
+}
+
+export function isServiceProduct(
+  product: any,
+  storeContext?: { storeThemeId?: string; merchantType?: string }
+): boolean {
+  return resolveProductOfferKind(product, storeContext) === 'service';
+}
+
+/**
+ * Détermine les boutons d'action sur un Live Stream :
+ * - Digital : "Acheter" en priorité (+ "Commander sur WhatsApp" si le vendeur l'a activé)
+ * - Prestation de service : "Commander sur WhatsApp" en priorité (+ "Acheter" si activé)
+ * - Physique : "Commander sur WhatsApp" ET "Acheter" selon l'activation du vendeur
+ */
+export function resolveLiveStreamActionModes(
+  product: any,
+  options?: {
+    whatsappPhone?: string;
+    enableWhatsappOrder?: boolean;
+    enableDirectBuy?: boolean;
+  }
+): {
+  kind: ProductOfferKind;
+  showWhatsapp: boolean;
+  showBuyOnline: boolean;
+  primary: 'whatsapp' | 'buy';
+} {
+  const kind = resolveProductOfferKind(product);
+  const cleanWa = String(options?.whatsappPhone || '').replace(/[^0-9]/g, '');
+  const hasWaNumber = cleanWa.length >= 6;
+
+  // Activation explicite au niveau produit ou boutique
+  const productMode = String(product?.liveCheckoutMode || '').toLowerCase();
+  if (productMode === 'whatsapp_only') {
+    return { kind, showWhatsapp: hasWaNumber, showBuyOnline: !hasWaNumber, primary: hasWaNumber ? 'whatsapp' : 'buy' };
+  }
+  if (productMode === 'buy_only') {
+    return { kind, showWhatsapp: false, showBuyOnline: true, primary: 'buy' };
+  }
+  if (productMode === 'both') {
+    return { kind, showWhatsapp: hasWaNumber, showBuyOnline: true, primary: kind === 'digital' ? 'buy' : (hasWaNumber ? 'whatsapp' : 'buy') };
+  }
+
+  const vendorWaEnabled = options?.enableWhatsappOrder;
+  const vendorBuyEnabled = options?.enableDirectBuy;
+
+  if (kind === 'digital') {
+    const showWhatsapp = hasWaNumber && vendorWaEnabled === true;
+    return { kind, showWhatsapp, showBuyOnline: true, primary: 'buy' };
+  }
+
+  if (kind === 'service') {
+    const showWhatsapp = hasWaNumber && vendorWaEnabled !== false;
+    const showBuyOnline = !showWhatsapp || vendorBuyEnabled === true;
+    return { kind, showWhatsapp, showBuyOnline, primary: showWhatsapp ? 'whatsapp' : 'buy' };
+  }
+
+  // Produit physique en Live Stream : Commander sur WhatsApp + Acheter selon activation vendeur
+  const showWhatsapp = hasWaNumber && vendorWaEnabled !== false;
+  const showBuyOnline = !product?.codOnly && vendorBuyEnabled !== false;
+  return {
+    kind,
+    showWhatsapp,
+    showBuyOnline: showBuyOnline || !showWhatsapp,
+    primary: showWhatsapp ? 'whatsapp' : 'buy',
+  };
+}
+
 /**
  * Déclencheur universel d'ouverture de tunnel dans le tiroir dépliable.
  * Règle d'or de priorité (Priority Resolution Order) :

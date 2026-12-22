@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { StoreUser, StoreSubscription } from '../../../types';
-import { db, auth } from '../../../firebase';
+import { db, auth } from '../../../lib/supabaseBridge';
 import { supabase } from '@/lib/supabase';
 import { playValidationBeep, playTapBeep } from '../../../utils/audio';
 import { LegalAiAdvisorWidget } from '../../../components/LegalAiAdvisorWidget';
@@ -756,8 +756,8 @@ export default function DocuSignHub({
     });
 
     if (!paygRes.allowed) {
-      triggerLimitReachedUpsell('DOCUMENTS', 0, 0, 'DocuSign (1 000 F CFA à l\'acte via NaNa Wallet ou Abonnement)');
-      alert(paygRes.message || 'Solde NaNa Wallet insuffisant (1 000 F CFA requis pour ce document DocuSign).');
+      triggerLimitReachedUpsell('DOCUMENTS', 0, 0, 'Signature Électronique (300 F CFA par signature via NaNa Wallet ou Abonnement)');
+      alert(paygRes.message || 'Solde NaNa Wallet insuffisant (300 F CFA requis par signature).');
       return false;
     }
     return true;
@@ -976,14 +976,57 @@ export default function DocuSignHub({
     const viewportWidth = viewport ? viewport.clientWidth : 340;
     const viewportHeight = viewport ? viewport.clientHeight : 450;
 
-    addOverlayToCurrentPage({
+    const newId = addOverlayToCurrentPage({
       type: 'name',
       content: defaultName,
-      x: Math.max(10, Math.floor((viewportWidth - 180) / 2)),
+      x: Math.max(10, Math.floor((viewportWidth - 190) / 2)),
       y: Math.max(20, Math.floor(viewportHeight * 0.38)),
-      width: 180,
-      height: 36
+      width: 190,
+      height: 38
     });
+    setSelectedOverlayId(newId);
+    setEditingNameId(newId);
+    playTapBeep();
+  };
+
+  // 1b. Ajouter les noms des deux parties cocontractantes (Prestataire & Client)
+  const handleAddContractingParties = () => {
+    const viewport = document.getElementById('document-viewport');
+    const viewportWidth = viewport ? viewport.clientWidth : 480;
+    const viewportHeight = viewport ? viewport.clientHeight : 650;
+    const providerLabel = `Prestataire : ${currentUser?.name || currentUser?.storeName || 'Nom du Prestataire'}`;
+    const clientLabel = 'Client : Nom du Client';
+    const baseY = Math.max(20, Math.floor(viewportHeight * 0.52));
+
+    const firstId = Date.now();
+    const secondId = firstId + 1;
+
+    setPageOverlays((prev) => ({
+      ...prev,
+      [currentPageIndex]: [
+        ...(prev[currentPageIndex] || []),
+        {
+          id: firstId,
+          type: 'name',
+          content: providerLabel,
+          x: 20,
+          y: baseY,
+          width: Math.min(220, Math.floor(viewportWidth * 0.44)),
+          height: 38,
+        },
+        {
+          id: secondId,
+          type: 'name',
+          content: clientLabel,
+          x: Math.max(24, Math.floor(viewportWidth * 0.52)),
+          y: baseY,
+          width: Math.min(220, Math.floor(viewportWidth * 0.44)),
+          height: 38,
+        },
+      ],
+    }));
+    setSelectedOverlayId(secondId);
+    setEditingNameId(secondId);
     playTapBeep();
   };
 
@@ -994,14 +1037,15 @@ export default function DocuSignHub({
     const viewportWidth = viewport ? viewport.clientWidth : 340;
     const viewportHeight = viewport ? viewport.clientHeight : 450;
 
-    addOverlayToCurrentPage({
+    const newId = addOverlayToCurrentPage({
       type: 'date',
       content: dateStr,
-      x: Math.max(10, Math.floor((viewportWidth - 140) / 2)),
+      x: Math.max(10, Math.floor((viewportWidth - 155) / 2)),
       y: Math.max(20, Math.floor(viewportHeight * 0.48)),
-      width: 140,
-      height: 36
+      width: 155,
+      height: 38
     });
+    setSelectedOverlayId(newId);
     playTapBeep();
   };
 
@@ -1056,12 +1100,14 @@ export default function DocuSignHub({
     playTapBeep();
   };
 
-  const addOverlayToCurrentPage = (item: Omit<OverlayItem, 'id'>) => {
-    const newItem: OverlayItem = { ...item, id: Date.now() };
+  const addOverlayToCurrentPage = (item: Omit<OverlayItem, 'id'>): number => {
+    const newId = Date.now() + Math.floor(Math.random() * 1000);
+    const newItem: OverlayItem = { ...item, id: newId };
     setPageOverlays(prev => ({
       ...prev,
       [currentPageIndex]: [...(prev[currentPageIndex] || []), newItem]
     }));
+    return newId;
   };
 
   // Supprimer un élément
@@ -1120,7 +1166,7 @@ export default function DocuSignHub({
   };
 
   // --- 3. MODÈLES DE DOCUMENTS RAPIDES ET JURIDIQUES INTÉGRÉS ---
-  const handleCreateTemplate = (type: 'CONTRAT_PRESTATION' | 'CONTRAT_BAIL' | 'DECHARGE_RESPONSABILITE' | 'RECU' | 'FACTURE') => {
+  const handleCreateTemplate = (type: 'CONTRAT_PRESTATION' | 'CONTRAT_BAIL' | 'DECHARGE_RESPONSABILITE' | 'MANDAT_GESTION_AMBASSADEUR' | 'RECU' | 'FACTURE') => {
     const canvas = document.createElement('canvas');
     canvas.width = 800;
     canvas.height = 1130;
@@ -1162,6 +1208,9 @@ export default function DocuSignHub({
     } else if (type === 'DECHARGE_RESPONSABILITE') {
       title = `Décharge Responsabilité • ${docNum}`;
       ctx.fillText(`BON DE DÉCHARGE DE RESPONSABILITÉ & QUITTANCE • N° ${docNum}`, 40, 115);
+    } else if (type === 'MANDAT_GESTION_AMBASSADEUR') {
+      title = `Mandat Gestion Déléguée (Post-90j) • ${docNum}`;
+      ctx.fillText(`MANDAT DE GESTION DÉLÉGUÉE (POST-90 JOURS) • N° ${docNum}`, 40, 115);
     } else if (type === 'RECU') {
       title = `Reçu Caisse • ${docNum}`;
       ctx.fillText(`REÇU DE CAISSE & TRANSACTION • N° ${docNum}`, 40, 115);
@@ -1202,14 +1251,15 @@ export default function DocuSignHub({
       ctx.fillText('Le Prestataire s\'oblige à une obligation de moyens renforcée selon les règles de l\'art. Le Client s\'engage', 40, 330);
       ctx.fillText('à fournir en temps utile toutes les informations et accès nécessaires à la parfaite exécution de la mission.', 40, 347);
 
-      // 3. Règlement
+      // 3. Règlement & Séquestre
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 12px sans-serif';
-      ctx.fillText('ARTICLE 3 - CONDITIONS TARIFAIRES & MODALITÉS DE RÈGLEMENT', 40, 385);
+      ctx.fillText('ARTICLE 3 - SÉQUESTRE, RÈGLE DE PAIEMENT & RETARDS', 40, 385);
       ctx.fillStyle = '#334155';
       ctx.font = '11px sans-serif';
-      ctx.fillText('Les prestations seront réglées aux échéances convenues par Mobile Money (Wave, Orange, MTN), virement ou espèces.', 40, 405);
-      ctx.fillText('Tout retard de paiement entraînera l\'application d\'intérêts légaux de plein droit sans mise en demeure préalable.', 40, 422);
+      ctx.fillText('Les fonds sont protégés sous Séquestre jusqu\'à exécution conforme et accord mutuel de libération (partielle ou totale).', 40, 405);
+      ctx.fillText('Règle : paiement total à la commande. Exception : si paiement par tranches convenu, frais en cas de retard client ;', 40, 422);
+      ctx.fillText('tout retard d\'exécution du Prestataire entraîne des soustractions en faveur du Client (partie lésée).', 40, 438);
 
       // 4. Confidentialité & Juridiction
       ctx.fillStyle = '#0f172a';
@@ -1293,6 +1343,39 @@ export default function DocuSignHub({
       ctx.font = '11px sans-serif';
       ctx.fillText('L\'émargement tactile horodaté certifié par Nanasore Pro vaut preuve littérale pleine et entière au sens légal.', 40, 480);
       ctx.fillText('Le document est scellé numériquement et horodaté de manière infalsifiable.', 40, 497);
+
+    } else if (type === 'MANDAT_GESTION_AMBASSADEUR') {
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('ARTICLE 1 - OBJET DU MANDAT DE GESTION DÉLÉGUÉE (POST-90 JOURS)', 40, 235);
+      ctx.fillStyle = '#334155';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('À l\'issue de la période d\'accompagnement initial de 90 jours (4 étapes de maîtrise validées),', 40, 255);
+      ctx.fillText('le Commerçant/Producteur confie à l\'Ambassadeur le rôle de Gestionnaire Délégué sur Nanasore.', 40, 272);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('ARTICLE 2 - PÉRIMÈTRE AUTORISÉ & PROTECTION ABSOLUE DU NANA WALLET', 40, 310);
+      ctx.fillStyle = '#334155';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('Le Gestionnaire Délégué peut gérer le catalogue, les thèmes, les packs et les commandes clients.', 40, 330);
+      ctx.fillText('EXCLUSION STRICTE : Le NaNa Wallet, les retraits Mobile Money, le Master PIN et la suppression', 40, 347);
+      ctx.fillText('de boutique restent verrouillés et exclusivement réservés au Propriétaire.', 40, 364);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('ARTICLE 3 - RÉVOCATION INSTANTANÉE EN 1 CLIC PAR LE PROPRIÉTAIRE', 40, 402);
+      ctx.fillStyle = '#334155';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('Le Propriétaire peut révoquer le présent mandat à tout moment, sans préavis et en 1 clic', 40, 422);
+      ctx.fillText('depuis son espace « Gestion Déléguée », entraînant la coupure immédiate des accès.', 40, 439);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('ARTICLE 4 - SIGNATURE ÉLECTRONIQUE CERTIFIÉE (DROIT OHADA)', 40, 477);
+      ctx.fillStyle = '#334155';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('Signé électroniquement via Nanasore DocuSign Hub avec horodatage et empreinte cryptographique.', 40, 497);
 
     } else {
       // Tableau standard (RECU / FACTURE)
@@ -1582,8 +1665,9 @@ export default function DocuSignHub({
     };
   };
 
-  const downloadPdfDocument = () => {
+  const downloadPdfDocument = async () => {
     if (!checkDocumentQuota()) return;
+    if (!isPremium && !(await verifyDocuSignPayg('Signature Électronique (300 F CFA)'))) return;
     renderCertifiedDocumentCanvas((finalCanvas) => {
       try {
         const isLandscape = finalCanvas.width > finalCanvas.height;
@@ -1603,8 +1687,9 @@ export default function DocuSignHub({
     });
   };
 
-  const generateCertifiedDocument = () => {
+  const generateCertifiedDocument = async () => {
     if (!checkDocumentQuota()) return;
+    if (!isPremium && !(await verifyDocuSignPayg('Export Image Document Signé (300 F CFA)'))) return;
     renderCertifiedDocumentCanvas((finalCanvas) => {
       try {
         const resultDataUrl = finalCanvas.toDataURL('image/png', 1.0);
@@ -1619,8 +1704,9 @@ export default function DocuSignHub({
     });
   };
 
-  const printDocument = () => {
+  const printDocument = async () => {
     if (!checkDocumentQuota()) return;
+    if (!isPremium && !(await verifyDocuSignPayg('Impression Document Signé (300 F CFA)'))) return;
     renderCertifiedDocumentCanvas((finalCanvas) => {
       try {
         registerDocumentGenerated();
@@ -1713,27 +1799,29 @@ export default function DocuSignHub({
     <div className="fixed inset-0 z-50 bg-slate-950 text-slate-100 flex flex-col font-sans select-none min-h-0">
       
       {/* 1. HEADER DU STUDIO DOCUSIGN */}
-      <header className="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
-          <button 
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
-            title="Fermer"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="font-bold text-sm md:text-base flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-indigo-400" />
-              Signature Électronique Certifiée
-            </h1>
-            <p className="text-xs text-slate-400">{initialDocTitle} • {pages.length} page(s)</p>
+      <header className="bg-slate-900 border-b border-slate-800 px-3 sm:px-4 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button 
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer shrink-0"
+              title="Fermer"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="font-bold text-sm md:text-base flex items-center gap-2 truncate">
+                <ShieldCheck className="w-5 h-5 text-indigo-400 shrink-0" />
+                <span className="truncate">Signature Électronique Certifiée</span>
+              </h1>
+              <p className="text-xs text-slate-400 truncate">{initialDocTitle} • {pages.length} page(s)</p>
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-[65vw] sm:max-w-none scrollbar-none py-0.5 shrink-0">
+        <div className="flex flex-col items-start sm:items-end gap-1 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto py-0.5">
             {/* Bouton IA Juriste OHADA */}
             <button 
               type="button"
@@ -1913,11 +2001,11 @@ export default function DocuSignHub({
         )}
 
         {/* Espace Central : Document & Signature */}
-        <main className="flex-1 min-h-0 flex flex-col items-center justify-center p-4 bg-slate-950 overflow-y-auto relative">
+        <main className="flex-1 min-h-0 flex flex-col items-center justify-start p-4 bg-slate-950 overflow-y-auto relative">
           
           {/* Si aucun document n'est encore chargé */}
           {pages.length === 0 && !isCameraActive && !capturedScanRawImage && (
-            <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+            <div className="my-auto max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 text-center space-y-4 shadow-2xl">
               <div className="w-16 h-16 bg-indigo-600/20 text-indigo-400 rounded-2xl mx-auto flex items-center justify-center">
                 <ShieldCheck className="w-8 h-8" />
               </div>
@@ -1933,7 +2021,7 @@ export default function DocuSignHub({
                 <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wide">
                   Modèles juridiques prêts à l'emploi :
                 </span>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <button
                     type="button"
                     onClick={() => handleCreateTemplate('CONTRAT_PRESTATION')}
@@ -1960,6 +2048,15 @@ export default function DocuSignHub({
                   >
                     <FileCheck className="w-4 h-4 text-amber-400" />
                     <span className="text-[10px] font-bold text-slate-200">Décharge</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCreateTemplate('MANDAT_GESTION_AMBASSADEUR')}
+                    className="p-2.5 rounded-xl bg-blue-950/80 hover:bg-blue-900/80 border border-blue-500/40 text-center flex flex-col items-center gap-1 transition cursor-pointer active:scale-95"
+                    title="Mandat de gestion déléguée post-90 jours (Commerçant / Ambassadeur, Wallet verrouillé, révocation 1 clic)"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-blue-400" />
+                    <span className="text-[10px] font-bold text-blue-200">Mandat 3 mois</span>
                   </button>
                 </div>
               </div>
@@ -2236,15 +2333,15 @@ export default function DocuSignHub({
 
           {/* Affichage de la page sélectionnée & Déplacement des signatures */}
           {pages.length > 0 && !isCameraActive && (
-            <div className="flex flex-col items-center w-full max-w-lg">
+            <div className="flex flex-col items-center w-full max-w-2xl pb-6">
               {/* Palette d'éléments interactifs à glisser / déposer */}
-              <div className="w-full mb-2.5 flex items-center justify-between gap-1.5 bg-slate-900/95 border border-slate-800 rounded-2xl p-2 shadow-lg select-none">
-                <span className="text-[11px] font-bold text-slate-300 flex items-center gap-1.5 pl-1">
+              <div className="w-full mb-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-900/95 border border-slate-800 rounded-2xl p-2 sm:p-2.5 shadow-lg select-none">
+                <span className="text-[11px] font-bold text-slate-300 flex items-center gap-1.5 pl-1 shrink-0">
                   <Sparkles className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                  <span className="hidden xs:inline">Glisser-Déposer :</span>
+                  <span>Glisser-Déposer :</span>
                 </span>
 
-                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5 max-w-[calc(100vw-110px)] sm:max-w-none shrink-0 justify-end">
+                <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto py-0.5 justify-start sm:justify-end">
                   <button
                     type="button"
                     onClick={() => {
@@ -2256,6 +2353,16 @@ export default function DocuSignHub({
                   >
                     <Scale className="w-3 h-3 text-amber-400" />
                     <span>Avis Juridique</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleAddContractingParties}
+                    className="px-2.5 py-1.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-900/90 text-emerald-200 border border-emerald-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition active:scale-95 shrink-0"
+                    title="Glisser-déposer et écrire les noms des parties cocontractantes (Prestataire & Client)"
+                  >
+                    <User className="w-3 h-3 text-emerald-400" />
+                    <span>+ Cocontractants</span>
                   </button>
 
                   <button
@@ -2374,6 +2481,8 @@ export default function DocuSignHub({
                               type="text"
                               autoFocus
                               value={item.content}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onTouchStart={(e) => e.stopPropagation()}
                               onChange={(e) => {
                                 const val = e.target.value;
                                 setPageOverlays(prev => ({
@@ -2383,21 +2492,33 @@ export default function DocuSignHub({
                               }}
                               onBlur={() => setEditingNameId(null)}
                               onKeyDown={(e) => e.key === 'Enter' && setEditingNameId(null)}
-                              className="bg-slate-950 text-white text-xs font-semibold px-1 py-0.5 rounded border border-blue-400 outline-none w-full"
+                              placeholder="Saisir le nom..."
+                              className="bg-slate-950 text-white text-xs font-semibold px-1.5 py-0.5 rounded border border-blue-400 outline-none w-full select-text"
                             />
                           ) : (
-                            <span className="text-xs font-bold truncate text-slate-100">
+                            <span
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onTouchStart={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingNameId(item.id);
+                              }}
+                              className="text-xs font-bold truncate text-slate-100 cursor-text flex-1 py-0.5"
+                              title="Touchez pour saisir le nom"
+                            >
                               {item.content || 'Nom du signataire'}
                             </span>
                           )}
                         </div>
                         <button
                           type="button"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onTouchStart={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
                             setEditingNameId(editingNameId === item.id ? null : item.id);
                           }}
-                          className="text-[11px] text-blue-400 hover:text-blue-300 px-1 py-0.5 rounded hover:bg-slate-800 transition cursor-pointer"
+                          className="text-[11px] text-blue-400 hover:text-blue-300 px-1.5 py-0.5 rounded hover:bg-slate-800 transition cursor-pointer shrink-0"
                           title="Modifier le nom"
                         >
                           ✎
@@ -2406,9 +2527,55 @@ export default function DocuSignHub({
                     )}
 
                     {item.type === 'date' && (
-                      <div className="w-full h-full bg-slate-900/90 text-white rounded-lg px-2 py-1 flex items-center gap-1.5 shadow">
-                        <Calendar className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span className="text-xs font-bold text-slate-100 truncate">Date : {item.content}</span>
+                      <div className="w-full h-full bg-slate-900/90 text-white rounded-lg px-2 py-1 flex items-center justify-between gap-1 shadow">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                          <Calendar className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          {editingNameId === item.id ? (
+                            <input
+                              type="text"
+                              autoFocus
+                              value={item.content}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onTouchStart={(e) => e.stopPropagation()}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setPageOverlays(prev => ({
+                                  ...prev,
+                                  [currentPageIndex]: (prev[currentPageIndex] || []).map(it => it.id === item.id ? { ...it, content: val } : it)
+                                }));
+                              }}
+                              onBlur={() => setEditingNameId(null)}
+                              onKeyDown={(e) => e.key === 'Enter' && setEditingNameId(null)}
+                              className="bg-slate-950 text-white text-xs font-semibold px-1.5 py-0.5 rounded border border-amber-400 outline-none w-full select-text"
+                            />
+                          ) : (
+                            <span
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onTouchStart={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingNameId(item.id);
+                              }}
+                              className="text-xs font-bold text-slate-100 truncate cursor-text flex-1 py-0.5"
+                              title="Touchez pour modifier la date"
+                            >
+                              Date : {item.content}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onTouchStart={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingNameId(editingNameId === item.id ? null : item.id);
+                          }}
+                          className="text-[11px] text-amber-400 hover:text-amber-300 px-1 py-0.5 rounded hover:bg-slate-800 transition cursor-pointer shrink-0"
+                          title="Modifier la date"
+                        >
+                          ✎
+                        </button>
                       </div>
                     )}
 
@@ -2459,7 +2626,7 @@ export default function DocuSignHub({
       {/* 3. BARRE D'OUTILS INFÉRIEURE : SIGNATURE, TAMPON, MENTIONS */}
       {pages.length > 0 && !isCameraActive && (
         <footer className="bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 shrink-0">
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-[calc(100vw-130px)] sm:max-w-none scrollbar-none py-0.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto py-0.5">
             <button
               type="button"
               onClick={() => {
@@ -2476,7 +2643,7 @@ export default function DocuSignHub({
               onClick={addStamp}
               className="bg-slate-800 hover:bg-slate-700 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 text-slate-200 cursor-pointer shrink-0"
             >
-              <ShieldCheck className="w-4 h-4 text-red-400" /> <span className="hidden xs:inline">Tampon Rapide</span>
+              <ShieldCheck className="w-4 h-4 text-red-400" /> <span>Tampon Rapide</span>
             </button>
 
             <button

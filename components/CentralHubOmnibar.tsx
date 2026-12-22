@@ -175,6 +175,18 @@ export const OFFICIAL_POS_MODULES: HubCardItem[] = [
     trialBadge: 'Inclus'
   },
   {
+    id: 'mod_barcode_studio',
+    title: 'Studio de création de code barre et QR code',
+    subtitle: 'Studio Pro 1D & 2D + Autocollants',
+    palmares: 'PNG • JPEG • SVG • PDF',
+    description: 'Créez des codes-barres (Code 128, EAN-13, UPC, ITF-14) et QR codes personnalisés avec logo, liens de paiement, planches autocollantes et partage social.',
+    mediaType: 'image',
+    mediaUrl: 'https://images.unsplash.com/photo-1595079676339-1534801ad6cf?w=600&auto=format&fit=crop&q=80',
+    routeUrl: '/dashboard/barcode-studio',
+    targetView: 'BARCODE_STUDIO',
+    trialBadge: 'Inclus'
+  },
+  {
     id: 'mod_cashier_sessions',
     title: 'Multi-Caissiers & Gestion des Shifts',
     subtitle: 'Sécurité & Traçabilité',
@@ -2492,7 +2504,7 @@ export const CentralHubOmnibar: React.FC<CentralHubOmnibarProps> = ({
                     🔍
                   </div>
                   <h4 className="text-base font-bold text-slate-200">
-                    Rechercher parmi les 35+ Services, Applications, Modules et Outils Nanasore
+                    Rechercher parmi les 37+ Services, Applications, Modules et Outils Nanasore
                   </h4>
                   <p className="text-xs text-slate-400 mt-2 max-w-md leading-relaxed">
                     Tapez le nom d'un élément pour l'afficher (ex : <strong>Caisse</strong>, <strong>Nanagénérateur</strong>, <strong>WhatsApp</strong>, <strong>Stock</strong>, <strong>Factures</strong>, <strong>Tunnels</strong>)...

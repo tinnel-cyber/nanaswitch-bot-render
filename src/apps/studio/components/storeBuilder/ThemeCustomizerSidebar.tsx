@@ -33,6 +33,7 @@ import { playTapBeep } from '../../../../utils/audio';
 import { SIX_PREMIUM_HEADERS } from './headers/AdaptiveHeaderEngine';
 import { THREE_PREMIUM_FOOTERS } from './footers/AdaptiveFooterEngine';
 import { GRADIENT_COMBINATIONS, FUNNEL_PALETTES, readableTextOn } from '../../../../lib/funnelColorLibrary';
+import { DEFAULT_BEAUTY_TESTIMONIALS } from '../../../../themes/beautyEmerald/BeautyTestimonialsSection';
 
 export interface ThemeCustomizerSidebarProps {
   isOpen: boolean;
@@ -47,6 +48,7 @@ export interface ThemeCustomizerSidebarProps {
   isPublishing?: boolean;
   activeThemeId?: string;
   initialOpenAccordion?: number | null;
+  onConvertToArchitect?: () => void;
 }
 
 const PRESET_ACCENT_COLORS = FUNNEL_PALETTES.map((p) => ({
@@ -72,7 +74,9 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
   onReset,
   onPublish,
   isPublishing = false,
-  initialOpenAccordion
+  activeThemeId,
+  initialOpenAccordion,
+  onConvertToArchitect
 }) => {
   // Gestion de l'accordéon ouvert (1 seul à la fois pour un workflow fluide)
   const [openAccordion, setOpenAccordion] = useState<number | null>(initialOpenAccordion ?? 1);
@@ -150,67 +154,156 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
     });
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const compressImageToDataUrl = (file: File, maxDim: number, quality = 0.82): Promise<string> => {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const rawUrl = String(ev.target?.result || '');
+        if (!rawUrl || file.type === 'image/svg+xml') {
+          resolve(rawUrl);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || maxDim) * scale));
+          const h = Math.max(1, Math.round((img.height || maxDim) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(rawUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          const outMime = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
+          const compressed = canvas.toDataURL(outMime, quality);
+          resolve(compressed && compressed.length < rawUrl.length ? compressed : rawUrl);
+        };
+        img.onerror = () => resolve(rawUrl);
+        img.src = rawUrl;
+      };
+      reader.onerror = () => resolve('');
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          updateField('logoUrl', event.target.result as string);
-        }
-      };
-      reader.readAsDataURL(file);
+      const compressed = await compressImageToDataUrl(file, 512, 0.84);
+      if (compressed) updateField('logoUrl', compressed);
     }
   };
 
-  const handleHeroImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleHeroImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          updateField('heroBannerImageUrl', event.target.result as string);
-        }
-      };
-      reader.readAsDataURL(file);
+      const compressed = await compressImageToDataUrl(file, 1440, 0.82);
+      if (compressed) updateField('heroBannerImageUrl', compressed);
     }
   };
 
   return (
     <aside 
-      className="w-full md:w-[360px] lg:w-[380px] shrink-0 h-[calc(100vh-64px)] bg-white border-r border-slate-200 flex flex-col shadow-2xl z-40 transition-all select-none text-slate-900 animate-in slide-in-from-left duration-200"
+      className="w-full md:w-[360px] lg:w-[380px] shrink-0 h-full bg-white border-r border-slate-200 flex flex-col shadow-2xl z-40 transition-all select-none text-slate-900"
       aria-label="Studio de personnalisation de la vitrine"
     >
-      {/* 1. En-tête du Panneau */}
-      <div className="h-16 px-5 border-b border-slate-200/80 bg-slate-50/70 flex items-center justify-between shrink-0">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="p-1 rounded-lg bg-blue-100 text-blue-700">
-              <Palette className="w-4 h-4" />
-            </span>
-            <h2 className="text-sm font-black text-slate-900 tracking-tight">
-              Studio de Personnalisation
-            </h2>
+      {/* 1. En-tête Compact Mobile-First du Panneau */}
+      <div className="px-4 py-3 border-b border-slate-200/80 bg-slate-50/90 flex flex-col gap-2.5 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="p-1 rounded-lg bg-blue-100 text-blue-700 shrink-0">
+                <Palette className="w-4 h-4" />
+              </span>
+              <h2 className="text-sm font-black text-slate-900 tracking-tight truncate">
+                Studio Thème
+              </h2>
+            </div>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[10.5px] font-bold text-emerald-700">
+                Temps réel (0ms)
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[11px] font-bold text-emerald-700">
-              Modifications en temps réel (0ms)
-            </span>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                onPublish();
+              }}
+              disabled={isPublishing}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-black text-white flex items-center gap-1 shadow-sm cursor-pointer transition ${
+                isPublishing
+                  ? 'bg-blue-400 cursor-wait'
+                  : hasUnsavedChanges
+                    ? 'bg-emerald-600 hover:bg-emerald-500 animate-pulse'
+                    : 'bg-blue-600 hover:bg-blue-500'
+              }`}
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{isPublishing ? '...' : 'Publier'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                onClose();
+              }}
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 transition cursor-pointer"
+              title="Fermer le Customizer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            playTapBeep();
-            onClose();
-          }}
-          className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 transition cursor-pointer"
-          title="Fermer le Customizer"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        {/* Barre rapide de sections + Passage en Mode Modulaire Architect OS */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {[
+            { id: 1, label: '👑 En-tête' },
+            { id: 2, label: '🖼️ Hero' },
+            { id: 3, label: '🛍️ Grille' },
+            { id: 4, label: '🛡️ Confiance' },
+            { id: 5, label: '⚓ Footer' },
+          ].map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => toggleAccordion(sec.id)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 cursor-pointer transition ${
+                openAccordion === sec.id
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {sec.label}
+            </button>
+          ))}
+        </div>
+
+        {onConvertToArchitect && (
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              onConvertToArchitect();
+            }}
+            className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-slate-900 to-blue-900 hover:from-slate-800 hover:to-blue-800 text-white text-[11px] font-black flex items-center justify-between gap-2 shadow-sm cursor-pointer active:scale-98 transition"
+          >
+            <span className="flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-blue-300" />
+              <span>Éditer / Supprimer chaque module (Architect OS)</span>
+            </span>
+            <span className="text-[10px] text-blue-300">Ouvrir →</span>
+          </button>
+        )}
       </div>
 
       {/* 2. Corps Scrollable structuré en Accordéons */}
@@ -355,71 +448,82 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
                 )}
               </div>
 
-              {/* Nom & Slogan de la boutique */}
-              <div className="space-y-2">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Nom de la boutique :
-                  </label>
-                  <input
-                    type="text"
-                    value={config.storeName || ''}
-                    onChange={(e) => updateField('storeName', e.target.value)}
-                    placeholder="Ex: Émeraude Prestige Parfums"
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
-                  />
-                </div>
+              {/* Nom & Slogan / Profession (adapté pour thème Portfolio) */}
+              {(() => {
+                const normTheme = String(
+                  activeThemeId || (config as any)?.activeThemeId || (config as any)?.active_theme_id || ''
+                ).toLowerCase();
+                const isPortfolio = normTheme.includes('service-portfolio') || normTheme.includes('portfolio');
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Slogan / Accroche :
-                  </label>
-                  <input
-                    type="text"
-                    value={config.storeTagline || ''}
-                    onChange={(e) => updateField('storeTagline', e.target.value)}
-                    placeholder="Ex: Cosmétiques & Soins Haute Couture"
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
-                  />
-                </div>
-              </div>
+                return (
+                  <>
+                    <div className="space-y-2">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          {isPortfolio ? 'Nom complet (ou Nom du Studio) :' : 'Nom de la boutique :'}
+                        </label>
+                        <input
+                          type="text"
+                          value={config.storeName || ''}
+                          onChange={(e) => updateField('storeName', e.target.value)}
+                          placeholder={isPortfolio ? 'Ex: Moussa Ouédraogo • Studio Prestige' : 'Ex: Émeraude Prestige Parfums'}
+                          className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                        />
+                      </div>
 
-              {/* Logo de la boutique */}
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Logo de la boutique :
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={config.logoUrl || ''}
-                    onChange={(e) => updateField('logoUrl', e.target.value)}
-                    placeholder="https://... ou téléversez un logo"
-                    className="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none truncate"
-                  />
-                  <input
-                    ref={logoInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handleLogoUpload}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => logoInputRef.current?.click()}
-                    className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition cursor-pointer"
-                    title="Téléverser un logo"
-                  >
-                    <Upload className="w-4 h-4" />
-                  </button>
-                </div>
-                {config.logoUrl && (
-                  <div className="mt-2 p-1.5 rounded-lg bg-slate-50 border border-slate-200/60 inline-flex items-center gap-2">
-                    <img src={config.logoUrl} alt="Logo" className="w-8 h-8 rounded object-contain bg-white border border-slate-200" />
-                    <span className="text-[10px] text-slate-500">Aperçu logo actif</span>
-                  </div>
-                )}
-              </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          {isPortfolio ? 'Nom professionnel / Ce que vous faites :' : 'Slogan / Accroche :'}
+                        </label>
+                        <input
+                          type="text"
+                          value={config.storeTagline || ''}
+                          onChange={(e) => updateField('storeTagline', e.target.value)}
+                          placeholder={isPortfolio ? 'Ex: Designer UI/UX & Développeur Web Full-Stack' : 'Ex: Cosmétiques & Soins Haute Couture'}
+                          className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Logo de la boutique / Petite image profil */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        {isPortfolio ? 'Logo / Photo professionnelle (petite image) :' : 'Logo de la boutique :'}
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={config.logoUrl || ''}
+                          onChange={(e) => updateField('logoUrl', e.target.value)}
+                          placeholder="https://... ou téléversez un logo"
+                          className="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none truncate"
+                        />
+                        <input
+                          ref={logoInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handleLogoUpload}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => logoInputRef.current?.click()}
+                          className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition cursor-pointer"
+                          title="Téléverser un logo"
+                        >
+                          <Upload className="w-4 h-4" />
+                        </button>
+                      </div>
+                      {config.logoUrl && (
+                        <div className="mt-2 p-1.5 rounded-lg bg-slate-50 border border-slate-200/60 inline-flex items-center gap-2">
+                          <img src={config.logoUrl} alt="Logo" className="w-8 h-8 rounded object-contain bg-white border border-slate-200" />
+                          <span className="text-[10px] text-slate-500">Aperçu logo actif</span>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
 
               {/* Contact WhatsApp & Support */}
               <div className="grid grid-cols-2 gap-2">
@@ -981,6 +1085,229 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                 />
               </div>
+
+              {/* Témoignages Clients & Vidéos 9:16 (Beauté Émeraude) */}
+              <div className="pt-3 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold text-slate-800 flex items-center gap-1.5">
+                    <span>🎬</span>
+                    <span>Témoignages & Vidéos 9:16 (« Ce que disent nos clients »)</span>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Sous-titre Section :</label>
+                    <input
+                      type="text"
+                      value={config.testimonialsSubtitle || ''}
+                      onChange={(e) => updateField('testimonialsSubtitle', e.target.value)}
+                      placeholder="Résultats Visibles & Témoignages"
+                      className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:border-blue-500 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Titre Section :</label>
+                    <input
+                      type="text"
+                      value={config.testimonialsTitle || ''}
+                      onChange={(e) => updateField('testimonialsTitle', e.target.value)}
+                      placeholder="Ce que disent nos clientes"
+                      className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:border-blue-500 outline-none"
+                    />
+                  </div>
+                </div>
+
+                {(() => {
+                  const list = (config.beautyTestimonials && config.beautyTestimonials.length > 0)
+                    ? config.beautyTestimonials
+                    : DEFAULT_BEAUTY_TESTIMONIALS;
+
+                  const updateTestimonial = (idx: number, patch: Record<string, any>) => {
+                    const next = list.map((item, i) => (i === idx ? { ...item, ...patch } : item));
+                    updateField('beautyTestimonials', next);
+                  };
+
+                  return (
+                    <div className="space-y-3">
+                      {list.map((item, idx) => (
+                        <div key={item.id || idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10.5px] font-black text-emerald-800 uppercase">
+                              Témoignage #{idx + 1} • {item.name || 'Client'}
+                            </span>
+                            {list.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = list.filter((_, i) => i !== idx);
+                                  updateField('beautyTestimonials', next);
+                                }}
+                                className="text-[10px] font-bold text-rose-600 hover:underline flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>Supprimer</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {/* URL Vidéo 9:16 + URL Image principale */}
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+                              URL Vidéo Témoignage 9:16 (MP4, Shorts, TikTok, Reels) :
+                            </label>
+                            <input
+                              type="url"
+                              value={item.videoUrl || ''}
+                              onChange={(e) => updateTestimonial(idx, { videoUrl: e.target.value })}
+                              placeholder="https://... (mp4, youtube.com/shorts/..., tiktok.com/...)"
+                              className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white focus:border-blue-500 outline-none"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-1.5">
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+                                URL Image 9:16 (affichée si pas de vidéo ou poster) :
+                              </label>
+                              <input
+                                type="url"
+                                value={item.image || ''}
+                                onChange={(e) => updateTestimonial(idx, { image: e.target.value })}
+                                placeholder="https://..."
+                                className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white focus:border-blue-500 outline-none"
+                              />
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">URL Avatar Client :</label>
+                                <input
+                                  type="url"
+                                  value={item.avatar || ''}
+                                  onChange={(e) => updateTestimonial(idx, { avatar: e.target.value })}
+                                  placeholder="https://..."
+                                  className="w-full px-2 py-1.5 text-[10.5px] rounded-lg border border-slate-200 bg-white outline-none"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">URL Image Produit :</label>
+                                <input
+                                  type="url"
+                                  value={item.productImage || ''}
+                                  onChange={(e) => updateTestimonial(idx, { productImage: e.target.value })}
+                                  placeholder="https://..."
+                                  className="w-full px-2 py-1.5 text-[10.5px] rounded-lg border border-slate-200 bg-white outline-none"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Prénom, Ville, Produit, Badge */}
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={item.name || ''}
+                              onChange={(e) => updateTestimonial(idx, { name: e.target.value })}
+                              placeholder="Prénom (ex: Olivia)"
+                              className="w-full px-2 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white font-semibold outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={item.location || ''}
+                              onChange={(e) => updateTestimonial(idx, { location: e.target.value })}
+                              placeholder="Ville (ex: Abidjan, Cocody)"
+                              className="w-full px-2 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white outline-none"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={item.productName || ''}
+                              onChange={(e) => updateTestimonial(idx, { productName: e.target.value })}
+                              placeholder="Produit acheté"
+                              className="w-full px-2 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={item.tag || ''}
+                              onChange={(e) => updateTestimonial(idx, { tag: e.target.value })}
+                              placeholder="Badge (ex: Résultat 14 Jours)"
+                              className="w-full px-2 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white outline-none"
+                            />
+                          </div>
+
+                          {/* Insertion d'Icône */}
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-600 mb-1">Icône du Badge :</label>
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {['✨', '🌿', '💎', '🔥', '👑', '💖', '⭐', '✅', '🎬'].map((ico) => (
+                                <button
+                                  key={ico}
+                                  type="button"
+                                  onClick={() => updateTestimonial(idx, { badgeIcon: ico })}
+                                  className={`w-6 h-6 rounded-md text-xs flex items-center justify-center border cursor-pointer transition ${
+                                    item.badgeIcon === ico
+                                      ? 'bg-emerald-100 border-emerald-500 scale-110'
+                                      : 'bg-white border-slate-200 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  {ico}
+                                </button>
+                              ))}
+                              <input
+                                type="text"
+                                value={item.badgeIcon || ''}
+                                onChange={(e) => updateTestimonial(idx, { badgeIcon: e.target.value })}
+                                placeholder="Icône"
+                                className="w-12 px-1.5 py-1 text-[11px] text-center rounded-md border border-slate-200 bg-white outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Texte du témoignage */}
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Texte du Témoignage :</label>
+                            <textarea
+                              rows={2}
+                              value={item.quote || ''}
+                              onChange={(e) => updateTestimonial(idx, { quote: e.target.value })}
+                              placeholder="Écrivez le témoignage client..."
+                              className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white focus:border-blue-500 outline-none resize-none"
+                            />
+                          </div>
+                        </div>
+                      ))}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const fresh = {
+                            id: `t-${Date.now()}`,
+                            name: 'Nouveau Client',
+                            location: 'Abidjan',
+                            rating: 5,
+                            productName: 'Produit Phare',
+                            productImage: list[0]?.productImage || '',
+                            image: list[0]?.image || '',
+                            videoUrl: '',
+                            avatar: list[0]?.avatar || '',
+                            quote: 'Résultat exceptionnel dès les premiers jours !',
+                            tag: 'Avis Vérifié',
+                            badgeIcon: '✨',
+                            verified: true
+                          };
+                          updateField('beautyTestimonials', [...list, fresh]);
+                        }}
+                        className="w-full py-2 px-3 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Ajouter un témoignage</span>
+                      </button>
+                    </div>
+                  );
+                })()}
+              </div>
             </div>
           )}
         </div>
@@ -1380,6 +1707,52 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
                     <div className="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
                   </label>
                 </div>
+
+                {(() => {
+                  const normalizedThemeId = String(
+                    activeThemeId ||
+                    (config as any)?.activeThemeId ||
+                    (config as any)?.active_theme_id ||
+                    ''
+                  ).toLowerCase();
+                  const isNonPhysicalTheme =
+                    normalizedThemeId.includes('livestream') ||
+                    normalizedThemeId.includes('live-stream') ||
+                    normalizedThemeId.includes('service-portfolio') ||
+                    normalizedThemeId.includes('services') ||
+                    normalizedThemeId.includes('portfolio') ||
+                    normalizedThemeId.includes('digital');
+
+                  if (isNonPhysicalTheme) {
+                    return (
+                      <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-800">
+                        💳 Mobile Money uniquement actif sur ce thème (Live Stream / Prestations / Digital) — le paiement à la livraison est masqué au checkout.
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-bold text-slate-800 text-xs block">
+                          🚚 Paiement à la livraison uniquement
+                        </span>
+                        <span className="text-[10px] text-slate-600">
+                          Masque Mobile Money au checkout et n'affiche que le paiement à la livraison
+                        </span>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={Boolean((config as any)?.codOnly)}
+                          onChange={(e) => updateField('codOnly' as any, e.target.checked)}
+                          className="sr-only peer"
+                        />
+                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                      </label>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Liens Réseaux Sociaux */}

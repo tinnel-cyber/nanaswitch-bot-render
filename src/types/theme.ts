@@ -10,7 +10,7 @@ export interface WhiteLabelConfig {
   [key: string]: any;
 }
 
-export type ThemeId = 'theme-service-portfolio' | 'theme-livestream-pro' | 'theme-beauty-emerald' | 'theme-electro-orange' | 'theme-default' | 'theme-digital-pro' | 'theme-electro-tech' | 'theme-mega-store-pro' | 'theme-blank-custom' | 'theme-minimal' | 'theme-grid' | string;
+export type ThemeId = 'theme-minimal-royal' | 'theme-editorial-luxe' | 'theme-agri-elevage' | 'theme-academy-cinema' | 'theme-service-portfolio' | 'theme-livestream-pro' | 'theme-beauty-emerald' | 'theme-electro-orange' | 'theme-default' | 'theme-digital-pro' | 'theme-electro-tech' | 'theme-mega-store-pro' | 'theme-blank-custom' | 'theme-minimal' | 'theme-grid' | string;
 
 export interface StoreThemeProps {
   // Données de base de la boutique
@@ -28,6 +28,7 @@ export interface StoreThemeProps {
   // Catalogue et filtrage
   allProducts: StoreProductItem[];
   filteredProducts: StoreProductItem[];
+  isLoadingProducts?: boolean;
   categories: string[];
   selectedCategory: string;
   onSelectCategory: (category: string) => void;

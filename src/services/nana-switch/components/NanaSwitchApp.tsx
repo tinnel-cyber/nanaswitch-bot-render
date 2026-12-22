@@ -37,12 +37,13 @@ import {
   ModuleType
 } from '../../../config/appRegistry';
 import { useActiveOmnibarApps } from '../../../hooks/useActiveOmnibarApps';
+import { db, doc, updateDoc, collection, getDocs, query, orderBy, limit } from '../../../lib/supabaseBridge';
 import { ProFeaturesModal, ProFeatureTab } from '../../../shell/modals/ProFeaturesModal';
 import { supabase } from '../../../lib/supabase';
 import { submitKycSubmission, fileToDataUrl } from '../../../utils/kycService';
 import { KycSubmission } from '../../../types';
 
-const FunnelBuilder = React.lazy(() => import('../../../components/storeBuilder/FunnelBuilder'));
+const FunnelBuilder = React.lazy(() => import('../../../components/storeBuilder/UltimateFunnelBuilder'));
 const UltimateFunnelBuilder = React.lazy(() => import('../../../components/storeBuilder/UltimateFunnelBuilder'));
 const PhysicalFunnelBuilder = React.lazy(() => import('../../../components/storeBuilder/PhysicalFunnelBuilder'));
 
@@ -1596,7 +1597,7 @@ export const NanaSwitchApp: React.FC<NanaSwitchAppProps> = ({
             fallback={
               <div className="flex flex-col items-center justify-center h-full bg-[#070b14] text-white gap-3">
                 <RefreshCw className="w-8 h-8 animate-spin text-orange-400" />
-                <p className="text-sm font-bold">Chargement d'Ultimate Funnel Builder...</p>
+                <p className="text-sm font-bold">Chargement de Funnels & Sites Builder Pro...</p>
               </div>
             }
           >
@@ -2182,7 +2183,7 @@ function TabCustomers() {
 }
 
 /* 7. TAB: ANALYTICS (TRADINGVIEW PRO CUMULATIVE REVENUE & MODULE CANDLESTICKS) */
-function TabAnalytics({ app }: { app: AppItem | null }) {
+function TabAnalytics({ app }: { app: AppRegistryItem | null }) {
   const [timeframe, setTimeframe] = useState<'24H' | '7J' | '30J' | '90J' | '1A' | 'TOUT'>('30J');
   const [rawSales, setRawSales] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(false);

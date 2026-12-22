@@ -20,6 +20,9 @@ import { FunnelStep, OmniFunnelOrder } from '../../../types/omniFunnel';
 import { getFunnelBySlug } from '../../../services/omniFunnelService';
 import { injectFunnelSeoMeta } from '../../../utils/seoMetaService';
 import { resolveFunnelTheme, resolveBlockTheme, resolveBlockButton, alpha } from '../../../lib/funnelColorLibrary';
+import { computeBlockContainerStyle, compileScopedCustomCss } from '../../../components/storeBuilder/funnelPixelEngine';
+import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock, FunnelHeaderProBlock, FunnelFooterProBlock } from '../../../components/storeBuilder/FunnelProWidgets';
+import { StoreExtensionsRuntime } from '../../../themes/blankCustom/StoreExtensionsRuntime';
 import { PublicPhysicalFunnelView } from '../../ultimate-funnel/components/PublicPhysicalFunnelView';
 
 const PublicModularTunnelView = React.lazy(() =>
@@ -66,6 +69,28 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
   const [funnel, setFunnel] = useState<PhysicalFunnelConfig | null>(null);
   const [funnelStep, setFunnelStep] = useState<FunnelStep>('CHECKOUT');
   const [activeOrder, setActiveOrder] = useState<OmniFunnelOrder | null>(null);
+  const [activePublicPageId, setActivePublicPageId] = useState<string>(() => {
+    if (typeof window === 'undefined') return 'sales';
+    const urlParams = new URLSearchParams(window.location.search);
+    const qPage = urlParams.get('page');
+    if (qPage) return qPage;
+    const h = window.location.hash || '';
+    if (h.startsWith('#page-')) return h.replace('#page-', '');
+    return 'sales';
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleHashChange = () => {
+      const h = window.location.hash || '';
+      if (h.startsWith('#page-')) {
+        setActivePublicPageId(h.replace('#page-', ''));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   // FOMO social proof toast
   const { currentNotification, isVisible: isFomoVisible, dismiss: dismissFomo } = useLiveSalePulse(funnel?.title || 'cet article');
@@ -165,11 +190,13 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
     const description = (funnel as any).subtitle || (funnel as any).description || 'Session interactive en direct avec offres flash et bonus VIP réservés aux participants.';
 
     let blocks: any[] = [];
-    if (Array.isArray(funnel.blocks) && funnel.blocks.length > 0) {
+    const stepsMap = (funnel as any).steps;
+    if (stepsMap && activePublicPageId && Array.isArray(stepsMap[activePublicPageId]) && stepsMap[activePublicPageId].length > 0) {
+      blocks = stepsMap[activePublicPageId];
+    } else if (Array.isArray(funnel.blocks) && funnel.blocks.length > 0) {
       blocks = funnel.blocks;
-    } else if ((funnel as any).steps) {
-      const steps = (funnel as any).steps;
-      blocks = steps.sales || steps.masterclass || steps['page-vente'] || steps.optin || Object.values(steps)[0] || [];
+    } else if (stepsMap) {
+      blocks = stepsMap.sales || stepsMap.masterclass || stepsMap['page-vente'] || stepsMap.optin || Object.values(stepsMap)[0] || [];
     }
 
     // Si le tunnel n'a pas encore de blocs enregistrés, génération dynamique du gabarit complet Ultimate Funnel
@@ -295,7 +322,7 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
       title,
       blocks
     };
-  }, [funnel, slug]);
+  }, [funnel, slug, activePublicPageId]);
 
   const resolvedTheme = useMemo(() => resolveFunnelTheme(funnel || {}), [funnel]);
   const brandColor = resolvedTheme.primary;
@@ -320,6 +347,16 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
       </div>
     );
   }
+
+  const scrollToCheckout = () => {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById('inline-checkout') || document.querySelector('[data-checkout-section]');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    } else if (typeof window !== 'undefined') {
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+  };
 
   const heroBlock = normalizedFunnel.blocks.find((b: any) => b.type === 'HERO_PRODUCT' || b.type === 'hero_live_masterclass' || b.type === 'hero') || normalizedFunnel.blocks[0];
   const heroProps = heroBlock?.props || heroBlock?.data || {};
@@ -362,7 +399,8 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
   }
 
   // Auto-délégation : Si les données chargées indiquent un tunnel Modulaire (12 Blocs Nana Studio 3.0)
-  if (funnel && (funnel.funnelType === 'modular' || (funnel as any).funnelStudio === 'nana_studio_3' || (funnel as any).linkPrefix === 't' || (Array.isArray((funnel as any).pages) && (funnel as any).pages.length > 0))) {
+  const isUltimateStudio = funnel && (funnel.funnelType === 'ultimate' || (funnel as any).funnelStudio === 'ultimate_studio');
+  if (funnel && !isUltimateStudio && (funnel.funnelType === 'modular' || (funnel as any).funnelStudio === 'nana_studio_3' || (funnel as any).linkPrefix === 't' || (Array.isArray((funnel as any).pages) && (funnel as any).pages.length > 0))) {
     return (
       <React.Suspense fallback={<div className="min-h-screen w-full bg-[#030610]" />}>
         <PublicModularTunnelView
@@ -374,6 +412,11 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
     );
   }
 
+  const publicPagesList: Array<{ id: string; name: string; isCustom?: boolean }> = Array.isArray((funnel as any)?.pages)
+    ? (funnel as any).pages
+    : [];
+  const hasPublicCustomPages = publicPagesList.some((p) => p.isCustom);
+
   return (
     <div
       style={{
@@ -384,6 +427,44 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
       }}
       className={`min-h-screen w-full flex flex-col font-sans overflow-x-hidden ${className}`}
     >
+      <StoreExtensionsRuntime
+        installedExtensions={(funnel as any)?.installedExtensions || (funnel as any)?.settings?.installedExtensions || {}}
+        whatsappPhone={(funnel as any)?.merchantWhatsapp || (funnel as any)?.settings?.merchantWhatsapp || ''}
+        isPublicView={true}
+        onCtaClick={scrollToCheckout}
+      />
+
+      {/* Barre de navigation Multi-Pages (affichée si le site contient des pages personnalisées) */}
+      {hasPublicCustomPages && (
+        <nav
+          aria-label="Navigation des pages du site"
+          className="sticky top-0 z-50 w-full px-4 py-2 bg-slate-950/85 backdrop-blur-md border-b border-white/10 flex items-center justify-center gap-2 flex-wrap"
+        >
+          {publicPagesList.map((p) => {
+            const isActive = activePublicPageId === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setActivePublicPageId(p.id);
+                  if (typeof window !== 'undefined') {
+                    window.location.hash = `page-${p.id}`;
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
+                style={isActive ? { backgroundColor: brandColor, color: resolvedTheme.onPrimary } : undefined}
+                className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                  isActive ? 'shadow-md' : 'text-slate-300 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                {p.name}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
       {/* Barre d'Annonce Flash Supérieure (Affichée uniquement si configurée) */}
       {Boolean(normalizedFunnel.announcementBar || (normalizedFunnel as any).topBannerText) && (
         <div
@@ -420,6 +501,281 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
           const isCtaButton = block.type === 'neon_pulse_cta' || block.type === 'dual_action_cta';
           const isTrustBadges = block.type === 'TRUST_BADGES' || block.type === 'badges' || block.type === 'trust_badges_edu';
           const isCheckout = block.type === 'INLINE_CHECKOUT' || block.type === 'checkout' || block.type === 'checkout_1click_course' || block.type === 'pricing_checkout_cta';
+          const isGridRow = block.type === 'grid_row_container';
+          const pxStyle = blockProps.pixelStyle || {};
+          const visClass =
+            pxStyle.hideOnMobile && pxStyle.hideOnDesktop
+              ? 'hidden'
+              : pxStyle.hideOnMobile
+                ? 'hidden md:block'
+                : pxStyle.hideOnDesktop
+                  ? 'block md:hidden'
+                  : '';
+          const computedPxCss = computeBlockContainerStyle(pxStyle, 'desktop');
+
+          const renderBlockInner = () => {
+            if (block.type === 'atomic_heading') {
+              const Tag = (['h1', 'h2', 'h3', 'h4'].includes(blockProps.tag) ? blockProps.tag : 'h2') as any;
+              const defaultSize =
+                Tag === 'h1' ? 'text-3xl sm:text-5xl' : Tag === 'h3' ? 'text-xl sm:text-2xl' : Tag === 'h4' ? 'text-lg' : 'text-2xl sm:text-4xl';
+              return <Tag className={`${defaultSize} font-black tracking-tight`} style={{ color: blk.text }}>{blockProps.headline || ''}</Tag>;
+            }
+            if (block.type === 'atomic_text') {
+              return <p className="text-sm sm:text-base leading-relaxed opacity-90" style={{ color: blk.text }}>{blockProps.subheadline || ''}</p>;
+            }
+            if (block.type === 'atomic_image') {
+              return (
+                <figure className="space-y-2 flex flex-col items-center">
+                  {blockProps.image && (
+                    <img src={blockProps.image} alt={blockProps.caption || ''} className="w-full max-h-[460px] object-cover rounded-2xl shadow-lg" />
+                  )}
+                  {blockProps.caption && <figcaption className="text-xs opacity-75 text-center" style={{ color: blk.text }}>{blockProps.caption}</figcaption>}
+                </figure>
+              );
+            }
+            if (block.type === 'atomic_spacer') {
+              const h = typeof blockProps.heightPx === 'number' ? blockProps.heightPx : 40;
+              return (
+                <div className="w-full flex items-center justify-center" style={{ height: `${h}px` }}>
+                  {blockProps.showDivider && <div className="w-full border-t border-current opacity-20" />}
+                </div>
+              );
+            }
+            if (block.type === 'pricing_table_pro') {
+              const plans = Array.isArray(blockProps.plans) ? blockProps.plans : [];
+              const planBtn = resolveBlockButton(blockProps, resolvedTheme);
+              return (
+                <section className="space-y-5">
+                  {blockProps.headline && <h3 className="text-2xl font-black text-center" style={{ color: blk.text }}>{blockProps.headline}</h3>}
+                  <div className={`grid grid-cols-1 ${plans.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-4`}>
+                    {plans.map((plan: any, idx: number) => (
+                      <div
+                        key={plan.id || idx}
+                        className={`p-5 rounded-3xl border flex flex-col justify-between gap-4 ${plan.highlighted ? 'ring-2 ring-amber-400 shadow-2xl' : ''}`}
+                        style={{ background: blk.moduleGradient, backgroundColor: blk.cardBg, borderColor: plan.highlighted ? '#F59E0B' : blk.border, color: blk.text }}
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="text-base font-black">{plan.name}</h4>
+                            {plan.badge && <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black uppercase">{plan.badge}</span>}
+                          </div>
+                          <div className="text-2xl font-black" style={{ color: blkPrimary }}>{formatCFA(plan.price || 0)}</div>
+                          <ul className="space-y-1.5 pt-1">
+                            {(plan.features || []).map((f: string, fIdx: number) => (
+                              <li key={fIdx} className="flex items-center gap-2 text-xs">
+                                <Check className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                                <span>{f}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={scrollToCheckout}
+                          className="w-full py-2.5 px-4 rounded-xl font-black text-xs cursor-pointer transition hover:opacity-90"
+                          style={{ background: planBtn.gradient || planBtn.bg, color: planBtn.text }}
+                        >
+                          {plan.buttonText || 'Choisir cette offre'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              );
+            }
+            if (block.type === 'testimonials_grid_pro') {
+              const items = Array.isArray(blockProps.items) ? blockProps.items : [];
+              return (
+                <section className="space-y-4">
+                  {blockProps.headline && <h3 className="text-2xl font-black text-center" style={{ color: blk.text }}>{blockProps.headline}</h3>}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {items.map((item: any, idx: number) => (
+                      <div key={item.id || idx} className="p-4 rounded-2xl border space-y-2" style={{ backgroundColor: blk.cardBg, borderColor: blk.border, color: blk.text }}>
+                        <div className="text-amber-400 text-xs tracking-widest">★★★★★</div>
+                        <p className="text-xs sm:text-sm italic opacity-90">&ldquo;{item.quote}&rdquo;</p>
+                        <div className="text-xs font-bold" style={{ color: blkPrimary }}>{item.name} {item.city ? `• ${item.city}` : ''}</div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              );
+            }
+            if (block.type === 'stats_counters_pro') {
+              return (
+                <StatsCountersProBlock
+                  headline={blockProps.headline}
+                  stats={blockProps.stats}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                />
+              );
+            }
+            if (block.type === 'tabs_toggle_pro') {
+              return (
+                <TabsToggleProBlock
+                  headline={blockProps.headline}
+                  tabs={blockProps.tabs}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                />
+              );
+            }
+            if (block.type === 'popup_offer_pro') {
+              return (
+                <PopupOfferProBlock
+                  badgeText={blockProps.badgeText}
+                  headline={blockProps.headline}
+                  subheadline={blockProps.subheadline}
+                  promoCode={blockProps.promoCode}
+                  ctaText={blockProps.ctaText}
+                  triggerButtonText={blockProps.triggerButtonText}
+                  triggerMode={blockProps.triggerMode}
+                  delaySeconds={blockProps.delaySeconds}
+                  isBuilderMode={false}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                  onCtaClick={scrollToCheckout}
+                />
+              );
+            }
+            if (block.type === 'icon_feature_box_pro') {
+              return (
+                <IconFeatureBoxProBlock
+                  icon={blockProps.icon}
+                  headline={blockProps.headline}
+                  subheadline={blockProps.subheadline}
+                  layout={blockProps.layout}
+                  iconColor={blockProps.iconColor}
+                  iconBgColor={blockProps.iconBgColor}
+                  titleColor={blockProps.titleColor}
+                  cardBgColor={blockProps.cardBgColor}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                />
+              );
+            }
+            if (block.type === 'accordion_pro') {
+              return (
+                <AccordionProBlock
+                  headline={blockProps.headline}
+                  allowMultiple={blockProps.allowMultiple}
+                  items={blockProps.items}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                />
+              );
+            }
+            if (block.type === 'html_shortcode_pro') {
+              return (
+                <HtmlShortcodeProBlock
+                  htmlCode={blockProps.htmlCode}
+                  funnelTitle={normalizedFunnel.title}
+                  salePrice={formatCFA(heroProps.price || (normalizedFunnel as any).salePrice || 35000)}
+                  textColor={blk.text}
+                />
+              );
+            }
+            if (block.type === 'funnel_header_pro') {
+              return (
+                <FunnelHeaderProBlock
+                  brandName={blockProps.brandName || normalizedFunnel.title}
+                  logoUrl={blockProps.logoUrl}
+                  links={blockProps.links}
+                  ctaText={blockProps.ctaText}
+                  sticky={blockProps.sticky}
+                  onCtaClick={scrollToCheckout}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                />
+              );
+            }
+            if (block.type === 'funnel_footer_pro') {
+              return (
+                <FunnelFooterProBlock
+                  brandName={blockProps.brandName || normalizedFunnel.title}
+                  description={blockProps.description}
+                  links={blockProps.links}
+                  contactEmail={blockProps.contactEmail}
+                  whatsappNumber={blockProps.whatsappNumber}
+                  copyrightText={blockProps.copyrightText}
+                  textColor={blk.text}
+                  accentColor={blkPrimary}
+                  surfaceColor={blk.cardBg}
+                  borderColor={blk.border}
+                />
+              );
+            }
+
+          if (isGridRow) {
+            const colsCount = Number(blockProps.columnsCount) || 2;
+            const gapPx = typeof blockProps.gapPx === 'number' ? blockProps.gapPx : 20;
+            const cells = Array.isArray(blockProps.cells) ? blockProps.cells.slice(0, colsCount) : [];
+            const gridColsClass =
+              colsCount === 1
+                ? 'grid-cols-1'
+                : colsCount === 3
+                  ? 'grid-cols-1 md:grid-cols-3'
+                  : colsCount === 4
+                    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+                    : 'grid-cols-1 md:grid-cols-2';
+            const rowBtn = resolveBlockButton(blockProps, resolvedTheme);
+            return (
+              <section
+                key={block.id}
+                className={`p-5 sm:p-7 rounded-3xl border space-y-4 ${visClass}`}
+                style={{
+                  background: blk.moduleGradient,
+                  backgroundColor: blk.cardBg,
+                  borderColor: blk.border,
+                  color: blk.text,
+                  ...computedPxCss,
+                }}
+              >
+                {blockProps.headline && (
+                  <h3 className="text-xl sm:text-2xl font-black text-center">{blockProps.headline}</h3>
+                )}
+                <div className={`grid ${gridColsClass}`} style={{ gap: `${gapPx}px` }}>
+                  {cells.map((cell: any, idx: number) => (
+                    <div
+                      key={cell.id || idx}
+                      className="p-5 rounded-2xl border flex flex-col justify-between gap-3"
+                      style={{ backgroundColor: blk.cardBg, borderColor: blk.border }}
+                    >
+                      {cell.imageUrl && (
+                        <img src={cell.imageUrl} alt={cell.title || ''} className="w-full h-44 object-cover rounded-xl" />
+                      )}
+                      <div className="space-y-1.5">
+                        {cell.title && <h4 className="text-base font-extrabold">{cell.title}</h4>}
+                        {cell.text && <p className="text-xs leading-relaxed opacity-85">{cell.text}</p>}
+                      </div>
+                      {cell.buttonText && (
+                        <button
+                          type="button"
+                          onClick={scrollToCheckout}
+                          className="w-full py-2.5 px-4 rounded-xl font-bold text-xs cursor-pointer transition hover:opacity-90"
+                          style={{ background: rowBtn.gradient || rowBtn.bg, color: rowBtn.text }}
+                        >
+                          {cell.buttonText}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          }
 
           if (isHero) {
             const badge = blockProps.promoBadge || blockProps.badgeText || blockProps.badge;
@@ -862,7 +1218,21 @@ export const PublicDealPageView: React.FC<PublicDealPageViewProps> = ({
             );
           }
 
-          return null;
+            return null;
+          };
+
+          const inner = renderBlockInner();
+          if (!inner) return null;
+          const scopedCss = compileScopedCustomCss(
+            `[data-funnel-block-id="${block.id}"]`,
+            pxStyle.customCss || blockProps.customCss
+          );
+          return (
+            <div key={block.id} data-funnel-block-id={block.id} className={visClass} style={computedPxCss}>
+              {scopedCss && <style>{scopedCss}</style>}
+              {inner}
+            </div>
+          );
         })}
       </main>
 

@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Lock,
+  MessageCircle,
   MessageSquare,
   Play,
   ShieldCheck,
@@ -20,6 +21,10 @@ import { StoreConfig, StoreProductItem } from '../../types/theme';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../utils/audio';
 import { sanitizeRichHtml } from '../../utils/security';
 import { BuyerLiveCallButton } from '../../components/live/BuyerLiveCallButton';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
+import { ZoomableProductImage } from '../../components/common/ZoomableProductImage';
+import { MarketplaceAutoPlayVideo } from '../../components/directory/MarketplaceAutoPlayVideo';
+import { MerchantOtherProductsMarquee } from '../../components/common/MerchantOtherProductsMarquee';
 
 interface ServiceReview {
   id: string;
@@ -39,11 +44,13 @@ interface MediaSlideItem {
 
 interface ServiceWideDetailViewProps {
   service: StoreProductItem;
+  allProducts?: StoreProductItem[];
   storeConfig?: StoreConfig;
   brandTitle: string;
   storeSlug: string;
   whatsappSupport?: string;
   onBack: () => void;
+  onSelectService?: (service: StoreProductItem) => void;
   onBookCoaching: (service: StoreProductItem) => void;
   onBuyNow: (service: StoreProductItem, qty: number) => void;
 }
@@ -73,15 +80,18 @@ function toEmbedVideoUrl(rawUrl: string): string | null {
 
 export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
   service,
+  allProducts = [],
   storeConfig,
   brandTitle,
   storeSlug,
   whatsappSupport,
   onBack,
+  onSelectService,
   onBookCoaching,
   onBuyNow,
 }) => {
   const isCoachingLinked = (service as any).linkedToLiveCoaching !== false;
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
 
   // Construction du carrousel unifié (Image principale + mediaSlides + videoUrl)
   const slides = useMemo<MediaSlideItem[]>(() => {
@@ -232,109 +242,109 @@ export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
         {/* COLONNE GAUCHE */}
         <div className="lg:col-span-8 space-y-6">
-          {/* 1. BLOC MÉDIA SLIDE + MINIATURES JUSTE À CÔTÉ + PRESTATAIRE COLLÉ EN BAS */}
-          <div className="rounded-3xl overflow-hidden border border-slate-800 bg-slate-950 shadow-2xl">
-            <div className="p-3 sm:p-4 bg-[#070B14] grid grid-cols-1 md:grid-cols-12 gap-3">
-              {/* Vue principale (Image ou Vidéo) */}
-              <div className="md:col-span-9 relative aspect-video rounded-2xl overflow-hidden bg-slate-900 border border-slate-800">
-                {activeSlide ? (
-                  activeSlide.type === 'video' ? (
-                    toEmbedVideoUrl(activeSlide.url) ? (
-                      <iframe
-                        src={toEmbedVideoUrl(activeSlide.url)!}
-                        title={activeSlide.title || service.name}
-                        className="w-full h-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                    ) : (
-                      <video src={activeSlide.url} controls className="w-full h-full object-contain bg-black" />
-                    )
-                  ) : (
-                    <img
-                      src={activeSlide.url}
-                      alt={activeSlide.title || service.name}
-                      className="w-full h-full object-cover"
-                    />
-                  )
+          {/* 1. BLOC MÉDIA PLEINE LARGEUR (identique à la PDP produits physiques : grand cadre, zoom tactile/survol, miniatures superposées) + PRESTATAIRE COLLÉ EN BAS */}
+          <div className="rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-800 bg-slate-950 shadow-2xl">
+            <div className="relative w-full h-[58vh] sm:h-[460px] lg:h-[520px] bg-[#121722] overflow-hidden">
+              {activeSlide ? (
+                activeSlide.type === 'video' ? (
+                  <MarketplaceAutoPlayVideo
+                    key={activeSlide.url}
+                    videoUrl={activeSlide.url}
+                    posterUrl={service.image}
+                    alt={activeSlide.title || service.name}
+                    interactive
+                    className="w-full h-full"
+                  />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-600 text-xs">
-                    Aucun média ajouté
+                  <ZoomableProductImage
+                    src={activeSlide.url}
+                    alt={activeSlide.title || service.name}
+                    className="w-full h-full"
+                    imgClassName="w-full h-full object-cover"
+                  />
+                )
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs">
+                  Aucun média ajouté
+                </div>
+              )}
+
+              {activeSlide?.type !== 'video' && slides.length > 1 && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+              )}
+
+              {/* Compteur explicite Images + Vidéos */}
+              {slides.length > 0 && (
+                <div className="absolute top-3 left-3 z-20 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-[11px] font-black text-white flex items-center gap-2 pointer-events-none">
+                  <span>
+                    {activeSlideIndex + 1} / {slides.length}
+                  </span>
+                  <span className="text-amber-300">
+                    • {imageCount} image{imageCount > 1 ? 's' : ''}
+                    {videoCount > 0 ? ` • ${videoCount} vidéo${videoCount > 1 ? 's' : ''}` : ''}
+                  </span>
+                </div>
+              )}
+
+              {slides.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setActiveSlideIndex((prev) => (prev - 1 + slides.length) % slides.length);
+                    }}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-black/65 hover:bg-black text-white border border-white/15 cursor-pointer transition"
+                    aria-label="Média précédent"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setActiveSlideIndex((prev) => (prev + 1) % slides.length);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-black/65 hover:bg-black text-white border border-white/15 cursor-pointer transition"
+                    aria-label="Média suivant"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+
+                  {/* Miniatures superposées en bas de l'image (comme les produits physiques) */}
+                  <div className="absolute inset-x-0 bottom-3 px-3 z-20">
+                    <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
+                      {slides.map((slide, idx) => {
+                        const isActive = idx === activeSlideIndex;
+                        return (
+                          <button
+                            key={slide.id}
+                            type="button"
+                            onClick={() => {
+                              playTapBeep();
+                              setActiveSlideIndex(idx);
+                            }}
+                            className={`relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-xl overflow-hidden bg-[#121722] border-2 shadow-lg transition cursor-pointer ${
+                              isActive
+                                ? 'border-amber-400 ring-2 ring-amber-400/50 scale-105 opacity-100'
+                                : 'border-white/50 opacity-80 hover:opacity-100'
+                            }`}
+                          >
+                            {slide.type === 'video' ? (
+                              <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center text-amber-300 gap-0.5">
+                                <Play className="w-4 h-4 fill-amber-400 text-amber-400" />
+                                <span className="text-[9px] font-black uppercase">Vidéo</span>
+                              </div>
+                            ) : (
+                              <img src={slide.url} alt={slide.title || `Vue ${idx + 1}`} className="w-full h-full object-cover" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                )}
-
-                {/* Compteur explicite Images + Vidéos */}
-                {slides.length > 0 && (
-                  <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-[11px] font-black text-white flex items-center gap-2">
-                    <span>
-                      {activeSlideIndex + 1} / {slides.length}
-                    </span>
-                    <span className="text-amber-300">
-                      • {imageCount} image{imageCount > 1 ? 's' : ''}
-                      {videoCount > 0 ? ` • ${videoCount} vidéo${videoCount > 1 ? 's' : ''}` : ''}
-                    </span>
-                  </div>
-                )}
-
-                {slides.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveSlideIndex((prev) => (prev - 1 + slides.length) % slides.length)
-                      }
-                      className="absolute left-2.5 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/65 hover:bg-black text-white border border-white/15 cursor-pointer"
-                      aria-label="Média précédent"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveSlideIndex((prev) => (prev + 1) % slides.length)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/65 hover:bg-black text-white border border-white/15 cursor-pointer"
-                      aria-label="Média suivant"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </>
-                )}
-              </div>
-
-              {/* Bande verticale de vignettes juste à côté */}
-              <div className="md:col-span-3 flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto md:max-h-[340px] pr-0.5">
-                {slides.map((slide, idx) => {
-                  const isActive = idx === activeSlideIndex;
-                  return (
-                    <button
-                      key={slide.id}
-                      type="button"
-                      onClick={() => {
-                        playTapBeep();
-                        setActiveSlideIndex(idx);
-                      }}
-                      className={`relative shrink-0 w-28 md:w-full h-16 md:h-20 rounded-xl overflow-hidden border-2 transition cursor-pointer ${
-                        isActive
-                          ? 'border-amber-400 ring-2 ring-amber-400/30'
-                          : 'border-slate-800 opacity-75 hover:opacity-100'
-                      }`}
-                    >
-                      {slide.type === 'video' ? (
-                        <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center text-amber-300 gap-1">
-                          <Play className="w-5 h-5 fill-amber-400 text-amber-400" />
-                          <span className="text-[10px] font-bold truncate max-w-[90%]">
-                            {slide.title || `Vidéo #${idx + 1}`}
-                          </span>
-                        </div>
-                      ) : (
-                        <img src={slide.url} alt={slide.title || `Vue ${idx + 1}`} className="w-full h-full object-cover" />
-                      )}
-                      <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-black text-white">
-                        {idx + 1}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                </>
+              )}
             </div>
 
             {/* BARRE PRESTATAIRE DIRECTEMENT COLLÉE À L'IMAGE */}
@@ -369,19 +379,34 @@ export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
           </div>
 
           {/* 2. DESCRIPTION ILLIMITÉE RICH TEXT (Tableaux colorés, icônes SVG, titres, listes) */}
-          <section className="rounded-3xl bg-slate-900/70 border border-slate-800 p-6 sm:p-8 space-y-4">
+          <section className="rounded-3xl bg-slate-900/90 border border-slate-700/80 p-6 sm:p-8 space-y-4 shadow-xl">
             <h2 className="text-lg sm:text-xl font-black text-white border-b border-slate-800 pb-3">
               Description détaillée de la prestation
             </h2>
             {cleanRichHtml ? (
               <div
-                className="prose prose-invert max-w-none text-slate-200 leading-relaxed [&_table]:w-full [&_table]:border-collapse [&_th]:text-left"
+                className="prose prose-invert max-w-none text-sm sm:text-base text-slate-100 leading-relaxed [&_p]:text-slate-100 [&_p]:mb-3 [&_li]:text-slate-100 [&_strong]:text-white [&_h2]:text-blue-300 [&_h2]:font-black [&_h3]:text-sky-300 [&_h3]:font-bold [&_table]:w-full [&_table]:border-collapse [&_th]:text-left [&_th]:bg-slate-800 [&_th]:text-white [&_th]:p-2.5 [&_td]:p-2.5 [&_td]:border-slate-700"
                 dangerouslySetInnerHTML={{ __html: cleanRichHtml }}
               />
             ) : (
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-slate-200 leading-relaxed">
                 Prestation professionnelle réalisée sur mesure selon vos objectifs.
               </p>
+            )}
+
+            {/* Autres prestations du même prestataire (1 ligne défilante, ou 2 lignes 5x5 si >= 10) */}
+            {onSelectService && allProducts.length > 1 && (
+              <MerchantOtherProductsMarquee
+                currentProductId={service.id}
+                allProducts={allProducts}
+                storeName={brandTitle}
+                isService={true}
+                darkMode={true}
+                onSelectProduct={(nextSvc) => {
+                  setActiveSlideIndex(0);
+                  onSelectService(nextSvc);
+                }}
+              />
             )}
           </section>
 
@@ -576,23 +601,41 @@ export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
               </span>
               <h1 className="text-lg sm:text-xl font-black text-white leading-snug">{service.name}</h1>
               {service.shortDescription && (
-                <p className="text-xs text-slate-400">{service.shortDescription}</p>
+                <p className="text-sm text-slate-100 leading-relaxed bg-slate-800/70 border border-slate-700/80 rounded-xl px-3 py-2 mt-1.5">
+                  {service.shortDescription}
+                </p>
               )}
             </div>
 
             <button
               type="button"
               onClick={() => {
-                playTapBeep();
-                onBuyNow(service, 1);
+                playValidationBeep();
+                const cleanWa = String(whatsappSupport || '').replace(/[^0-9]/g, '');
+                if (cleanWa) {
+                  setWaOrderPayload({
+                    storeId: (storeConfig as any)?.id || storeSlug,
+                    storeName: brandTitle || 'Prestataire',
+                    vendorWhatsapp: cleanWa,
+                    productId: service.id,
+                    productName: service.name,
+                    productPrice: Number(service.price) || 0,
+                    productImage: service.image,
+                    quantity: 1,
+                    variantLabel: service.category || 'Prestation de service',
+                    productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                  });
+                } else {
+                  onBuyNow(service, 1);
+                }
               }}
-              className="w-full py-3.5 px-4 rounded-2xl bg-black hover:bg-slate-950 border border-amber-400/60 text-white font-black text-sm flex items-center justify-between gap-3 shadow-lg transition cursor-pointer"
+              className="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/50 text-white font-black text-sm flex items-center justify-between gap-3 shadow-lg shadow-emerald-600/25 transition cursor-pointer"
             >
               <span className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-amber-400" />
-                Commander
+                <MessageCircle className="w-4 h-4 text-white shrink-0" />
+                Commander sur WhatsApp
               </span>
-              <span className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-mono text-xs font-black">
+              <span className="px-2.5 py-1 rounded-xl bg-white/15 text-white font-mono text-xs font-black shrink-0">
                 {service.price > 0 ? formatCFA(service.price) : 'Sur devis'}
               </span>
             </button>
@@ -630,7 +673,7 @@ export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
                 <ShieldCheck className="w-4 h-4" /> Paiement Sécurisé (Séquestre)
               </div>
               <p className="text-[11px] text-slate-300 leading-snug">
-                Aucun paiement ne doit être effectué en dehors du site.
+                Vos fonds restent protégés sous séquestre Nanasore jusqu’à validation finale.
               </p>
             </div>
 
@@ -648,6 +691,12 @@ export const ServiceWideDetailView: React.FC<ServiceWideDetailViewProps> = ({
           </div>
         </aside>
       </div>
+
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
+      />
     </div>
   );
 };

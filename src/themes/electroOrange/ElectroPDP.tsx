@@ -16,7 +16,11 @@ import {
   ELECTRO_SMARTPHONE_GOLD_SVG
 } from './electroOrangeAssets';
 import { ELECTRO_ADDITIONAL_PRODUCTS, ELECTRO_SHOWCASE_PRODUCTS } from './electroTechData';
-import { triggerOpenFunnel, hasExplicitProductFunnel } from '../themeUtils';
+import { triggerOpenFunnel, hasExplicitProductFunnel, isDigitalProduct } from '../themeUtils';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
+import { WhatsAppStatusPosterModal, StatusPosterPayload } from '../../components/common/WhatsAppStatusPosterModal';
+import { StoreTrustBar } from '../../components/common/StoreTrustBar';
+import { BuyerLiveCallButton } from '../../components/live/BuyerLiveCallButton';
 
 interface ElectroPDPProps {
   product: StoreProductItem;
@@ -29,6 +33,9 @@ interface ElectroPDPProps {
   onAddToWishlist?: (p: StoreProductItem) => void;
   onAddToCompare?: (p: StoreProductItem) => void;
   onSelectProduct: (p: StoreProductItem) => void;
+  whatsappPhone?: string;
+  storeName?: string;
+  storeId?: string;
 }
 
 const COLOR_VARIANTS = [
@@ -48,7 +55,10 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
   onOpenFunnel,
   onAddToWishlist,
   onAddToCompare,
-  onSelectProduct
+  onSelectProduct,
+  whatsappPhone,
+  storeName,
+  storeId
 }) => {
   // Galerie d'images multi-angles
   const galleryImages = useMemo(() => {
@@ -93,6 +103,8 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
   const [isWishlisted, setIsWishlisted] = useState<boolean>(false);
   const [isCompared, setIsCompared] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'bundle' | 'description' | 'specs' | 'reviews'>('bundle');
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
+  const [posterPayload, setPosterPayload] = useState<StatusPosterPayload | null>(null);
 
   // Produits pour le bundle (Cross-sell natif)
   const bundleAccessories = useMemo(() => {
@@ -283,8 +295,8 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
              ===================================================================== */}
           <div className="lg:col-span-5 flex flex-col gap-4">
             
-            {/* Image Principale Grande Taille (aspect-ratio: 1/1, object-fit: contain) sur fond blanc */}
-            <div className="relative w-full aspect-square bg-white border border-[#EAEAEA] rounded-lg p-6 flex items-center justify-center overflow-hidden shadow-xs group">
+            {/* Image Principale Grande Taille Plein Bord (aspect-ratio: 1/1, object-fit: cover) */}
+            <div className="relative w-full aspect-square bg-white border border-slate-200/70 rounded-xl flex items-center justify-center overflow-hidden shadow-xs group">
               {discountPercent > 0 && (
                 <span className="absolute top-4 left-4 bg-[#FF6A00] text-white text-xs font-black px-2.5 py-1 rounded shadow-sm z-10 uppercase tracking-wider">
                   -{discountPercent}% PROMO
@@ -294,18 +306,18 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
               <img
                 src={galleryImages[activeImageIndex] || product.image}
                 alt={product.name}
-                className="max-h-full max-w-full object-contain transform group-hover:scale-105 transition-transform duration-300 select-none"
+                className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-300 select-none"
               />
 
               {/* Badges de Réassurance Visuelle en bas de l'image */}
               <div className="absolute bottom-3 right-3 flex items-center gap-1.5 z-10">
-                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50/95 backdrop-blur-xs text-emerald-700 border border-emerald-200">
                   Certifié d'origine
                 </span>
               </div>
             </div>
 
-            {/* Rangée de Miniatures Carrées sous l'image principale (border: 1px solid #EAEAEA) */}
+            {/* Rangée de Miniatures Carrées sous l'image principale */}
             <div className="grid grid-cols-4 gap-3">
               {galleryImages.map((imgUrl, idx) => {
                 const isActive = activeImageIndex === idx;
@@ -317,7 +329,7 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
                       playTapBeep();
                       setActiveImageIndex(idx);
                     }}
-                    className={`aspect-square rounded bg-white p-2 flex items-center justify-center transition-all cursor-pointer ${
+                    className={`aspect-square rounded-lg overflow-hidden bg-white flex items-center justify-center transition-all cursor-pointer ${
                       isActive 
                         ? 'border-2 border-[#FF6A00] shadow-sm ring-2 ring-orange-100' 
                         : 'border border-[#EAEAEA] hover:border-slate-400 opacity-80 hover:opacity-100'
@@ -326,7 +338,7 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
                     <img
                       src={imgUrl}
                       alt={`Miniature ${idx + 1}`}
-                      className="max-h-full max-w-full object-contain"
+                      className="w-full h-full object-cover"
                     />
                   </button>
                 );
@@ -548,29 +560,99 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
                 </button>
               </div>
 
-              {/* Bouton Acheter : Caisse Checkout Principale Sebpay */}
+              {/* Bouton Prioritaire : Digital -> Acheter | Physique & Service -> Commander sur WhatsApp */}
+              {isDigitalProduct(product) ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playValidationBeep();
+                    handleProceedToPurchase();
+                  }}
+                  className="flex-1 h-12 px-5 rounded-[50px] bg-[#0056D2] hover:bg-[#0046AB] text-white font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition shadow-md shadow-blue-600/25 cursor-pointer transform hover:-translate-y-0.5"
+                  title="Acheter ce produit digital"
+                >
+                  <Zap className="w-4 h-4 stroke-[2.5] shrink-0" />
+                  <span>Acheter</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playValidationBeep();
+                    const cleanWa = String(whatsappPhone || '').replace(/[^0-9]/g, '');
+                    if (cleanWa) {
+                      setWaOrderPayload({
+                        storeId,
+                        storeName: storeName || 'Boutique',
+                        vendorWhatsapp: cleanWa,
+                        productId: product.id,
+                        productName: product.name,
+                        productPrice: Number(product.price) || 0,
+                        productImage: product.image,
+                        quantity,
+                        variantLabel: selectedColor?.name,
+                        productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                      });
+                    } else {
+                      handleProceedToPurchase();
+                    }
+                  }}
+                  className="flex-1 h-12 px-5 rounded-[50px] bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition shadow-md shadow-emerald-600/25 cursor-pointer transform hover:-translate-y-0.5"
+                  title="Commander directement sur WhatsApp"
+                >
+                  <ShoppingCart className="w-4 h-4 stroke-[2.5] shrink-0" />
+                  <span>Commander sur WhatsApp</span>
+                </button>
+              )}
+
+              {/* Petit bouton Ajouter au Panier */}
               <button
                 type="button"
-                onClick={handleProceedToPurchase}
-                className="flex-1 h-12 rounded-[50px] bg-[#FF6A00] hover:bg-[#E05D00] text-white font-extrabold text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-md shadow-orange-500/25 cursor-pointer transform hover:-translate-y-0.5"
-                title="Acheter via la caisse Checkout principale Sebpay"
+                onClick={() => {
+                  playValidationBeep();
+                  onAddToCart(product, quantity);
+                }}
+                className="px-4 h-12 rounded-[50px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-1 transition cursor-pointer shrink-0 border border-slate-200"
+                title="Ajouter au panier"
               >
-                <ShoppingCart className="w-4 h-4 stroke-[2.5]" />
-                <span>Acheter</span>
+                <Plus className="w-3.5 h-3.5" />
+                <span>Ajouter</span>
               </button>
 
-              {/* Bouton Voir Tunnel (uniquement si expressément activé sur le produit) */}
+              {/* Bouton Voir Tunnel (UNIQUEMENT si activé sur le produit) */}
               {hasExplicitProductFunnel(product) && (
                 <button
                   type="button"
                   onClick={handleOpenTunnelDirect}
                   className="px-4 h-12 rounded-[50px] border-2 border-[#FF6A00] text-[#FF6A00] hover:bg-orange-50 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
-                  title="Voir le tunnel de vente 12 blocs"
+                  title="Voir le tunnel de vente"
                 >
                   <Zap className="w-3.5 h-3.5 fill-current" />
-                  <span>Voir Tunnel</span>
+                  <span>Tunnel</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setPosterPayload({
+                    storeName: storeName || 'Boutique',
+                    productName: product.name,
+                    productPrice: Number(product.price) || 0,
+                    originalPrice: product.originalPrice,
+                    productImage: product.image,
+                    productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                    isDigital: isDigitalProduct(product),
+                    hasLiveDemo: Boolean(product.hasLiveDemo),
+                  });
+                }}
+                className="px-3.5 h-12 rounded-[50px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
+                title="Créer une affiche Statut WhatsApp / TikTok"
+              >
+                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Statut</span>
+              </button>
 
               {/* Bouton secondaire Ajouter au Panier */}
               <button
@@ -579,7 +661,7 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
                   playValidationBeep();
                   onAddToCart(product, quantity);
                 }}
-                className="h-12 px-5 rounded-[50px] bg-slate-100 hover:bg-slate-200 text-[#333E48] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
+                className="hidden"
                 title="Ajouter au panier standard"
               >
                 <ShoppingBag className="w-4 h-4 text-[#FF6A00]" />
@@ -587,6 +669,31 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
               </button>
 
             </div>
+
+            {Boolean(product.hasLiveDemo) && (
+              <div className="pt-1">
+                <BuyerLiveCallButton
+                  productId={product.id}
+                  productName={product.name}
+                  productPrice={Number(product.price) || 0}
+                  productImage={product.image}
+                  storeName={storeName || 'Boutique'}
+                  whatsappPhone={whatsappPhone}
+                  sellerId={storeId}
+                  buttonText="🔴 Voir en Direct • Live Shopping (15 min)"
+                  className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition cursor-pointer"
+                />
+              </div>
+            )}
+
+            <StoreTrustBar
+              storeId={storeId}
+              hasWhatsapp={Boolean(whatsappPhone)}
+              hasLiveDemo={Boolean(product.hasLiveDemo)}
+              salesCount={product.salesCount}
+              variant="light"
+              className="pt-1"
+            />
 
             {/* Reassurance d'Achat Mobile Money & WhatsApp */}
             <div className="pt-2 flex items-center gap-4 text-xs text-slate-500 font-medium">
@@ -1095,6 +1202,17 @@ export const ElectroPDP: React.FC<ElectroPDPProps> = ({
         </div>
       </section>
 
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
+      />
+
+      <WhatsAppStatusPosterModal
+        isOpen={Boolean(posterPayload)}
+        onClose={() => setPosterPayload(null)}
+        payload={posterPayload}
+      />
     </div>
   );
 };

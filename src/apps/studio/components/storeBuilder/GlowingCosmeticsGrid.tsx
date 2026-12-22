@@ -27,6 +27,7 @@ export interface GlowingCosmeticsGridProps {
   onSelectProduct?: (product: StoreProductItem) => void;
   onProductClick?: (product: StoreProductItem) => void;
   onEditProduct?: (product: StoreProductItem, options?: any) => void;
+  onAddToCart?: (product: StoreProductItem, quantity?: number) => void;
   isPublicView?: boolean;
   isAdminPreview?: boolean;
 }
@@ -104,6 +105,7 @@ export const GlowingCosmeticsGrid: React.FC<GlowingCosmeticsGridProps> = ({
   onSelectProduct,
   onProductClick,
   onEditProduct,
+  onAddToCart,
   isPublicView = false,
   isAdminPreview = false
 }) => {

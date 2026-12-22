@@ -13,11 +13,15 @@
 
 // Mapping des thèmes présents prédéfinis vers leurs 2 initiales
 export const PREDEFINED_THEME_PREFIXES: Record<string, string> = {
+  'theme-minimal-royal': 'mr',   // Boutique Directe Pro (Bleu Royal)
+  'theme-editorial-luxe': 'el',  // Atelier Prestige (Épuré)
+  'theme-agri-elevage': 'ae',    // Terre & Récolte Pro (Agri & Élevage)
+  'theme-academy-cinema': 'ac',  // Cinéma & Académie Vidéo Pro
   'theme-default': 'se',        // Standard Élite
   'theme-digital-pro': 'dp',     // Digital Pro
   'theme-electro-tech': 'et',    // Electro Tech
-  'theme-mega-store-pro': 'ms',  // Mega Store
-  'theme-electro-orange': 'eo',  // Electro Orange
+  'theme-mega-store-pro': 'ms',  // Mega Store (Grand Commerce)
+  'theme-electro-orange': 'eo',  // Electro Orange (Grand Commerce)
   'theme-beauty-emerald': 'ep',  // Émeraude Prestige
   'theme-livestream-pro': 'lp',  // LiveStream Pro
   'theme-service-portfolio': 'sp', // Service Portfolio Prestige
@@ -27,6 +31,10 @@ export const PREDEFINED_THEME_PREFIXES: Record<string, string> = {
 
 // Inversion pour décodage rapide depuis l'URL
 export const PREFIX_TO_THEME_ID: Record<string, string> = {
+  mr: 'theme-minimal-royal',
+  el: 'theme-editorial-luxe',
+  ae: 'theme-agri-elevage',
+  ac: 'theme-academy-cinema',
   se: 'theme-default',
   dp: 'theme-digital-pro',
   et: 'theme-electro-tech',
@@ -102,7 +110,7 @@ export function fromRomanNumeral(str: string): number | null {
  * - Blank Theme : chiffre romain ('i', 'ii', 'v', 'x'...)
  */
 export function getThemeRoutePrefix(themeId?: string, blankIndex = 1): string {
-  if (!themeId) return 'se';
+  if (!themeId) return 'mr';
   const cleanId = themeId.toLowerCase().trim();
 
   // Si c'est un Blank Theme
@@ -117,7 +125,7 @@ export function getThemeRoutePrefix(themeId?: string, blankIndex = 1): string {
     return PREDEFINED_THEME_PREFIXES[cleanId];
   }
 
-  return 'se';
+  return 'mr';
 }
 
 /**
@@ -160,10 +168,10 @@ export function resolveThemeFromPrefix(prefix: string): { themeId: string; isBla
 
 /**
  * Expression régulière pour identifier les préfixes de thèmes publics valides :
- * - Thèmes présents : se|dp|et|ms|mp|eo|ep|be|lp|sl|mc|gs
+ * - Thèmes présents : mr|el|ac|se|dp|et|ms|mp|eo|ep|be|lp|sl|sp|mc|gs
  * - Alias thèmes blank : b1, b2, b3... ou chiffres romains i|l|ii|ll|iii|iv|v|vi|vii|viii|ix|x|xi|xii|xiii|xiv|xv|xvi|xvii|xviii|xix|xx
  */
-export const THEME_PREFIX_REGEX = /^(?:se|dp|et|ms|mp|eo|ep|be|lp|sl|mc|gs|b\d+|[ivxlcdm]+|l{1,3})$/i;
+export const THEME_PREFIX_REGEX = /^(?:mr|el|ac|se|dp|et|ms|mp|eo|ep|be|lp|sl|sp|mc|gs|b\d+|[ivxlcdm]+|l{1,3})$/i;
 
 export interface PublicStoreRouteParams {
   storeIdFromPath: string | null;
@@ -263,6 +271,7 @@ export function extractPublicStoreRouteParams(pathname: string): PublicStoreRout
       'instructor', 'classroom', 'auth', 'teacher-dashboard',
       'salles-vip', 'salle-vip', 'vip', 'salles',
       'wameet', 'communaute', 'community', 'reseau', 'wameet-room',
+      'wallet', 'nanawallet', 'nana-wallet',
       'deconnexion', 'logout', 'mentions-legales', 'cgu', 'privacy'
     ];
     const firstSegment = cleanPath.split('/')[1]?.split('?')[0]?.toLowerCase();

@@ -6,8 +6,10 @@ import {
   startAudioRecording,
   stopAudioRecording,
   processVoiceCommand,
+  preloadOfflineVoice,
 } from '../../../services/voiceRecognitionService';
 import { getWhisperStatus, subscribeWhisperStatus, WhisperModelStatus } from '../../../services/whisperEngine';
+import { PosColorTheme } from '../theme';
 
 import { FAST_SALE_PRODUCTS } from '../../../data/initialData';
 
@@ -164,6 +166,7 @@ interface BottomControlsProps {
   cartTotal: number;
   cartItemCount: number;
   isCashierMode?: boolean;
+  posColorTheme?: PosColorTheme;
 }
 
 export const BottomControls: React.FC<BottomControlsProps> = ({
@@ -178,7 +181,9 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
   cartTotal,
   cartItemCount,
   isCashierMode,
+  posColorTheme = 'royal-white',
 }) => {
+  const isRoyal = posColorTheme === 'royal-white';
   const [isRecording, setIsRecording] = useState<boolean>(false);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [processingStatus, setProcessingStatus] = useState<string>('');
@@ -199,8 +204,17 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
 
   // Monitor online status
   useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
+    const handleOnline = () => {
+      setIsOnline(true);
+      forceLocalVoiceRef.current = false;
+      if (getWhisperStatus().status !== 'READY') preloadOfflineVoice().catch(() => {});
+    };
     const handleOffline = () => setIsOnline(false);
+
+    // Précharge Whisper/FFmpeg (mis en cache) dès qu'on est en ligne pour garantir le micro hors-ligne
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      preloadOfflineVoice().catch(() => {});
+    }
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -266,139 +280,305 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
     }, 3500);
   };
 
-  const handleStartRecording = (e: React.SyntheticEvent) => {
-    e.preventDefault();
-    if (isPressingRef.current || isProcessing) return;
-    isPressingRef.current = true;
-    pressStartTimeRef.current = Date.now();
-    setVoiceNotification(null);
-    transcriptRef.current = '';
+  // Toujours utiliser les dernières props/state dans les callbacks asynchrones de reconnaissance
+  const executeRef = useRef(executeVoiceMatchAndInjection);
+  executeRef.current = executeVoiceMatchAndInjection;
+  const inventoryRef = useRef(inventory);
+  inventoryRef.current = inventory;
 
-    const SpeechRec =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  const sessionRef = useRef<{ transcript: string; stopRequested: boolean; ended: boolean } | null>(null);
+  const watchdogRef = useRef<number | null>(null);
+  const toggleModeRef = useRef<boolean>(false);
+  const fallbackActiveRef = useRef<boolean>(false);
+  const forceLocalVoiceRef = useRef<boolean>(false);
 
-    if (!SpeechRec) {
-      console.warn('[Web Speech API] Non supporté sur ce navigateur.');
-      setVoiceNotification('Reconnaissance vocale non supportée sur ce navigateur.');
+  const clearWatchdog = () => {
+    if (watchdogRef.current) {
+      clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
+  };
+
+  const resetVoiceState = () => {
+    clearWatchdog();
+    toggleModeRef.current = false;
+    isListeningRef.current = false;
+    isPressingRef.current = false;
+    setIsRecording(false);
+    setIsProcessing(false);
+  };
+
+  const showToast = (msg: string, ms = 3500) => {
+    setVoiceNotification(msg);
+    if (recordingTimerRef.current) clearTimeout(recordingTimerRef.current);
+    recordingTimerRef.current = window.setTimeout(() => setVoiceNotification(null), ms);
+  };
+
+  // Moteur de secours (Gemini en ligne / Whisper WASM) quand Web Speech API n'existe pas (Firefox, WebView, etc.)
+  const startFallbackRecording = async () => {
+    try {
+      await startAudioRecording();
+      fallbackActiveRef.current = true;
+      setIsRecording(true);
+      setVoiceNotification("🎙️ À l'écoute... (Dites par ex: 2 savons)");
+    } catch {
+      resetVoiceState();
+      showToast('Autorisez le microphone dans les réglages du navigateur.');
+    }
+  };
+
+  const stopFallbackRecording = async () => {
+    if (!fallbackActiveRef.current) return;
+    fallbackActiveRef.current = false;
+    setIsRecording(false);
+    setIsProcessing(true);
+    try {
+      const blob = await stopAudioRecording();
+      if (!blob) {
+        resetVoiceState();
+        showToast('Aucun son capté. Réessayez.');
+        return;
+      }
+      const result = await processVoiceCommand(blob, inventoryRef.current, (status) => setProcessingStatus(status));
+      setIsProcessing(false);
+      setProcessingStatus('');
+      if (result.rawText) executeRef.current(result.rawText);
+      else showToast('Aucune parole détectée. Réessayez.');
+    } catch {
+      resetVoiceState();
+      showToast("Erreur de traitement vocal. Réessayez.");
+    }
+  };
+
+  const startListening = () => {
+    if (recognitionRef.current || fallbackActiveRef.current || isProcessing) return;
+
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const offlineNow = typeof navigator !== 'undefined' && !navigator.onLine;
+    // Web Speech API (Chrome) exige Internet : hors-ligne on bascule sur l'enregistrement + Whisper local
+    if (!SpeechRec || offlineNow || forceLocalVoiceRef.current) {
+      startFallbackRecording();
       return;
     }
 
-    try {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {}
-        recognitionRef.current = null;
-      }
+    const isTouch = typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0;
+    const session = { transcript: '', stopRequested: false, ended: false };
+    sessionRef.current = session;
 
+    try {
       const recognition = new SpeechRec();
       recognition.lang = 'fr-FR';
-      recognition.continuous = true;
+      // Android Chrome duplique les mots en mode continu : on utilise le mode phrase sur mobile
+      recognition.continuous = !isTouch;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
       recognition.onstart = () => {
-        setIsRecording(true);
         isListeningRef.current = true;
+        setIsRecording(true);
         setVoiceNotification("🎙️ À l'écoute... (Dites par ex: 2 savons)");
+        if (session.stopRequested) {
+          try { recognition.stop(); } catch {}
+        }
       };
 
       recognition.onresult = (event: any) => {
-        let fullTranscript = '';
-        for (let i = 0; i < event.results.length; i++) {
-          fullTranscript += event.results[i][0].transcript + ' ';
+        let text = '';
+        if (isTouch) {
+          const last = event.results[event.results.length - 1];
+          text = last && last[0] ? last[0].transcript : '';
+        } else {
+          for (let i = 0; i < event.results.length; i++) text += event.results[i][0].transcript + ' ';
         }
-        const clean = fullTranscript.trim();
+        const clean = text.trim();
         if (clean) {
-          transcriptRef.current = clean;
+          session.transcript = clean;
           setVoiceNotification(`Entendu : « ${clean} »`);
         }
       };
 
       recognition.onerror = (errEvent: any) => {
-        console.warn('[Web Speech API] Erreur :', errEvent.error);
-        isListeningRef.current = false;
-        setIsRecording(false);
-        setIsProcessing(false);
-        if (errEvent.error !== 'no-speech' && errEvent.error !== 'aborted') {
-          setVoiceNotification('Microphone indisponible ou erreur d\'écoute.');
+        const code = errEvent?.error;
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          showToast('Autorisez le microphone (cadenas du navigateur → Microphone).', 5000);
+        } else if (code === 'audio-capture') {
+          showToast('Aucun microphone détecté.');
+        } else if (code === 'network') {
+          // Réseau coupé : les prochains appuis utiliseront le moteur local (Whisper)
+          forceLocalVoiceRef.current = true;
+          showToast('Réseau indisponible : mode local activé, appuyez à nouveau.', 4500);
+        } else if (code === 'no-speech') {
+          showToast("Je n'ai rien entendu. Parlez juste après avoir appuyé.");
         }
       };
 
       recognition.onend = () => {
-        isListeningRef.current = false;
-        setIsRecording(false);
-        const finalSpoken = transcriptRef.current;
-        if (finalSpoken) {
-          executeVoiceMatchAndInjection(finalSpoken);
+        if (session.ended) return;
+        session.ended = true;
+        if (recognitionRef.current === recognition) recognitionRef.current = null;
+        if (sessionRef.current === session) sessionRef.current = null;
+        resetVoiceState();
+        if (session.transcript) {
+          executeRef.current(session.transcript);
         }
       };
 
       recognitionRef.current = recognition;
       recognition.start();
+
+      // Sécurité : jamais plus de 20 s d'écoute
+      clearWatchdog();
+      watchdogRef.current = window.setTimeout(() => forceStop(), 20000);
     } catch (err) {
       console.warn('Erreur démarrage SpeechRecognition :', err);
-      setIsRecording(false);
-      isListeningRef.current = false;
+      recognitionRef.current = null;
+      sessionRef.current = null;
+      resetVoiceState();
+      showToast('Micro indisponible. Réessayez.');
     }
   };
 
-  const handleStopRecording = (e: React.SyntheticEvent) => {
+  // Arrêt forcé : garantit que le bouton ne reste jamais bloqué
+  const forceStop = () => {
+    const rec = recognitionRef.current;
+    const session = sessionRef.current;
+    if (rec) {
+      try { rec.abort(); } catch {}
+    }
+    if (session && !session.ended) {
+      session.ended = true;
+      const text = session.transcript;
+      recognitionRef.current = null;
+      sessionRef.current = null;
+      resetVoiceState();
+      if (text) executeRef.current(text);
+    } else {
+      recognitionRef.current = null;
+      resetVoiceState();
+    }
+  };
+
+  const requestStop = () => {
+    if (fallbackActiveRef.current) {
+      stopFallbackRecording();
+      return;
+    }
+    const rec = recognitionRef.current;
+    const session = sessionRef.current;
+    if (!rec || !session) {
+      resetVoiceState();
+      return;
+    }
+    session.stopRequested = true;
+    toggleModeRef.current = false;
+    if (isListeningRef.current) {
+      setIsProcessing(true);
+      try { rec.stop(); } catch { forceStop(); return; }
+    }
+    // Si onend n'arrive pas sous 2,5 s, on débloque le bouton
+    clearWatchdog();
+    watchdogRef.current = window.setTimeout(() => forceStop(), 2500);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
+    if (isProcessing) return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+
+    // Mode "toucher pour parler" actif : un nouvel appui valide la commande
+    if (toggleModeRef.current && (recognitionRef.current || fallbackActiveRef.current)) {
+      requestStop();
+      return;
+    }
+    if (isPressingRef.current) return;
+    isPressingRef.current = true;
+    pressStartTimeRef.current = Date.now();
+    setVoiceNotification(null);
+    startListening();
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
     if (!isPressingRef.current) return;
     isPressingRef.current = false;
 
-    if (recognitionRef.current && isListeningRef.current) {
-      setIsProcessing(true);
-      try {
-        recognitionRef.current.stop();
-      } catch (err) {
-        setIsProcessing(false);
-        setIsRecording(false);
-      }
-    } else {
-      setIsRecording(false);
-      const text = transcriptRef.current;
-      if (text) {
-        executeVoiceMatchAndInjection(text);
-      }
+    const held = Date.now() - pressStartTimeRef.current;
+    if (held < 350) {
+      // Simple toucher : on reste à l'écoute jusqu'au prochain toucher (ou fin de phrase)
+      toggleModeRef.current = true;
+      setVoiceNotification("🎙️ À l'écoute... touchez à nouveau pour valider");
+      return;
     }
+    requestStop();
+  };
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!isPressingRef.current) return;
+    isPressingRef.current = false;
+    if (!toggleModeRef.current) requestStop();
   };
 
   return (
-    <div className="h-full flex flex-col justify-between px-3 py-2 bg-slate-900/95 border-t border-slate-800 relative z-20 select-none overflow-y-auto custom-scrollbar">
+    <div
+      className={`h-full flex flex-col justify-between px-3 py-2 border-t relative z-20 select-none overflow-y-auto custom-scrollbar transition-colors ${
+        isRoyal
+          ? 'bg-[#FFFFFF] border-[#E2E8F0] text-[#0D1B38]'
+          : 'bg-gradient-to-b from-[#09142C] via-[#0D1B38] to-[#163166] border-blue-500/35 text-[#F0F7FF]'
+      }`}
+    >
       {/* Voice speech recognition feedback banner (Toast) */}
       <div className="min-h-6 flex items-center justify-center">
         {voiceNotification ? (
-          <div className="flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 text-xs font-semibold animate-bounce shadow-md">
-            <Volume2 className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
+          <div className={`flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-xs font-semibold animate-bounce shadow-sm ${
+            isRoyal
+              ? 'bg-[#F1F5F9] text-[#1D4ED8] border-[#CBD5E1]'
+              : 'bg-blue-500/20 text-blue-200 border-blue-400/40'
+          }`}>
+            <Volume2 className={`w-3.5 h-3.5 animate-pulse ${isRoyal ? 'text-[#1D4ED8]' : 'text-blue-300'}`} />
             <span className="truncate max-w-[280px] sm:max-w-md">{voiceNotification}</span>
           </div>
         ) : isProcessing ? (
-          <div className="flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-cyan-950/80 text-cyan-300 border border-cyan-400/40 text-xs font-bold shadow-md animate-pulse">
-            <Loader2 className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
+          <div className={`flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-xs font-bold shadow-sm animate-pulse ${
+            isRoyal
+              ? 'bg-[#F1F5F9] text-[#1D4ED8] border-[#CBD5E1]'
+              : 'bg-[#112347] text-cyan-200 border-cyan-400/50'
+          }`}>
+            <Loader2 className={`w-3.5 h-3.5 animate-spin ${isRoyal ? 'text-[#1D4ED8]' : 'text-cyan-300'}`} />
             <span>{processingStatus || '🎙️ Traitement audio local (Hors-ligne)'}</span>
           </div>
         ) : isRecording ? (
-          <div className="flex items-center gap-2 text-cyan-300 text-xs font-bold tracking-wide animate-pulse">
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
+          <div className={`flex items-center gap-2 text-xs font-bold tracking-wide animate-pulse ${isRoyal ? 'text-[#1D4ED8]' : 'text-white'}`}>
+            <span className={`w-2 h-2 rounded-full animate-ping ${isRoyal ? 'bg-[#1D4ED8]' : 'bg-white'}`} />
             <span>Écoute en cours... Relâchez pour valider</span>
           </div>
         ) : (
-          <div className="flex items-center gap-2 text-[11px] text-slate-400 font-medium">
+          <div className={`flex items-center gap-2 text-[11px] font-medium ${isRoyal ? 'text-[#475569]' : 'text-blue-200/85'}`}>
             <span>Maintenez le gros bouton micro pour dicter la commande</span>
-            <span className="text-slate-600">•</span>
+            <span className="opacity-60">•</span>
             {isOnline ? (
-              <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-semibold bg-emerald-950/50 px-1.5 py-0.5 rounded-md border border-emerald-800/40">
+              <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${
+                isRoyal
+                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                  : 'text-emerald-300 bg-emerald-900/50 border-emerald-500/40'
+              }`}>
                 <Wifi className="w-2.5 h-2.5" /> En ligne
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] text-amber-300 font-semibold bg-amber-950/50 px-1.5 py-0.5 rounded-md border border-amber-800/40">
+              <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${
+                isRoyal
+                  ? 'text-amber-700 bg-amber-50 border-amber-200'
+                  : 'text-amber-200 bg-amber-900/50 border-amber-500/40'
+              }`}>
                 <WifiOff className="w-2.5 h-2.5" /> 100% Hors-ligne (WASM)
               </span>
             )}
             {whisperStatus === 'DOWNLOADING' && (
-              <span className="inline-flex items-center gap-1 text-[10px] text-blue-300 bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-700/40">
+              <span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${
+                isRoyal
+                  ? 'text-[#1D4ED8] bg-[#EFF6FF] border-blue-200'
+                  : 'text-blue-200 bg-[#112347] border-[#1E3A6E]'
+              }`}>
                 <Cpu className="w-2.5 h-2.5 animate-spin" /> Whisper {whisperProgress}%
               </span>
             )}
@@ -413,7 +593,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           id="btn-credit-client"
           type="button"
           onClick={onOpenCreditModal}
-          className="flex-1 max-w-[100px] sm:max-w-[120px] h-16 sm:h-20 flex flex-col items-center justify-center p-1.5 rounded-2xl bg-gradient-to-b from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 active:scale-95 text-white border border-red-400/40 shadow-lg shadow-red-900/40 cursor-pointer transition-transform"
+          className="flex-1 max-w-[100px] sm:max-w-[120px] h-16 sm:h-20 flex flex-col items-center justify-center p-1.5 rounded-2xl bg-gradient-to-b from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 active:scale-95 text-white border border-red-400/50 shadow-md shadow-red-900/20 cursor-pointer transition-transform"
           title="Enregistrer cette vente au Cahier de Dettes"
         >
           <UserCheck className="w-5 h-5 sm:w-6 sm:h-6 mb-1 text-white shrink-0" />
@@ -421,28 +601,28 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
             Crédit Client
           </span>
           {cartTotal > 0 && (
-            <span className="text-[9px] font-mono text-red-100 bg-red-950/60 px-1 rounded mt-0.5">
+            <span className="text-[9px] font-mono text-red-100 bg-red-800/70 px-1 rounded mt-0.5">
               À noter
             </span>
           )}
         </button>
 
-        {/* BOUTON MICRO GÉANT CENTRAL (Push-to-Talk) */}
+        {/* BOUTON MICRO GÉANT CENTRAL (Appuyer pour parler) */}
         <div className="flex-1 flex flex-col items-center justify-center relative">
           {/* Animated soundwaves background when recording */}
           {isRecording && (
             <div className="absolute -inset-4 flex items-center justify-center pointer-events-none">
               {/* Pulsing rings */}
-              <div className="absolute w-24 h-24 rounded-full bg-blue-500/20 animate-ping" />
-              <div className="absolute w-28 h-28 rounded-full border-2 border-cyan-400/40 animate-pulse" />
+              <div className={`absolute w-24 h-24 rounded-full animate-ping ${isRoyal ? 'bg-[#1D4ED8]/20' : 'bg-blue-500/25'}`} />
+              <div className={`absolute w-28 h-28 rounded-full border-2 animate-pulse ${isRoyal ? 'border-[#1D4ED8]/45' : 'border-blue-400/60'}`} />
 
               {/* Sound wave bars */}
               <div className="absolute flex items-center gap-1.5 z-0">
-                <span className="w-1.5 bg-cyan-400 rounded-full animate-[pulse_0.4s_ease-in-out_infinite] h-8" />
-                <span className="w-1.5 bg-blue-400 rounded-full animate-[pulse_0.6s_ease-in-out_infinite] h-12" />
-                <span className="w-1.5 bg-cyan-300 rounded-full animate-[pulse_0.3s_ease-in-out_infinite] h-16" />
-                <span className="w-1.5 bg-blue-300 rounded-full animate-[pulse_0.5s_ease-in-out_infinite] h-14" />
-                <span className="w-1.5 bg-cyan-400 rounded-full animate-[pulse_0.4s_ease-in-out_infinite] h-10" />
+                <span className="w-1.5 bg-[#1D4ED8] rounded-full animate-[pulse_0.4s_ease-in-out_infinite] h-8" />
+                <span className="w-1.5 bg-[#2563EB] rounded-full animate-[pulse_0.6s_ease-in-out_infinite] h-12" />
+                <span className="w-1.5 bg-[#1D4ED8] rounded-full animate-[pulse_0.3s_ease-in-out_infinite] h-16" />
+                <span className="w-1.5 bg-[#2563EB] rounded-full animate-[pulse_0.5s_ease-in-out_infinite] h-14" />
+                <span className="w-1.5 bg-[#1D4ED8] rounded-full animate-[pulse_0.4s_ease-in-out_infinite] h-10" />
               </div>
             </div>
           )}
@@ -450,35 +630,30 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           <button
             id="btn-push-to-talk"
             type="button"
-            onMouseDown={handleStartRecording}
-            onMouseUp={handleStopRecording}
-            onMouseLeave={(e) => {
-              if (isPressingRef.current) handleStopRecording(e);
-            }}
-            onTouchStart={handleStartRecording}
-            onTouchEnd={handleStopRecording}
-            onTouchCancel={(e) => {
-              if (isPressingRef.current) handleStopRecording(e);
-            }}
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
+            onContextMenu={(e) => e.preventDefault()}
+            style={{ touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' } as React.CSSProperties}
             disabled={isProcessing}
-            className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full flex flex-col items-center justify-center relative z-10 cursor-pointer shadow-xl transition-all duration-150 select-none ${
+            className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full flex flex-col items-center justify-center relative z-10 cursor-pointer shadow-lg transition-all duration-150 select-none ${
               isProcessing
-                ? 'bg-gradient-to-tr from-cyan-600 via-teal-600 to-blue-700 text-white ring-4 ring-cyan-400/60 shadow-cyan-600/40'
+                ? 'bg-[#1D4ED8] text-white ring-4 ring-[#E2E8F0] shadow-blue-900/20'
                 : isRecording
-                ? 'bg-gradient-to-tr from-cyan-400 via-blue-500 to-indigo-500 text-white scale-110 ring-4 ring-cyan-300 shadow-cyan-500/50'
-                : 'bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 text-white hover:brightness-110 active:scale-95 ring-2 ring-blue-400/40 shadow-blue-600/40'
+                ? 'bg-[#1E40AF] text-white scale-110 ring-4 ring-[#BFD3F8] shadow-blue-900/25'
+                : 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white active:scale-95 ring-4 ring-[#EAE5D9] shadow-blue-900/20'
             }`}
           >
             {isProcessing ? (
               <>
-                <Loader2 className="w-8 h-8 sm:w-10 sm:h-10 animate-spin text-cyan-200" />
-                <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-tight text-center mt-0.5 leading-none px-1 text-cyan-100">
+                <Loader2 className="w-8 h-8 sm:w-10 sm:h-10 animate-spin text-white" />
+                <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-tight text-center mt-0.5 leading-none px-1 text-white">
                   Traitement
                 </span>
               </>
             ) : (
               <>
-                <Mic className={`w-8 h-8 sm:w-10 sm:h-10 ${isRecording ? 'animate-bounce text-white' : 'text-blue-100'}`} />
+                <Mic className={`w-8 h-8 sm:w-10 sm:h-10 ${isRecording ? 'animate-bounce text-white' : 'text-white'}`} />
                 <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-center mt-0.5 leading-none px-1">
                   {isRecording ? 'Relâcher' : 'Maintenir'}
                 </span>
@@ -488,12 +663,12 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
 
           {/* Indicateur visuel sous le bouton */}
           {isProcessing ? (
-            <span className="text-[10px] text-cyan-300 font-bold mt-1 tracking-tight flex items-center gap-1 animate-pulse">
+            <span className={`text-[10px] font-bold mt-1 tracking-tight flex items-center gap-1 animate-pulse ${isRoyal ? 'text-[#1D4ED8]' : 'text-white'}`}>
               🎙️ Traitement audio local (Hors-ligne)
             </span>
           ) : (
-            <span className="text-[10px] text-slate-400 font-semibold mt-1 tracking-tight">
-              Push-to-Talk {isOnline ? '(Gemini)' : '(Whisper WASM)'}
+            <span className={`text-[10px] font-semibold mt-1 tracking-tight ${isRoyal ? 'text-[#475569]' : 'text-blue-200/85'}`}>
+              Appuyer pour parler
             </span>
           )}
         </div>
@@ -509,17 +684,27 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           disabled={cartTotal === 0 && cartItemCount === 0}
           className={`flex-1 max-w-[100px] sm:max-w-[120px] h-16 sm:h-20 flex flex-col items-center justify-center p-1.5 rounded-2xl border transition-all cursor-pointer ${
             cartTotal > 0 || cartItemCount > 0
-              ? 'bg-slate-800 hover:bg-slate-750 active:scale-95 text-slate-200 border-slate-700 shadow-md hover:border-slate-600'
-              : 'bg-slate-800/40 text-slate-600 border-slate-800/60 cursor-not-allowed opacity-50'
+              ? isRoyal
+                ? 'bg-[#F1F5F9] hover:bg-[#E2E8F0] active:scale-95 text-[#1D4ED8] border-[#CBD5E1] shadow-xs'
+                : 'bg-[#112347] hover:bg-[#172E5C] active:scale-95 text-blue-50 border-blue-400/50 shadow-md'
+              : isRoyal
+              ? 'bg-[#F8F9FA] text-[#8DA3CC] border-[#E3ECFA] cursor-not-allowed opacity-75'
+              : 'bg-[#163166]/60 text-blue-300/60 border-blue-500/25 cursor-not-allowed opacity-60'
           }`}
           title="Vider le ticket en cours"
         >
-          <XCircle className="w-5 h-5 sm:w-6 sm:h-6 mb-1 text-slate-400 shrink-0" />
+          <XCircle className={`w-5 h-5 sm:w-6 sm:h-6 mb-1 shrink-0 ${
+            cartTotal > 0 || cartItemCount > 0
+              ? isRoyal ? 'text-[#1D4ED8]' : 'text-blue-200'
+              : isRoyal ? 'text-[#8DA3CC]' : 'text-blue-300/60'
+          }`} />
           <span className="font-extrabold text-[11px] sm:text-xs tracking-tight text-center leading-tight flex items-center gap-1">
             Annuler
-            {isCashierMode && <Lock className="w-2.5 h-2.5 text-amber-400 shrink-0" />}
+            {isCashierMode && <Lock className="w-2.5 h-2.5 text-amber-500 shrink-0" />}
           </span>
-          <span className="text-[9px] text-slate-500">Vider</span>
+          <span className={`text-[9px] ${isRoyal ? 'text-[#64748B]' : 'text-blue-200/75'}`}>
+            Vider
+          </span>
         </button>
       </div>
 
@@ -530,9 +715,13 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
             id="btn-switch-stock-inventory"
             type="button"
             onClick={onOpenInventory}
-            className="flex-1 py-1.5 px-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-750 border border-slate-700/80 active:bg-slate-700 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-blue-300 hover:text-white transition-colors cursor-pointer"
+            className={`flex-1 py-1.5 px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+              isRoyal
+                ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] border-[#1D4ED8] text-white shadow-xs'
+                : 'bg-[#112347] hover:bg-[#172E5C] border-blue-400/40 text-blue-100 hover:text-white'
+            }`}
           >
-            <Boxes className="w-3.5 h-3.5 text-blue-400" />
+            <Boxes className={`w-3.5 h-3.5 ${isRoyal ? 'text-white' : 'text-blue-300'}`} />
             <span>Stock</span>
           </button>
         )}
@@ -541,9 +730,13 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           id="btn-switch-cahier-dettes"
           type="button"
           onClick={onOpenDebtBook}
-          className="flex-1 py-1.5 px-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-750 border border-slate-700/80 active:bg-slate-700 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-amber-300 hover:text-white transition-colors cursor-pointer"
+          className={`flex-1 py-1.5 px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+            isRoyal
+              ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] border-[#1D4ED8] text-white shadow-xs'
+              : 'bg-[#112347] hover:bg-[#172E5C] border-blue-400/40 text-amber-200 hover:text-white'
+          }`}
         >
-          <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+          <BookOpen className={`w-3.5 h-3.5 ${isRoyal ? 'text-white' : 'text-amber-300'}`} />
           <span>Cahier Dettes</span>
         </button>
       </div>

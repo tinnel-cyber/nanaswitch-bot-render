@@ -381,11 +381,11 @@ export const ElectroCatalog: React.FC<ElectroCatalogProps> = ({
                   className="py-3 flex items-center gap-3 cursor-pointer group"
                 >
                   {/* Miniature carrée à gauche */}
-                  <div className="w-14 h-14 rounded bg-[#FAFBFD] border border-slate-200 p-1 flex items-center justify-center shrink-0">
+                  <div className="w-14 h-14 rounded-lg overflow-hidden bg-[#FAFBFD] border border-slate-200/70 flex items-center justify-center shrink-0">
                     <img
                       src={p.image}
                       alt={p.name}
-                      className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     />
                   </div>
 
@@ -481,11 +481,11 @@ export const ElectroCatalog: React.FC<ElectroCatalogProps> = ({
                     </h4>
                   </div>
 
-                  <div className="w-full aspect-square my-2 p-2 flex items-center justify-center">
+                  <div className="w-full aspect-square my-2 rounded-lg overflow-hidden bg-slate-50 flex items-center justify-center">
                     <img
                       src={item.image}
                       alt={item.name}
-                      className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   </div>
 
@@ -662,11 +662,11 @@ export const ElectroCatalog: React.FC<ElectroCatalogProps> = ({
                   }}
                   className="p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-6 hover:bg-slate-50/80 transition cursor-pointer group"
                 >
-                  <div className="w-36 h-36 aspect-square p-2 bg-white rounded border border-slate-100 flex items-center justify-center shrink-0">
+                  <div className="w-36 h-36 aspect-square bg-slate-50 rounded-xl overflow-hidden border border-slate-100 flex items-center justify-center shrink-0">
                     <img
                       src={product.image}
                       alt={product.name}
-                      className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   </div>
 

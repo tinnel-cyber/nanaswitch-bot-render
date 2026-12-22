@@ -35,6 +35,7 @@ import { StoreProductItem } from '../../../../components/storeBuilder/types';
 import { HlsLivePlayer } from './HlsLivePlayer';
 import { NanasoreChameleonPlayer } from './NanasoreChameleonPlayer';
 import { NativeCoaching1to1Room } from './NativeCoaching1to1Room';
+import { normalizeSafeJitsiUrl } from '../../../../config/liveStreamConfig';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 
 export interface NanasoreOmniPlayerProps {
@@ -224,9 +225,10 @@ export const NanasoreOmniPlayer: React.FC<NanasoreOmniPlayerProps> = ({
       };
     }
 
-    // 4. Jitsi Meet (intégration iframe directe de la salle collée)
-    if (raw.includes('meet.jit.si') || raw.includes('jitsi.')) {
-      const baseJitsi = raw.split('#')[0];
+    // 4. Jitsi Meet (normalisé hors de meet.jit.si pour éviter la coupure 5 minutes)
+    if (raw.includes('meet.jit.si') || raw.includes('meet.ffmuc.net') || raw.includes('jitsi.')) {
+      const safeJitsi = normalizeSafeJitsiUrl(raw);
+      const baseJitsi = safeJitsi.split('#')[0];
       return {
         type: 'jitsi' as const,
         label: 'Jitsi Meet',
@@ -401,7 +403,7 @@ export const NanasoreOmniPlayer: React.FC<NanasoreOmniPlayerProps> = ({
       <div className="absolute top-0 left-0 right-0 z-30 p-3 sm:p-4 bg-gradient-to-b from-black/85 via-black/40 to-transparent flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pointer-events-auto">
         {/* Gauche : Badge Personnalisable (éditable en 1 clic) + Nombre de Spectateurs */}
         <div className="flex items-center gap-2 flex-wrap">
-          {isEditingBadge && onUpdateBadge ? (
+          {isHost && isEditingBadge && onUpdateBadge ? (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -458,7 +460,7 @@ export const NanasoreOmniPlayer: React.FC<NanasoreOmniPlayerProps> = ({
                 <span className="w-2 h-2 rounded-full bg-white animate-ping" />
                 <span className="truncate max-w-[200px] sm:max-w-[280px]">{badgeConfig.label}</span>
               </span>
-              {onUpdateBadge && (
+              {isHost && onUpdateBadge && (
                 <button
                   type="button"
                   onClick={() => {
@@ -478,10 +480,12 @@ export const NanasoreOmniPlayer: React.FC<NanasoreOmniPlayerProps> = ({
             </div>
           )}
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[11px] font-bold text-slate-200">
-            <Users className="w-3.5 h-3.5 text-blue-400" />
-            <span>{session.viewerCount || 142} spectateurs</span>
-          </div>
+          {typeof session.viewerCount === 'number' && session.viewerCount > 0 && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[11px] font-bold text-slate-200">
+              <Users className="w-3.5 h-3.5 text-blue-400" />
+              <span>{session.viewerCount} spectateur{session.viewerCount > 1 ? 's' : ''}</span>
+            </div>
+          )}
         </div>
 
         {/* Droite : Bouton Face-à-Face 1-to-1 + Compte à Rebours + Switcher de Format Caméléon (Mobile & Desktop) */}

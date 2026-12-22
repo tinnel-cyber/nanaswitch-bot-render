@@ -12,7 +12,7 @@ import {
   subscribeToPlatformSubscriptions,
   DEFAULT_PLATFORM_SUBSCRIPTIONS,
   sanitizePlatformSubscriptions,
-} from '../../utils/firestoreService';
+} from '../../utils/supabaseDataService';
 import { getSuperAdminPlatformConfig, isSuperAdminLocally } from '../../services/superAdminService';
 import { formatCFA, playTapBeep, playValidationBeep, playCashChime } from '../../utils/audio';
 import { UltimateCheckout, PaymentSuccessDetails } from '../../services/nana-switch/payment/UltimateCheckout';
@@ -200,6 +200,9 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
     });
   };
 
+  const [subscriptionIntentOrderId, setSubscriptionIntentOrderId] = useState<string>('');
+  const [intentError, setIntentError] = useState<string | null>(null);
+
   // Réinitialiser strictement le tunnel à chaque ouverture
   useEffect(() => {
     if (isOpen) {
@@ -214,6 +217,8 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
       setIsProcessing(false);
       setSelectedAddonIds([]);
       setDownsellAccepted(false);
+      setSubscriptionIntentOrderId('');
+      setIntentError(null);
     }
   }, [isOpen, initialPlanId]);
 
@@ -225,6 +230,8 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
     setIsProcessing(false);
     setSelectedAddonIds([]);
     setDownsellAccepted(false);
+    setSubscriptionIntentOrderId('');
+    setIntentError(null);
 
     if (typeof window !== 'undefined') {
       try {
@@ -264,10 +271,16 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
     return sum + (addon?.price || 0);
   }, 0);
 
-  const downsellDiscountAmount = downsellAccepted ? 2000 : 0;
+  const isFirstLaunchMonthEligible = Boolean(
+    !effectiveSubscription?.transactionRef &&
+    !effectiveSubscription?.lastAmountPaid &&
+    currentPlan.period !== 'an' &&
+    (typeof window === 'undefined' || !localStorage.getItem(`nana_launch_discount_used_${effectiveStoreId}`))
+  );
+  const downsellDiscountAmount = (downsellAccepted && isFirstLaunchMonthEligible) ? 2000 : 0;
   const isFreePlan = (currentPlan?.price === 0 || currentPlan?.id === 'free') && addonsTotal === 0;
   const rawTotal = (isFreePlan ? 0 : modularCalculation.totalPrice) + addonsTotal - downsellDiscountAmount;
-  const montantTotal = isFreePlan ? 0 : Math.max(1000, rawTotal);
+  const montantTotal = isFreePlan ? 0 : Math.max(5000, rawTotal);
 
   // Écouteur temps réel Supabase Realtime sur les abonnements
   // Ne déclenche JAMAIS l'écran de succès par défaut sur un abonnement déjà actif
@@ -381,10 +394,42 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
     setIsProcessing(false);
   };
 
-  // Callback de succès du composant SPaymentGateway
+  // Callback de succès du composant UltimateCheckout (vérification serveur + activation Supabase)
   const handleGatewaySuccess = async (details: PaymentSuccessDetails) => {
     playCashChime();
     setIsProcessing(true);
+    setIntentError(null);
+
+    const billingCycle = currentPlan.period === 'an' ? 'ANNUAL' : 'MONTHLY';
+    const targetOrderId = subscriptionIntentOrderId || details.transactionId;
+
+    try {
+      const res = await fetch('/api/merchant/subscription/activate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          universeId: effectiveStoreId,
+          orderId: targetOrderId,
+          planId: currentPlan.id,
+          planName: currentPlan.name,
+          billingCycle,
+          amount: details.amount || montantTotal,
+          transactionId: details.transactionId,
+          paymentMethod: details.operator?.name || details.paymentMethod || 'MOBILE_MONEY',
+          customerPhone: details.phoneNumber || safeUser.phone || '',
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setIntentError(json?.error || 'Impossible de vérifier et activer cet abonnement sur le serveur.');
+        setIsProcessing(false);
+        return;
+      }
+    } catch (err: any) {
+      setIntentError(err?.message || 'Erreur réseau lors de l\'activation de l\'abonnement.');
+      setIsProcessing(false);
+      return;
+    }
 
     const durationDays = currentPlan.period === 'an' ? 365 : currentPlan.period === 'trimestre' ? 90 : 30;
     const durationMs = durationDays * 24 * 60 * 60 * 1000;
@@ -400,7 +445,7 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
       startedAt: Date.now(),
       lastPaymentMethod: paymentMethodName as any,
       lastAmountPaid: details.amount || montantTotal,
-      transactionRef: details.transactionId,
+      transactionRef: targetOrderId || details.transactionId,
       // Piliers modulaires sélectionnés (Caisse, Vitrine, Formateur)
       selectedPillars: selectedPillars as any,
       isAllInclusive: isAllPillarsSelected,
@@ -408,14 +453,17 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
     };
 
     setPaymentResult({
-      transactionId: details.transactionId,
+      transactionId: targetOrderId || details.transactionId,
       amount: details.amount || montantTotal,
       method: paymentMethodName,
     });
 
     try {
-      await updateStoreSubscription(effectiveStoreId, newSub, safeUser.id, details.transactionId);
+      updateStoreSubscription(effectiveStoreId, newSub, safeUser.id, targetOrderId || details.transactionId).catch(() => {});
       if (typeof window !== 'undefined') {
+        if (downsellAccepted && isFirstLaunchMonthEligible) {
+          localStorage.setItem(`nana_launch_discount_used_${effectiveStoreId}`, 'true');
+        }
         localStorage.setItem('nana_user_plan', currentPlan.id);
         localStorage.setItem('nana_store_plan', currentPlan.id);
         localStorage.setItem('nana_selected_pillars', JSON.stringify(selectedPillars));
@@ -744,14 +792,14 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
                         }`}>
                           {selectedPillars.includes('formateur_lms') && <Check className="w-3 h-3 stroke-[3]" />}
                         </div>
-                        <span className="text-xs font-bold text-white">🎓 Formateur et ses modules uniquement</span>
+                        <span className="text-xs font-bold text-white">🎓 Formateur Pro, Marketplace & Site Complet</span>
                       </div>
                       <span className="text-[11px] font-black text-amber-300">
                         {formatCFA(modularFormateurPrice)}
                       </span>
                     </div>
                     <p className="text-[10px] text-slate-400 leading-snug">
-                      Vidéos illimitées, masterclasses Wameet, examens, diplômes QR-Code et séquestre Escrow.
+                      Académie LMS & diplômes QR, Marketplace personnelle (grand entrepôt) ou site complet Entreprise/Institution (clinique, hôtel, fintech...).
                     </p>
                   </button>
                 </div>
@@ -773,7 +821,7 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
                     <p className="text-[11px] text-slate-400 mt-0.5">
                       {selectedPillars.length === 1 && selectedPillars[0] === 'caisse_pos' && 'Modules Caisse physique et gestion de caisse activés.'}
                       {selectedPillars.length === 1 && selectedPillars[0] === 'vitrine_web' && 'Modules Boutique en ligne et commandes WhatsApp activés.'}
-                      {selectedPillars.length === 1 && selectedPillars[0] === 'formateur_lms' && 'Modules Académie en ligne, cours vidéo et certificats QR activés.'}
+                      {selectedPillars.length === 1 && selectedPillars[0] === 'formateur_lms' && 'Académie LMS, Marketplace personnelle (grand entrepôt) & Site complet Entreprise/Institution activés.'}
                       {selectedPillars.length === 2 && 'Les deux volets cochés sont combinés au tarif cumulé exact.'}
                       {selectedPillars.length === 3 && 'Accès complet aux modules sélectionnés pour votre activité.'}
                     </p>
@@ -925,7 +973,7 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
                 type="button"
                 onClick={() => {
                   playTapBeep();
-                  setFunnelStep('DOWNSELL');
+                  setFunnelStep(isFirstLaunchMonthEligible ? 'DOWNSELL' : 'PAYMENT');
                 }}
                 className="w-full py-2 px-3 text-slate-400 hover:text-slate-200 text-xs font-semibold text-center cursor-pointer transition"
               >
@@ -967,7 +1015,7 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
                 <div>
                   <h3 className="text-xs font-black text-white">Coupon de Bienvenue Nanasore</h3>
                   <p className="text-[11px] text-slate-300">
-                    Activez votre caisse aujourd'hui et déduisez directement 2 000 F CFA de votre première facture.
+                    Activez votre caisse aujourd&apos;hui et déduisez 2 000 F CFA uniquement sur votre <strong>1er mois de lancement</strong> (tarif normal appliqué dès le renouvellement).
                   </p>
                 </div>
               </div>
@@ -978,13 +1026,13 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
                   <span className="line-through">{formatCFA(currentPlan.price)}</span>
                 </div>
                 <div className="flex justify-between text-rose-400 font-bold">
-                  <span>Remise immédiate appliquée :</span>
+                  <span>Remise 1er mois de lancement :</span>
                   <span>- 2 000 F CFA</span>
                 </div>
                 <div className="pt-1.5 border-t border-slate-800 flex justify-between font-black text-sm">
-                  <span className="text-white">Nouveau total à régler :</span>
+                  <span className="text-white">Total 1er mois à régler :</span>
                   <span className="text-emerald-400 font-mono">
-                    {formatCFA(Math.max(1000, currentPlan.price - 2000))}
+                    {formatCFA(Math.max(5000, currentPlan.price - 2000))}
                   </span>
                 </div>
               </div>
@@ -1043,31 +1091,77 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
             </div>
 
             {/* Passerelle de paiement 100% automatique UltimateCheckout */}
+            {intentError && (
+              <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-500/40 text-xs text-rose-200 font-semibold">
+                {intentError}
+              </div>
+            )}
             <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-1 sm:p-3 overflow-hidden">
-              <UltimateCheckout
-                isModal={false}
-                enablePhysicalPosToken={false}
-                merchantId="nanasore_platform"
-                storeName="NaNaSwitch Cloud"
-                product={{
-                  id: currentPlan.id,
-                  name: currentPlan.name,
-                  price: montantTotal,
-                  description: `Abonnement SaaS Nanasore - ${currentPlan.name}`
-                }}
-                amount={montantTotal}
-                currency="FCFA"
-                orderDescription={`Abonnement SaaS Nanasore - ${currentPlan.name}`}
-                orderId={`SUB-${effectiveStoreId}-${Date.now().toString(36).toUpperCase()}`}
-                defaultPhone={safeUser.phone || ''}
-                defaultCustomerName={safeUser.name || ''}
-                defaultEmail={safeUser.email || ''}
-                onSuccess={handleGatewaySuccess}
-                onCancel={() => {
-                  playTapBeep();
-                  setFunnelStep('PLAN_SELECTION');
-                }}
-              />
+              {!subscriptionIntentOrderId ? (
+                <div className="p-6 text-center space-y-3">
+                  <p className="text-xs text-slate-300">
+                    Initialisation sécurisée de votre intention d&apos;abonnement ({currentPlan.name} • {formatCFA(montantTotal)})...
+                  </p>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIntentError(null);
+                      try {
+                        const res = await fetch('/api/merchant/subscription/intent', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            universeId: effectiveStoreId,
+                            planId: currentPlan.id,
+                            planName: currentPlan.name,
+                            billingCycle: currentPlan.period === 'an' ? 'ANNUAL' : 'MONTHLY',
+                            amount: montantTotal,
+                            customerEmail: safeUser.email || '',
+                          }),
+                        });
+                        const json = await res.json().catch(() => null);
+                        if (!res.ok || !json?.success || !json?.orderId) {
+                          setIntentError(json?.error || "Impossible d'initialiser l'abonnement sécurisé.");
+                          return;
+                        }
+                        setSubscriptionIntentOrderId(json.orderId);
+                      } catch (err: any) {
+                        setIntentError(err?.message || "Erreur réseau lors de l'initialisation.");
+                      }
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer"
+                  >
+                    Lancer le paiement sécurisé ({formatCFA(montantTotal)})
+                  </button>
+                </div>
+              ) : (
+                <UltimateCheckout
+                  isModal={false}
+                  enablePhysicalPosToken={false}
+                  merchantId="nanasore_platform"
+                  storeName="NaNaSwitch Cloud"
+                  product={{
+                    id: currentPlan.id,
+                    name: `${currentPlan.name} (${isAllPillarsSelected ? 'Pack Complet' : `${selectedPillars.length} volet${selectedPillars.length > 1 ? 's' : ''}`})`,
+                    price: montantTotal,
+                    description: `Abonnement SaaS Nanasore - ${currentPlan.name}${selectedAddonIds.length > 0 ? ` • + ${selectedAddonIds.length} option(s)` : ''}${downsellAccepted ? ' • Remise -2 000 F' : ''}`,
+                    itemType: 'subscription',
+                  }}
+                  amount={montantTotal}
+                  currency="FCFA"
+                  orderDescription={`Abonnement SaaS Nanasore - ${currentPlan.name}`}
+                  orderId={subscriptionIntentOrderId}
+                  defaultPhone={safeUser.phone || ''}
+                  defaultCustomerName={safeUser.name || ''}
+                  defaultEmail={safeUser.email || ''}
+                  onSuccess={handleGatewaySuccess}
+                  onCancel={() => {
+                    playTapBeep();
+                    setSubscriptionIntentOrderId('');
+                    setFunnelStep('PLAN_SELECTION');
+                  }}
+                />
+              )}
             </div>
           </div>
         )}

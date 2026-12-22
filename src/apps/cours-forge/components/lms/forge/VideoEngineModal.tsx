@@ -141,6 +141,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
       const formData = new FormData();
       formData.append('fileName', file.name);
       formData.append('fileType', file.type || 'video/mp4');
+      formData.append('context', 'course-forge-premium');
 
       // 2. Demander l'URL pré-signée S3
       const response = await fetch('/api/get-upload-url', {
@@ -210,7 +211,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
     }
   };
 
-  // Pipeline de Synthèse Avatar IA connecté à la Callable Function Firebase & Replicate
+  // Pipeline de Synthèse Avatar IA connecté à l'API Nanasore & Replicate
   const handleStartAiGeneration = async () => {
     if (!aiScript.trim()) {
       alert("Veuillez saisir le texte ou script que l'avatar vidéo doit énoncer.");
@@ -285,9 +286,9 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
       aiErrorMessage: aiErrorMessage || undefined,
     };
 
-    // Sauvegarde asynchrone dans Firestore (sans bloquer la fermeture)
+    // Sauvegarde asynchrone dans Supabase (sans bloquer la fermeture)
     updateLessonBranding(courseId, nodeId, hideBranding, youtubeUrl).catch(err => {
-      console.warn("Mise à jour Firestore en tâche de fond:", err);
+      console.warn("Mise à jour Supabase en tâche de fond:", err);
     });
 
     onSave(nodeId, config);
@@ -295,25 +296,25 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/50 backdrop-blur-md animate-fadeIn">
+      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-3xl bg-white border border-[#E2E8F0] shadow-2xl overflow-hidden">
         
         {/* En-tête de la Modal */}
-        <div className="px-6 py-4 border-b border-slate-800 bg-slate-950/80 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-[#E2E8F0] bg-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shadow-inner">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-[#1D4ED8] shadow-inner">
               <Video className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-black text-white">
+                <h3 className="text-base font-black text-[#0F172A]">
                   Moteur de Production Vidéo
                 </h3>
-                <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 text-[10px] font-bold border border-indigo-500/30">
+                <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 text-[#1D4ED8] text-[10px] font-bold border border-indigo-500/30">
                   Hybride : Manuel & IA
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-500">
                 Paramétrage de la leçon vidéo pour le nœud visualisé
               </p>
             </div>
@@ -321,14 +322,14 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
 
           {/* Toggle Sélecteur de Mode */}
           <div className="flex items-center gap-2">
-            <div className="flex p-1 bg-slate-900 border border-slate-800 rounded-xl">
+            <div className="flex p-1 bg-white border border-[#E2E8F0] rounded-xl">
               <button
                 type="button"
                 onClick={() => setActiveTab('MANUAL_UPLOAD')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   activeTab === 'MANUAL_UPLOAD'
                     ? 'bg-indigo-500 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-500 hover:text-white'
                 }`}
               >
                 <HardDrive className="w-3.5 h-3.5" />
@@ -340,7 +341,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   activeTab === 'YOUTUBE_EMBED'
                     ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-500 hover:text-white'
                 }`}
               >
                 <Youtube className="w-3.5 h-3.5" />
@@ -352,10 +353,10 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   activeTab === 'AI_AVATAR'
                     ? 'bg-rose-500 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-500 hover:text-white'
                 }`}
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Video className="w-3.5 h-3.5" />
                 <span>Avatar IA</span>
                 <Crown className="w-3 h-3 text-amber-400 fill-amber-400/20" />
               </button>
@@ -364,7 +365,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
+              className="p-2 rounded-xl text-slate-500 hover:text-[#0F172A] hover:bg-[#F8F9FA] transition"
             >
               <X className="w-5 h-5" />
             </button>
@@ -374,20 +375,20 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
         {/* Corps de la Modal */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Métadonnées de base */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-950/60 p-4 rounded-2xl border border-slate-800">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[#F8F9FA] p-4 rounded-2xl border border-[#E2E8F0]">
             <div className="sm:col-span-2 space-y-1">
-              <label className="text-xs font-bold text-slate-300">Titre de la Leçon</label>
+              <label className="text-xs font-bold text-slate-700">Titre de la Leçon</label>
               <input
                 type="text"
                 value={title}
                 onChange={e => setTitle(e.target.value)}
                 placeholder="Ex: Architecture des flux Mobile Money"
-                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:ring-1 focus:ring-indigo-500"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E8F0] text-xs text-[#0F172A] placeholder-slate-500 focus:ring-1 focus:ring-indigo-500"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-300 flex items-center gap-1">
-                <Clock className="w-3 h-3 text-indigo-400" />
+              <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                <Clock className="w-3 h-3 text-[#1D4ED8]" />
                 <span>Durée Estimée</span>
               </label>
               <div className="flex items-center gap-2">
@@ -397,9 +398,9 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                   max={180}
                   value={durationMinutes}
                   onChange={e => setDurationMinutes(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-mono text-center focus:ring-1 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E8F0] text-xs text-[#0F172A] font-mono text-center focus:ring-1 focus:ring-indigo-500"
                 />
-                <span className="text-xs text-slate-400 font-bold">min</span>
+                <span className="text-xs text-slate-500 font-bold">min</span>
               </div>
             </div>
           </div>
@@ -407,22 +408,22 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
           {/* ======================================================== */}
           {/* PARAMÈTRE GLOBAL : MASQUER LE BRANDING YOUTUBE */}
           {/* ======================================================== */}
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950/90 via-slate-900/90 to-indigo-950/40 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
+          <div className="p-4 rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
             <div className="space-y-1 max-w-xl">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span className="text-xs font-black text-white uppercase tracking-wider">
+                <span className="text-xs font-black text-[#0F172A] uppercase tracking-wider">
                   Protection Marque Blanche LMS
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-500/10 text-emerald-700 border border-emerald-500/30">
                   Zero-Branding
                 </span>
               </div>
-              <h4 className="text-xs sm:text-sm font-black text-slate-200">
+              <h4 className="text-xs sm:text-sm font-black text-[#0F172A]">
                 Masquer le logo et le branding YouTube lors de la lecture
               </h4>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                Neutralise l&apos;interface native YouTube, applique l&apos;overlay sécurisé anti-fuite (<code className="text-indigo-300 font-mono">scale-107</code> &amp; <code className="text-indigo-300 font-mono">pointer-events-none</code>) et déploie les contrôles sur-mesure HTML5 NaNa Academy.
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Neutralise l&apos;interface native YouTube, applique l&apos;overlay sécurisé anti-fuite (<code className="text-[#1D4ED8] font-mono">scale-107</code> &amp; <code className="text-[#1D4ED8] font-mono">pointer-events-none</code>) et déploie les contrôles sur-mesure HTML5 NaNa Academy.
               </p>
             </div>
 
@@ -455,12 +456,12 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
           {activeTab === 'YOUTUBE_EMBED' && (
             <div className="space-y-5">
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-300 flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
                     <Youtube className="w-4 h-4 text-red-500" />
                     <span>Lien Vidéo YouTube (Watch, Embed ou YouTu.be)</span>
                   </span>
-                  <span className="text-[10.5px] text-slate-400 font-normal">
+                  <span className="text-[10.5px] text-slate-500 font-normal">
                     Lien public ou non-répertorié
                   </span>
                 </label>
@@ -472,7 +473,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                       value={youtubeUrl}
                       onChange={(e) => setYoutubeUrl(e.target.value)}
                       placeholder="https://www.youtube.com/watch?v=... ou https://youtu.be/..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-red-500/50 focus:border-red-500"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] text-xs text-[#0F172A] placeholder-slate-500 focus:ring-2 focus:ring-red-500/50 focus:border-red-500"
                     />
                   </div>
                   <button
@@ -485,7 +486,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                         // ignore
                       }
                     }}
-                    className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-bold border border-slate-700 transition cursor-pointer"
+                    className="px-3.5 py-2.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 hover:text-[#0F172A] text-xs font-bold border border-[#E2E8F0] transition cursor-pointer"
                   >
                     Coller
                   </button>
@@ -495,8 +496,8 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
               {/* Aperçu direct avec StealthYouTubePlayer */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                    <Eye className="w-3.5 h-3.5 text-indigo-400" />
+                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <Eye className="w-3.5 h-3.5 text-[#1D4ED8]" />
                     <span>Aperçu en Direct du Lecteur Furtif NaNa</span>
                   </span>
                   {hideBranding && (
@@ -507,7 +508,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                   )}
                 </div>
 
-                <div className="rounded-2xl overflow-hidden border border-slate-800 bg-black shadow-xl">
+                <div className="rounded-2xl overflow-hidden border border-[#E2E8F0] bg-black shadow-xl">
                   <StealthYouTubePlayer
                     videoUrl={youtubeUrl}
                     title={title}
@@ -520,7 +521,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
           )}
 
           {/* ======================================================== */}
-          {/* OPTION 1 : UPLOAD MANUEL (Firebase Storage Chunked) */}
+          {/* OPTION 1 : UPLOAD MANUEL (Cloud R2 Storage Chunked) */}
           {/* ======================================================== */}
           {activeTab === 'MANUAL_UPLOAD' && (
             <div className="space-y-5">
@@ -536,16 +537,16 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                 /* Dropzone d'upload */
                 <div
                   onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-3xl p-8 text-center cursor-pointer bg-slate-950/40 hover:bg-slate-900/50 transition duration-200 group space-y-3"
+                  className="border-2 border-dashed border-[#E2E8F0] hover:border-indigo-500 rounded-3xl p-8 text-center cursor-pointer bg-[#F8F9FA] hover:bg-white transition duration-200 group space-y-3"
                 >
-                  <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 text-indigo-400 mx-auto flex items-center justify-center group-hover:scale-110 transition duration-200">
+                  <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 text-[#1D4ED8] mx-auto flex items-center justify-center group-hover:scale-110 transition duration-200">
                     <Upload className="w-7 h-7" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-white">
+                    <h4 className="text-sm font-bold text-[#0F172A]">
                       Déposez votre fichier vidéo MP4 ou parcourez votre disque
                     </h4>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-xs text-slate-500 mt-1">
                       Supporte les fichiers MP4, MOV jusqu&apos;à 2 Go avec téléversement par morceaux (chunks de 5 MB).
                     </p>
                   </div>
@@ -558,7 +559,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                 </div>
               ) : isUploading ? (
                 /* Indicateur de Progression Circulaire SVG */
-                <div className="p-8 rounded-3xl bg-slate-950/80 border border-slate-800 flex flex-col items-center justify-center space-y-4">
+                <div className="p-8 rounded-3xl bg-white border border-[#E2E8F0] flex flex-col items-center justify-center space-y-4">
                   <div className="relative w-32 h-32">
                     {/* SVG Circle */}
                     <svg className="w-full h-full transform -rotate-90">
@@ -584,21 +585,21 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                       />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-2xl font-black text-white font-mono">
+                      <span className="text-2xl font-black text-[#0F172A] font-mono">
                         {uploadProgress}%
                       </span>
-                      <span className="text-[10px] uppercase font-bold text-indigo-400">
+                      <span className="text-[10px] uppercase font-bold text-[#1D4ED8]">
                         Téléversement
                       </span>
                     </div>
                   </div>
 
                   <div className="text-center space-y-1">
-                    <h5 className="text-sm font-bold text-white">
+                    <h5 className="text-sm font-bold text-[#0F172A]">
                       {manualFileName || 'video_formation_module.mp4'}
                     </h5>
-                    <p className="text-xs text-slate-400">
-                      Envoi par chunks de 5MB vers Firebase Cloud Storage...
+                    <p className="text-xs text-slate-500">
+                      Envoi par chunks de 5MB vers Cloud R2 Storage...
                     </p>
                   </div>
                 </div>
@@ -608,7 +609,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                      <span className="text-xs font-bold text-white">
+                      <span className="text-xs font-bold text-[#0F172A]">
                         Fichier vidéo téléversé avec succès ({manualFileName})
                       </span>
                     </div>
@@ -619,14 +620,14 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                         setUploadProgress(0);
                         setTimeout(() => fileInputRef.current?.click(), 100);
                       }}
-                      className="text-xs text-indigo-400 hover:text-indigo-300 underline font-semibold"
+                      className="text-xs text-[#1D4ED8] hover:text-[#1D4ED8] underline font-semibold"
                     >
                       Remplacer la vidéo
                     </button>
                   </div>
 
                   {/* Lecteur Vidéo Natif */}
-                  <div className="relative rounded-2xl overflow-hidden border border-slate-800 bg-black aspect-video max-h-[340px] flex items-center justify-center">
+                  <div className="relative rounded-2xl overflow-hidden border border-[#E2E8F0] bg-black aspect-video max-h-[340px] flex items-center justify-center">
                     {manualVideoUrl ? (
                       <video
                         src={manualVideoUrl}
@@ -653,21 +654,21 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
               {/* Choix de l'avatar avec Menu Déroulant (Cahier des charges) */}
               <div className="space-y-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                  <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                     <UserCheck className="w-3.5 h-3.5 text-rose-400" />
                     <span>Sélectionnez le Présentateur Virtuel</span>
                   </label>
 
                   {/* Menu déroulant de sélection d'avatar */}
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-slate-400 font-semibold">Avatar :</span>
+                    <span className="text-[11px] text-slate-500 font-semibold">Avatar :</span>
                     <select
                       value={aiAvatarModel}
                       onChange={e => setAiAvatarModel(e.target.value)}
-                      className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white font-bold focus:border-rose-500 outline-none cursor-pointer"
+                      className="bg-[#F8F9FA] border border-[#E2E8F0] rounded-xl px-3 py-1.5 text-xs text-[#0F172A] font-bold focus:border-rose-500 outline-none cursor-pointer"
                     >
                       {AVATAR_MODELS.map(model => (
-                        <option key={model.id} value={model.id} className="bg-slate-900 text-white">
+                        <option key={model.id} value={model.id} className="bg-white text-[#0F172A]">
                           {model.name} — {model.role}
                         </option>
                       ))}
@@ -685,23 +686,23 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                         className={`p-3 rounded-2xl border cursor-pointer transition flex flex-col justify-between ${
                           isSelected
                             ? 'bg-rose-500/10 border-rose-500/80 ring-2 ring-rose-500 shadow-lg shadow-rose-950/40'
-                            : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                            : 'bg-[#F8F9FA] border-[#E2E8F0] hover:border-[#E2E8F0]'
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
                           <img
                             src={model.avatarUrl}
                             alt={model.name}
-                            className="w-10 h-10 rounded-xl object-cover border border-slate-700"
+                            className="w-10 h-10 rounded-xl object-cover border border-[#E2E8F0]"
                           />
                           <div>
-                            <div className="text-xs font-bold text-white flex items-center gap-1">
+                            <div className="text-xs font-bold text-[#0F172A] flex items-center gap-1">
                               <span>{model.name}</span>
                             </div>
-                            <div className="text-[10px] text-rose-300 font-semibold">{model.role}</div>
+                            <div className="text-[10px] text-rose-700 font-semibold">{model.role}</div>
                           </div>
                         </div>
-                        <p className="text-[10.5px] text-slate-400 mt-2 line-clamp-2">
+                        <p className="text-[10.5px] text-slate-500 mt-2 line-clamp-2">
                           {model.desc}
                         </p>
                       </div>
@@ -713,8 +714,8 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
               {/* Tonalité Vocale & Prompt de Script */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                    <Mic className="w-3.5 h-3.5 text-indigo-400" />
+                  <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <Mic className="w-3.5 h-3.5 text-[#1D4ED8]" />
                     <span>Tonalité Vocale</span>
                   </label>
                   <div className="space-y-2">
@@ -729,8 +730,8 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                         onClick={() => setAiVoiceTone(t.id as any)}
                         className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold border transition ${
                           aiVoiceTone === t.id
-                            ? 'bg-indigo-500/20 border-indigo-500 text-indigo-300'
-                            : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-white'
+                            ? 'bg-indigo-500/20 border-indigo-500 text-[#1D4ED8]'
+                            : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-500 hover:text-white'
                         }`}
                       >
                         {t.label}
@@ -741,8 +742,8 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
 
                 <div className="md:col-span-2 space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-rose-400" />
+                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                      <Video className="w-3.5 h-3.5 text-rose-500" />
                       <span>Texte & Script de la Leçon (Générateur Lip-Sync)</span>
                     </label>
                     <span className="text-[10.5px] text-slate-500 font-mono">
@@ -754,7 +755,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                     value={aiScript}
                     onChange={e => setAiScript(e.target.value)}
                     placeholder="Saisissez ou collez le script que l'avatar IA doit énoncer avec synchronisation labiale..."
-                    className="w-full p-3 rounded-2xl bg-slate-950 border border-slate-700 text-xs text-slate-200 placeholder-slate-500 focus:ring-1 focus:ring-rose-500 leading-relaxed font-sans"
+                    className="w-full p-3 rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] text-xs text-[#0F172A] placeholder-slate-500 focus:ring-1 focus:ring-rose-500 leading-relaxed font-sans"
                   />
                 </div>
               </div>
@@ -775,22 +776,22 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                     }}
                     className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-500 to-indigo-600 hover:opacity-95 text-white font-black text-xs sm:text-sm transition shadow-xl shadow-rose-600/30 flex items-center justify-center gap-2 cursor-pointer active:scale-95 group"
                   >
-                    <Sparkles className="w-4 h-4 text-amber-300 group-hover:rotate-12 transition-transform" />
-                    <span>✨ Générer avec avatar vidéo</span>
+                    <Play className="w-4 h-4 text-white" />
+                    <span>Générer avec avatar vidéo</span>
                     <Crown className="w-4 h-4 text-amber-400 fill-amber-400/20 shrink-0" />
                   </button>
                 </div>
               )}
 
               {aiRenderStatus === 'GENERATING' && (
-                <div className="p-6 rounded-2xl bg-slate-950 border border-rose-500/40 space-y-4">
+                <div className="p-6 rounded-2xl bg-[#F8F9FA] border border-rose-500/40 space-y-4">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full border-2 border-rose-500 border-t-transparent animate-spin flex items-center justify-center text-rose-400" />
                     <div>
-                      <h5 className="text-xs font-bold text-white">
+                      <h5 className="text-xs font-bold text-[#0F172A]">
                         Traitement de la Synthèse Multimodale en cours...
                       </h5>
-                      <p className="text-[11px] text-rose-300 font-semibold">
+                      <p className="text-[11px] text-rose-700 font-semibold">
                         Étape {aiStepIndex + 1}/4 : {
                           [
                             'Analyse sémantique & phonétique du script',
@@ -803,7 +804,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-[#F8F9FA] rounded-full overflow-hidden">
                     <div
                       className="h-full bg-gradient-to-r from-rose-500 to-indigo-500 transition-all duration-700"
                       style={{ width: `${((aiStepIndex + 1) / 4) * 100}%` }}
@@ -814,7 +815,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
 
               {aiRenderStatus === 'READY' && (
                 <div className="space-y-4">
-                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between">
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 text-xs flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                       <span>Avatar IA synthétisé avec succès avec lip-sync parfait !</span>
@@ -822,7 +823,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                     <button
                       type="button"
                       onClick={handleStartAiGeneration}
-                      className="text-[11px] text-emerald-400 hover:text-emerald-300 underline font-bold flex items-center gap-1"
+                      className="text-[11px] text-emerald-400 hover:text-emerald-700 underline font-bold flex items-center gap-1"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>Régénérer</span>
@@ -830,7 +831,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                   </div>
 
                   {/* Lecteur Vidéo de l'Avatar */}
-                  <div className="relative rounded-2xl overflow-hidden border border-slate-800 bg-black aspect-video max-h-[340px]">
+                  <div className="relative rounded-2xl overflow-hidden border border-[#E2E8F0] bg-black aspect-video max-h-[340px]">
                     <video
                       src={aiVideoUrl}
                       controls
@@ -845,10 +846,10 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                   <div className="flex items-start gap-3">
                     <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
                     <div className="space-y-1">
-                      <h5 className="text-xs font-bold text-rose-300">
+                      <h5 className="text-xs font-bold text-rose-700">
                         Échec de la synthèse de l'avatar vidéo
                       </h5>
-                      <p className="text-[11px] text-slate-300 leading-relaxed">
+                      <p className="text-[11px] text-slate-700 leading-relaxed">
                         {aiErrorMessage || "Le service de rendu IA n'a pu générer la vidéo. Aucun fichier factice arbitraire n'a été substitué."}
                       </p>
                     </div>
@@ -875,7 +876,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
                           }
                         }}
                         placeholder="Ou collez l'URL directe d'un avatar déjà généré..."
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:border-rose-500 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] text-xs text-[#0F172A] placeholder-slate-500 focus:border-rose-500 outline-none"
                       />
                     </div>
                   </div>
@@ -886,9 +887,9 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
         </div>
 
         {/* Pied de Page de la Modal */}
-        <div className="px-6 py-4 border-t border-slate-800 bg-slate-950 flex items-center justify-between">
-          <div className="text-xs text-slate-400">
-            Mode sélectionné : <span className="text-white font-bold">{
+        <div className="px-6 py-4 border-t border-[#E2E8F0] bg-[#F8F9FA] flex items-center justify-between">
+          <div className="text-xs text-slate-500">
+            Mode sélectionné : <span className="text-[#0F172A] font-bold">{
               activeTab === 'MANUAL_UPLOAD' 
                 ? 'MP4 Manuel' 
                 : activeTab === 'YOUTUBE_EMBED' 
@@ -901,7 +902,7 @@ export const VideoEngineModal: React.FC<VideoEngineModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
+              className="px-4 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 text-xs font-bold transition"
             >
               Annuler
             </button>

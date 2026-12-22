@@ -9,7 +9,9 @@
  * - Fournit l'état en temps réel du quota quotidien
  */
 
-export type LiveStreamProvider = 'MEDIAMTX' | 'YOUTUBE' | 'JITSI';
+export type LiveStreamProvider = 'MEDIAMTX' | 'GCORE' | 'YOUTUBE' | 'JITSI' | 'DAILY';
+
+export type LiveRoomModeType = 'WEBINAR' | 'CLASSROOM' | 'MULTISTREAM' | 'SOLO';
 
 export interface StartLiveOptions {
   storeId?: string;
@@ -18,6 +20,12 @@ export interface StartLiveOptions {
   hostName?: string;
   hostAvatar?: string;
   forceProvider?: LiveStreamProvider;
+  roomMode?: LiveRoomModeType;
+  multistreamEnabled?: boolean;
+  expectedViewers?: number;
+  isPaid?: boolean;
+  youtubeVideoId?: string;
+  youtubeUrl?: string;
   metadata?: Record<string, any>;
 }
 
@@ -40,12 +48,29 @@ export interface StartLiveResponse {
   providerType: LiveStreamProvider;
   isFallback: boolean;
   failoverReason?: string | null;
+  routingReason?: string;
   quotaInfo?: LiveStreamQuotaInfo;
   whipUrl?: string;
   hlsUrl?: string;
+  gcore?: {
+    streamId?: string;
+    whipUrl?: string;
+    rtmpUrl?: string;
+    srtUrl?: string;
+    backupPushUrl?: string;
+    hlsUrl?: string;
+    dashUrl?: string;
+    iframeUrl?: string;
+  };
+  daily?: {
+    roomName: string;
+    roomUrl: string;
+    embedUrl: string;
+    privacy?: string;
+  };
   youtube?: {
     videoId: string;
-    broadcastId: string;
+    broadcastId?: string;
     watchUrl: string;
     embedUrl: string;
     rtmp?: {
@@ -63,20 +88,26 @@ export interface StartLiveResponse {
   };
   embedUrl: string;
   streamUrl: string;
+  stopToken?: string;
   status: 'live' | 'ended';
   startedAt: string;
   latencyMs?: number;
   error?: string;
 }
 
-import { getApiBaseUrl, buildStoreWhipUrl, buildStoreHlsUrl } from '../config/liveStreamConfig';
+export interface LiveProviderCapability {
+  provider: LiveStreamProvider;
+  configured: boolean;
+  role: string;
+  active: boolean;
+}
 
-const API_BASE_URL = typeof window !== 'undefined'
-  ? (window.location.hostname === 'localhost' ? 'http://localhost:10000' : getApiBaseUrl())
-  : getApiBaseUrl();
+import { fetchLiveApiWithFailover, buildStoreWhipUrl, buildStoreHlsUrl, getSafeJitsiDomain } from '../config/liveStreamConfig';
 
 /**
- * 1. Déclenche une session Live MediaMTX (WHIP + HLS) via le backend Northflank
+ * 1. Déclenche une session Live via le Smart Stream Router (/api/lives/start)
+ *    Route automatiquement entre MediaMTX (solo/faible charge), Gcore (multistream/haute charge),
+ *    YouTube Live (gratuit illimité), Daily.co (VIP interactif) et Jitsi (classes gratuites).
  */
 export async function startLiveStream(options: StartLiveOptions = {}): Promise<StartLiveResponse> {
   const storeSlug = options.storeId || 'nanasore_central_hub';
@@ -87,11 +118,17 @@ export async function startLiveStream(options: StartLiveOptions = {}): Promise<S
     hostName: options.hostName || 'Vendeur Wameet',
     hostAvatar: options.hostAvatar,
     forceProvider: options.forceProvider,
+    roomMode: options.roomMode,
+    multistreamEnabled: options.multistreamEnabled,
+    expectedViewers: options.expectedViewers,
+    isPaid: options.isPaid,
+    youtubeVideoId: options.youtubeVideoId,
+    youtubeUrl: options.youtubeUrl,
     metadata: options.metadata || {}
   };
 
   try {
-    const res = await fetch(`${API_BASE_URL}/api/lives/start`, {
+    const res = await fetchLiveApiWithFailover('/api/lives/start', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -106,7 +143,29 @@ export async function startLiveStream(options: StartLiveOptions = {}): Promise<S
     const data: StartLiveResponse = await res.json();
     return data;
   } catch (err: any) {
-    console.warn('[LIVE ROUTER CLIENT] Erreur appel API backend, utilisation directe des endpoints MediaMTX :', err.message);
+    console.warn('[LIVE ROUTER CLIENT] Erreur appel API backend, repli local :', err.message);
+
+    if (options.forceProvider === 'JITSI' || options.roomMode === 'CLASSROOM') {
+      const domain = getSafeJitsiDomain();
+      const roomName = `Nanasore_${storeSlug}_${Date.now()}`.replace(/[^a-zA-Z0-9_-]/g, '');
+      const joinUrl = `https://${domain}/${roomName}`;
+      return {
+        success: true,
+        liveId: `live_${storeSlug}_${Date.now()}`,
+        storeId: storeSlug,
+        title: options.title || 'Session Interactive Wameet',
+        provider: 'JITSI',
+        providerType: 'JITSI',
+        isFallback: true,
+        failoverReason: err.message,
+        routingReason: 'Repli client Jitsi (mode interactif)',
+        jitsi: { domain, roomName, joinUrl, embedUrl: joinUrl },
+        embedUrl: joinUrl,
+        streamUrl: joinUrl,
+        status: 'live',
+        startedAt: new Date().toISOString()
+      };
+    }
 
     const whipUrl = buildStoreWhipUrl(storeSlug);
     const hlsUrl = buildStoreHlsUrl(storeSlug);
@@ -118,7 +177,9 @@ export async function startLiveStream(options: StartLiveOptions = {}): Promise<S
       title: options.title || 'Live Shopping Wameet',
       provider: 'MEDIAMTX',
       providerType: 'MEDIAMTX',
-      isFallback: false,
+      isFallback: true,
+      failoverReason: err.message,
+      routingReason: 'Repli client MediaMTX direct',
       whipUrl,
       hlsUrl,
       embedUrl: hlsUrl,
@@ -130,18 +191,18 @@ export async function startLiveStream(options: StartLiveOptions = {}): Promise<S
 }
 
 /**
- * 2. Récupère le statut du quota YouTube quotidien
+ * 2. Récupère le statut du quota quotidien
  */
 export async function getLiveStreamQuota(): Promise<LiveStreamQuotaInfo | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/lives/quota`);
+    const res = await fetchLiveApiWithFailover('/api/lives/quota', { method: 'GET' }, { attachAuth: false });
     if (!res.ok) return null;
     const data = await res.json();
     return {
       todayCount: data.currentCount || data.todayCount || 0,
       maxDailyLimit: data.maxLimit || data.maxDailyLimit || 30,
       date: data.today || data.date || new Date().toISOString().split('T')[0],
-      quotaExceeded: !data.allowed
+      quotaExceeded: Boolean(data.quotaExceeded)
     };
   } catch (err) {
     console.warn('[LIVE ROUTER CLIENT] Impossible de lire le quota :', err);
@@ -150,11 +211,28 @@ export async function getLiveStreamQuota(): Promise<LiveStreamQuotaInfo | null> 
 }
 
 /**
- * 3. Arrête une session de Live
+ * 3. Récupère les fournisseurs configurés sur le routeur backend
+ */
+export async function getLiveRouterCapabilities(): Promise<{
+  providers: LiveProviderCapability[];
+  activeRelays: number;
+  maxRelays: number;
+} | null> {
+  try {
+    const res = await fetchLiveApiWithFailover('/api/lives/providers', { method: 'GET' }, { attachAuth: false });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 4. Arrête une session de Live
  */
 export async function stopLiveStream(liveId: string): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/lives/${liveId}/stop`, {
+    const res = await fetchLiveApiWithFailover(`/api/lives/${encodeURIComponent(liveId)}/stop`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ liveId })

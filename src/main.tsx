@@ -1,4 +1,6 @@
 import './initGlobalReact';
+import { installGlobalSentinelListeners } from './services/sentinelService';
+installGlobalSentinelListeners();
 
 // Bouclier console absolu : interdiction stricte de tout log ou trace Firebase/Firestore dans la console du navigateur
 if (typeof window !== 'undefined') {
@@ -173,7 +175,15 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !isTestE
     if ('caches' in window) {
       caches.keys().then((keys) => {
         keys.forEach((key) => {
-          if (key.includes('v3') || key.includes('v4') || key.includes('v5') || key.includes('v6') || key.includes('v7') || key.includes('v8')) {
+          if (
+            key.includes('v3') ||
+            key.includes('v4') ||
+            key.includes('v5') ||
+            key.includes('v6') ||
+            key.includes('v7') ||
+            key.includes('v8') ||
+            (key.startsWith('nanasore-v') && key !== 'nanasore-v62-appsforger-royal')
+          ) {
             caches.delete(key).catch(() => {});
           }
         });
@@ -194,6 +204,13 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !isTestE
       }).catch(() => {});
     }
   }
+
+  let hasReloadedForSw = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hasReloadedForSw) return;
+    hasReloadedForSw = true;
+    window.location.reload();
+  });
 
   const registerSW = () => {
     const tenantPwa = (window as any).__TENANT_PWA__ as
@@ -218,13 +235,13 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !isTestE
 
     // Mode plateforme interne Nanasore : comportement existant inchangé
     navigator.serviceWorker
-      .register('/sw.js')
+      .register('/sw.js?v=62', { updateViaCache: 'none' })
       .then((registration) => {
         registration.update().catch(() => {});
         if (registration.waiting) {
           registration.waiting.postMessage({ type: 'SKIP_WAITING' });
         }
-        console.log('[PWA] Service Worker actif v9, scope :', registration.scope);
+        console.log('[PWA] Service Worker actif v62, scope :', registration.scope);
       })
       .catch((err) => {
         console.warn('[PWA] Échec enregistrement Service Worker :', err);

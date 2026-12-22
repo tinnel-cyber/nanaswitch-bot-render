@@ -10,13 +10,15 @@ import {
   resetPasswordEmail,
   updateUserPassword,
   logoutUser,
-  getSupabaseCurrentUser
+  getSupabaseCurrentUser,
+  AUTH_BROADCAST_CHANNEL,
 } from '../../services/supabaseAuthService';
 import { supabase } from '../../lib/supabase';
-import { saveUserProfile, getUserProfile, subscribeToPlatformLegal, DEFAULT_PLATFORM_LEGAL } from '../../utils/firestoreService';
+import { saveUserProfile, getUserProfile, subscribeToPlatformLegal, DEFAULT_PLATFORM_LEGAL } from '../../utils/supabaseDataService';
 import { hashMasterPin, generateStoreUniqueId } from '../../utils/managerSecurityService';
 import { syncAuthProfileWithSupabase } from '../../services/authProfileSyncService';
 import { LegalDocModal } from '../../components/common/LegalDocModal';
+import { ConciergeStoreRequestModal } from '../../components/common/ConciergeStoreRequestModal';
 import { NanasoreLogo } from '../../components/common/NanasoreLogo';
 import { 
   ShieldCheck, 
@@ -40,8 +42,16 @@ import {
   Layers,
   CreditCard,
   Building2,
-  Globe
+  Globe,
+  Store,
+  LayoutTemplate,
+  Headphones,
+  ShoppingBag,
+  Wrench,
+  Laptop,
+  Tv
 } from 'lucide-react';
+import { TurnstileWidget } from '../../components/auth/TurnstileWidget';
 
 interface WelcomeAuthScreenProps {
   onLoginSuccess: (user: StoreUser) => void;
@@ -88,10 +98,10 @@ const CAROUSEL_SLIDES: CarouselSlide[] = [
   {
     badge: 'Étape 2 • Quartier Général',
     badgeIcon: <Layers className="w-3.5 h-3.5 text-blue-300" />,
-    title: 'Tableau de Bord Unifié & 27 Modules',
+    title: 'Tableau de Bord Unifié & 37+ Modules',
     subtitle: 'Explorez librement toutes les fonctionnalités et l’Omnibar de recherche universelle.',
     steps: [
-      { title: '1. Navigation Universelle', desc: 'Recherchez et parcourez les 27 modules via l’Omnibar (Ctrl + K).' },
+      { title: '1. Navigation Universelle', desc: 'Recherchez et parcourez les 37+ modules via l’Omnibar (Ctrl + K).' },
       { title: '2. Mode Démo & Lecture', desc: 'Testez l’ensemble des interfaces métiers en visualisation gratuite.' },
       { title: '3. Activation à la Carte', desc: 'Activez vos outils avancés uniquement quand votre activité le demande.' }
     ],
@@ -119,8 +129,31 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
   onBack,
   initialPlan,
 }) => {
-  const [step, setStep] = useState<ScreenStep>('LOGIN');
+  const [step, setStep] = useState<ScreenStep>(() => {
+    try {
+      if (initialPlan) return 'REGISTER';
+      if (typeof window !== 'undefined') {
+        const path = window.location.pathname.toLowerCase();
+        const params = new URLSearchParams(window.location.search);
+        const intent = (params.get('intent') || params.get('mode') || '').toLowerCase();
+        if (
+          path.startsWith('/register') ||
+          path.startsWith('/signup') ||
+          intent === 'vendor' ||
+          intent === 'partner' ||
+          intent === 'ambassador' ||
+          intent === 'register' ||
+          intent === 'signup'
+        ) {
+          return 'REGISTER';
+        }
+      }
+    } catch {}
+    return 'LOGIN';
+  });
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
@@ -128,6 +161,22 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
   const [currentSlide, setCurrentSlide] = useState<number>(0);
 
   // Form Fields
+  const [onboardingTrack, setOnboardingTrack] = useState<'ecommerce' | 'service' | 'digital' | 'livestream' | 'agency_pro'>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const intent = new URLSearchParams(window.location.search).get('intent');
+        if (intent === 'partner' || intent === 'ambassador') return 'agency_pro';
+      }
+      const raw = localStorage.getItem('nana_pending_onboarding_choice');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.track) return parsed.track;
+      }
+    } catch {}
+    return 'ecommerce';
+  });
+  const [expressStoreName, setExpressStoreName] = useState<string>('');
+  const [isConciergeOpen, setIsConciergeOpen] = useState<boolean>(false);
   const [fullName, setFullName] = useState<string>('');
   const [selectedCountry, setSelectedCountry] = useState<string>('BF');
   const [whatsappNumber, setWhatsappNumber] = useState<string>('');
@@ -162,9 +211,10 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
   const [newPasswordSuccessMsg, setNewPasswordSuccessMsg] = useState<string | null>(null);
   const [newPasswordErrorMsg, setNewPasswordErrorMsg] = useState<string | null>(null);
 
-  // Legal Modal
+  // Legal Modal & Consentement explicite (Point 29)
   const [legalConfig, setLegalConfig] = useState<PlatformLegalConfig>(DEFAULT_PLATFORM_LEGAL);
-  const [activeLegalDoc, setActiveLegalDoc] = useState<'LEGAL_MENTIONS' | 'PRIVACY_POLICY' | null>(null);
+  const [activeLegalDoc, setActiveLegalDoc] = useState<'LEGAL_MENTIONS' | 'PRIVACY_POLICY' | 'ESCROW_CLAUSES' | 'AMBASSADOR_RULES' | null>(null);
+  const [acceptedLegalTerms, setAcceptedLegalTerms] = useState<boolean>(false);
 
   // Logo secret tap
   const [logoTapCount, setLogoTapCount] = useState<number>(0);
@@ -186,18 +236,39 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
     return () => unsub();
   }, []);
 
-  // Détection URL /register, /reset-password ou hash Supabase recovery
+  // Détection URL /register, /reset-password, ?step=pin_setup ou hash Supabase recovery
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const pathname = window.location.pathname;
       const params = new URLSearchParams(window.location.search);
       const hash = window.location.hash;
 
+      // Restaurer les informations d'inscription en attente si présentes
+      try {
+        const rawPending = localStorage.getItem('nana_pending_verification');
+        if (rawPending) {
+          const parsed = JSON.parse(rawPending);
+          if (parsed?.email) setEmailInput((prev) => prev || String(parsed.email));
+          if (parsed?.fullName) setFullName((prev) => prev || String(parsed.fullName));
+          if (parsed?.whatsapp) setWhatsappNumber((prev) => prev || String(parsed.whatsapp));
+          if (parsed?.selectedCountry) setSelectedCountry(String(parsed.selectedCountry));
+        }
+      } catch {}
+
+      const urlEmail = params.get('email');
+      if (urlEmail) {
+        setEmailInput(urlEmail.trim());
+      }
+
       const isRecovery =
         pathname.includes('reset-password') ||
         params.get('type') === 'recovery' ||
         params.get('mode') === 'resetPassword' ||
         hash.includes('type=recovery');
+
+      const wantsPinSetup =
+        params.get('step') === 'pin_setup' ||
+        params.get('auth') === 'pin_setup';
 
       if (isRecovery) {
         setStep('RESET_PASSWORD');
@@ -217,6 +288,8 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
             supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken }).catch(() => {});
           }
         }
+      } else if (wantsPinSetup) {
+        setInfoMessage('✓ Votre adresse e-mail est confirmée ! Définissez maintenant votre Master PIN à 4 chiffres pour accéder à votre tableau de bord.');
       } else if (pathname === '/register' || params.get('step') === 'register' || params.get('auth') === 'register') {
         setStep('REGISTER');
       }
@@ -266,18 +339,25 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
   // Au chargement, vérifier session active Supabase Auth
   useEffect(() => {
     const checkCurrentAuth = async () => {
+      const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const wantsPinSetup = params?.get('step') === 'pin_setup' || params?.get('auth') === 'pin_setup';
+
       const fbUser = await getSupabaseCurrentUser();
       if (fbUser) {
-        setEmailInput(fbUser.email || '');
-        if (fbUser.displayName) setFullName(fbUser.displayName);
+        setEmailInput((prev) => fbUser.email || prev);
+        if (fbUser.displayName) setFullName((prev) => prev || fbUser.displayName);
 
-        if (!fbUser.emailVerified && fbUser.providerData.some(p => p.providerId === 'password')) {
+        if (!fbUser.emailVerified && fbUser.providerData.some(p => p.providerId === 'password' || p.providerId === 'email')) {
           setStep('EMAIL_VERIFICATION');
           return;
         }
 
         const profile = await getUserProfile(fbUser.uid);
-        if (profile?.pinCode || profile?.masterPin) {
+        if ((profile?.pinCode || profile?.masterPin || profile?.hasMasterPin) && !wantsPinSetup) {
+          try {
+            sessionStorage.removeItem('nana_SuppressAutoDashboardAuth');
+            localStorage.removeItem('nana_pin_setup_pending_uid');
+          } catch {}
           // Synchronisation neutre Supabase en arrière-plan
           syncAuthProfileWithSupabase({
             userId: fbUser.uid,
@@ -292,7 +372,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
             storeUniqueId: profile.storeUniqueId,
             name: profile.name || fbUser.displayName || 'Utilisateur Nanasore',
             email: fbUser.email || 'utilisateur@nanasore.com',
-            avatarUrl: fbUser.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80',
+            avatarUrl: (fbUser as any).photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80',
             storeName: profile.storeName || 'Mon Espace Nanasore',
             role: profile.role || 'GERANT',
             vendorType: 'ecommerce',
@@ -303,22 +383,122 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
             currency: 'F CFA',
             defaultCreditLimit: 20000,
             loginProvider: 'google',
-            kycStatus: 'none',
+            kycStatus: 'unverified',
             pinCode: profile.pinCode,
             masterPin: profile.masterPin,
             pinConfiguredAt: profile.pinConfiguredAt,
             credits: profile.credits !== undefined ? profile.credits : 15,
             createdAt: profile.createdAt || new Date().toISOString(),
           };
+          try {
+            localStorage.setItem('nana_store_auth_user', JSON.stringify(completedUser));
+          } catch {}
           onLoginSuccess(completedUser);
         } else {
           setPendingAuthUser(fbUser);
+          setInfoMessage('✓ Votre adresse e-mail est confirmée ! Définissez maintenant votre Master PIN à 4 chiffres avant d’accéder à votre tableau de bord.');
           setStep('PIN_SETUP');
         }
+      } else if (wantsPinSetup) {
+        setStep('LOGIN');
+        setInfoMessage('✓ Votre adresse e-mail est confirmée ! Connectez-vous ci-dessous pour créer votre Master PIN et accéder au tableau de bord.');
       }
     };
     checkCurrentAuth();
   }, []);
+
+  // Rafraîchissement automatique dès que l'utilisateur clique sur le lien de confirmation (même navigateur ou autre appareil)
+  const autoVerifiedTransitionRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (step !== 'EMAIL_VERIFICATION') {
+      autoVerifiedTransitionRef.current = false;
+      return;
+    }
+
+    let cancelled = false;
+
+    const triggerAutoVerificationCheck = async () => {
+      if (cancelled || autoVerifiedTransitionRef.current) return;
+      const targetEmail = emailInput.trim();
+      if (!targetEmail) return;
+
+      const check = await verifyEmailConfirmationStatus(
+        targetEmail,
+        passwordInput || undefined,
+        pendingAuthUser?.uid || pendingAuthUser?.id
+      );
+
+      if (cancelled || autoVerifiedTransitionRef.current) return;
+
+      if (check.verified && check.user) {
+        autoVerifiedTransitionRef.current = true;
+        playValidationBeep();
+        setPendingAuthUser(check.user);
+        setErrorMessage(null);
+        const dial = COUNTRY_DIAL_OPTIONS.find(c => c.code === selectedCountry)?.dialCode || '+226';
+        const fullWhatsapp = whatsappNumber.startsWith('+') ? whatsappNumber : `${dial} ${whatsappNumber.trim()}`;
+        syncAuthProfileWithSupabase({
+          userId: check.user.uid,
+          email: check.user.email || targetEmail,
+          fullName: fullName.trim() || check.user.displayName || 'Utilisateur Nanasore',
+          whatsapp: fullWhatsapp,
+        }).catch(() => {});
+
+        // Si la session JWT est active sur cet onglet, passer directement à la création du Master PIN
+        const liveUser = await getSupabaseCurrentUser().catch(() => null);
+        if (liveUser?.uid || passwordInput) {
+          setInfoMessage('✓ Adresse e-mail confirmée avec succès ! Créez maintenant votre Master PIN à 4 chiffres avant d’accéder au tableau de bord.');
+          setStep('PIN_SETUP');
+        } else {
+          setInfoMessage('✓ Adresse e-mail confirmée ! Saisissez votre mot de passe pour créer votre Master PIN.');
+          setStep('LOGIN');
+        }
+      }
+    };
+
+    // 1. Écoute instantanée inter-onglets (BroadcastChannel + localStorage event)
+    let bc: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        bc = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
+        bc.onmessage = (ev) => {
+          if (ev?.data?.type === 'EMAIL_VERIFIED') {
+            triggerAutoVerificationCheck();
+          }
+        };
+      }
+    } catch {}
+
+    const handleStorageSignal = (ev: StorageEvent) => {
+      if (ev.key === 'nana_email_verified_signal' && ev.newValue) {
+        triggerAutoVerificationCheck();
+      }
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        triggerAutoVerificationCheck();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageSignal);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    // 2. Sondage léger toutes les 4 secondes (détecte la validation faite sur téléphone pendant que le PC attend)
+    const intervalId = setInterval(triggerAutoVerificationCheck, 4000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+      window.removeEventListener('storage', handleStorageSignal);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      try {
+        bc?.close();
+      } catch {}
+    };
+  }, [step, emailInput, passwordInput, pendingAuthUser, fullName, whatsappNumber, selectedCountry]);
 
   // =========================================================================
   // ACTIONS D'AUTHENTIFICATION
@@ -333,11 +513,17 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       return;
     }
 
+    if (!captchaToken) {
+      setErrorMessage('Veuillez valider la vérification de sécurité (Turnstile).');
+      playCancelSound();
+      return;
+    }
+
     setIsLoading(true);
     setErrorMessage(null);
 
     try {
-      const user = await loginWithEmail(emailInput.trim(), passwordInput);
+      const user = await loginWithEmail(emailInput.trim(), passwordInput, captchaToken || undefined).finally(() => setCaptchaReset((n) => n + 1));
       playValidationBeep();
 
       if (!user.emailVerified && user.providerData.some(p => p.providerId === 'password')) {
@@ -353,14 +539,18 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       });
 
       const profile = await getUserProfile(user.uid);
-      if (profile?.pinCode || profile?.masterPin) {
+      if (profile?.pinCode || profile?.masterPin || profile?.hasMasterPin) {
+        try {
+          sessionStorage.removeItem('nana_SuppressAutoDashboardAuth');
+          localStorage.removeItem('nana_pin_setup_pending_uid');
+        } catch {}
         const storeUser: StoreUser = {
           id: user.uid,
           storeId: profile.storeId || `store-${user.uid.slice(0, 8)}`,
           storeUniqueId: profile.storeUniqueId,
           name: profile.name || user.displayName || 'Utilisateur Nanasore',
           email: user.email || emailInput.trim(),
-          avatarUrl: user.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80',
+          avatarUrl: (user as any).photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80',
           storeName: profile.storeName || 'Mon Espace Nanasore',
           role: profile.role || 'GERANT',
           vendorType: 'ecommerce',
@@ -371,17 +561,21 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
           currency: 'F CFA',
           defaultCreditLimit: 20000,
           loginProvider: 'google',
-          kycStatus: 'none',
+          kycStatus: 'unverified',
           pinCode: profile.pinCode,
           masterPin: profile.masterPin,
           pinConfiguredAt: profile.pinConfiguredAt,
           credits: profile.credits !== undefined ? profile.credits : 15,
           createdAt: profile.createdAt || new Date().toISOString(),
         };
+        try {
+          localStorage.setItem('nana_store_auth_user', JSON.stringify(storeUser));
+        } catch {}
         playCashChime();
         onLoginSuccess(storeUser);
       } else {
         setPendingAuthUser(user);
+        setInfoMessage('✓ Compte vérifié ! Définissez maintenant votre Master PIN à 4 chiffres avant d’accéder à votre tableau de bord.');
         setStep('PIN_SETUP');
       }
     } catch (err: any) {
@@ -413,29 +607,90 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       return;
     }
 
+    if (!acceptedLegalTerms) {
+      setErrorMessage('Veuillez accepter les CGU/CGV et la Politique de confidentialité pour créer votre compte.');
+      playCancelSound();
+      return;
+    }
+
+    if (!captchaToken) {
+      setErrorMessage('Veuillez valider la vérification de sécurité (Turnstile).');
+      playCancelSound();
+      return;
+    }
+
     setIsLoading(true);
     setErrorMessage(null);
 
     const dial = COUNTRY_DIAL_OPTIONS.find(c => c.code === selectedCountry)?.dialCode || '+226';
     const fullWhatsapp = whatsappNumber.startsWith('+') ? whatsappNumber : `${dial} ${whatsappNumber.trim()}`;
+    const resolvedDisplayName = fullName.trim() || expressStoreName.trim() || 'Vendeur Nanasore';
+    const consentAcceptedAt = new Date().toISOString();
+    const consentedDocuments =
+      onboardingTrack === 'agency_pro'
+        ? ['CGU_CGV', 'PRIVACY_POLICY', 'AMBASSADOR_RULES']
+        : ['CGU_CGV', 'PRIVACY_POLICY'];
 
     try {
-      const user = await registerWithEmail(emailInput.trim(), passwordInput, fullName.trim());
+      const user = await registerWithEmail(emailInput.trim(), passwordInput, resolvedDisplayName, undefined, captchaToken || undefined).finally(() => setCaptchaReset((n) => n + 1));
       playValidationBeep();
+
+      // Point 29 : Enregistrement horodaté du consentement légal explicite côté serveur
+      try {
+        fetch('/api/legal/consent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: emailInput.trim().toLowerCase(),
+            userId: user.uid,
+            documents: consentedDocuments,
+            version: '2026.1',
+            accepted: true,
+            acceptedAt: consentAcceptedAt,
+            context: onboardingTrack === 'agency_pro' ? 'signup_ambassador' : 'signup_merchant',
+          }),
+        }).catch(() => {});
+      } catch {}
+
+      try {
+        localStorage.setItem(
+          'nana_pending_verification',
+          JSON.stringify({
+            uid: user.uid,
+            email: emailInput.trim().toLowerCase(),
+            fullName: resolvedDisplayName,
+            whatsapp: whatsappNumber.trim(),
+            selectedCountry,
+            onboardingTrack,
+            legalConsentAcceptedAt: consentAcceptedAt,
+            legalConsentVersion: '2026.1',
+            legalConsentedDocuments: consentedDocuments,
+            expressStoreName: expressStoreName.trim(),
+            ts: Date.now(),
+          })
+        );
+        localStorage.setItem(
+          'nana_pending_onboarding_choice',
+          JSON.stringify({
+            track: onboardingTrack,
+            storeName: expressStoreName.trim(),
+          })
+        );
+      } catch {}
 
       setPendingAuthUser(user);
 
       if (!user.emailVerified) {
-        setInfoMessage('Un e-mail de confirmation vous a été envoyé. Cliquez sur le lien reçu dans votre boîte mail avant de continuer.');
+        setInfoMessage('Un e-mail de confirmation vous a été envoyé. Dès que vous cliquez sur le lien reçu dans votre boîte mail, cette page passera automatiquement à la création de votre Master PIN.');
         setStep('EMAIL_VERIFICATION');
       } else {
         await syncAuthProfileWithSupabase({
           userId: user.uid,
           email: user.email || emailInput.trim(),
-          fullName: fullName.trim() || 'Utilisateur Nanasore',
+          fullName: resolvedDisplayName,
           whatsapp: fullWhatsapp
         });
-        setInfoMessage('Compte créé et vérifié avec succès !');
+        setInfoMessage('✓ Compte créé et vérifié ! Définissez maintenant votre Master PIN à 4 chiffres.');
         setStep('PIN_SETUP');
       }
     } catch (err: any) {
@@ -459,6 +714,17 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
     setIsLoading(true);
     setErrorMessage(null);
 
+    // Sauvegarder le choix Express (thème + nom boutique) avant redirection/popup Google
+    try {
+      localStorage.setItem(
+        'nana_pending_onboarding_choice',
+        JSON.stringify({
+          track: onboardingTrack,
+          storeName: expressStoreName.trim(),
+        })
+      );
+    } catch {}
+
     try {
       const fbUser = await signInWithGoogle();
       if (fbUser) {
@@ -469,11 +735,15 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         await syncAuthProfileWithSupabase({
           userId: fbUser.uid,
           email: fbUser.email || '',
-          fullName: fbUser.displayName || 'Utilisateur Nanasore'
+          fullName: fbUser.displayName || expressStoreName.trim() || 'Utilisateur Nanasore'
         });
 
         const profile = await getUserProfile(fbUser.uid);
-        if (profile?.pinCode || profile?.masterPin) {
+        if (profile?.pinCode || profile?.masterPin || profile?.hasMasterPin) {
+          try {
+            sessionStorage.removeItem('nana_SuppressAutoDashboardAuth');
+            localStorage.removeItem('nana_pin_setup_pending_uid');
+          } catch {}
           playCashChime();
           const existingUser: StoreUser = {
             id: fbUser.uid,
@@ -481,7 +751,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
             storeUniqueId: profile.storeUniqueId,
             name: profile.name || fbUser.displayName || 'Utilisateur Nanasore',
             email: fbUser.email || 'utilisateur@nanasore.com',
-            avatarUrl: fbUser.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80',
+            avatarUrl: (fbUser as any).photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80',
             storeName: profile.storeName || 'Mon Espace Nanasore',
             role: profile.role || 'GERANT',
             vendorType: 'ecommerce',
@@ -492,13 +762,16 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
             currency: 'F CFA',
             defaultCreditLimit: 20000,
             loginProvider: 'google',
-            kycStatus: 'none',
+            kycStatus: 'unverified',
             pinCode: profile.pinCode,
             masterPin: profile.masterPin,
             pinConfiguredAt: profile.pinConfiguredAt,
             credits: profile.credits !== undefined ? profile.credits : 15,
             createdAt: profile.createdAt || new Date().toISOString(),
           };
+          try {
+            localStorage.setItem('nana_store_auth_user', JSON.stringify(existingUser));
+          } catch {}
           onLoginSuccess(existingUser);
           return;
         }
@@ -569,7 +842,11 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       const currentUserAuth = verifiedLiveUser || pendingAuthUser;
 
       if (!currentUserAuth?.uid || !currentUserAuth?.emailVerified) {
-        const check = await verifyEmailConfirmationStatus(emailInput.trim(), passwordInput);
+        const check = await verifyEmailConfirmationStatus(
+          emailInput.trim(),
+          passwordInput,
+          pendingAuthUser?.uid || pendingAuthUser?.id
+        );
         if (!check.verified || !check.user) {
           playCancelSound();
           setIsLoading(false);
@@ -584,10 +861,10 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       }
 
       const activeAuthUser = verifiedLiveUser?.emailVerified ? verifiedLiveUser : (pendingAuthUser?.emailVerified ? pendingAuthUser : await getSupabaseCurrentUser());
-      if (!activeAuthUser?.uid) {
+      if (!activeAuthUser?.uid || !activeAuthUser?.emailVerified) {
         playCancelSound();
         setIsLoading(false);
-        setErrorMessage("Votre session n'est pas encore active. Veuillez confirmer votre e-mail puis vous connecter.");
+        setErrorMessage("Votre session n'est pas encore active. Veuillez vous connecter avec votre mot de passe pour sceller votre Master PIN.");
         setStep('LOGIN');
         return;
       }
@@ -605,8 +882,75 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         console.warn('[SECURITY] Erreur hachage PIN, repli sécurisé :', hErr);
       }
 
+      // Sceller également le Master PIN dans le coffre serveur (`server_security_vault` / NanaWallet)
+      try {
+        const { data: sessData } = await supabase.auth.getSession();
+        const accessToken = sessData?.session?.access_token || localStorage.getItem('nana_auth_token') || '';
+        if (accessToken) {
+          await fetch('/api/merchant/wallet/pin/set', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify({ userId: uid, pin: pinValue }),
+          }).catch(() => {});
+        }
+      } catch {}
+
       const storeUniqueId = generateStoreUniqueId();
       const resolvedStoreId = `store-${uid.slice(0, 8)}`;
+
+      // Résolution du parcours choisi à l'inscription (Express vs Agence/Pro)
+      let resolvedTrack: 'ecommerce' | 'service' | 'digital' | 'livestream' | 'agency_pro' = onboardingTrack;
+      let resolvedExpressShopName = expressStoreName.trim();
+      try {
+        const rawChoice = localStorage.getItem('nana_pending_onboarding_choice');
+        if (rawChoice) {
+          const parsedChoice = JSON.parse(rawChoice);
+          if (parsedChoice?.track) resolvedTrack = parsedChoice.track;
+          if (parsedChoice?.storeName && !resolvedExpressShopName) {
+            resolvedExpressShopName = String(parsedChoice.storeName).trim();
+          }
+        }
+      } catch {}
+
+      const isExpressTrack =
+        resolvedTrack === 'ecommerce' ||
+        resolvedTrack === 'service' ||
+        resolvedTrack === 'digital' ||
+        resolvedTrack === 'livestream';
+      const expressThemeMap: Record<'ecommerce' | 'service' | 'digital' | 'livestream', { themeId: string; prefix: string; sellerMode: 'merchant_ecommerce' | 'creator_trainer' }> = {
+        ecommerce: { themeId: 'theme-minimal-royal', prefix: 'mr', sellerMode: 'merchant_ecommerce' },
+        service: { themeId: 'theme-service-portfolio', prefix: 'sp', sellerMode: 'merchant_ecommerce' },
+        digital: { themeId: 'theme-digital-pro', prefix: 'dp', sellerMode: 'creator_trainer' },
+        livestream: { themeId: 'theme-livestream-pro', prefix: 'lp', sellerMode: 'creator_trainer' },
+      };
+      const expressSpec = isExpressTrack ? expressThemeMap[resolvedTrack] : null;
+      const finalStoreDisplayName =
+        (isExpressTrack && resolvedExpressShopName) ||
+        (isExpressTrack && cleanFullName ? `Boutique ${cleanFullName}` : 'Mon Espace Nanasore');
+      const finalSellerMode = expressSpec ? expressSpec.sellerMode : ('merchant_ecommerce' as const);
+      const slugBase = finalStoreDisplayName
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 36);
+      let finalStoreSlug = slugBase || `boutique-${uid.slice(0, 4)}`;
+      if (slugBase) {
+        try {
+          const { data: taken } = await supabase
+            .from('app_registry')
+            .select('id')
+            .eq('store_slug', slugBase)
+            .limit(1);
+          if (taken && taken.length > 0) {
+            finalStoreSlug = `${slugBase}-${uid.slice(0, 4)}`;
+          }
+        } catch {}
+      }
 
       const userProfileData: any = {
         id: uid,
@@ -614,10 +958,10 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         storeUniqueId,
         name: cleanFullName,
         email: userEmail,
-        storeName: 'Mon Espace Nanasore',
+        storeName: finalStoreDisplayName,
         role: 'GERANT' as UserRole,
-        vendorType: 'ecommerce' as const,
-        sellerMode: 'merchant_ecommerce' as const,
+        vendorType: resolvedTrack === 'digital' ? ('digital' as const) : ('ecommerce' as const),
+        sellerMode: finalSellerMode,
         plan: 'free',
         subscriptionPlan: 'free',
         subscriptionStatus: 'ACTIVE' as const,
@@ -641,17 +985,78 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         avatarUrl: (activeAuthUser as any)?.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80',
       };
 
-      // 1. Sauvegarde locale uniquement après vérification effective de l'e-mail
+      // 1. Sauvegarde locale uniquement après vérification effective de l'e-mail ET création du Master PIN
       try {
+        sessionStorage.removeItem('nana_SuppressAutoDashboardAuth');
+        localStorage.removeItem('nana_pin_setup_pending_uid');
+        localStorage.removeItem('nana_pending_verification');
+        localStorage.removeItem('nana_pending_onboarding_choice');
         localStorage.removeItem('nana_merchant_universes');
         localStorage.removeItem('nana_current_app_id');
+        localStorage.setItem(`nana_master_pin_configured_${uid}`, '1');
         localStorage.setItem('nana_store_auth_user', JSON.stringify(finalStoreUser));
         localStorage.setItem(`nana_user_profile_${uid}`, JSON.stringify(finalStoreUser));
         localStorage.setItem('nana_user_master_pin', masterPinHashed);
-        localStorage.setItem('nanasore_seller_mode', 'merchant_ecommerce');
+        localStorage.setItem('nanasore_seller_mode', finalSellerMode);
+
+        if (isExpressTrack && expressSpec) {
+          localStorage.setItem('nana_express_onboarding_track', resolvedTrack);
+          localStorage.setItem(
+            'nana_express_onboarding_launch',
+            JSON.stringify({
+              storeId: resolvedStoreId,
+              storeSlug: finalStoreSlug,
+              activeThemeId: expressSpec.themeId,
+              themePrefix: expressSpec.prefix,
+              track: resolvedTrack,
+              storeName: finalStoreDisplayName,
+            })
+          );
+          localStorage.setItem(`nana_tenant_${resolvedStoreId}_active_theme`, expressSpec.themeId);
+        } else {
+          localStorage.removeItem('nana_express_onboarding_track');
+          localStorage.removeItem('nana_express_onboarding_launch');
+        }
+
+        if (typeof window !== 'undefined') {
+          window.history.replaceState({}, '', isExpressTrack ? '/dashboard/vitrine/nsore' : '/dashboard');
+        }
       } catch {}
 
-      // 2. Sauvegarde Cloud en arrière-plan sans bloquer l'UI
+      // 2. Auto-activation du thème dans Supabase pour les parcours Express (visible immédiatement sur la vitrine & NaNa Market)
+      if (isExpressTrack && expressSpec) {
+        const publicShopUrl = `https://nsore.shop/${expressSpec.prefix}/${finalStoreSlug}`;
+        supabase
+          .from('app_registry')
+          .upsert(
+            {
+              key: `theme_config_${resolvedStoreId}`,
+              name: 'theme_config',
+              tenant_id: resolvedStoreId,
+              module_key: 'theme_config',
+              theme_key: expressSpec.themeId,
+              config_json: {
+                activeThemeId: expressSpec.themeId,
+                active_theme_id: expressSpec.themeId,
+                themePrefix: expressSpec.prefix,
+                publicShopUrl,
+                storeSlug: finalStoreSlug,
+                customConfig: {
+                  storeName: finalStoreDisplayName,
+                  whatsappNumber: fullWhatsapp,
+                  city: userProfileData.city,
+                  country: userProfileData.country,
+                },
+                updated_at: new Date().toISOString(),
+              },
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'key' }
+          )
+          .then(null, (e) => console.warn('[EXPRESS_ONBOARDING] Sync theme_config notice:', e));
+      }
+
+      // 3. Sauvegarde Cloud en arrière-plan sans bloquer l'UI
       saveUserProfile(uid, userProfileData).catch(e => console.warn('[STORAGE] Profil async notice:', e));
       syncAuthProfileWithSupabase({
         userId: uid,
@@ -747,9 +1152,9 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       <div className="w-full max-w-5xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[640px] relative z-10">
         
         {/* =================================================================== */}
-        {/* COLONNE GAUCHE (5/12) : CARROUSEL D'IMAGES & SALUTATION             */}
+        {/* COLONNE GAUCHE (5/12) : CARROUSEL D'IMAGES & SALUTATION (DESKTOP)   */}
         {/* =================================================================== */}
-        <div className="lg:col-span-5 bg-gradient-to-br from-blue-700 via-indigo-900 to-slate-950 p-6 sm:p-8 lg:p-10 text-white flex flex-col justify-between relative overflow-hidden">
+        <div className="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-blue-700 via-indigo-900 to-slate-950 p-6 sm:p-8 lg:p-10 text-white flex-col justify-between relative overflow-hidden">
           
           <div className="absolute -top-24 -left-24 w-72 h-72 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
@@ -822,8 +1227,9 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                   ))}
                 </div>
 
-                <div className="pt-1 text-[10.5px] font-extrabold text-amber-300 flex items-center gap-1">
-                  <span>✦ {activeSlideData.highlight}</span>
+                <div className="pt-1 text-[10.5px] font-extrabold text-amber-300 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span>{activeSlideData.highlight}</span>
                 </div>
               </div>
 
@@ -883,9 +1289,25 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         {/* =================================================================== */}
         {/* COLONNE DROITE (7/12) : FORMULAIRE EN BLANC PUR & BLEU ROYAL        */}
         {/* =================================================================== */}
-        <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between bg-white overflow-y-auto">
+        <div className="lg:col-span-7 p-4 sm:p-8 lg:p-10 flex flex-col justify-between bg-white overflow-y-auto">
           
           <div>
+            {/* En-tête mobile compact (Logo + Retour) — le formulaire apparaît immédiatement */}
+            <div className="flex lg:hidden items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+              <div onClick={handleLogoTap} className="cursor-pointer">
+                <NanasoreLogo variant="horizontal" size="sm" theme="light" />
+              </div>
+              {onBack && (
+                <button
+                  type="button"
+                  onClick={() => { playTapBeep(); onBack(); }}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer flex items-center gap-1 text-xs font-bold"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Retour</span>
+                </button>
+              )}
+            </div>
             {/* Messages d'erreur ou de succès */}
             {errorMessage && (
               <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-800 text-xs flex items-center gap-2 animate-in fade-in">
@@ -991,6 +1413,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                     </div>
                   </div>
 
+                  <TurnstileWidget action="login" onToken={setCaptchaToken} resetSignal={captchaReset} />
                   <button
                     type="submit"
                     disabled={isLoading}
@@ -1038,36 +1461,208 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
             {step === 'REGISTER' && (
               <div className="space-y-4 animate-in fade-in duration-200">
                 <div>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-blue-200 text-[#1D4ED8] text-[10px] font-black uppercase tracking-wide mb-2">
+                    <LayoutTemplate className="w-3 h-3 text-[#2563EB]" />
+                    <span>Vrais thèmes pro façon Shopify • Prête en 30s</span>
+                  </div>
                   <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                    Créer votre Compte Gratuit
+                    {onboardingTrack === 'agency_pro'
+                      ? 'Créer votre Compte Pro (Agences, Campus, etc.)'
+                      : 'Ouvrez votre vraie boutique pro en 30s'}
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Accès immédiat sans carte bancaire ni vérification d’identité.
+                  <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                    Pas une simple liste basique : vrai thème design, Commande WhatsApp, Appel Vidéo anti-arnaque &amp; Live Shopping inclus. Gratuit sans carte bancaire.
                   </p>
                 </div>
 
                 <form onSubmit={handleRegister} className="space-y-3.5">
-                  {/* Nom complet */}
+                  {/* Choix du parcours : Express (30s) vs Autres (agences, campus, etc.) */}
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                      <User className="w-3.5 h-3.5 text-blue-600" />
-                      Nom et Prénom :
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                      <span>1. Choisissez votre univers (vrai thème activé auto) :</span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black text-[#1D4ED8] bg-[#EFF6FF] border border-blue-200 px-2 py-0.5 rounded-full">
+                        {onboardingTrack === 'agency_pro' ? (
+                          'Mode Pro'
+                        ) : (
+                          <>
+                            <Zap className="w-3 h-3 text-[#2563EB]" />
+                            <span>Express 30s</span>
+                          </>
+                        )}
+                      </span>
                     </label>
-                    <input
-                      type="text"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Ex: Ibrahim Konkobo"
-                      className="w-full bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
-                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        {
+                          id: 'ecommerce',
+                          icon: ShoppingBag,
+                          title: 'Commerçant / E-shop',
+                          sub: 'Vrai thème Shopify physique',
+                          badge: 'Express',
+                        },
+                        {
+                          id: 'service',
+                          icon: Wrench,
+                          title: 'Prestation de service',
+                          sub: 'Portfolio, slides & WhatsApp',
+                          badge: 'Express',
+                        },
+                        {
+                          id: 'digital',
+                          icon: Laptop,
+                          title: 'Produits digitaux',
+                          sub: 'Ebooks, packs & formations',
+                          badge: 'Express',
+                        },
+                        {
+                          id: 'livestream',
+                          icon: Tv,
+                          title: 'Live Shopping / Stream',
+                          sub: 'Vente en direct & Drops Live',
+                          badge: 'Express',
+                        },
+                        {
+                          id: 'agency_pro',
+                          icon: Building2,
+                          title: 'Autres (agences, campus, etc.)',
+                          sub: 'Multi-clients, Ambassadeur & Académie',
+                          badge: 'Complet',
+                        },
+                      ].map((opt) => {
+                        const active = onboardingTrack === opt.id;
+                        const IconComp = opt.icon;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              playTapBeep();
+                              setOnboardingTrack(opt.id as any);
+                            }}
+                            className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                              opt.id === 'agency_pro' ? 'col-span-2' : ''
+                            } ${
+                              active
+                                ? 'border-[#1D4ED8] bg-[#EFF6FF] ring-2 ring-blue-200 shadow-sm'
+                                : 'border-blue-100 bg-white hover:border-blue-300 hover:bg-[#F8FBFF]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span
+                                className={`w-7 h-7 rounded-lg flex items-center justify-center border transition-colors ${
+                                  active
+                                    ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs'
+                                    : 'bg-[#EFF6FF] text-[#2563EB] border-blue-200'
+                                }`}
+                              >
+                                <IconComp className="w-3.5 h-3.5" />
+                              </span>
+                              <span
+                                className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full ${
+                                  active
+                                    ? 'bg-[#1D4ED8] text-white'
+                                    : 'bg-[#DBEAFE] text-[#1D4ED8]'
+                                }`}
+                              >
+                                {opt.badge}
+                              </span>
+                            </div>
+                            <div className={`text-[11px] font-black mt-1.5 leading-tight ${active ? 'text-[#1E3A8A]' : 'text-[#17347A]'}`}>
+                              {opt.title}
+                            </div>
+                            <div className="text-[10px] text-[#3B62B8] leading-tight mt-0.5">
+                              {opt.sub}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
+
+                  {/* Nom de la boutique / activité + aperçu instantané du lien (parcours Express) */}
+                  {onboardingTrack !== 'agency_pro' && (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <Store className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                        {onboardingTrack === 'service'
+                          ? '2. Nom de votre studio / activité :'
+                          : onboardingTrack === 'digital'
+                          ? '2. Nom de votre boutique digitale :'
+                          : onboardingTrack === 'livestream'
+                          ? '2. Nom de votre chaîne / boutique Live :'
+                          : '2. Nom de votre boutique :'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={expressStoreName}
+                        onChange={(e) => setExpressStoreName(e.target.value)}
+                        placeholder={
+                          onboardingTrack === 'service'
+                            ? 'Ex: Studio Créa Ouaga, Plomberie Express...'
+                            : onboardingTrack === 'digital'
+                            ? 'Ex: Académie Business Digital...'
+                            : onboardingTrack === 'livestream'
+                            ? 'Ex: Amina Live Shopping, Drops Dakar TV...'
+                            : 'Ex: Boutique Amina Mode, Tech Dakar...'
+                        }
+                        className="w-full bg-slate-50 border border-slate-300 focus:border-[#1D4ED8] focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 placeholder-slate-400 outline-none transition"
+                      />
+                      {expressStoreName.trim().length >= 2 && (() => {
+                        const slugPreview = expressStoreName
+                          .trim()
+                          .toLowerCase()
+                          .normalize('NFD')
+                          .replace(/[\u0300-\u036f]/g, '')
+                          .replace(/[^a-z0-9]+/g, '-')
+                          .replace(/^-+|-+$/g, '') || 'ma-boutique';
+                        const themeMeta =
+                          onboardingTrack === 'service'
+                            ? { prefix: 'sp', label: 'Thème Service Pro' }
+                            : onboardingTrack === 'digital'
+                            ? { prefix: 'dp', label: 'Thème Digital Pro' }
+                            : onboardingTrack === 'livestream'
+                            ? { prefix: 'lp', label: 'Thème Live Shopping Pro' }
+                            : { prefix: 'eo', label: 'Thème Electro Pro' };
+                        return (
+                          <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[#EFF6FF] border border-blue-200 text-[11px]">
+                            <span className="font-mono font-bold text-[#1E40AF] truncate">
+                              ✓ nanasore.com/{themeMeta.prefix}/{slugPreview}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-white text-[#1D4ED8] border border-blue-200 text-[9px] font-black shrink-0">
+                              {themeMeta.label}
+                            </span>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
+
+                  {/* Nom complet (affiché uniquement en mode Agence/Pro ; en Express le nom boutique suffit !) */}
+                  {onboardingTrack === 'agency_pro' && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                        <User className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                        Nom et Prénom :
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Ex: Ibrahim Konkobo"
+                        className="w-full bg-slate-50 border border-slate-300 focus:border-[#1D4ED8] focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
+                      />
+                    </div>
+                  )}
 
                   {/* Numéro WhatsApp avec préfixe pays */}
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                      <Phone className="w-3.5 h-3.5 text-emerald-600" />
-                      Numéro WhatsApp (Notifications &amp; Paiements) :
+                      <Phone className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                      {onboardingTrack === 'agency_pro'
+                        ? 'Numéro WhatsApp (Notifications & Paiements) :'
+                        : '3. Votre numéro WhatsApp (pour recevoir vos commandes) :'}
                     </label>
                     <div className="flex gap-2">
                       <select
@@ -1086,64 +1681,112 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                         required
                         value={whatsappNumber}
                         onChange={(e) => setWhatsappNumber(e.target.value)}
-                        placeholder="70 00 00 00"
+                        placeholder="Numéro WhatsApp"
                         className="flex-1 bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
                       />
                     </div>
                   </div>
 
-                  {/* Adresse Email */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                      <Mail className="w-3.5 h-3.5 text-blue-600" />
-                      Adresse Email :
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      value={emailInput}
-                      onChange={(e) => setEmailInput(e.target.value)}
-                      placeholder="nom@exemple.com"
-                      className="w-full bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
-                    />
-                  </div>
-
-                  {/* Mot de passe */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-blue-600" />
-                      Mot de passe (6 caractères min) :
-                    </label>
-                    <div className="relative">
+                  {/* Email & Mot de passe en grille compacte sur desktop */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                        <Mail className="w-3.5 h-3.5 text-blue-600" />
+                        Adresse Email :
+                      </label>
                       <input
-                        type={showPassword ? 'text' : 'password'}
+                        type="email"
                         required
-                        value={passwordInput}
-                        onChange={(e) => setPasswordInput(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 pr-10 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
+                        value={emailInput}
+                        onChange={(e) => setEmailInput(e.target.value)}
+                        placeholder="nom@exemple.com"
+                        className="w-full bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-blue-600" />
+                        Mot de passe (6 car. min) :
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          required
+                          value={passwordInput}
+                          onChange={(e) => setPasswordInput(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 pr-10 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
                     </div>
                   </div>
 
+                  {/* Point 29 : Consentement explicite obligatoire & horodaté */}
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11.5px] text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      required
+                      checked={acceptedLegalTerms}
+                      onChange={(e) => setAcceptedLegalTerms(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                    />
+                    <span className="leading-snug">
+                      J’ai lu et j’accepte les{' '}
+                      <button
+                        type="button"
+                        onClick={() => setActiveLegalDoc('LEGAL_MENTIONS')}
+                        className="text-blue-700 font-bold underline hover:text-blue-900 cursor-pointer"
+                      >
+                        CGU/CGV
+                      </button>
+                      , la{' '}
+                      <button
+                        type="button"
+                        onClick={() => setActiveLegalDoc('PRIVACY_POLICY')}
+                        className="text-blue-700 font-bold underline hover:text-blue-900 cursor-pointer"
+                      >
+                        Politique de confidentialité
+                      </button>
+                      {onboardingTrack === 'agency_pro' && (
+                        <>
+                          {' '}et les{' '}
+                          <button
+                            type="button"
+                            onClick={() => setActiveLegalDoc('AMBASSADOR_RULES')}
+                            className="text-blue-700 font-bold underline hover:text-blue-900 cursor-pointer"
+                          >
+                            Règles du programme Ambassadeur
+                          </button>
+                        </>
+                      )}{' '}
+                      (v2026.1).
+                    </span>
+                  </label>
+
+                  <TurnstileWidget action="signup" onToken={setCaptchaToken} resetSignal={captchaReset} />
                   <button
                     type="submit"
-                    disabled={isLoading}
-                    className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
+                    disabled={isLoading || !acceptedLegalTerms}
+                    className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-[#1E40AF] via-[#2563EB] to-[#1D4ED8] hover:brightness-110 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
                   >
                     {isLoading ? (
                       <RefreshCw className="w-4 h-4 animate-spin" />
                     ) : (
                       <>
                         <Zap className="w-4 h-4 text-amber-300" />
-                        <span>Créer mon Compte Nanasore</span>
+                        <span>
+                          {onboardingTrack === 'agency_pro'
+                            ? 'Créer mon Compte Agence / Pro'
+                            : 'Ouvrir ma vraie boutique pro maintenant'}
+                        </span>
                       </>
                     )}
                   </button>
@@ -1170,6 +1813,41 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                   </svg>
                   <span>S'inscrire avec Google</span>
                 </button>
+
+                {/* Options rapides : Faire créer par un expert + Programme Ambassadeur 20% */}
+                <div className="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setIsConciergeOpen(true);
+                    }}
+                    className="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold text-[11px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Headphones className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>Faire créer par un expert</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      if (typeof window !== 'undefined') {
+                        window.history.pushState({}, '', '/ambassadeur');
+                        window.dispatchEvent(new PopStateEvent('popstate'));
+                      }
+                    }}
+                    className="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold text-[11px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>Devenir Ambassadeur (20%)</span>
+                  </button>
+                </div>
+
+                <ConciergeStoreRequestModal
+                  isOpen={isConciergeOpen}
+                  onClose={() => setIsConciergeOpen(false)}
+                />
               </div>
             )}
 
@@ -1307,8 +1985,12 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                     Vérifiez votre boîte de réception
                   </h2>
                   <p className="text-xs text-slate-500 mt-1 max-w-sm">
-                    Un email de confirmation a été envoyé à <strong>{emailInput}</strong>. Cliquez sur le lien reçu dans votre boîte mail (vérifiez aussi vos spams) pour activer votre compte.
+                    Un email de confirmation a été envoyé à <strong>{emailInput}</strong>. Cliquez sur le lien reçu dans votre boîte mail (vérifiez aussi vos spams) : cette page se rafraîchira automatiquement vers la création de votre <strong>Master PIN</strong>.
                   </p>
+                  <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-[11px] font-bold text-blue-600">
+                    <RefreshCw className="w-3 h-3 animate-spin" />
+                    <span>En attente de confirmation de votre e-mail...</span>
+                  </div>
                 </div>
                 <div className="pt-2 flex flex-col gap-2 w-full max-w-xs">
                   <button
@@ -1318,7 +2000,11 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                       setIsCheckingEmail(true);
                       setErrorMessage(null);
                       setInfoMessage(null);
-                      const check = await verifyEmailConfirmationStatus(emailInput.trim(), passwordInput);
+                      const check = await verifyEmailConfirmationStatus(
+                        emailInput.trim(),
+                        passwordInput,
+                        pendingAuthUser?.uid || pendingAuthUser?.id
+                      );
                       setIsCheckingEmail(false);
                       if (!check.verified || !check.user) {
                         playCancelSound();
@@ -1328,6 +2014,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                         );
                         return;
                       }
+                      autoVerifiedTransitionRef.current = true;
                       playValidationBeep();
                       setPendingAuthUser(check.user);
                       const dial = COUNTRY_DIAL_OPTIONS.find(c => c.code === selectedCountry)?.dialCode || '+226';
@@ -1338,8 +2025,14 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                         fullName: fullName.trim() || check.user.displayName || 'Utilisateur Nanasore',
                         whatsapp: fullWhatsapp
                       }).catch(() => {});
-                      setInfoMessage('✓ Adresse e-mail confirmée avec succès !');
-                      setStep('PIN_SETUP');
+                      const liveUser = await getSupabaseCurrentUser().catch(() => null);
+                      if (liveUser?.uid || passwordInput) {
+                        setInfoMessage('✓ Adresse e-mail confirmée avec succès ! Définissez maintenant votre Master PIN à 4 chiffres.');
+                        setStep('PIN_SETUP');
+                      } else {
+                        setInfoMessage('✓ Adresse e-mail confirmée ! Saisissez votre mot de passe pour créer votre Master PIN.');
+                        setStep('LOGIN');
+                      }
                     }}
                     className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
                   >
@@ -1501,13 +2194,13 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
             >
               Explorer en Mode Démo →
             </button>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setActiveLegalDoc('LEGAL_MENTIONS')}
                 className="hover:text-slate-600 transition cursor-pointer"
               >
-                Mentions Légales
+                CGU/CGV
               </button>
               <span>•</span>
               <button
@@ -1516,6 +2209,14 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                 className="hover:text-slate-600 transition cursor-pointer"
               >
                 Confidentialité
+              </button>
+              <span>•</span>
+              <button
+                type="button"
+                onClick={() => setActiveLegalDoc('AMBASSADOR_RULES')}
+                className="hover:text-slate-600 transition cursor-pointer"
+              >
+                Ambassadeurs
               </button>
             </div>
           </div>

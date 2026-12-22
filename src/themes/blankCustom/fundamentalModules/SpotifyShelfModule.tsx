@@ -1,4 +1,5 @@
 import React, { useRef, useState, useMemo } from 'react';
+import { SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { ChevronLeft, ChevronRight, Play, ShoppingBag, Flame, Sparkles, Zap } from 'lucide-react';
 import { CustomSectionInstance } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -62,7 +63,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
     price: 18500,
     originalPrice: 22000,
     category: "Soins Visage",
-    image: "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=600&auto=format&fit=crop&q=80",
+    image: SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
     stock: 15,
     badge: "Bestseller"
   },
@@ -72,7 +73,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
     price: 14000,
     originalPrice: 17500,
     category: "Sérums",
-    image: "https://images.unsplash.com/photo-1608248597359-e93574c8b056?w=600&auto=format&fit=crop&q=80",
+    image: SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
     stock: 12,
     badge: "Bio 100%"
   },
@@ -82,7 +83,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
     price: 12500,
     originalPrice: 15000,
     category: "Corps",
-    image: "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=600&auto=format&fit=crop&q=80",
+    image: SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
     stock: 20,
     badge: "Nouveau"
   },
@@ -92,14 +93,14 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
     price: 35000,
     originalPrice: 45000,
     category: "Coffrets",
-    image: "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=600&auto=format&fit=crop&q=80",
+    image: SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT,
     stock: 8,
     badge: "Promo Flash"
   }
 ];
 
   const displayProducts = useMemo(() => {
-    if (products.length === 0) return DEMO_SHELF_PRODUCTS;
+    if (products.length === 0) return [];
     const list = products.filter(p => {
       if (activeCategory === 'Tous les produits') return true;
       return p.category === activeCategory;
@@ -216,7 +217,18 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
           className="flex gap-4 sm:gap-6 overflow-x-auto pb-5 scrollbar-none snap-x snap-mandatory focus:outline-none -mx-4 px-4 sm:mx-0 sm:px-0"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
-          {displayProducts.map((product, pIdx) => {
+          {displayProducts.length === 0 ? (
+            Array.from({ length: 4 }).map((_, sIdx) => (
+              <div
+                key={`shimmer-${sIdx}`}
+                className="shrink-0 w-[230px] sm:w-[250px] snap-start rounded-2xl p-3.5 bg-gradient-to-br from-slate-100 via-sky-50/70 to-slate-100 border border-sky-100 animate-pulse space-y-3"
+              >
+                <div className="w-full aspect-square rounded-xl bg-sky-100/80" />
+                <div className="h-3.5 w-3/4 rounded-full bg-slate-200" />
+                <div className="h-4 w-1/2 rounded-full bg-sky-200/70" />
+              </div>
+            ))
+          ) : displayProducts.map((product, pIdx) => {
             const hasDiscount = product.originalPrice && product.originalPrice > product.price;
             const discountPercent = hasDiscount 
               ? Math.round(((product.originalPrice! - product.price) / product.originalPrice!) * 100) 
@@ -225,7 +237,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
             return (
               <div
                 key={product.id || pIdx}
-                className={`relative shrink-0 w-[230px] sm:w-[250px] snap-start rounded-2xl p-3.5 transition-all duration-300 group ${moodStyle.cardBg} flex flex-col justify-between`}
+                className={`relative shrink-0 w-[230px] sm:w-[250px] snap-start rounded-2xl p-0 overflow-hidden transition-all duration-300 group ${moodStyle.cardBg} flex flex-col justify-between`}
               >
                 <AdminProductQuickBar
                   product={product}
@@ -237,10 +249,10 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
                 />
 
                 <div>
-                  {/* Jaquette Album Carrée avec Zoom Doux & Bouton Play Flottant */}
+                  {/* Jaquette Album Plein Bord avec Zoom Doux & Bouton Play Flottant */}
                   <div 
                     onClick={() => handleProductClick(product)}
-                    className="relative w-full aspect-square rounded-xl overflow-hidden bg-slate-100 cursor-pointer mb-3 group/cover"
+                    className="relative w-full aspect-square overflow-hidden bg-slate-100 cursor-pointer group/cover"
                   >
                     <img
                       src={product.image}
@@ -276,7 +288,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
                   </div>
 
                   {/* Infos Titre, Catégorie & Pastilles */}
-                  <div className="space-y-1">
+                  <div className="px-3.5 pt-3 space-y-1">
                     <span className={`text-[10px] font-bold uppercase tracking-wider ${moodStyle.textMuted}`}>
                       {product.category || 'Rayon Vedette'}
                     </span>
@@ -291,7 +303,7 @@ const DEMO_SHELF_PRODUCTS: StoreProductItem[] = [
                 </div>
 
                 {/* Prix & Bouton Achat Direct */}
-                <div className="pt-3 mt-2 border-t border-black/5 flex items-center justify-between gap-2">
+                <div className="px-3.5 pb-3.5 pt-2.5 mt-2 border-t border-black/5 flex items-center justify-between gap-2">
                   <div>
                     <span className={`text-sm font-black ${moodStyle.textPrimary}`}>
                       {product.price.toLocaleString('fr-FR')} F

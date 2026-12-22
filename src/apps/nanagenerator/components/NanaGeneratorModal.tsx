@@ -36,7 +36,7 @@ import {
 } from 'lucide-react';
 import { playTapBeep, playValidationBeep, playCancelSound, playCashChime, formatCFA } from '../../../utils/audio';
 import { useNetworkStatus } from '../../../hooks/useNetworkStatus';
-import { auth } from '../../../firebase';
+import { auth } from '../../../lib/supabaseBridge';
 import { StoreUser } from '../../../types';
 import { 
   subscribeToUserCredits, 
@@ -44,7 +44,7 @@ import {
   addUserCredits, 
   GENERATOR_CREDIT_COSTS, 
   DEFAULT_FREE_CREDITS 
-} from '../../../utils/firestoreService';
+} from '../../../utils/supabaseDataService';
 import { UltimateCheckout } from '../../../services/nana-switch/payment/UltimateCheckout';
 const SocialVideoMontageStudio = React.lazy(() => import('./SocialVideoMontageStudio').then(m => ({ default: m.SocialVideoMontageStudio })));
 import { FLOW_STUDIO_URL, openFlowInApp, showGoogleFlowToast } from '../../../utils/launchGoogleFlow';
@@ -612,6 +612,38 @@ export const NanaGeneratorModal: React.FC<NanaGeneratorModalProps> = ({
    */
   const handleDirectDownload = async (mediaUrl: string, extension: 'png' | 'mp4' | 'webp') => {
     if (!mediaUrl) return;
+    if (extension === 'mp4') {
+      let storedSub: any = null;
+      let storedUser: any = currentUser || null;
+      try {
+        storedSub = JSON.parse(localStorage.getItem('nana_store_sub') || 'null');
+        if (!storedUser) storedUser = JSON.parse(localStorage.getItem('nana_store_auth_user') || 'null');
+      } catch {}
+      const effectiveSub = storedUser?.subscription || storedSub;
+      const isSuperAdmin = storedUser?.role === 'super_admin' || storedUser?.role === 'SUPER_ADMIN';
+      const isPaidSub = Boolean(
+        isSuperAdmin ||
+        (effectiveSub &&
+          String(effectiveSub.status || '').toUpperCase() === 'ACTIVE' &&
+          !String(effectiveSub.plan || effectiveSub.planId || '').toLowerCase().includes('free') &&
+          !String(effectiveSub.plan || effectiveSub.planId || '').toLowerCase().includes('zero') &&
+          !String(effectiveSub.plan || effectiveSub.planId || '').toLowerCase().includes('pay-as-you-go'))
+      );
+      if (!isPaidSub) {
+        const { consumePaygModuleUsage } = await import('../../../services/paygBillingService');
+        const paygRes = await consumePaygModuleUsage({
+          ownerKey: storedUser?.storeId || storedUser?.uid || storedUser?.id || '',
+          moduleId: 'studio-video-ia',
+          actionLabel: 'Export Vidéo Studio IA',
+          hasActivePaidSubscription: false,
+          isSuperAdmin: false,
+        });
+        if (!paygRes.allowed) {
+          alert(paygRes.message || 'Solde NaNa Wallet insuffisant (1 500 F CFA requis pour exporter une vidéo Studio IA).');
+          return;
+        }
+      }
+    }
     try {
       setIsDownloadingMedia(true);
       playTapBeep();
@@ -2481,7 +2513,7 @@ export const NanaGeneratorModal: React.FC<NanaGeneratorModalProps> = ({
                     </div>
                     <div className="flex justify-between">
                       <span>• Studio Flow Assisté :</span>
-                      <strong className="text-emerald-400 font-bold">3 crédits (50 gratuits/jour)</strong>
+                      <strong className="text-emerald-400 font-bold">3 crédits (Script Flow prêt à coller)</strong>
                     </div>
                     <div className="flex justify-between">
                       <span>• Animation Vidéo Directe :</span>
@@ -2545,6 +2577,14 @@ export const NanaGeneratorModal: React.FC<NanaGeneratorModalProps> = ({
                     <UltimateCheckout
                       isModal={false}
                       isOpen={true}
+                      enablePhysicalPosToken={false}
+                      product={{
+                        id: `studio_credits_${selectedPack.id || 'pack'}`,
+                        name: `Recharge ${selectedPack.credits} Crédits Studio (${selectedPack.name})`,
+                        price: selectedPack.price,
+                        description: `Pack ${selectedPack.name} • Crédit instantané Studio Créatif NaNa`,
+                        itemType: 'recharge',
+                      }}
                       amount={selectedPack.price}
                       currency="FCFA"
                       orderDescription={`Recharge ${selectedPack.credits} Crédits Studio (${selectedPack.name})`}
@@ -2729,6 +2769,31 @@ export const NanaGeneratorModal: React.FC<NanaGeneratorModalProps> = ({
             storeName={storeName || 'Ma Boutique'}
             whatsappPhone={currentUser?.phone || ''}
             publicLink={typeof window !== 'undefined' ? window.location.origin : ''}
+            credits={credits}
+            isPaidPlan={(() => {
+              const rawPlan = String(
+                (currentUser as any)?.plan ||
+                (currentUser as any)?.subscriptionPlan ||
+                (currentUser as any)?.subscription?.plan ||
+                (typeof window !== 'undefined' ? (localStorage.getItem('nana_user_plan') || localStorage.getItem('nana_store_plan') || '') : '')
+              ).toLowerCase().trim();
+              return Boolean(rawPlan && !['free', 'free_trial', 'trial', 'freemium'].includes(rawPlan));
+            })()}
+            onConsumeCredits={async (amount: number, reason?: string) => {
+              const res = await deductUserCredits(effectiveUid, amount, {
+                type: 'video_flow',
+                description: reason || 'Studio Montage Vidéo Pro'
+              });
+              if (res.success) {
+                setCredits(res.newBalance);
+                return true;
+              }
+              return false;
+            }}
+            onOpenRecharge={() => {
+              setIsMontageStudioOpen(false);
+              setIsRechargeModalOpen(true);
+            }}
           />
         </React.Suspense>
       )}

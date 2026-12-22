@@ -1,14 +1,4 @@
-import { db } from '../firebaseConfig';
 import { supabase } from '../lib/supabase';
-import {
-  collection,
-  query,
-  where,
-  setDoc,
-  doc,
-  getDocs,
-  serverTimestamp
-} from 'firebase/firestore';
 import { MarketplaceCourse } from '../components/lms/marketplace/types';
 import { DEFAULT_MASTERCLASS_COURSE } from '../components/lms/mockCourses';
 import { isLimitReached, triggerLimitReachedUpsell, normalizePlanId, isUnlimitedCourses } from '../utils/planFeatures';
@@ -150,9 +140,9 @@ export function mapSupabaseCourseToMarketplace(row: any): MarketplaceCourse {
     currency: 'FCFA',
     level: s.level || 'TOUS_NIVEAUX',
     category: s.category || 'Fintech & Mobile Money',
-    rating: 5.0,
-    reviewsCount: 1,
-    enrolledCount: 1,
+    rating: Number(row.rating ?? s.rating ?? 5.0),
+    reviewsCount: Number(row.reviews_count ?? s.reviewsCount ?? 0),
+    enrolledCount: Number(row.enrolled_count ?? s.enrolledCount ?? 0),
     totalDurationMinutes: totalDuration || 60,
     durationLabel: totalDuration ? `${Math.floor(totalDuration / 60)}h ${totalDuration % 60}m • ${modules.length} Modules` : `${modules.length} Modules`,
     certificateEnabled: true,
@@ -262,25 +252,21 @@ export async function deleteCourseEverywhere(courseId: string): Promise<boolean>
 export function subscribeToPublishedCourses(
   callback: (courses: MarketplaceCourse[]) => void
 ): () => void {
-  const coursesRef = collection(db, 'courses');
-  const q = query(coursesRef, where('status', '==', 'published'));
-
   const buildInitialList = () => {
     const dismissed = new Set(getDismissedExampleCourseIds());
-    let localCache = getActiveSeedCourses();
+    const seedIds = new Set(SEED_MARKETPLACE_COURSES.map((s) => s.id));
     try {
       const savedLocal = localStorage.getItem('nana_published_courses_cache');
       if (savedLocal) {
         const parsed = JSON.parse(savedLocal);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const cleanParsed = parsed.filter((c: any) => !dismissed.has(c.id));
-          localCache = mergeCourseLists(localCache, cleanParsed);
+          return parsed.filter((c: any) => !dismissed.has(c.id) && !seedIds.has(c.id));
         }
       }
     } catch (e) {
       console.warn('Erreur lecture cache local cours:', e);
     }
-    return localCache;
+    return [];
   };
 
   callback(buildInitialList());
@@ -288,6 +274,7 @@ export function subscribeToPublishedCourses(
   const fetchCourses = async () => {
     try {
       const dismissed = new Set(getDismissedExampleCourseIds());
+      const seedIds = new Set(SEED_MARKETPLACE_COURSES.map((s) => s.id));
       const allFoundCourses: MarketplaceCourse[] = [];
 
       // 1. Supabase Courses (Source Principale des Formateurs)
@@ -299,7 +286,7 @@ export function subscribeToPublishedCourses(
 
         if (!supaErr && Array.isArray(supaData)) {
           supaData.forEach(row => {
-            if (!dismissed.has(String(row.id))) {
+            if (!dismissed.has(String(row.id)) && !seedIds.has(String(row.id))) {
               allFoundCourses.push(mapSupabaseCourseToMarketplace(row));
             }
           });
@@ -308,28 +295,23 @@ export function subscribeToPublishedCourses(
         console.warn('[MARKETPLACE] Supabase fetch courses notice:', err);
       }
 
-      // 2. Firestore Courses (Compatibilité)
+      // 2. API Serveur /api/lms/courses (Source Cloud unifiée)
       try {
-        const snapshot = await getDocs(q);
-        if (!snapshot.empty) {
-          snapshot.forEach((docSnap) => {
-            if (dismissed.has(docSnap.id)) return;
-            const data = docSnap.data() as MarketplaceCourse;
-            if (!allFoundCourses.some(c => c.id === docSnap.id)) {
-              allFoundCourses.push({
-                ...data,
-                id: docSnap.id
-              });
+        const apiRes = await fetch('/api/lms/courses');
+        if (apiRes.ok) {
+          const apiJson = await apiRes.json().catch(() => null);
+          const apiList = Array.isArray(apiJson?.courses) ? apiJson.courses : [];
+          apiList.forEach((row: any) => {
+            if (row?.status !== 'draft' && !dismissed.has(String(row.id)) && !seedIds.has(String(row.id))) {
+              if (!allFoundCourses.some(c => c.id === String(row.id))) {
+                allFoundCourses.push(mapSupabaseCourseToMarketplace(row));
+              }
             }
           });
         }
-      } catch (err) {
-        console.warn('[MARKETPLACE] Firestore fetch courses notice:', err);
-      }
+      } catch {}
 
-      const merged = mergeCourseLists(getActiveSeedCourses(), allFoundCourses).filter(
-        (c) => !dismissed.has(c.id)
-      );
+      const merged = allFoundCourses.filter((c) => !dismissed.has(c.id) && !seedIds.has(c.id));
       localStorage.setItem('nana_published_courses_cache', JSON.stringify(merged));
       callback(merged);
     } catch (error) {
@@ -370,10 +352,9 @@ export function subscribeToPublishedCourses(
 }
 
 /**
- * Publication 1-Clic d'un nouveau cours dans Firestore
- * Déclenche instantanément la mise à jour de tous les clients connectés via le listener
+ * Publication 1-Clic d'un nouveau cours dans Supabase SQL
  */
-export async function publishCourseToFirestore(
+export async function publishCourseToMarketplace(
   course: Partial<MarketplaceCourse>
 ): Promise<MarketplaceCourse> {
   // Contrôle dynamique du quota de cours (Illimité sur Pro / Elite, 5 sur Starter, 1 sur Gratuit)
@@ -425,15 +406,7 @@ export async function publishCourseToFirestore(
     updatedAt: Date.now()
   } as MarketplaceCourse;
 
-  // 1. Sauvegarde Firestore
-  try {
-    const docRef = doc(db, 'courses', courseId);
-    await setDoc(docRef, fullCourse, { merge: true });
-  } catch (err) {
-    console.warn('Sauvegarde storage distante impossible, persistance locale prioritaire:', err);
-  }
-
-  // 2. Synchronisation Supabase SQL (pour accès direct classroom & SSR)
+  // Synchronisation Supabase SQL (source unique de vérité)
   try {
     await supabase.from('courses').upsert({
       id: courseId,
@@ -456,10 +429,9 @@ export async function publishCourseToFirestore(
   // Mise à jour du cache local réactif
   try {
     const saved = localStorage.getItem('nana_published_courses_cache');
-    const list: MarketplaceCourse[] = saved ? JSON.parse(saved) : [...SEED_MARKETPLACE_COURSES];
+    const list: MarketplaceCourse[] = saved ? JSON.parse(saved) : [];
     const updated = [fullCourse, ...list.filter(c => c.id !== courseId)];
     localStorage.setItem('nana_published_courses_cache', JSON.stringify(updated));
-    // Émettre un événement personnalisé pour rafraîchir les vues ouvertes
     window.dispatchEvent(new CustomEvent('nana_courses_updated', { detail: updated }));
   } catch (e) {
     console.error(e);
@@ -482,30 +454,10 @@ export async function recordMobileMoneyEnrollment(params: {
 }): Promise<boolean> {
   const { courseId, studentName, phoneNumber, provider, amount, studentId, studentEmail } = params;
   const transactionId = `tx_${provider.toLowerCase()}_${Date.now()}`;
-  const now = Date.now();
   const cleanPhone = phoneNumber.replace(/\D/g, '');
   const emailEffective = studentEmail || (cleanPhone ? `student_${cleanPhone}@nanasore.internal` : `student_${transactionId}@nanasore.internal`);
 
-  // 1. Sauvegarde Firestore
-  try {
-    const enrollRef = doc(db, 'enrollments', transactionId);
-    await setDoc(enrollRef, {
-      id: transactionId,
-      courseId,
-      studentName,
-      phoneNumber,
-      studentEmail: emailEffective,
-      provider,
-      amount,
-      currency: 'FCFA',
-      status: 'PAID',
-      createdAt: now
-    });
-  } catch (e) {
-    console.warn('Persistance storage enrollment:', e);
-  }
-
-  // 2. Sauvegarde Supabase SQL enrollments (accès immédiat campus & instructeur)
+  // Sauvegarde Supabase SQL enrollments (accès immédiat campus & instructeur)
   try {
     await supabase.from('enrollments').upsert({
       id: transactionId,
@@ -519,8 +471,8 @@ export async function recordMobileMoneyEnrollment(params: {
       status: 'active',
       completed_lessons: [],
       progress_percent: 0,
-      enrolled_at: new Date(now).toISOString(),
-      updated_at: new Date(now).toISOString()
+      enrolled_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
     });
   } catch (supaErr) {
     console.warn('[MARKETPLACE] Erreur synchronisation Supabase enrollments:', supaErr);

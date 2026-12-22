@@ -58,34 +58,34 @@ export const LiquidSyllabusSidebar: React.FC<LiquidSyllabusSidebarProps> = ({
   const remedialItems = learningPath.filter((p) => p.isRemediation);
 
   return (
-    <div className="w-full h-full flex flex-col bg-slate-950/80 border-r border-slate-800/80 text-slate-100 overflow-hidden">
+    <div className="w-full h-full flex flex-col bg-white border border-[#E2E8F0] rounded-2xl text-[#0F172A] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       {/* Sidebar Header */}
-      <div className="p-4 bg-slate-900/90 border-b border-slate-800 space-y-2">
+      <div className="p-4 bg-[#F8F9FA] border-b border-[#E2E8F0] space-y-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <div className="p-1.5 rounded-lg bg-blue-50 text-[#1D4ED8] border border-blue-200">
               <Layers className="w-4 h-4" />
             </div>
-            <span className="text-xs font-black uppercase tracking-wider text-slate-300">
+            <span className="text-xs font-black uppercase tracking-wider text-[#0F172A]">
               Syllabus Liquide IA
             </span>
           </div>
 
           {remedialItems.length > 0 && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-gradient-to-r from-purple-500/20 to-pink-500/20 text-purple-300 border border-purple-500/40 flex items-center gap-1 animate-pulse">
-              <Sparkles className="w-2.5 h-2.5" />
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 text-[#1D4ED8] border border-blue-200 flex items-center gap-1 animate-pulse">
+              <BookOpen className="w-2.5 h-2.5" />
               Adaptatif Actif
             </span>
           )}
         </div>
 
-        <h3 className="text-xs font-bold text-white line-clamp-1">
+        <h3 className="text-xs font-bold text-slate-600 line-clamp-1">
           {course.title}
         </h3>
       </div>
 
       {/* Main Scrollable Modules Container */}
-      <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-3 touch-pan-y custom-scrollbar">
+      <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-3 touch-pan-y custom-scrollbar bg-[#F8F9FA]/50">
         {course?.modules?.map((module, modIdx) => {
           const isOpen = openModules[module.id] ?? true;
 
@@ -95,23 +95,23 @@ export const LiquidSyllabusSidebar: React.FC<LiquidSyllabusSidebarProps> = ({
           return (
             <div
               key={module.id}
-              className="rounded-2xl bg-slate-900/50 border border-slate-800/80 overflow-hidden shadow-sm"
+              className="rounded-2xl bg-white border border-[#E2E8F0] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
             >
               {/* Module Header Accordion */}
               <button
                 type="button"
                 onClick={() => toggleModule(module.id)}
-                className="w-full p-3 bg-slate-900/80 hover:bg-slate-855 flex items-center justify-between text-left transition border-b border-slate-800/60"
+                className="w-full p-3 bg-white hover:bg-slate-50 flex items-center justify-between text-left transition border-b border-[#E2E8F0]"
               >
                 <div className="flex items-center gap-2 min-w-0 pr-2">
-                  <span className="w-5 h-5 rounded-md bg-slate-800 text-[10px] font-bold text-slate-400 flex items-center justify-center flex-shrink-0">
+                  <span className="w-5 h-5 rounded-md bg-blue-50 border border-blue-200 text-[10px] font-bold text-[#1D4ED8] flex items-center justify-center flex-shrink-0">
                     {modIdx + 1}
                   </span>
                   <div className="min-w-0">
-                    <h4 className="text-xs font-bold text-white truncate">
+                    <h4 className="text-xs font-bold text-[#0F172A] truncate">
                       {module.title}
                     </h4>
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[10px] text-slate-500">
                       {module?.lessons?.length || 0} leçon{(module?.lessons?.length || 0) > 1 ? 's' : ''}
                     </span>
                   </div>
@@ -119,7 +119,7 @@ export const LiquidSyllabusSidebar: React.FC<LiquidSyllabusSidebarProps> = ({
 
                 <div className="flex items-center gap-2">
                   {moduleRemediations.length > 0 && (
-                    <span className="w-2 h-2 rounded-full bg-purple-400 animate-ping" />
+                    <span className="w-2 h-2 rounded-full bg-[#1D4ED8] animate-ping" />
                   )}
                   {isOpen ? (
                     <ChevronDown className="w-4 h-4 text-slate-400" />
@@ -159,21 +159,21 @@ export const LiquidSyllabusSidebar: React.FC<LiquidSyllabusSidebarProps> = ({
                             disabled={!unlocked}
                             className={`w-full p-2.5 rounded-xl flex items-center justify-between text-left transition-all ${
                               isActive
-                                ? 'bg-gradient-to-r from-emerald-500/20 to-teal-500/10 border border-emerald-500/50 text-white shadow-sm'
+                                ? 'bg-blue-50 border border-blue-200 text-[#1D4ED8] font-bold shadow-2xs'
                                 : unlocked
-                                ? 'hover:bg-slate-800/70 text-slate-300 border border-transparent'
-                                : 'opacity-40 text-slate-500 cursor-not-allowed border border-transparent'
+                                ? 'hover:bg-slate-50 text-slate-700 border border-transparent'
+                                : 'opacity-45 text-slate-400 cursor-not-allowed border border-transparent'
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0 pr-2">
                               {/* Lesson Type Icon */}
                               <div className="flex-shrink-0">
                                 {lesson.voiceSimulationConfig ? (
-                                  <Mic className={`w-3.5 h-3.5 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />
+                                  <Mic className={`w-3.5 h-3.5 ${isActive ? 'text-[#1D4ED8]' : 'text-slate-400'}`} />
                                 ) : lesson.quiz ? (
-                                  <HelpCircle className={`w-3.5 h-3.5 ${isActive ? 'text-amber-400' : 'text-slate-400'}`} />
+                                  <HelpCircle className={`w-3.5 h-3.5 ${isActive ? 'text-amber-600' : 'text-slate-400'}`} />
                                 ) : (
-                                  <PlayCircle className={`w-3.5 h-3.5 ${isActive ? 'text-emerald-400' : 'text-slate-400'}`} />
+                                  <PlayCircle className={`w-3.5 h-3.5 ${isActive ? 'text-[#1D4ED8]' : 'text-slate-400'}`} />
                                 )}
                               </div>
 
@@ -185,11 +185,11 @@ export const LiquidSyllabusSidebar: React.FC<LiquidSyllabusSidebarProps> = ({
                             {/* Status Icon */}
                             <div className="flex-shrink-0">
                               {completed ? (
-                                <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
+                                <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
                               ) : !unlocked ? (
-                                <Lock className="w-3.5 h-3.5 text-slate-600" />
+                                <Lock className="w-3.5 h-3.5 text-slate-400" />
                               ) : isActive ? (
-                                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                                <span className="w-2 h-2 rounded-full bg-[#1D4ED8] animate-pulse" />
                               ) : null}
                             </div>
                           </button>
@@ -215,19 +215,19 @@ export const LiquidSyllabusSidebar: React.FC<LiquidSyllabusSidebarProps> = ({
                                 }}
                                 className={`w-full p-2.5 rounded-xl border flex items-center justify-between text-left transition-all ${
                                   activeLessonId === attachedRemediation.lessonId
-                                    ? 'bg-purple-950/40 border-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.3)] text-purple-200'
-                                    : 'bg-purple-950/20 border-purple-500/40 hover:bg-purple-900/30 text-purple-300'
+                                    ? 'bg-blue-50 border-[#1D4ED8] shadow-xs text-[#1D4ED8]'
+                                    : 'bg-slate-50 border-blue-200 hover:bg-blue-50/60 text-[#0F172A]'
                                 }`}
                               >
                                 <div className="flex items-center gap-2 min-w-0 pr-2">
-                                  <div className="p-1 rounded-md bg-purple-500/20 text-purple-300 flex-shrink-0 animate-pulse">
-                                    <Sparkles className="w-3 h-3" />
+                                  <div className="p-1 rounded-md bg-blue-100 text-[#1D4ED8] flex-shrink-0 animate-pulse">
+                                    <BookOpen className="w-3 h-3" />
                                   </div>
                                   <div className="min-w-0">
-                                    <span className="text-[10px] uppercase font-black tracking-wider text-purple-400 block">
+                                    <span className="text-[10px] uppercase font-black tracking-wider text-[#1D4ED8] block">
                                       Module {modIdx + 1}.5 Sur-Mesure
                                     </span>
-                                    <span className="text-xs font-bold text-white truncate block">
+                                    <span className="text-xs font-bold text-[#0F172A] truncate block">
                                       {attachedRemediation.title}
                                     </span>
                                   </div>
@@ -235,9 +235,9 @@ export const LiquidSyllabusSidebar: React.FC<LiquidSyllabusSidebarProps> = ({
 
                                 <div className="flex-shrink-0">
                                   {attachedRemediation.completed ? (
-                                    <CheckCircle className="w-3.5 h-3.5 text-purple-400" />
+                                    <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
                                   ) : (
-                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-500/30 text-purple-200">
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-[#1D4ED8]">
                                       Requis
                                     </span>
                                   )}

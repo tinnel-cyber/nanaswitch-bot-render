@@ -25,6 +25,18 @@ export interface StoreBlock {
   };
 }
 
+export interface ProductVariant {
+  id: string;
+  label: string;
+  colorName?: string;
+  colorHex?: string;
+  size?: string;
+  price: number;
+  stock: number;
+  imageUrl?: string;
+  sku?: string;
+}
+
 export interface StoreProductItem {
   id: string;
   name: string;
@@ -43,6 +55,7 @@ export interface StoreProductItem {
   flashPrice?: number;
   flashEndsAt?: number;
   hasLiveDemo?: boolean;
+  showDigitalVideoPreview?: boolean;
   rating?: number;
   reviewCount?: number;
   salesCount?: number;
@@ -58,6 +71,7 @@ export interface StoreProductItem {
   // Boosters Multi-Thèmes (Metafields Nanasore)
   colorSwatches?: Array<{ name: string; hex: string }>;
   sizeOptions?: string[];
+  variants?: ProductVariant[];
   keyFeatures?: string[];
   routineVideoUrls?: string[];
   videoUrl?: string;
@@ -70,6 +84,7 @@ export interface StoreProductItem {
   affiliateEnabled?: boolean;
   affiliateCommissionPercent?: number;
   linkedToLiveCoaching?: boolean;
+  codOnly?: boolean;
   mediaSlides?: Array<{ id?: string; type: 'image' | 'video'; url: string; title?: string }>;
   faqs?: Array<{ id?: string; question: string; answer: string }>;
   reviews?: Array<{
@@ -108,6 +123,7 @@ export interface StoreConfig {
   // Architecture Multi-Thèmes (Layouts structurels e-commerce)
   active_theme_id?: string;
   activeThemeId?: string;
+  codOnly?: boolean;
   // Annuaire Public (NaNa Market)
   isListedInDirectory?: boolean;
   merchantType?: 'physical_store' | 'digital_creator' | 'event_host';

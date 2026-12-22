@@ -1,4 +1,5 @@
 import React from 'react';
+import { SHOPIFY_BANNER_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { ShoppingBag, ArrowRight, Sparkles, ShieldCheck, Flame, Zap } from 'lucide-react';
 import { CustomSectionInstance } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -44,7 +45,7 @@ const DEMO_BENTO_MAIN: StoreProductItem = {
   price: 25000,
   originalPrice: 35000,
   category: "Sélection",
-  image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=80",
+  image: SHOPIFY_BANNER_PLACEHOLDER_LIGHT,
   stock: 12,
   description: "Conçu pour apporter un résultat immédiat avec garantie satisfaction et livraison express.",
   badge: "Bestseller"
@@ -56,7 +57,7 @@ const DEMO_BENTO_SIDE1: StoreProductItem = {
   price: 12000,
   originalPrice: 16000,
   category: "Accessoires",
-  image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80",
+  image: SHOPIFY_BANNER_PLACEHOLDER_LIGHT,
   stock: 8,
   description: "Le complément idéal testé et approuvé par nos clients fidèles.",
   badge: "Nouveau"
@@ -68,23 +69,23 @@ const DEMO_BENTO_SIDE2: StoreProductItem = {
   price: 18500,
   originalPrice: 24000,
   category: "Coffrets",
-  image: "https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=800&auto=format&fit=crop&q=80",
+  image: SHOPIFY_BANNER_PLACEHOLDER_LIGHT,
   stock: 5,
   description: "Pack exclusif à tarif avantageux garanti jusqu'à épuisement.",
   badge: "Flash"
 };
 
-  // Produits vedettes
-  const mainProduct = products.find(p => p.id === cfg.productId) || products[0] || DEMO_BENTO_MAIN;
-  const sideProduct1 = products.find(p => p.id === cfg.sideProductId1) || products[1] || products[0] || DEMO_BENTO_SIDE1;
-  const sideProduct2 = products.find(p => p.id === cfg.sideProductId2) || products[2] || products[0] || DEMO_BENTO_SIDE2;
+  // Produits vedettes (zéro produit de démo en vue publique si catalogue vide)
+  const mainProduct = products.find(p => p.id === cfg.productId) || products[0] || (isPublicView ? undefined : DEMO_BENTO_MAIN);
+  const sideProduct1 = products.find(p => p.id === cfg.sideProductId1) || products[1] || products[0] || (isPublicView ? undefined : DEMO_BENTO_SIDE1);
+  const sideProduct2 = products.find(p => p.id === cfg.sideProductId2) || products[2] || products[0] || (isPublicView ? undefined : DEMO_BENTO_SIDE2);
 
   const title = section.title || cfg.heroTitle || "La Révolution de Votre Quotidien";
   const subtitle = section.subtitle || cfg.heroSubtitle || "ÉDITION LIMITÉE • DISPONIBLE EN 24H";
   const description = cfg.description || "Des produits d'exception conçus pour vous apporter un résultat immédiat avec garantie satisfaction et livraison express partout en Côte d'Ivoire.";
   const ctaText = cfg.ctaText || "Commander maintenant";
   const priceHighlight = cfg.priceHighlight || (mainProduct ? `${mainProduct.price.toLocaleString('fr-FR')} FCFA` : "À partir de 15 000 FCFA");
-  const heroImageUrl = cfg.imageUrl || mainProduct?.image || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&auto=format&fit=crop&q=80";
+  const heroImageUrl = cfg.imageUrl || mainProduct?.image || SHOPIFY_BANNER_PLACEHOLDER_LIGHT;
 
   const handleProductClick = (product?: StoreProductItem) => {
     if (!product) return;
@@ -163,69 +164,165 @@ const DEMO_BENTO_SIDE2: StoreProductItem = {
                 </span>
               </div>
 
-              {/* Bas : Titre H1, Description, Prix & CTA */}
+              {/* Bas : Titre H1, Description, Prix & CTA (ou Sous-blocs Enfants Réorganisables) */}
               <div className="relative z-10 space-y-4 pt-12 text-white">
-                <LiveEditable
-                  label="Titre Principal Bento"
-                  sectionId={section.id}
-                  sectionField="title"
-                  value={title}
-                  isAdminPreview={isAdminPreview}
-                >
-                  <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-[1.15] text-white drop-shadow-md">
-                    {title}
-                  </h1>
-                </LiveEditable>
-
-                <LiveEditable
-                  label="Description Bento"
-                  sectionId={section.id}
-                  sectionField="description"
-                  value={description}
-                  type="textarea"
-                  isAdminPreview={isAdminPreview}
-                >
-                  <p className="text-xs sm:text-base text-slate-200 max-w-xl leading-relaxed drop-shadow-xs">
-                    {description}
-                  </p>
-                </LiveEditable>
-
-                <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
-                  <LiveEditable
-                    label="Bouton CTA Bento"
-                    sectionId={section.id}
-                    sectionField="ctaText"
-                    value={ctaText}
-                    isAdminPreview={isAdminPreview}
-                    isInline={true}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleProductClick(mainProduct)}
-                      className={`px-8 py-4 ${moodStyle.accentButton} ${buttonRadiusClass} font-black text-sm sm:text-base flex items-center justify-center gap-2.5 cursor-pointer shadow-xl active:scale-95 transition-transform`}
-                    >
-                      <ShoppingBag className="w-4 h-4" />
-                      <span>{ctaText}</span>
-                      <ArrowRight className="w-4 h-4 ml-1" />
-                    </button>
-                  </LiveEditable>
-
-                  {priceHighlight && (
+                {section.blocks && section.blocks.length > 0 ? (
+                  section.blocks
+                    .filter((b) => b.visible !== false)
+                    .map((blk) => {
+                      const vis =
+                        blk.visibility === 'mobile'
+                          ? 'block lg:hidden'
+                          : blk.visibility === 'desktop'
+                          ? 'hidden lg:block'
+                          : 'block';
+                      if (blk.type === 'hero_badge') {
+                        return (
+                          <div key={blk.id} className={vis}>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-blue-600 text-white shadow-md">
+                              <Flame className="w-3.5 h-3.5 text-amber-300" />
+                              <span>{subtitle}</span>
+                            </span>
+                          </div>
+                        );
+                      }
+                      if (blk.type === 'hero_heading') {
+                        return (
+                          <div key={blk.id} className={vis}>
+                            <LiveEditable
+                              label="Titre Principal Bento"
+                              sectionId={section.id}
+                              sectionField="title"
+                              value={title}
+                              isAdminPreview={isAdminPreview}
+                            >
+                              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-[1.15] text-white drop-shadow-md">
+                                {title}
+                              </h1>
+                            </LiveEditable>
+                          </div>
+                        );
+                      }
+                      if (blk.type === 'hero_subheading') {
+                        return (
+                          <div key={blk.id} className={vis}>
+                            <LiveEditable
+                              label="Description Bento"
+                              sectionId={section.id}
+                              sectionField="description"
+                              value={description}
+                              type="textarea"
+                              isAdminPreview={isAdminPreview}
+                            >
+                              <p className="text-xs sm:text-base text-slate-200 max-w-xl leading-relaxed drop-shadow-xs">
+                                {description}
+                              </p>
+                            </LiveEditable>
+                          </div>
+                        );
+                      }
+                      if (blk.type === 'hero_cta') {
+                        return (
+                          <div key={blk.id} className={vis}>
+                            <button
+                              type="button"
+                              onClick={() => handleProductClick(mainProduct)}
+                              className={`px-8 py-4 ${moodStyle.accentButton} ${buttonRadiusClass} font-black text-sm sm:text-base inline-flex items-center justify-center gap-2.5 cursor-pointer shadow-xl active:scale-95 transition-transform`}
+                            >
+                              <ShoppingBag className="w-4 h-4" />
+                              <span>{ctaText}</span>
+                              <ArrowRight className="w-4 h-4 ml-1" />
+                            </button>
+                          </div>
+                        );
+                      }
+                      if (blk.type === 'hero_price_pill' && priceHighlight) {
+                        return (
+                          <div key={blk.id} className={vis}>
+                            <div className="inline-flex px-4 py-3 rounded-2xl bg-black/50 backdrop-blur-md border border-white/20 text-xs sm:text-sm font-black text-amber-300 items-center gap-1.5">
+                              <span>🏷️</span>
+                              <span>{priceHighlight}</span>
+                            </div>
+                          </div>
+                        );
+                      }
+                      if (blk.type === 'custom_text') {
+                        return (
+                          <p key={blk.id} className={`${vis} text-xs font-bold text-sky-200`}>
+                            {blk.settings?.text || "Livraison express disponible aujourd'hui"}
+                          </p>
+                        );
+                      }
+                      if (blk.type === 'custom_divider') {
+                        return <hr key={blk.id} className={`${vis} border-white/20 my-1`} />;
+                      }
+                      return null;
+                    })
+                ) : (
+                  <>
                     <LiveEditable
-                      label="Prix Mis en Avant"
+                      label="Titre Principal Bento"
                       sectionId={section.id}
-                      sectionField="priceHighlight"
-                      value={priceHighlight}
+                      sectionField="title"
+                      value={title}
                       isAdminPreview={isAdminPreview}
-                      isInline={true}
                     >
-                      <div className="px-4 py-3.5 rounded-2xl bg-black/50 backdrop-blur-md border border-white/20 text-xs sm:text-sm font-black text-amber-300 flex items-center justify-center gap-1.5">
-                        <span>🏷️</span>
-                        <span>{priceHighlight}</span>
-                      </div>
+                      <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-[1.15] text-white drop-shadow-md">
+                        {title}
+                      </h1>
                     </LiveEditable>
-                  )}
-                </div>
+
+                    <LiveEditable
+                      label="Description Bento"
+                      sectionId={section.id}
+                      sectionField="description"
+                      value={description}
+                      type="textarea"
+                      isAdminPreview={isAdminPreview}
+                    >
+                      <p className="text-xs sm:text-base text-slate-200 max-w-xl leading-relaxed drop-shadow-xs">
+                        {description}
+                      </p>
+                    </LiveEditable>
+
+                    <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
+                      <LiveEditable
+                        label="Bouton CTA Bento"
+                        sectionId={section.id}
+                        sectionField="ctaText"
+                        value={ctaText}
+                        isAdminPreview={isAdminPreview}
+                        isInline={true}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleProductClick(mainProduct)}
+                          className={`px-8 py-4 ${moodStyle.accentButton} ${buttonRadiusClass} font-black text-sm sm:text-base flex items-center justify-center gap-2.5 cursor-pointer shadow-xl active:scale-95 transition-transform`}
+                        >
+                          <ShoppingBag className="w-4 h-4" />
+                          <span>{ctaText}</span>
+                          <ArrowRight className="w-4 h-4 ml-1" />
+                        </button>
+                      </LiveEditable>
+
+                      {priceHighlight && (
+                        <LiveEditable
+                          label="Prix Mis en Avant"
+                          sectionId={section.id}
+                          sectionField="priceHighlight"
+                          value={priceHighlight}
+                          isAdminPreview={isAdminPreview}
+                          isInline={true}
+                        >
+                          <div className="px-4 py-3.5 rounded-2xl bg-black/50 backdrop-blur-md border border-white/20 text-xs sm:text-sm font-black text-amber-300 flex items-center justify-center gap-1.5">
+                            <span>🏷️</span>
+                            <span>{priceHighlight}</span>
+                          </div>
+                        </LiveEditable>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 

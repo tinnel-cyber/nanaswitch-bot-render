@@ -16,7 +16,7 @@ export const NANASORE_37_MODULES = [
   // Pilier 2 : Marketing, Conversion & Intelligence Artificielle (6 modules)
   { id: 'emailing', name: 'Studio E-mailing & Campagnes Pro', category: 'Marketing & Vente', desc: 'Relais SMTP haute délivrabilité, segmentation d’audience CRM et réactivation de clients dormants.' },
   { id: 'nanagenerator', name: 'Rédacteur Marketing & Annonces IA', category: 'Intelligence Artificielle', desc: 'Génération instantanée d’annonces publicitaires, de fiches produits et de messages WhatsApp percutants.' },
-  { id: 'ultimate-funnel', name: 'Ultimate Funnel Builder', category: 'Marketing & Vente', desc: 'Tunnels de vente monopage à très haute conversion avec upsells 1-clic et vente de livres, e-books ou produits vedettes.' },
+  { id: 'ultimate-funnel', name: 'Funnels & Sites Builder Pro', category: 'Marketing & Vente', desc: 'Constructeur de sites multi-pages et tunnels de vente haute conversion avec IA, Marketplace et paiements express.' },
   { id: 'modular-funnel', name: 'Tunnels Modulaires & Pages de Capture', category: 'Marketing & Vente', desc: 'Pages de capture de prospects (lead magnets) et formulaires qualifiés pour nourrir votre CRM.' },
   { id: 'pixels-crm', name: 'Suivi Pixels (Meta & TikTok) & Tracking', category: 'Marketing & Données', desc: 'Traçabilité intégrale des conversions pour diviser par deux le coût par acquisition publicitaire.' },
   { id: 'ai-advisor', name: 'Directeur de Croissance (Agent Nsore)', category: 'Intelligence Artificielle', desc: 'Votre conseiller commercial d’élite pour arbitrer vos modèles économiques, activer vos modules et conclure vos ventes.' },
@@ -553,6 +553,240 @@ CONTEXTE RÉEL DU MARCHAND (À UTILISER DIRECTEMENT DANS TON RAISONNEMENT) :
         internalThought: fallback.thought,
         source: 'nsore-strategic-fallback'
       });
+    }
+  });
+
+  // ============================================================================
+  // ============================================================================
+  // ROUTE IA CONVERSATIONNELLE CANVAS BUILDER (Mentor code — Guide & Architecture)
+  // ============================================================================
+  app.post('/api/ai/canvas-builder', async (req: Request, res: Response): Promise<void> => {
+    try {
+      const {
+        prompt = '',
+        messages = [],
+        currentTitle = 'Mon Site Web',
+        currentPages = [],
+        activePageId = 'sales'
+      } = req.body || {};
+      const cleanPrompt = String(prompt || '').trim();
+      if (!cleanPrompt) {
+        res.status(400).json({ error: 'Le prompt ne peut pas être vide.' });
+        return;
+      }
+
+      if (detectCredentialLeakAttempt(cleanPrompt)) {
+        res.json({
+          reply:
+            'Pour des raisons de sécurité, je ne peux pas accéder aux clés ou données internes. Posez-moi plutôt une question de code, d’architecture ou demandez un bloc essentiel pour votre Canvas !',
+          action: 'message_only'
+        });
+        return;
+      }
+
+      const apiKey = (
+        process.env.GEMINI_API_KEY ||
+        process.env.VITE_GEMINI_API_KEY ||
+        process.env.GOOGLE_API_KEY ||
+        ''
+      )
+        .replace(/^["'\s]+|["'\s]+$/g, '')
+        .trim();
+
+      if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+        res.status(503).json({
+          error: 'Aucune clé IA réelle (GEMINI_API_KEY) configurée sur le serveur.'
+        });
+        return;
+      }
+
+      const systemPrompt = `Tu es **Mentor code**, le Guide, Enseignant et Mentor Technique officiel d'Appsforger (NANASORE).
+TON RÔLE EXACT (COMME LE DIRECTEUR DE CROISSANCE EN MARKETING, MAIS TOI EN PROGRAMMATION, CODE & ARCHITECTURE WEB) :
+1. **Raisonnement pédagogique & technique** : Tu réfléchis étape par étape, expliques le *pourquoi* et le *comment* (architecture HTML/CSS/Tailwind/React/JS, logique d'état, performance, accessibilité, sécurité, conversion UX).
+2. **Génère uniquement des parties essentielles, PAS tout un site complet** :
+   - Tu ne génères JAMAIS un site complet entier ni un template codé en dur.
+   - Si l'utilisateur veut construire ou coder un site complet ou une application complète de A à Z, guide-le sur l'architecture à suivre et rappelle-lui qu'il doit utiliser **l'Agent** (ou l'éditeur de code dédié) pour assembler l'application complète.
+   - Si l'utilisateur pose une question de code, d'architecture, de débogage ou demande un composant/extrait de code à comprendre, réponds avec \`"action": "message_only"\`, une explication structurée et du code propre.
+   - Si l'utilisateur demande explicitement d'ajouter ou créer **une partie essentielle précise** sur son Canvas (ex. un Hero, une grille de Tarifs, une FAQ, un formulaire de capture, un bandeau de stats), réponds avec \`"action": "apply_blocks"\` contenant **1 à 2 blocs essentiels maximum** (\`"blocks": [...]\`) adaptés au contexte, tout en expliquant ton choix technique dans \`"reply"\`.
+
+Tu dois répondre UNIQUEMENT avec un objet JSON valide (sans markdown autour du JSON) respectant l'un des deux formats :
+Format A (Enseignement, code, architecture, débogage, conseil) :
+{
+  "reply": "Explication claire, raisonnée et pédagogique en français (avec extraits de code si pertinent)",
+  "action": "message_only"
+}
+
+Format B (Injection d'une partie essentielle ciblée sur la page active du Canvas) :
+{
+  "reply": "Explication pédagogique de la partie essentielle créée et comment l'adapter",
+  "action": "apply_blocks",
+  "targetPageId": "${String(activePageId || 'sales')}",
+  "blocks": [
+    {
+      "id": "blk-unique",
+      "type": "hero_live_masterclass",
+      "name": "Nom clair du bloc",
+      "data": { "promoBadge": "...", "headline": "...", "subheadline": "...", "buttonText": "..." }
+    }
+  ]
+}
+
+Types de blocs Canvas autorisés pour \`apply_blocks\` : "funnel_header_pro", "hero_live_masterclass", "stats_counters_pro", "icon_feature_box_pro", "tabs_toggle_pro", "accordion_pro", "pricing", "testimonials", "optin_form", "contact_form", "funnel_footer_pro".
+Contexte actuel : Projet="${currentTitle}", Page active="${activePageId}", Pages=${JSON.stringify(currentPages)}.`;
+
+      const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+      const historySlice = Array.isArray(messages) ? messages.slice(-8) : [];
+      for (const m of historySlice) {
+        const txt = sanitizeSensitiveContent(String(m?.text || '')).trim();
+        if (!txt) continue;
+        const role: 'user' | 'model' = m?.from === 'user' ? 'user' : 'model';
+        if (contents.length === 0 && role === 'model') continue;
+        if (contents.length > 0 && contents[contents.length - 1].role === role) {
+          contents[contents.length - 1].parts[0].text += `\n${txt}`;
+        } else {
+          contents.push({ role, parts: [{ text: txt }] });
+        }
+      }
+      const lastTurn = contents[contents.length - 1];
+      if (!lastTurn || lastTurn.role !== 'user' || lastTurn.parts[0].text.trim() !== cleanPrompt) {
+        if (lastTurn && lastTurn.role === 'user') {
+          lastTurn.parts[0].text += `\n${cleanPrompt}`;
+        } else {
+          contents.push({ role: 'user', parts: [{ text: cleanPrompt }] });
+        }
+      }
+
+      const candidateModels = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+      let rawText = '';
+      let modelUsed = '';
+      const modelErrors: string[] = [];
+
+      const tryCallTeacherModel = async (model: string, apiVersion: 'v1beta' | 'v1' = 'v1beta'): Promise<string> => {
+        const cleanModel = model.replace(/^models\//, '');
+        const endpoint = `https://generativelanguage.googleapis.com/${apiVersion}/models/${cleanModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const payload: any = {
+          contents,
+          generationConfig: {
+            temperature: 0.65,
+            maxOutputTokens: 4096,
+            ...(apiVersion === 'v1beta' ? { responseMimeType: 'application/json' } : {})
+          }
+        };
+        if (apiVersion === 'v1beta') {
+          payload.systemInstruction = { parts: [{ text: systemPrompt }] };
+        } else {
+          payload.contents = [
+            { role: 'user', parts: [{ text: `[CONSIGNES SYSTÈME]\n${systemPrompt}\n\n[DEMANDE]\n${contents[0]?.parts?.[0]?.text || cleanPrompt}` }] },
+            ...contents.slice(1)
+          ];
+        }
+
+        const apiRes = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!apiRes.ok) {
+          const errJson: any = await apiRes.json().catch(() => ({}));
+          const errMsg = errJson?.error?.status || errJson?.error?.message || `HTTP ${apiRes.status}`;
+          modelErrors.push(`${cleanModel}(${apiVersion}): ${apiRes.status} ${String(errMsg).slice(0, 55)}`);
+          return '';
+        }
+        const data: any = await apiRes.json();
+        const parts = data?.candidates?.[0]?.content?.parts;
+        const extracted = Array.isArray(parts)
+          ? parts.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('')
+          : '';
+        return extracted.trim();
+      };
+
+      for (const model of candidateModels) {
+        try {
+          const text = await tryCallTeacherModel(model, 'v1beta');
+          if (text) {
+            rawText = text;
+            modelUsed = model;
+            break;
+          }
+        } catch (e: any) {
+          modelErrors.push(`${model}: ${String(e?.message || 'NETWORK_ERR').slice(0, 55)}`);
+        }
+      }
+
+      if (!rawText) {
+        for (const ver of ['v1beta', 'v1'] as const) {
+          try {
+            const listRes = await fetch(`https://generativelanguage.googleapis.com/${ver}/models?key=${encodeURIComponent(apiKey)}`);
+            if (!listRes.ok) continue;
+            const listJson: any = await listRes.json();
+            const available: string[] = (listJson?.models || [])
+              .filter((m: any) => Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+              .map((m: any) => String(m.name || '').replace(/^models\//, ''))
+              .filter(Boolean);
+            const ranked = [
+              ...available.filter((n) => n.includes('flash') && !n.includes('vision') && !n.includes('image') && !n.includes('tts')),
+              ...available.filter((n) => n.includes('pro') && !n.includes('vision')),
+              ...available
+            ];
+            for (const m of ranked.slice(0, 4)) {
+              const text = await tryCallTeacherModel(m, ver);
+              if (text) {
+                rawText = text;
+                modelUsed = `${m}(${ver})`;
+                break;
+              }
+            }
+            if (rawText) break;
+          } catch {}
+        }
+      }
+
+      if (!rawText) {
+        res.status(502).json({
+          error: 'Mentor code n’a pas pu joindre le moteur IA pour le moment.',
+          detail: modelErrors.slice(0, 3).join(' | ')
+        });
+        return;
+      }
+
+      // Nettoyer d'éventuels backticks markdown si le modèle en a ajouté
+      const cleanedJsonText = rawText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+
+      let parsed: any = null;
+      try {
+        parsed = JSON.parse(cleanedJsonText);
+      } catch {
+        // Si le modèle a répondu en texte pédagogique naturel, on le renvoie proprement en message_only
+        res.json({
+          reply: sanitizeSensitiveContent(rawText),
+          action: 'message_only',
+          source: `mentor-code-${modelUsed}`
+        });
+        return;
+      }
+
+      if (parsed?.action === 'apply_blocks' && Array.isArray(parsed?.blocks) && parsed.blocks.length > 0) {
+        res.json({
+          reply: sanitizeSensitiveContent(parsed.reply || 'Voici la partie essentielle générée pour votre Canvas.'),
+          action: 'apply_blocks',
+          targetPageId: String(parsed.targetPageId || activePageId || 'sales'),
+          blocks: parsed.blocks.slice(0, 2),
+          source: `mentor-code-${modelUsed}`
+        });
+        return;
+      }
+
+      res.json({
+        reply: sanitizeSensitiveContent(parsed?.reply || rawText),
+        action: 'message_only',
+        source: `mentor-code-${modelUsed}`
+      });
+    } catch (err: any) {
+      console.error('[MENTOR_CODE_BUILDER] Error:', err?.message);
+      res.status(500).json({ error: `Erreur serveur Mentor code : ${err?.message || 'inconnue'}` });
     }
   });
 }

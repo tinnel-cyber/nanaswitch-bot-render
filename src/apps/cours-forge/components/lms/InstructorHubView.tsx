@@ -47,6 +47,10 @@ const ExternalIntegrationsHub = React.lazy(() =>
   import('./integrations/ExternalIntegrationsHub').then(m => ({ default: m.ExternalIntegrationsHub }))
 );
 import { CertificatePreviewModal } from './CertificatePreviewModal';
+import { EnterpriseStandardsModal } from './enterprise/EnterpriseStandardsModal';
+import { B2BEnterprisePortalModal } from './enterprise/B2BEnterprisePortalModal';
+import { ProctoredExamModal } from './enterprise/ProctoredExamModal';
+import { fetchProductionCohortStudents } from '../../services/lmsProductionDataService';
 
 export interface InstructorHubViewProps {
   currentUser?: StoreUser | null;
@@ -83,13 +87,18 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
     const unsubCampaigns = subscribeToCampaigns((camps) => setCampaigns(camps));
     const unsubRoster = subscribeToStudentRoster((list) => setStudents(list));
     const unsubSubs = subscribeToSubmissions((list) => setSubmissions(list));
+    fetchProductionCohortStudents(currentUser?.id).then((realStudents) => {
+      if (realStudents.length > 0) {
+        setStudents(realStudents as any);
+      }
+    });
     return () => {
       unsubCourses();
       unsubCampaigns();
       unsubRoster();
       unsubSubs();
     };
-  }, []);
+  }, [currentUser?.id]);
 
   // Filtre d'Inbox de correction : 'ALL' | 'PENDING' | 'GRADED' | 'NEEDS_REVISION'
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'GRADED' | 'NEEDS_REVISION'>('ALL');
@@ -99,6 +108,9 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
   const [selectedSubmission, setSelectedSubmission] = useState<AssignmentSubmission | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isCertificatePreviewOpen, setIsCertificatePreviewOpen] = useState(false);
+  const [isEnterpriseStandardsOpen, setIsEnterpriseStandardsOpen] = useState(false);
+  const [isB2bPortalOpen, setIsB2bPortalOpen] = useState(false);
+  const [isProctoredExamOpen, setIsProctoredExamOpen] = useState(false);
 
   // Calcul dynamique des KPIs réels
   const pendingCount = useMemo(() => {
@@ -229,6 +241,48 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
             <Award className="w-3.5 h-3.5 text-amber-400" />
             <span className="hidden sm:inline">Tester le Certificat</span>
             <span className="sm:hidden">Certificat</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setIsEnterpriseStandardsOpen(true);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 font-bold text-xs border border-indigo-500/40 transition flex items-center gap-1.5 cursor-pointer shadow-sm min-h-[38px]"
+            title="Standards Enterprise LMS : SCORM 1.2/2004, xAPI LRS & LTI 1.3 (Moodle/Canvas)"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="hidden sm:inline">SCORM / xAPI / LTI</span>
+            <span className="sm:hidden">Enterprise</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setIsB2bPortalOpen(true);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold text-xs border border-emerald-500/40 transition flex items-center gap-1.5 cursor-pointer shadow-sm min-h-[38px]"
+            title="Portail B2B Entreprises : Packs Licences, Tableau de bord DRH & SSO/SAML"
+          >
+            <Users className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden sm:inline">Portail B2B &amp; SSO</span>
+            <span className="sm:hidden">B2B</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setIsProctoredExamOpen(true);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold text-xs border border-rose-500/40 transition flex items-center gap-1.5 cursor-pointer shadow-sm min-h-[38px]"
+            title="Tester un Examen Chronométré Anti-Triche (Proctoring)"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-rose-400" />
+            <span className="hidden sm:inline">Proctoring</span>
+            <span className="sm:hidden">Exam</span>
           </button>
 
           {onViewAsStudent && (
@@ -713,12 +767,19 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
         {activeTab === 'STUDIO_FORGE' && (
           <div className="space-y-4">
             <React.Suspense fallback={
-              <div className="w-full h-[600px] rounded-3xl bg-slate-900/80 border border-slate-800 flex flex-col items-center justify-center gap-3">
-                <div className="w-9 h-9 border-3 border-emerald-500/30 border-t-emerald-400 rounded-full animate-spin" />
-                <span className="text-xs font-bold text-slate-400">Chargement de l'atelier visuel Course Forge...</span>
+              <div className="w-full h-[600px] rounded-3xl bg-white border border-[#E2E8F0] flex flex-col items-center justify-center gap-3">
+                <div className="w-9 h-9 border-3 border-blue-200 border-t-[#1D4ED8] rounded-full animate-spin" />
+                <span className="text-xs font-bold text-slate-600">Chargement de l'atelier visuel Course Forge...</span>
               </div>
             }>
-              <CourseForgeCanvas currentUser={currentUser} subscription={subscription} />
+              <CourseForgeCanvas
+                currentUser={currentUser}
+                subscription={subscription}
+                onBack={() => {
+                  playTapBeep();
+                  setActiveTab('GRADING_INBOX');
+                }}
+              />
             </React.Suspense>
           </div>
         )}
@@ -783,7 +844,7 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                  <Zap className="w-3.5 h-3.5 text-emerald-400" />
                   Cours Disponibles ({courses.length})
                 </h4>
                 <div className="flex items-center gap-2">
@@ -1135,6 +1196,27 @@ export const InstructorHubView: React.FC<InstructorHubViewProps> = ({
       <CertificatePreviewModal
         isOpen={isCertificatePreviewOpen}
         onClose={() => setIsCertificatePreviewOpen(false)}
+      />
+
+      {/* Modale Standards Enterprise LMS (SCORM 1.2/2004, xAPI LRS, LTI 1.3) */}
+      <EnterpriseStandardsModal
+        isOpen={isEnterpriseStandardsOpen}
+        onClose={() => setIsEnterpriseStandardsOpen(false)}
+        studentId={currentUser?.id || currentUser?.email || 'instructor-preview'}
+      />
+
+      {/* Portail B2B Entreprises, Licences en Volume & SSO/SAML */}
+      <B2BEnterprisePortalModal
+        isOpen={isB2bPortalOpen}
+        onClose={() => setIsB2bPortalOpen(false)}
+      />
+
+      {/* Modale Examen Chronométré Anti-Triche (Proctoring) */}
+      <ProctoredExamModal
+        isOpen={isProctoredExamOpen}
+        onClose={() => setIsProctoredExamOpen(false)}
+        studentId={currentUser?.id || currentUser?.email || 'instructor-preview'}
+        studentName={currentUser?.name || 'Formateur Test'}
       />
     </div>
   );

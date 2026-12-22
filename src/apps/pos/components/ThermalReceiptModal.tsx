@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Printer,
   FileDown,
@@ -8,7 +8,8 @@ import {
   Receipt,
   FileText,
   Share2,
-  ChevronDown
+  ChevronDown,
+  Usb
 } from 'lucide-react';
 import {
   ReceiptData,
@@ -18,6 +19,11 @@ import {
 } from '../../../utils/receiptGenerator';
 import { playTapBeep, playValidationBeep } from '../../../utils/audio';
 import { NanasorePasserelleIcon } from '../../../components/common/NanasoreLogo';
+import {
+  printEscPosViaWebUsb,
+  printEscPosViaWebSerial
+} from '../../../services/escPosPrinterService';
+import { recordPosSaleInSyscohada } from '../../../services/syscohadaAccountingService';
 
 interface ThermalReceiptModalProps {
   isOpen: boolean;
@@ -35,7 +41,15 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   const [paperWidth, setPaperWidth] = useState<'80mm' | '58mm'>('80mm');
   const [pdfFormat, setPdfFormat] = useState<'thermal_80' | 'thermal_58' | 'a4'>('thermal_80');
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const [tpeFeedback, setTpeFeedback] = useState<string | null>(null);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+
+  // Comptabilisation automatique SYSCOHADA dès l'émission du ticket
+  useEffect(() => {
+    if (isOpen && receipt) {
+      recordPosSaleInSyscohada(receipt, receipt.storeName || 'default');
+    }
+  }, [isOpen, receipt]);
 
   if (!isOpen || !receipt) return null;
 
@@ -91,10 +105,10 @@ Merci de votre visite !`;
   return (
     <>
       {/* 1. Modal interactif pour l'écran utilisateur */}
-      <div className="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-3 select-none overflow-y-auto">
-        <div className="w-full max-w-lg bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[94vh]">
+      <div className="fixed inset-0 bg-[#0F2147]/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 select-none overflow-y-auto">
+        <div className="w-full max-w-lg bg-[#132A57] border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[94vh]">
           {/* Header */}
-          <div className="px-4 py-3 bg-slate-850 border-b border-slate-800 flex items-center justify-between shrink-0">
+          <div className="px-4 py-3 bg-[#163166] border-b border-slate-800 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
               <NanasorePasserelleIcon pixelSize={36} />
               <div>
@@ -120,7 +134,7 @@ Merci de votre visite !`;
           </div>
 
           {/* Controls Bar: Largeur papier thermique & Format PDF */}
-          <div className="px-4 py-2 bg-slate-950/80 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="px-4 py-2 bg-[#10244C]/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
             {/* Format papier thermique */}
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] font-semibold text-slate-400">Largeur rouleau :</span>
@@ -178,7 +192,7 @@ Merci de votre visite !`;
           </div>
 
           {/* Ticket Preview Canvas (Monochrome Thermal Look) */}
-          <div className="flex-1 overflow-y-auto p-4 flex justify-center bg-slate-950/50">
+          <div className="flex-1 overflow-y-auto p-4 flex justify-center bg-[#10244C]/65">
             <div
               className={`bg-[#fffef8] text-slate-900 p-4 rounded-xl shadow-xl font-mono border-t-4 border-slate-300 transition-all ${
                 paperWidth === '80mm' ? 'w-[310px] text-xs' : 'w-[230px] text-[10px]'
@@ -325,7 +339,7 @@ Merci de votre visite !`;
           </div>
 
           {/* Action Footer: Imprimer & Générer PDF */}
-          <div className="p-3.5 bg-slate-900 border-t border-slate-800 shrink-0 space-y-2.5">
+          <div className="p-3.5 bg-[#132A57] border-t border-slate-800 shrink-0 space-y-2.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {/* Bouton 1 : Impression Thermique Directe */}
               <button
@@ -354,6 +368,53 @@ Merci de votre visite !`;
                 <span>{isDownloadingPdf ? 'Génération du PDF en cours...' : `Télécharger PDF`}</span>
               </button>
             </div>
+
+            {/* Impression Directe TPE / Thermique ESC/POS (USB & Série/BT) */}
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  playTapBeep();
+                  setTpeFeedback(null);
+                  const res = await printEscPosViaWebUsb(receipt, paperWidth, true);
+                  if (res.success) {
+                    playValidationBeep();
+                    setTpeFeedback(`✅ Imprimé sur ${res.deviceName}`);
+                  } else {
+                    setTpeFeedback(`⚠️ ${res.error}`);
+                  }
+                }}
+                className="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-200 font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                title="Impression directe sans boîte de dialogue sur imprimante USB / TPE"
+              >
+                <Usb className="w-3.5 h-3.5 text-cyan-400" />
+                <span>TPE Direct (USB)</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  playTapBeep();
+                  setTpeFeedback(null);
+                  const res = await printEscPosViaWebSerial(receipt, paperWidth, true);
+                  if (res.success) {
+                    playValidationBeep();
+                    setTpeFeedback('✅ Ticket envoyé au TPE (Série/BT)');
+                  } else {
+                    setTpeFeedback(`⚠️ ${res.error}`);
+                  }
+                }}
+                className="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-indigo-500/40 text-indigo-200 font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                title="Impression directe sur port Série / Bluetooth SPP"
+              >
+                <Printer className="w-3.5 h-3.5 text-indigo-400" />
+                <span>TPE Série / BT</span>
+              </button>
+            </div>
+            {tpeFeedback && (
+              <div className="text-[11px] font-semibold text-center text-cyan-200 bg-[#132A57]/90 border border-slate-700 rounded-lg py-1.5 px-2 mt-1">
+                {tpeFeedback}
+              </div>
+            )}
 
             
             {/* Boutons WhatsApp & SMS */}

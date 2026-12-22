@@ -41,6 +41,7 @@ import {
   getSmartRichDescription, 
   AdaptiveProductRichText 
 } from './AdaptiveProductRichText';
+import { MerchantOtherProductsMarquee } from '../../../../components/common/MerchantOtherProductsMarquee';
 
 export interface ShopifyWideProductViewProps {
   product: StoreProductItem;
@@ -1193,8 +1194,8 @@ export const ShopifyWideProductView: React.FC<ShopifyWideProductViewProps> = ({
                 <span>Acheter sur Wameet Direct</span>
               </button>
 
-              {/* Ligne 3 : Voir en Direct / Live Shopping (WebRTC Natif) */}
-              {currentProduct.hasLiveDemo !== false && (
+              {/* Ligne 3 : Voir en Direct / Live Shopping (uniquement si activé ON par le commerçant) */}
+              {Boolean(currentProduct.hasLiveDemo) && (
                 <div className="w-full mt-2.5">
                   <BuyerLiveCallButton
                     productId={currentProduct.id}
@@ -1461,6 +1462,14 @@ export const ShopifyWideProductView: React.FC<ShopifyWideProductViewProps> = ({
                 <AdaptiveProductRichText 
                   html={getSmartRichDescription(currentProduct)} 
                   themeVariant="shopify"
+                />
+                <MerchantOtherProductsMarquee
+                  currentProductId={currentProduct.id}
+                  allProducts={allProducts}
+                  storeName={storeName}
+                  onSelectProduct={(nextProd) => {
+                    onSelectProduct?.(nextProd);
+                  }}
                 />
               </div>
             )}

@@ -14,6 +14,7 @@ export { getThemeRoutePrefix, resolveThemeFromPrefix, toRomanNumeral, fromRomanN
 
 export const SAAS_ADMIN_ORIGIN = (import.meta.env?.VITE_ADMIN_ORIGIN as string) || 'https://nanasore.com';
 export const PUBLIC_SHOP_ORIGIN = (import.meta.env?.VITE_SHOP_ORIGIN as string) || 'https://nsore.shop';
+export const MARKETPLACE_ORIGIN = PUBLIC_SHOP_ORIGIN;
 
 export interface BuildPublicShopUrlOptions {
   themeId?: string;
@@ -42,12 +43,13 @@ export function buildPublicShopUrl(
     .trim()
     .replace(/^store-/, '');
 
-  // Résolution du thème actif pour le préfixe
+  // Résolution du thème actif pour le préfixe (strictement scopée au storeSlug pour zéro fuite entre boutiques)
   let resolvedThemeId = options?.themeId || options?.previewTheme;
-  if (!resolvedThemeId && typeof window !== 'undefined') {
+  if (!resolvedThemeId && typeof window !== 'undefined' && cleanStoreSlug) {
     try {
-      resolvedThemeId = localStorage.getItem('nana_active_theme_id') || 
-        localStorage.getItem('nana_boutique_theme_id') || 
+      resolvedThemeId =
+        localStorage.getItem(`nana_active_theme_id_${cleanStoreSlug}`) ||
+        localStorage.getItem(`nana_boutique_theme_id_${cleanStoreSlug}`) ||
         undefined;
     } catch {}
   }

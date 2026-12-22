@@ -1,0 +1,42 @@
+name: Daily Encrypted Backup (Point 25)
+
+on:
+  schedule:
+    # Tous les jours à 03h00 UTC (03h00 Burkina Faso / GMT)
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  encrypted-backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL 16 client & AWS CLI
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client openssl awscli
+
+      - name: Run encrypted backup & off-server upload
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          BACKUP_S3_URI: ${{ secrets.BACKUP_S3_URI }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.BACKUP_AWS_REGION || 'auto' }}
+        run: |
+          chmod +x scripts/encrypted-backup.sh
+          ./scripts/encrypted-backup.sh
+
+      - name: Alert Telegram on backup failure
+        if: failure() && env.ALERT_TELEGRAM_BOT_TOKEN != '' && env.ALERT_TELEGRAM_CHAT_ID != ''
+        env:
+          ALERT_TELEGRAM_BOT_TOKEN: ${{ secrets.ALERT_TELEGRAM_BOT_TOKEN }}
+          ALERT_TELEGRAM_CHAT_ID: ${{ secrets.ALERT_TELEGRAM_CHAT_ID }}
+        run: |
+          curl -sS -X POST "https://api.telegram.org/bot${ALERT_TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d "chat_id=${ALERT_TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=🚨 [NANASORE BACKUP ÉCHOUÉ] La sauvegarde quotidienne chiffrée a échoué sur GitHub Actions (${{ github.run_id }})."

@@ -12,8 +12,7 @@ import { trackPixelConversion } from '../../../../utils/pixelTracking';
 import { isLimitReached, triggerLimitReachedUpsell, getStoredFunnelsCount, isFreePlan } from '../../../../utils/planFeatures';
 import { ProductRichDescription } from './RichTextEditor';
 import { BuyerLiveCallButton } from '../../../../components/live/BuyerLiveCallButton';
-import { FunnelBuilder } from '../../../../components/storeBuilder/FunnelBuilder';
-import { UltimateFunnelBuilder } from '../../../../components/storeBuilder/UltimateFunnelBuilder';
+import { UltimateFunnelBuilder as FunnelBuilder, UltimateFunnelBuilder } from '../../../../components/storeBuilder/UltimateFunnelBuilder';
 import { Interactive3dLoupeImage } from './Interactive3dLoupeImage';
 import {
   saveFunnelConfig,
@@ -21,8 +20,11 @@ import {
   saveProductModularFunnelRTDB,
   saveProductUltimateFunnelRTDB
 } from '../../../../services/omniFunnelService';
-import { triggerOpenFunnel, hasExplicitProductFunnel } from '../../../../themes/themeUtils';
+import { triggerOpenFunnel, hasExplicitProductFunnel, isDigitalProduct } from '../../../../themes/themeUtils';
 import { buildPublicShopUrl } from '../../../../config/domains';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../../../components/common/WhatsAppQuickOrderModal';
+import { WhatsAppStatusPosterModal, StatusPosterPayload } from '../../../../components/common/WhatsAppStatusPosterModal';
+import { StoreTrustBar } from '../../../../components/common/StoreTrustBar';
 
 interface ProductDetailModalProps {
   product: StoreProductItem | null;
@@ -66,6 +68,30 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [showFunnelBuilder, setShowFunnelBuilder] = useState(false);
   const [showUltimateFunnelBuilder, setShowUltimateFunnelBuilder] = useState(false);
   const [copyFunnelToast, setCopyFunnelToast] = useState(false);
+  const [copiedProductLink, setCopiedProductLink] = useState(false);
+  const publicProductUrl = buildPublicShopUrl(storeSlug || 'boutique', {
+    productSlug: (product as any).slug || product.id,
+  });
+
+  const handleCopyProductLink = async () => {
+    playTapBeep();
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(publicProductUrl);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = publicProductUrl;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedProductLink(true);
+      setTimeout(() => setCopiedProductLink(false), 2200);
+    } catch {}
+  };
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
+  const [posterPayload, setPosterPayload] = useState<StatusPosterPayload | null>(null);
 
   const handleCopyFunnelLink = async () => {
     if (!product?.linkedFunnelId) return;
@@ -206,17 +232,71 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </button>
         </div>
 
-        {/* Zone Scrollable Complète Produit (Image + Détails + Caractéristiques) */}
+        {/* Zone Scrollable Complète Produit (En-tête Boutique + Image + Détails + Caractéristiques) */}
         <div 
           className="flex-1 overflow-y-auto overscroll-y-contain scrollbar-none"
           style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
         >
-          {/* Zone Image Produit avec Badge Promo & Loupe 3D Interactive Invisible */}
+          {/* En-tête Boutique : Logo + Nom de la boutique + Bouton Appel (compact mobile) */}
+          <div className="px-3.5 py-2.5 pr-16 border-b border-theme bg-card flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-full overflow-hidden bg-blue-600/15 border border-blue-500/30 flex items-center justify-center shrink-0">
+                {(currentUser as any)?.logoUrl ? (
+                  <img src={(currentUser as any).logoUrl} alt={storeName} className="w-full h-full object-cover" />
+                ) : (
+                  <span className="text-xs font-black text-blue-600">
+                    {(storeName || 'B').charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-black text-body truncate">{storeName || 'Boutique Officielle'}</p>
+                <p className="text-[10px] text-muted truncate">Vendeur vérifié</p>
+              </div>
+            </div>
+
+            {cleanPhone && (
+              <a
+                href={`tel:${cleanPhone}`}
+                onClick={() => playTapBeep()}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-[11px] font-black transition shrink-0"
+                title="Appeler la boutique"
+              >
+                <PhoneCall className="w-3.5 h-3.5 shrink-0" />
+                <span>Appeler</span>
+              </a>
+            )}
+          </div>
+
+          {/* Barre lien produit copiable en haut de la vue large (Bio TikTok, Statut WhatsApp, Facebook, Telegram) */}
+          <div className="px-3.5 py-2 border-b border-theme bg-secondary/40 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 bg-card border border-theme rounded-xl px-2.5 py-1.5">
+              <span className="text-[10px] font-black uppercase text-blue-600 dark:text-blue-400 shrink-0">Lien</span>
+              <span className="text-[11px] font-mono text-body truncate select-all">
+                {publicProductUrl}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyProductLink}
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 shrink-0 transition cursor-pointer active:scale-95 ${
+                copiedProductLink
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-blue-600 hover:bg-blue-500 text-white shadow-xs'
+              }`}
+              title="Copier le lien du produit pour TikTok, Statut WhatsApp, Facebook, Telegram"
+            >
+              {copiedProductLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedProductLink ? 'Copié !' : 'Copier'}</span>
+            </button>
+          </div>
+
+          {/* Zone Image Produit sur fond foncé (#121722) pour sublimer la qualité */}
           {product.image ? (
             <Interactive3dLoupeImage
               src={product.image}
               alt={product.name}
-              containerClassName="w-full h-44 sm:h-52 bg-secondary border-b border-theme flex items-center justify-center shrink-0"
+              containerClassName="w-full aspect-[4/3] sm:aspect-[16/11] max-h-[340px] bg-[#121722] border-b border-theme flex items-center justify-center shrink-0"
               className="w-full h-full object-cover"
               borderRadius="0"
               maxScale={1.42}
@@ -243,7 +323,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
             </Interactive3dLoupeImage>
           ) : (
-            <div className="relative h-44 sm:h-52 bg-secondary border-b border-theme flex items-center justify-center overflow-hidden shrink-0">
+            <div className="relative aspect-[4/3] sm:aspect-[16/11] max-h-[320px] bg-secondary border-b border-theme flex items-center justify-center overflow-hidden shrink-0">
               <div className="flex flex-col items-center justify-center p-6 text-center text-muted">
                 <ShoppingBag className="w-16 h-16 text-indigo-500/40 mb-2" />
                 <span className="text-xs font-bold text-muted uppercase tracking-wider">{product.category}</span>
@@ -328,6 +408,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </>
                 )}
               </div>
+
+              {/* Courte Description (accroche produit bien lisible et soignée) */}
+              {Boolean(product.shortDescription && product.shortDescription.trim()) && (
+                <div className="mt-3 px-3.5 py-2.5 rounded-xl bg-blue-50/90 dark:bg-slate-800/80 border border-blue-200/80 dark:border-blue-500/30">
+                  <p className="text-sm font-medium text-slate-800 dark:text-slate-100 leading-relaxed">
+                    {product.shortDescription}
+                  </p>
+                </div>
+              )}
 
               {/* Points Clés Techniques (keyFeatures) */}
               {product.keyFeatures && product.keyFeatures.length > 0 && (
@@ -445,7 +534,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         setShowUltimateFunnelBuilder(true);
                       }}
                       className="text-[10.5px] font-black px-2.5 py-1 rounded-xl flex items-center gap-1 transition cursor-pointer shadow-sm active:scale-95 border bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-300 border-indigo-500/30"
-                      title="Ultimate Funnel Builder Drag & Drop 🚀"
+                      title="Funnels & Sites Builder Pro Drag & Drop 🚀"
                     >
                       <Layers className="w-3 h-3 text-indigo-500" />
                       <span>Ultimate Builder</span>
@@ -540,8 +629,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Bouton Live Shopping / Voir en Direct (WebRTC Natif) */}
-          {product.hasLiveDemo !== false && (
+          {/* Bouton Live Shopping / Voir en Direct (UNIQUEMENT si activé par le vendeur) */}
+          {Boolean(product.hasLiveDemo) && (
             <div className="w-full my-1">
               <BuyerLiveCallButton
                 productId={product.id}
@@ -552,22 +641,22 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 whatsappPhone={wPhone}
                 sellerId={merchantId}
                 subscription={subscription}
-                buttonText="Voir en Direct • Live Shopping"
+                buttonText="🔴 Voir en direct"
                 className="w-full text-xs font-black py-2.5 rounded-xl shadow-md bg-gradient-to-r from-rose-600 via-rose-500 to-red-600 hover:from-rose-500 hover:to-red-500 text-white flex items-center justify-center gap-2"
               />
             </div>
           )}
 
-          {/* Bouton Tunnel (uniquement si expressément activé sur le produit) */}
+          {/* Bouton Tunnel (UNIQUEMENT si expressément activé sur le produit) */}
           {hasExplicitProductFunnel(product) && (
             <button
               type="button"
               onClick={handleOpenLinkedTunnel}
-              className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 cursor-pointer transition transform"
-              title="Ouvrir le tunnel de vente interactif (12 Blocs par défaut) dans le tiroir dépliable"
+              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.99] text-white font-black text-xs flex items-center justify-center gap-2 shadow-md shadow-indigo-600/25 cursor-pointer transition"
+              title="Ouvrir le tunnel de vente"
             >
               <Rocket className="w-4 h-4 text-white" />
-              <span>Ouvrir le tunnel de vente (12 Blocs)</span>
+              <span>Voir le Tunnel</span>
             </button>
           )}
 
@@ -593,27 +682,114 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
           )}
 
-          {/* 1. Bouton Principal Prominent : Acheter maintenant */}
-          <button
-            type="button"
-            onClick={() => {
-              playValidationBeep();
-              if (onDirectCheckout) {
-                onDirectCheckout(product, quantity);
-              }
-            }}
-            className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-400 hover:to-orange-400 active:scale-[0.99] text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25 cursor-pointer transition transform"
-          >
-            <Zap className="w-4 h-4 fill-slate-950" />
-            <span>Acheter maintenant • {formatCFA(totalAmount)}</span>
-          </button>
+          {/* 1. PRIORITÉ PRODUIT : Digital -> Acheter | Physique & Service -> Commander sur WhatsApp + petit bouton Ajouter */}
+          <div className="flex items-center gap-2">
+            {isDigitalProduct(product) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  playValidationBeep();
+                  if (onDirectCheckout) {
+                    onDirectCheckout(product, quantity);
+                  } else {
+                    handleAdd();
+                  }
+                }}
+                className="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 cursor-pointer transition"
+              >
+                <Zap className="w-4 h-4 fill-white/20 shrink-0" />
+                <span className="truncate">Acheter</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  playValidationBeep();
+                  const cleanWa = String(wPhone || '').replace(/[^0-9]/g, '');
+                  if (cleanWa) {
+                    setWaOrderPayload({
+                      storeId: merchantId,
+                      storeName: storeName || 'Boutique',
+                      vendorWhatsapp: cleanWa,
+                      productId: product.id,
+                      productName: product.name,
+                      productPrice: Number(product.price) || 0,
+                      productImage: product.image,
+                      quantity,
+                      productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                    });
+                  } else if (onDirectCheckout) {
+                    onDirectCheckout(product, quantity);
+                  }
+                }}
+                className="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25 cursor-pointer transition"
+              >
+                <MessageCircle className="w-4 h-4 fill-white/20 shrink-0" />
+                <span className="truncate">Commander sur WhatsApp</span>
+              </button>
+            )}
 
-          {/* 2. Ligne Secondaire : Ajouter au panier + Wameet Direct sur une seule ligne */}
-          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={handleAdd}
-              className="py-2.5 px-3 rounded-xl bg-secondary hover:bg-card-hover text-body border border-theme active:scale-95 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs"
+              className="py-3 px-3.5 rounded-2xl bg-secondary hover:bg-card-hover text-body border border-theme active:scale-95 text-xs font-black flex items-center justify-center gap-1 transition cursor-pointer shadow-xs shrink-0"
+              title="Ajouter au panier"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Ajouter</span>
+            </button>
+          </div>
+
+          {/* Barre de confiance anti-arnaque + Générateur Affiche Statut WhatsApp */}
+          <div className="space-y-2 pt-0.5">
+            <StoreTrustBar
+              storeId={merchantId}
+              hasWhatsapp={Boolean(wPhone)}
+              hasLiveDemo={Boolean(product.hasLiveDemo)}
+              salesCount={product.salesCount}
+              variant={theme === 'light' ? 'light' : 'dark'}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setPosterPayload({
+                  storeName: storeName || 'Boutique',
+                  productName: product.name,
+                  productPrice: Number(product.price) || 0,
+                  originalPrice: product.originalPrice,
+                  productImage: product.image,
+                  productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                  isDigital: isDigitalProduct(product),
+                  hasLiveDemo: Boolean(product.hasLiveDemo),
+                });
+              }}
+              className="w-full py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-600 dark:text-emerald-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Créer une affiche Statut WhatsApp / TikTok (1 clic)</span>
+            </button>
+          </div>
+
+          {/* 2. Paiement Direct / Checkout rapide si souhaité */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                playValidationBeep();
+                if (onDirectCheckout) {
+                  onDirectCheckout(product, quantity);
+                }
+              }}
+              className="py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 active:scale-95 text-[11px] font-black flex items-center justify-center gap-1.5 transition cursor-pointer"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Payer en ligne</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleAdd}
+              className="hidden"
             >
               {addedSuccess ? <Check className="w-4 h-4 text-emerald-500" /> : <ShoppingBag className="w-4 h-4 text-amber-500" />}
               <span>{addedSuccess ? 'Ajouté !' : 'Ajouter au panier'}</span>
@@ -693,6 +869,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           }}
         />
       )}
+
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
+      />
+
+      <WhatsAppStatusPosterModal
+        isOpen={Boolean(posterPayload)}
+        onClose={() => setPosterPayload(null)}
+        payload={posterPayload}
+      />
     </div>
   );
 };

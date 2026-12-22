@@ -32,6 +32,18 @@ const inMemoryMonthlyUsage = new Map();
  */
 function resolveMerchantKycTier(merchant) {
   if (!merchant) return 'INDIVIDUAL';
+  // Un compte Entreprise non encore validé (pending / pending_approval / rejected / unverified)
+  // reste plafonné au palier Particulier (1 000 000 XOF/mois) jusqu'à validation RCCM/IFU.
+  const rawKycStatus = String(
+    merchant.kyc_status || merchant.kyc?.status || ''
+  ).trim().toLowerCase();
+  const isExplicitlyUnverified =
+    rawKycStatus !== '' &&
+    !['verified', 'approved', 'active', 'validated'].includes(rawKycStatus);
+  if (isExplicitlyUnverified) {
+    return 'INDIVIDUAL';
+  }
+
   if (merchant.kyc_tier) {
     const t = String(merchant.kyc_tier).toUpperCase();
     if (t === 'ENTERPRISE' || t === 'INDIVIDUAL') return t;
@@ -41,7 +53,7 @@ function resolveMerchantKycTier(merchant) {
     if (t === 'ENTERPRISE' || t === 'INDIVIDUAL') return t;
   }
   const rawType = String(merchant.type || merchant.account_type || merchant.kyc?.type || '').toLowerCase();
-  if (rawType === 'entreprise' || rawType === 'enterprise' || rawType === 'company') {
+  if (rawType === 'entreprise' || rawType === 'enterprise' || rawType === 'company' || rawType === 'business') {
     return 'ENTERPRISE';
   }
   return 'INDIVIDUAL';
@@ -76,7 +88,26 @@ async function getMerchantMonthlyVolume(db, merchantOrId) {
     return Number(merchantObj.monthly_usage.volume_xof) || 0;
   }
 
-  // 2. Vérification en base Firestore si merchantId disponible
+  // 2. Persistance Supabase prioritaire (survit aux redémarrages Northflank / Render)
+  if (merchantId) {
+    try {
+      const supaMod = require('../supabase-admin');
+      const supa = supaMod?.supabaseAdmin || supaMod?.supabase;
+      if (supa) {
+        const { data } = await supa
+          .from('kyc_monthly_volumes')
+          .select('volume_xof')
+          .eq('tenant_id', String(merchantId))
+          .eq('month_key', currentMonth)
+          .maybeSingle();
+        if (data && !Number.isNaN(Number(data.volume_xof))) {
+          return Number(data.volume_xof);
+        }
+      }
+    } catch {}
+  }
+
+  // 3. Vérification en base Firestore si merchantId disponible
   if (db && merchantId) {
     try {
       const docSnap = await db.collection('merchants').doc(merchantId).get();
@@ -97,13 +128,57 @@ async function getMerchantMonthlyVolume(db, merchantOrId) {
 }
 
 /**
+ * Les produits physiques réglés en paiement à la livraison (COD) ou directement
+ * sur le propre numéro Mobile Money du marchand (ex: Burkina Faso P2P/SMS)
+ * ne transitent pas par la plateforme et sont donc EXONÉRÉS du plafond KYC UEMOA.
+ */
+function isExemptFromKycLimit(txContext = {}, merchant = null) {
+  const productType = String(txContext?.productType || txContext?.product_type || '').trim().toLowerCase();
+  const paymentMethod = String(
+    txContext?.paymentMethod || txContext?.payment_method || txContext?.channel || ''
+  ).trim().toLowerCase();
+  const integrationMode = String(
+    txContext?.integrationMode || txContext?.integration_mode || merchant?.integration_mode || ''
+  ).trim().toLowerCase();
+
+  if (txContext?.isPhysical === true || txContext?.is_physical === true || productType === 'physical' || productType === 'physical_product') {
+    return { exempt: true, reason: 'PHYSICAL_PRODUCT_EXEMPT' };
+  }
+  if (
+    ['cash_on_delivery', 'cod', 'physical_cod', 'direct_merchant_number', 'bf_direct_sms', 'direct_p2p', 'own_number'].includes(paymentMethod) ||
+    ['direct_p2p', 'own_number', 'cod_only'].includes(integrationMode)
+  ) {
+    return { exempt: true, reason: 'COD_OR_DIRECT_MERCHANT_NUMBER_EXEMPT' };
+  }
+  return { exempt: false, reason: null };
+}
+
+/**
  * Vérifie si une transaction de montant `amount` respecte le plafond mensuel KYC
  * @param {admin.firestore.Firestore} db Instance Firestore
  * @param {object} merchant Données du marchand
  * @param {number} amount Montant de la transaction candidate en XOF
+ * @param {object} txContext Contexte optionnel { productType, paymentMethod, isPhysical, integrationMode }
  * @returns {Promise<object>} Résultat de conformité KYC { allowed, tier, currentVolume, maxLimit, ... }
  */
-async function checkTransactionLimit(db, merchant, amount = 0) {
+async function checkTransactionLimit(db, merchant, amount = 0, txContext = {}) {
+  const exemption = isExemptFromKycLimit(txContext, merchant);
+  if (exemption.exempt) {
+    return {
+      allowed: true,
+      exempt: true,
+      exemptReason: exemption.reason,
+      code: 200,
+      tier: resolveMerchantKycTier(merchant),
+      currentVolume: 0,
+      attemptedAmount: Math.max(0, Number(amount) || 0),
+      maxLimit: Infinity,
+      projectedVolume: 0,
+      remainingVolume: Infinity,
+      statusText: 'Exonéré (produit physique / paiement à la livraison ou numéro propre marchand)',
+    };
+  }
+
   const numericAmount = Math.max(0, Number(amount) || 0);
   const tier = resolveMerchantKycTier(merchant);
   const maxLimit = getMerchantMonthlyLimit(merchant);
@@ -180,6 +255,23 @@ async function recordTransactionVolume(db, merchantId, amount = 0) {
   const currentMem = inMemoryMonthlyUsage.get(memKey) || 0;
   inMemoryMonthlyUsage.set(memKey, currentMem + numericAmount);
 
+  // Persistance atomique Supabase (survit aux redémarrages Northflank / Render)
+  if (merchantId) {
+    try {
+      const supaMod = require('../supabase-admin');
+      const supa = supaMod?.supabaseAdmin || supaMod?.supabase;
+      if (supa) {
+        await supa.rpc('check_and_record_kyc_monthly_volume', {
+          p_tenant_id: String(merchantId),
+          p_amount_xof: numericAmount,
+          p_kyc_tier: 'ENTERPRISE',
+          p_custom_limit_xof: 999999999,
+          p_commit: true,
+        });
+      }
+    } catch {}
+  }
+
   if (!db || !merchantId) return;
 
   try {
@@ -238,6 +330,7 @@ function checkTransactionLimitMiddleware(req, res, next) {
 
 module.exports = {
   KYC_LIMITS,
+  isExemptFromKycLimit,
   resolveMerchantKycTier,
   getMerchantMonthlyLimit,
   getMerchantMonthlyVolume,

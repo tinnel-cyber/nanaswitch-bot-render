@@ -9,3 +9,6 @@ export * from './SmartFaqConciergeModule';
 export { GlowingCosmeticsGrid } from '../../../components/storeBuilder/GlowingCosmeticsGrid';
 export { DigitalSquareGrid } from '../../../components/storeBuilder/DigitalSquareGrid';
 export * from './OmniLiveStudioModule';
+export * from './ModularProductSection';
+export * from './CartTemplateSection';
+export * from './SectionChildBlocksWrapper';

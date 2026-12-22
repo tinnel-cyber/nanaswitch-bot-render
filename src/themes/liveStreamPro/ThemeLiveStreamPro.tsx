@@ -13,13 +13,13 @@ import { LiveWebinarsSection } from './LiveWebinarsSection';
 import { LiveAlertModal } from './LiveAlertModal';
 import { LiveHighTicketDetailModal } from './LiveHighTicketDetailModal';
 import { 
-  DEMO_LIVE_PRODUCTS, 
-  DEMO_LIVE_WEBINARS,
   LiveProductItem,
   LiveWebinarItem 
 } from './liveStreamAssets';
 import { triggerOpenFunnel } from '../themeUtils';
 import { AdminSectionEditTrigger } from '../../components/storeBuilder/AdminSectionEditTrigger';
+import { openStoreLegalModal } from '../../components/storeBuilder/StoreLegalAndTrackingModals';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
 import './liveStreamTheme.css';
 
 export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
@@ -65,6 +65,38 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
   const activeCartCount = parentCartCount !== undefined ? parentCartCount : localCartCount;
   const [isAlertModalOpen, setIsAlertModalOpen] = useState(false);
   const [highTicketProduct, setHighTicketProduct] = useState<LiveProductItem | null>(null);
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
+
+  const liveWhatsappPhone = customConfig?.whatsappNumber || storeConfig.whatsappPhone || storeConfig.wPhone || '';
+  const liveWhatsappEnabled = (customConfig as any)?.liveWhatsappEnabled;
+  const liveDirectBuyEnabled = (customConfig as any)?.liveDirectBuyEnabled;
+
+  const handleWhatsAppOrder = (prod: LiveProductItem) => {
+    const cleanWa = String(liveWhatsappPhone || '').replace(/[^0-9]/g, '');
+    if (cleanWa) {
+      setWaOrderPayload({
+        storeId: (storeConfig as any)?.id || (storeConfig as any)?.storeId || storeConfig.slug,
+        storeName: customConfig?.storeName || storeConfig.storeName || storeConfig.name || 'Live Shop',
+        vendorWhatsapp: cleanWa,
+        productId: prod.id,
+        productName: prod.name,
+        productPrice: Number(prod.price) || 0,
+        productImage: prod.image,
+        quantity: 1,
+        productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+      });
+    } else if (onBuyNow) {
+      onBuyNow(prod, 1);
+    }
+  };
+
+  const handleDirectBuy = (prod: LiveProductItem) => {
+    if (onBuyNow) {
+      onBuyNow(prod, 1);
+    } else if (onAddToCart) {
+      onAddToCart(prod, 1);
+    }
+  };
 
   const handleOpenCart = () => {
     playTapBeep();
@@ -82,13 +114,13 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
     }
   }, [selectedProduct]);
 
-  // Préparation des produits du direct (produits de la boutique ou démo live complète)
+  // Préparation des produits du direct (uniquement les vrais produits de la boutique)
   const effectiveLiveProducts = useMemo<LiveProductItem[]>(() => {
     const baseList = (filteredProducts && filteredProducts.length > 0)
       ? filteredProducts
       : (allProducts && allProducts.length > 0)
       ? allProducts
-      : DEMO_LIVE_PRODUCTS;
+      : [];
 
     return baseList.map((p, idx) => {
       // Préserve les métadonnées de live si déjà présentes
@@ -102,14 +134,14 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
     });
   }, [filteredProducts, allProducts]);
 
-  // Offre épinglée du moment (première offre épinglée ou premier produit)
-  const pinnedProduct = useMemo<LiveProductItem>(() => {
+  // Offre épinglée du moment (première offre épinglée ou premier produit réel)
+  const pinnedProduct = useMemo<LiveProductItem | null>(() => {
     if (customConfig?.specialOfferProductId) {
       const matched = effectiveLiveProducts.find((p) => p.id === customConfig.specialOfferProductId);
       if (matched) return matched;
     }
     const found = effectiveLiveProducts.find((p) => p.isPinnedOffer);
-    return found || effectiveLiveProducts[0] || DEMO_LIVE_PRODUCTS[0];
+    return found || effectiveLiveProducts[0] || null;
   }, [effectiveLiveProducts, customConfig?.specialOfferProductId]);
 
   // Gestionnaire d'ajout au panier
@@ -194,11 +226,23 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
             position="top-right"
           />
           <LiveStage
+            liveId={
+              String(storeConfig.slug || (storeConfig as any)?.id || (storeConfig as any)?.storeId || 'live-stream-pro')
+                .toLowerCase()
+                .replace(/[^a-z0-9_-]+/g, '-')
+                .replace(/^-+|-+$/g, '') || 'live-stream-pro'
+            }
+            storeName={customConfig?.storeName || storeConfig.storeName || storeConfig.name || 'Live Stream Pro'}
             streamUrl={customConfig?.heroVideoUrl || customConfig?.liveStreamVideoUrl || storeConfig.webinar_url || undefined}
             products={effectiveLiveProducts}
             pinnedProduct={pinnedProduct}
             onOpenOffer={handleOpenOfferInSlideOut}
             onAddToCart={handleAddToCart}
+            onBuyNow={handleDirectBuy}
+            onWhatsAppOrder={handleWhatsAppOrder}
+            whatsappPhone={liveWhatsappPhone}
+            enableWhatsappOrder={liveWhatsappEnabled}
+            enableDirectBuy={liveDirectBuyEnabled}
             isHost={Boolean(isStoreAdmin || isAdminPreview)}
             enableScreenRecorder={customConfig?.enableLiveScreenRecorder ?? true}
           />
@@ -218,6 +262,11 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
             products={effectiveLiveProducts}
             onOpenTunnel={(prod) => setHighTicketProduct(prod)}
             onAddToCart={handleAddToCart}
+            onBuyNow={handleDirectBuy}
+            onWhatsAppOrder={handleWhatsAppOrder}
+            whatsappPhone={liveWhatsappPhone}
+            enableWhatsappOrder={liveWhatsappEnabled}
+            enableDirectBuy={liveDirectBuyEnabled}
             isPublicView={isPublicView}
             isAdminPreview={isAdminPreview}
             storeSlug={storeConfig.slug || storeConfig.storeName}
@@ -227,9 +276,9 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
           />
         </div>
 
-        {/* ================= 4. SESSIONS MASTERCLASS & REPLAYS VIP (GRILLE 3 COLONNES) ================= */}
+        {/* ================= 4. SESSIONS MASTERCLASS & REPLAYS VIP (UNIQUEMENT VRAIES SESSIONS) ================= */}
         <LiveWebinarsSection
-          webinars={DEMO_LIVE_WEBINARS}
+          webinars={[]}
           onOpenWebinarFunnel={handleOpenWebinarFunnel}
         />
 
@@ -282,15 +331,25 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
           position="top-right"
         />
         <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#FF2A54] live-pulse-dot" />
-            <span className="font-bold text-white">{customConfig?.storeName || storeConfig.name || storeConfig.storeName || 'Studio Broadcast Live'}</span>
+            <span className="font-bold text-white">{customConfig?.siteSettings?.companyLegalName || customConfig?.storeName || storeConfig.name || storeConfig.storeName || 'Studio Broadcast Live'}</span>
+            {customConfig?.siteSettings?.rccmOrTaxId && (
+              <span className="text-slate-500">({customConfig.siteSettings.rccmOrTaxId})</span>
+            )}
             <span className="text-slate-500">• {customConfig?.copyrightText || customConfig?.footerAboutText || 'Propulsé par Nanasore Live Commerce'}</span>
           </div>
 
-          <div className="flex items-center gap-4 text-slate-400">
-            <span>🔴 Multi-Plateformes</span>
-            <span>⚡ Tunnels Dépliables</span>
+          <div className="flex flex-wrap items-center justify-center gap-4 text-slate-400">
+            <button type="button" onClick={() => openStoreLegalModal('terms')} className="hover:text-white transition cursor-pointer">
+              CGV &amp; Mentions
+            </button>
+            <button type="button" onClick={() => openStoreLegalModal('privacy')} className="hover:text-white transition cursor-pointer">
+              Confidentialité
+            </button>
+            <button type="button" onClick={() => openStoreLegalModal('shipping')} className="hover:text-white transition cursor-pointer">
+              Livraison &amp; Retours
+            </button>
             <span>🔒 Paiement Sécurisé</span>
           </div>
         </div>
@@ -315,7 +374,17 @@ export const ThemeLiveStreamPro: React.FC<StoreThemeProps> = (props) => {
         }}
         onOpenFunnel={handleOpenOfferInSlideOut}
         onAddToCart={handleAddToCart}
-        whatsappPhone={storeConfig.whatsappPhone || storeConfig.wPhone}
+        onBuyNow={handleDirectBuy}
+        onWhatsAppOrder={handleWhatsAppOrder}
+        whatsappPhone={liveWhatsappPhone}
+        enableWhatsappOrder={liveWhatsappEnabled}
+        enableDirectBuy={liveDirectBuyEnabled}
+      />
+
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
       />
 
       {/* ================= BOUTON FLOTTANT WHATSAPP EN DIRECT DU LIVE ================= */}

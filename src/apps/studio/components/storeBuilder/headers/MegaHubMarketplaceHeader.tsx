@@ -556,7 +556,7 @@ export const MegaHubMarketplaceHeader: React.FC<MegaHubMarketplaceHeaderProps> =
                   <div>
                     <div className="flex items-center gap-1.5">
                       <span className="font-black text-base sm:text-lg text-slate-900 tracking-tight block leading-tight">
-                        {config.storeName || 'Nanasore Mega-Hub'}
+                        {config.storeName || 'Boutique Officielle'}
                       </span>
                       <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200">
                         <CheckCircle2 className="w-2.5 h-2.5 text-blue-600" />

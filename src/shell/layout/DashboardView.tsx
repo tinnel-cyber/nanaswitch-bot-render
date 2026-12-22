@@ -2,10 +2,10 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { jsx, jsxs, Fragment } from 'react/jsx-runtime';
 import * as LucideIcons from 'lucide-react';
-import { db, auth } from '../../firebase';
+import { db, auth } from '../../lib/supabaseBridge';
 import { 
   doc, getDoc, setDoc, collection, getDocs, updateDoc, serverTimestamp 
-} from 'firebase/firestore';
+} from '../../lib/supabaseBridge';
 import { useTheme } from '../../context/ThemeContext';
 import { getSafeStoreSlug, ensureMandatoryStoreSlug } from '../../utils/slugEngine';
 import { 
@@ -16,7 +16,7 @@ import {
   startOrderRealtimeSync, 
   saveCustomerOrderEverywhere 
 } from '../../services/orderSyncService';
-import { persistInventoryProduct, persistCustomerOrder } from '../../utils/firestoreService';
+import { persistInventoryProduct, persistCustomerOrder } from '../../utils/supabaseDataService';
 import { saveFunnelConfig } from '../../services/omniFunnelService';
 import { saveTenantCustomDomain } from '../../services/tenantDomainService';
 import { buildPublicShopUrl } from '../../config/domains';
@@ -35,7 +35,7 @@ import { KycVerificationModal } from '../../components/storeBuilder/KycVerificat
 import { AddProductModal } from '../../components/storeBuilder/AddProductModal';
 import { TickerEditModal } from '../../components/storeBuilder/TickerEditModal';
 import { ProductDetailModal } from '../../components/storeBuilder/ProductDetailModal';
-import { FunnelBuilder } from '../../components/storeBuilder/FunnelBuilder';
+import { UltimateFunnelBuilder as FunnelBuilder } from '../../components/storeBuilder/UltimateFunnelBuilder';
 import { MerchantFlashAlert } from '../../components/flashLive/MerchantFlashAlert';
 import { CreateWebinarModal } from '../../apps/webinar/components/CreateWebinarModal';
 import { getStoreKycRequest } from '../../utils/kycService';
@@ -1554,10 +1554,9 @@ const tr = (x, h) => {
               new URLSearchParams(window.location.search).get("previewTheme") ||
               new URLSearchParams(window.location.search).get("theme") ||
               new URLSearchParams(window.location.search).get("themeId") ||
-              localStorage.getItem("nana_active_theme_id") ||
-              localStorage.getItem(`nana_boutique_theme_id_${l}`) ||
-              localStorage.getItem("nana_boutique_theme_id")
-            : null) || "theme-default",
+              localStorage.getItem(`nana_active_theme_id_${l}`) ||
+              localStorage.getItem(`nana_boutique_theme_id_${l}`)
+            : null) || "theme-minimal-royal",
       }),
       i = oa(n, c) || n?.slug || c?.storeId || c?.uid || "ma-boutique";
     r.useEffect(() => {
@@ -2102,9 +2101,9 @@ const tr = (x, h) => {
                   slug: a,
                   storeSlug: a,
                   activeThemeId:
-                    (typeof window < "u" && localStorage.getItem("nana_active_theme_id")) || "theme-default",
+                    (typeof window < "u" && (localStorage.getItem(`nana_active_theme_id_${l}`) || localStorage.getItem(`nana_boutique_theme_id_${l}`))) || "theme-minimal-royal",
                   active_theme_id:
-                    (typeof window < "u" && localStorage.getItem("nana_active_theme_id")) || "theme-default",
+                    (typeof window < "u" && (localStorage.getItem(`nana_active_theme_id_${l}`) || localStorage.getItem(`nana_boutique_theme_id_${l}`))) || "theme-minimal-royal",
                   theme: "dark",
                   createdAt: ft(),
                   updatedAt: ft(),
@@ -3026,7 +3025,9 @@ const tr = (x, h) => {
                             "bg-slate-800 text-indigo-300 text-xs px-3 py-1 rounded-full border border-indigo-500/30 font-bold",
                           children: [
                             "🎨 ",
-                            Ke === "theme-beauty-emerald"
+                            Ke === "theme-service-portfolio"
+                              ? "Prestige Services & Portfolio"
+                              : Ke === "theme-beauty-emerald"
                               ? "Émeraude Prestige"
                               : Ke === "theme-livestream-pro"
                                 ? "Studio Live Pro"

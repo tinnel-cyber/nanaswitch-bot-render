@@ -7,6 +7,7 @@ import {
   ExternalLink, SlidersHorizontal, ArrowUpRight, Flame, ArrowRight
 } from 'lucide-react';
 import { StoreThemeProps } from '../../types/theme';
+import { ProductGridSkeleton } from '../../components/common/ProductGridSkeleton';
 import { StoreProductItem } from '../../components/storeBuilder/types';
 import { AdminSectionEditTrigger } from '../../components/storeBuilder/AdminSectionEditTrigger';
 import { AdminProductQuickBar } from '../../components/storeBuilder/AdminProductQuickBar';
@@ -260,8 +261,7 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
     if (allProducts && allProducts.length > 0) {
       return allProducts;
     }
-    // Si aucun produit en base, affichage fidèle des 4 produits phares des maquettes Image 1 & 2
-    return DEMO_TECH_PRODUCTS;
+    return [];
   }, [filteredProducts, allProducts, isDemoTechMode, searchQuery, selectedCategory]);
 
   // Données enrichies pour la fiche produit active (PDP)
@@ -507,23 +507,23 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
                       type="button"
                       onClick={() => {
                         playTapBeep();
-                        alert("Garantie VIP : Tous les équipements électroniques bénéficient d'une garantie constructeur de 2 ans avec échange express.");
+                        document.getElementById('catalog-section')?.scrollIntoView({ behavior: 'smooth' });
                       }}
                       className="px-3.5 py-2 rounded-full text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all cursor-pointer"
                     >
-                      Garantie VIP
+                      Catalogue
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playTapBeep();
-                        alert("Suivi de commande en temps réel activé par notification WhatsApp & SMS.");
-                      }}
-                      className="px-3.5 py-2 rounded-full text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all cursor-pointer"
-                    >
-                      Track Your Order
-                    </button>
+                    {(storeConfig as any)?.whatsappPhone && (
+                      <a
+                        href={`https://wa.me/${String((storeConfig as any).whatsappPhone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Bonjour ${storeConfig?.storeName || ''}, je souhaite suivre ma commande.`)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-full text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all cursor-pointer"
+                      >
+                        Suivre ma commande
+                      </a>
+                    )}
 
                     {(storeConfig as any)?.whatsappPhone && (
                       <a
@@ -673,11 +673,11 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
                   )}
                 </div>
 
-                {/* Visuel du Produit avec contain sécurisé et gestion des erreurs */}
+                {/* Visuel du Produit plein bord élégant */}
                 <img 
                   src={activeMainImage} 
                   alt={currentPdpProduct.name}
-                  className="w-full h-full object-contain p-6 transition-all duration-300"
+                  className="w-full h-full object-cover transition-all duration-300"
                   onError={(e) => {
                     // Fallback anti-erreur instantané si l'URL est cassée
                     e.currentTarget.src = CURVED_MONITOR_SVG;
@@ -697,17 +697,17 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
                         playTapBeep();
                         setSelectedThumbIndex(idx);
                       }}
-                      className={`relative aspect-[4/3] rounded-xl overflow-hidden bg-[#F9F9FB] border p-2 flex items-center justify-center transition-all duration-200 cursor-pointer ${
+                      className={`relative aspect-square rounded-xl overflow-hidden bg-[#F9F9FB] border flex items-center justify-center transition-all duration-200 cursor-pointer ${
                         isActiveThumb
                           ? 'border-[#0056D2] ring-2 ring-[#0056D2]/30 opacity-100 shadow-sm'
-                          : 'border-slate-200 opacity-60 hover:opacity-100 hover:border-slate-300'
+                          : 'border-slate-200 opacity-70 hover:opacity-100 hover:border-slate-300'
                       }`}
                       title={`Afficher la vue ${idx + 1}`}
                     >
                       <img 
                         src={thumbUrl} 
                         alt={`${currentPdpProduct.name} vue ${idx + 1}`} 
-                        className="w-full h-full object-contain"
+                        className="w-full h-full object-cover"
                         onError={(e) => {
                           e.currentTarget.src = CURVED_MONITOR_SVG;
                         }}
@@ -1448,6 +1448,9 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
             </div>
 
             {/* GRILLE FOOL-PROOF DES CARTES PRODUITS (ASPECT-RATIO 4/3 & OBJECT-FIT CONTAIN) */}
+            {isPublicView && props.isLoadingProducts && displayProducts.length === 0 ? (
+              <ProductGridSkeleton count={4} />
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
               {displayProducts.map((product) => {
                 const productBadge = product.badge || 'Livraison express 24h';
@@ -1542,6 +1545,7 @@ export const ThemeElectroTech: React.FC<StoreThemeProps> = (props) => {
                 );
               })}
             </div>
+            )}
           </section>
 
           {/* =======================================================================

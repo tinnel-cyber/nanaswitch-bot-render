@@ -520,12 +520,13 @@
   background-color: #FFFFFF;
   border-right: 1px solid var(--theme-border);
   border-bottom: 1px solid var(--theme-border);
-  padding: 18px 16px;
+  padding: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   transition: box-shadow 0.25s ease, z-index 0.25s ease;
-  min-height: 330px;
+  min-height: 310px;
 }
 
 .electro-product-card:hover {

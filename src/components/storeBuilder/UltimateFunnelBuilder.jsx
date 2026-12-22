@@ -69,10 +69,51 @@ import {
   Share,
   BookOpen,
   Compass,
-  Rocket
+  Rocket,
+  Undo2,
+  Redo2,
+  Columns,
+  Image as ImageIcon,
+  BarChart3,
+  Bot,
+  History,
+  Home
 } from 'lucide-react';
 import { formatCFA, playTapBeep, playValidationBeep, playCancelSound, playCashChime } from '../../utils/audio';
-import { incrementStoredFunnelsCount } from '../../utils/planFeatures';
+import { incrementStoredFunnelsCount, isFeatureUnlocked, triggerProFeatureUpsell } from '../../utils/planFeatures';
+import { computeBlockContainerStyle, isBlockHiddenForDevice, compileScopedCustomCss } from './funnelPixelEngine';
+import { FunnelPixelStyleTab, FunnelResponsiveTab } from './FunnelPixelInspectorTabs';
+import { StatsCountersProBlock, TabsToggleProBlock, PopupOfferProBlock, IconFeatureBoxProBlock, AccordionProBlock, HtmlShortcodeProBlock, FunnelHeaderProBlock, FunnelFooterProBlock } from './FunnelProWidgets';
+import {
+  generateThemeKitJson,
+  parseThemeKitJson,
+  generateThemeCss,
+  generateStandaloneSiteHtml,
+  generateRichElementorJson,
+  generateThemeZipBlob,
+  generatePwaWebAppZipBlob,
+  downloadTextFile,
+  downloadBlobFile,
+  publishFunnelBundle,
+  buildSpaHostConfigs
+} from './funnelThemeExporter';
+import { CanvasDebugBar } from './CanvasDebugBar';
+import { runPrePublishAudit } from './prePublishAudit';
+import { PrePublishChecklist } from './PrePublishChecklist';
+import { OnlineCodeWorkbench } from './OnlineCodeWorkbench';
+import { onApplyAgentResultToBuilder, compileCustomTsxBlocksForPublish } from './agentBuilderBridge';
+import { compileMonacoToSandboxDoc } from './esbuildSandboxCompiler';
+import {
+  connectLocalDirectory,
+  syncFilesToLocalDirectory,
+  pushFilesToGithubRepo,
+  buildProjectFilesMap
+} from './projectSyncService';
+import { PRESET_THEME_KITS } from './funnelThemeKits';
+import { ThemeMarketplaceModal } from './ThemeMarketplaceModal';
+import { CanvasAiChatDrawer } from './CanvasAiChatDrawer';
+import { useBuilderCollaboration } from './useBuilderCollaboration';
+import { useBuilderVersioning } from './useBuilderVersioning';
 import { saveFunnelConfig, registerSubdomainInFirebase, getFunnelBySlug } from '../../services/omniFunnelService';
 import {
   FUNNEL_PALETTES,
@@ -88,6 +129,12 @@ import {
 import { saveTenantCustomDomain, cleanDomain } from '../../services/tenantDomainService';
 import { AutoplayVideoBlock, DEFAULT_AUTOPLAY_VIDEO_DATA } from '../cro/AutoplayVideoBlock';
 import { ImageUploadInput } from '../common/ImageUploadInput';
+import { MODULAR_PRO_CATEGORIES, MODULAR_PRO_BLOCKS } from './FunnelModularProCatalog';
+import { renderModularProBlock } from './FunnelModularProRenderer';
+import { FunnelModularProInspector } from './FunnelModularProInspector';
+import { FlexStudioProModal } from './FlexStudioProModal';
+import { SAAS_DESIGN_CSS, initSpotlightHover, initScrollReveal } from './saasDesignEngine';
+import { createPersistentAppStore, createRouter, DEFAULT_APP_STATE } from './appLogicEngine';
 export { extractYouTubeVideoId } from './FunnelBuilder';
 
 // ============================================================================
@@ -147,7 +194,8 @@ export const BLOCK_CATEGORIES = [
   { id: 'forms', label: 'Formulaires', icon: MessageSquare },
   { id: 'cta', label: 'Boutons & CTA', icon: MousePointer },
   { id: 'animations', label: 'Animations', icon: Zap },
-  { id: 'third_party', label: 'Outils Tiers', icon: Globe }
+  { id: 'third_party', label: 'Outils Tiers', icon: Globe },
+  ...MODULAR_PRO_CATEGORIES
 ];
 
 export const READY_TO_USE_BLOCKS = [
@@ -232,6 +280,570 @@ export const READY_TO_USE_BLOCKS = [
       ...DEFAULT_AUTOPLAY_VIDEO_DATA,
       videoUrl: ''
     }
+  },
+  {
+    type: 'flex_container',
+    category: 'sections',
+    name: 'Conteneur FlexStudio Pro (1–6 Cols)',
+    badge: 'FlexStudio Pro',
+    description: 'Grille Flexbox & Bento 1 à 6 colonnes, ratios asymétriques, repeatOn AppState, visibleIf et workflows.',
+    icon: Layers,
+    defaultData: {
+      title: 'Section FlexStudio Pro',
+      showGuides: true,
+      columnsCount: 2,
+      flexDirection: 'row',
+      mobileFlexDirection: 'column',
+      justifyContent: 'space-between',
+      alignItems: 'stretch',
+      flexWrap: 'wrap',
+      gapPx: 16,
+      flexItems: [
+        {
+          id: 'fx_1',
+          title: 'Colonne 1 (50%)',
+          text: 'Disposez vos contenus avec une précision FlexStudio Pro : 1 à 6 colonnes, Bento Grid et liaison AppState.',
+          imageUrl: '',
+          buttonText: 'Découvrir',
+          basisPercent: '48%',
+          flexGrow: 1,
+          order: 1,
+          mobileOrder: 1,
+          alignSelf: 'auto',
+          subPills: ['1–6 Colonnes', 'Bento Mode'],
+          children: [],
+        },
+        {
+          id: 'fx_2',
+          title: 'Colonne 2 (50%)',
+          text: 'Ajustez le nombre de colonnes (1 à 6) et le mode Bento depuis l’Inspecteur du Bloc.',
+          imageUrl: '',
+          buttonText: 'Configurer',
+          basisPercent: '48%',
+          flexGrow: 1,
+          order: 2,
+          mobileOrder: 2,
+          alignSelf: 'auto',
+          subPills: [],
+          children: [],
+        },
+      ],
+    },
+  },
+  {
+    type: 'custom_tsx_app',
+    category: 'sections',
+    name: 'Composant React / App IA',
+    badge: 'TSX / React',
+    description: 'Bloc de code React TSX ou HTML compilé à la volée dans votre page.',
+    icon: Code2,
+    defaultData: {
+      title: 'Composant React / App IA',
+      code: '<div style="padding:20px;border-radius:16px;background:#071126;color:#fff;border:1px solid #1d4ed8;">Composant FlexStudio prêt</div>',
+    },
+  },
+  {
+    type: 'grid_row_container',
+    category: 'sections',
+    name: 'Rangée Multi-Colonnes (1–4 Cols)',
+    badge: 'Grille Pro',
+    description: 'Disposez 1 à 4 colonnes côte à côte avec image, titre, texte et bouton indépendants par colonne.',
+    icon: Columns,
+    defaultData: {
+      headline: 'Pourquoi Choisir Cette Méthode ?',
+      columnsCount: 2,
+      gapPx: 20,
+      cells: [
+        {
+          id: 'cell_1',
+          title: 'Colonne 1 — Rapidité',
+          text: 'Déployez votre tunnel haute conversion en quelques clics sans compétence technique.',
+          imageUrl: '',
+          buttonText: 'En savoir plus',
+        },
+        {
+          id: 'cell_2',
+          title: 'Colonne 2 — Paiement Local',
+          text: 'Encaissez instantanément par Mobile Money, Wave, Orange Money ou à la livraison.',
+          imageUrl: '',
+          buttonText: 'Démarrer',
+        },
+      ],
+    },
+  },
+  {
+    type: 'atomic_heading',
+    category: 'sections',
+    name: 'Titre Libre (H1–H4)',
+    badge: 'Atomique',
+    description: 'Bloc titre indépendant personnalisable au pixel près (H1, H2, H3 ou H4).',
+    icon: Type,
+    defaultData: {
+      headline: 'Votre Titre d’Impact Ici',
+      tag: 'h2',
+    },
+  },
+  {
+    type: 'atomic_text',
+    category: 'sections',
+    name: 'Paragraphe / Texte Libre',
+    badge: 'Atomique',
+    description: 'Bloc de texte libre pour vos arguments de vente, notes ou conditions.',
+    icon: MessageSquare,
+    defaultData: {
+      subheadline: 'Rédigez ici votre paragraphe persuasif. Ajustez la taille, la couleur, l’alignement et les marges dans l’onglet Style.',
+    },
+  },
+  {
+    type: 'atomic_image',
+    category: 'sections',
+    name: 'Image / Visuel Libre',
+    badge: 'Atomique',
+    description: 'Image autonome avec légende optionnelle et arrondi configurable.',
+    icon: ImageIcon,
+    defaultData: {
+      image: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=900&q=80',
+      caption: '',
+    },
+  },
+  {
+    type: 'atomic_spacer',
+    category: 'sections',
+    name: 'Espaceur / Séparateur',
+    badge: 'Atomique',
+    description: 'Espace vertical réglable en pixels avec ligne de séparation optionnelle.',
+    icon: Sliders,
+    defaultData: {
+      heightPx: 40,
+      showDivider: true,
+    },
+  },
+  {
+    type: 'pricing_table_pro',
+    category: 'sections',
+    name: 'Tableau de Tarifs (Pricing)',
+    badge: 'Widget Pro',
+    description: 'Comparez 2 à 3 formules avec badge Populaire, liste d’avantages et bouton CTA.',
+    icon: CreditCard,
+    defaultData: {
+      headline: 'Choisissez Votre Formule',
+      plans: [
+        {
+          id: 'plan_1',
+          name: 'Essentiel',
+          price: 15000,
+          badge: '',
+          features: ['Accès complet au programme', 'Support par WhatsApp', 'Mises à jour incluses'],
+          buttonText: 'Choisir Essentiel',
+          highlighted: false,
+        },
+        {
+          id: 'plan_2',
+          name: 'Pack VIP Pro',
+          price: 35000,
+          badge: 'POPULAIRE',
+          features: ['Tout le pack Essentiel', 'Coaching privé 1-on-1', 'Bonus & Templates exclusifs'],
+          buttonText: 'Rejoindre le Pack VIP 🚀',
+          highlighted: true,
+        },
+      ],
+    },
+  },
+  {
+    type: 'testimonials_grid_pro',
+    category: 'sections',
+    name: 'Grille de Témoignages 5★',
+    badge: 'Preuve Sociale',
+    description: 'Affichez les avis vérifiés de vos clients avec note 5 étoiles, ville et citation.',
+    icon: Star,
+    defaultData: {
+      headline: 'Ils Ont Transformé Leurs Résultats',
+      items: [
+        {
+          id: 't_1',
+          name: 'Aminata Koné',
+          city: 'Abidjan',
+          quote: 'Rentabilisé dès la première semaine ! Le tunnel est fluide et mes clients paient par Wave sans friction.',
+        },
+        {
+          id: 't_2',
+          name: 'Moussa Diallo',
+          city: 'Dakar',
+          quote: 'Interface ultra simple, résultat digne d’une agence pro. Je recommande à 100 %.',
+        },
+      ],
+    },
+  },
+  {
+    type: 'stats_counters_pro',
+    category: 'animations',
+    name: 'Compteurs & Barres de Progression',
+    badge: 'Preuve Chiffrée',
+    description: 'Mettez en avant vos chiffres clés (+2 500 clients, 98% satisfaction) avec barres animées.',
+    icon: BarChart3,
+    defaultData: {
+      headline: 'Des Résultats Prouvés en Chiffres',
+      stats: [
+        { id: 's_1', value: '+2 500', label: 'Clients accompagnés', percent: 92 },
+        { id: 's_2', value: '98%', label: 'Taux de satisfaction', percent: 98 },
+        { id: 's_3', value: '24h', label: 'Livraison express moyenne', percent: 85 },
+      ],
+    },
+  },
+  {
+    type: 'tabs_toggle_pro',
+    category: 'sections',
+    name: 'Onglets / Toggle Comparatif',
+    badge: 'Widget Pro',
+    description: 'Bascule interactive entre 2 ou 3 onglets (ex: Standard vs VIP, Avant vs Après, Programme).',
+    icon: Layers,
+    defaultData: {
+      headline: 'Comparez Nos Options en Détail',
+      tabs: [
+        {
+          id: 'tab_1',
+          label: 'Option Standard',
+          title: 'Tout ce qu’il faut pour démarrer rapidement',
+          description: 'Accès immédiat aux ressources principales, support WhatsApp standard et garantie 7 jours.',
+        },
+        {
+          id: 'tab_2',
+          label: 'Option VIP 🔥',
+          title: 'L’expérience complète avec accompagnement prioritaire',
+          description: 'Inclut tout le pack Standard + sessions de suivi personnalisées, bonus exclusifs et accès à vie.',
+        },
+      ],
+    },
+  },
+  {
+    type: 'popup_offer_pro',
+    category: 'cta',
+    name: 'Popup Offre & Exit-Intent',
+    badge: 'Widget Pro',
+    description: 'Modale d’offre flash avec code promo copiable déclenchée au clic, après délai ou à la sortie.',
+    icon: Zap,
+    defaultData: {
+      badgeText: '🎁 OFFRE SECRÈTE',
+      headline: 'Attendez ! Profitez de -15% Aujourd’hui',
+      subheadline: 'Copiez ce code exclusif et validez votre commande avant la fermeture de la page.',
+      promoCode: 'VIP15',
+      ctaText: 'Appliquer et Commander 🚀',
+      triggerButtonText: '🎁 Débloquer mon Code -15%',
+      triggerMode: 'exit_intent',
+      delaySeconds: 5,
+    },
+  },
+  {
+    type: 'icon_feature_box_pro',
+    category: 'sections',
+    name: 'Boîte Icône + Texte',
+    badge: 'Atomique',
+    description: 'Bloc argument ou garantie avec icône, titre et texte en disposition horizontale ou centrée.',
+    icon: ShieldCheck,
+    defaultData: {
+      icon: '🛡️',
+      headline: 'Garantie Satisfait ou Remboursé 14 Jours',
+      subheadline: 'Testez sans aucun risque : nous vous remboursons intégralement si vous n’êtes pas convaincu.',
+      layout: 'horizontal',
+    },
+  },
+  {
+    type: 'accordion_pro',
+    category: 'sections',
+    name: 'Accordéon Pro Universel',
+    badge: 'Widget Pro',
+    description: 'Sections dépliables illimitées (mode 1 ouvert ou multi-ouverts) pour vos détails et garanties.',
+    icon: ChevronDown,
+    defaultData: {
+      headline: 'Tout Ce Que Vous Devez Savoir',
+      allowMultiple: false,
+      items: [
+        {
+          id: 'acc_1',
+          title: 'Comment recevoir mon accès ou ma commande ?',
+          content: 'Dès validation, vous recevez votre confirmation par WhatsApp et Email en moins de 2 minutes.',
+        },
+        {
+          id: 'acc_2',
+          title: 'Quels moyens de paiement sont acceptés ?',
+          content: 'Wave, Orange Money, MTN Moov, Carte Bancaire et Paiement à la livraison selon votre ville.',
+        },
+      ],
+    },
+  },
+  {
+    type: 'html_shortcode_pro',
+    category: 'third_party',
+    name: 'Code HTML & Shortcodes',
+    badge: 'Dev / Embed',
+    description: 'Insérez du HTML personnalisé ou des shortcodes dynamiques ({{funnel_title}}, {{sale_price}}, {{year}}).',
+    icon: Code2,
+    defaultData: {
+      htmlCode: '<div style="padding:16px;border-radius:14px;border:1px dashed rgba(245,158,11,0.5);text-align:center;"><strong>{{funnel_title}}</strong> — Tarif Spécial : <strong>{{sale_price}}</strong> ({{year}})</div>',
+    },
+  },
+  {
+    type: 'funnel_header_pro',
+    category: 'sections',
+    name: 'En-tête Pro (Header)',
+    badge: 'Theme Builder',
+    description: 'Barre de navigation complète avec logo, liens, bouton CTA et mode Sticky au défilement.',
+    icon: Layout,
+    defaultData: {
+      brandName: 'MA MARQUE',
+      logoUrl: '',
+      ctaText: 'Commander 🚀',
+      sticky: false,
+      links: [
+        { id: 'h_1', label: 'Programme', href: '#' },
+        { id: 'h_2', label: 'Témoignages', href: '#' },
+        { id: 'h_3', label: 'FAQ', href: '#' },
+      ],
+    },
+  },
+  {
+    type: 'funnel_footer_pro',
+    category: 'sections',
+    name: 'Pied de Page Pro (Footer)',
+    badge: 'Theme Builder',
+    description: 'Pied de page complet avec marque, liens légaux, contact WhatsApp/Email et copyright.',
+    icon: Layout,
+    defaultData: {
+      brandName: 'MA MARQUE',
+      description: 'Paiement sécurisé Mobile Money, Wave & Carte. Support client réactif 7j/7.',
+      contactEmail: 'contact@maboutique.com',
+      whatsappNumber: '+225 07 00 00 00',
+      copyrightText: `© ${new Date().getFullYear()} Tous droits réservés.`,
+      links: [
+        { id: 'f_1', label: 'Mentions Légales', href: '#' },
+        { id: 'f_2', label: 'Conditions de Vente', href: '#' },
+      ],
+    },
+  },
+  {
+    type: 'marquee_partners',
+    category: 'sections',
+    name: 'Bandeau Marquee Partenaires',
+    badge: 'Flagship',
+    description: 'Bandeau défilant infini pour logos partenaires, technologies ou garanties.',
+    icon: Layers,
+    defaultData: {
+      items: ['CLOUDFLARE EDGE', 'AWS ARCHITECTURE', 'STRIPE CONNECT', 'AI WORKFLOWS', 'ZERO-TRUST CLOUD'],
+    },
+  },
+  {
+    type: 'bento_grid_pro',
+    category: 'sections',
+    name: 'Grille Bento Asymétrique (7/5)',
+    badge: 'Flagship',
+    description: 'Grille Bento 12 colonnes avec cartes larges/moyennes, badges et tags techniques éditables.',
+    icon: Layers,
+    defaultData: {
+      eyebrow: '01 // Capacités d’Ingénierie',
+      headline: 'Conçu pour dominer votre marché.',
+      subheadline: 'Design produit de classe mondiale et ingénierie distribuée orientée croissance.',
+      cards: [
+        { id: 'b1', span: 7, badge: 'SAAS CLOUD', title: 'Plateformes SaaS Multi-Tenants', description: 'Architecture scalable, sous-domaines dynamiques et facturation automatisée.', tags: ['Next.js', 'Cloudflare', 'Zero-Trust'] },
+        { id: 'b2', span: 5, badge: 'AI AGENTS', title: 'Agents IA & Automatisation', description: 'Pipelines RAG propriétaires, assistants commerciaux et orchestration LLM.', tags: ['LLM', 'Vector DB', 'Workflows'] },
+      ],
+    },
+  },
+  {
+    type: 'case_studies_pro',
+    category: 'sections',
+    name: 'Études de Cas Filtrables',
+    badge: 'Flagship',
+    description: 'Cartes portfolio avec mini-widget de métriques, barre de progression et filtres par catégorie.',
+    icon: Award,
+    defaultData: {
+      eyebrow: '02 // Impact Mesurable',
+      headline: 'Études de Cas Sélectionnées',
+      categories: ['TOUS', 'SAAS', 'IA'],
+      cases: [
+        { id: 'c1', category: 'SAAS', tag: 'SAAS • FINTECH', metric: '+240% MRR', metricTitle: 'Volume Omnicanal', metricValue: 'LIVE • 99.99%', progress: 84, title: 'Atlas Cloud OS', description: 'Écosystème unifié combinant caisse, e-commerce et paiements.', stack: 'REMIX • EDGE • CLOUD', year: '2026' },
+      ],
+    },
+  },
+  {
+    type: 'protocol_steps_pro',
+    category: 'sections',
+    name: 'Protocole d’Exécution (4 Phases)',
+    badge: 'Flagship',
+    description: 'Méthodologie en 4 colonnes éditables : Audit, Design, Ingénierie et Scale.',
+    icon: Layers,
+    defaultData: {
+      eyebrow: '03 // Protocole d’Excellence',
+      headline: 'De la vision brute au déploiement mondial en 4 phases.',
+      steps: [
+        { id: 'p1', stepLabel: 'PHASE 01', title: 'Audit & Architecture', description: 'Cartographie technique et modélisation des flux.' },
+        { id: 'p2', stepLabel: 'PHASE 02', title: 'Design System Flagship', description: 'Prototypage haute fidélité orienté conversion.' },
+        { id: 'p3', stepLabel: 'PHASE 03', title: 'Ingénierie & IA', description: 'Développement full-stack et intégrations API.' },
+        { id: 'p4', stepLabel: 'PHASE 04', title: 'Scale & Télémétrie', description: 'Déploiement mondial et optimisation continue.' },
+      ],
+    },
+  },
+  {
+    type: 'roi_simulator_pro',
+    category: 'forms',
+    name: 'Simulateur Interactif Budget & Délais',
+    badge: 'Flagship',
+    description: 'Configurateur dynamique avec cases à cocher calculant prix total et délais en temps réel.',
+    icon: BarChart3,
+    defaultData: {
+      eyebrow: '04 // Configurateur Exécutif',
+      headline: 'Estimez l’architecture de votre projet',
+      subheadline: 'Sélectionnez les modules requis pour obtenir une estimation immédiate.',
+      currencySymbol: '$',
+      ctaText: 'Verrouiller cette configuration →',
+      modules: [
+        { id: 'm1', title: 'Plateforme Web / SaaS Flagship', subtitle: 'Architecture moderne, UI sur-mesure & SEO', price: 15000, weeks: 4, badge: 'Base', checked: true },
+        { id: 'm2', title: 'Moteur IA & Agents Autonomes', subtitle: 'Intégration LLM & automatisation métier', price: 12000, weeks: 3, badge: '+3 sem.', checked: false },
+      ],
+    },
+  },
+  {
+    type: 'specialists_grid_pro',
+    category: 'sections',
+    name: 'Grille Équipe & Spécialistes',
+    badge: 'Flagship',
+    description: 'Cartes profils (médecins, experts, consultants) avec photo, badge, spécialité et lien RDV.',
+    icon: Users,
+    defaultData: {
+      eyebrow: '03 // Équipe & Experts',
+      headline: 'Dirigé par des spécialistes reconnus',
+      subheadline: 'Des praticiens expérimentés à votre écoute.',
+      members: [
+        { id: 'sp1', badge: 'CHEF DE PÔLE', role: 'Cardiologie & Chirurgie', name: 'Pr. Marc Delacroix', bio: 'Pionnier de la chirurgie mini-invasive avec +3 000 interventions.', languages: 'FR • EN', ctaText: 'Téléconsultation →', image: 'https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=600&q=80' },
+      ],
+    },
+  },
+  {
+    type: 'booking_whatsapp_momo',
+    category: 'forms',
+    name: 'Réservation WhatsApp & Mobile Money',
+    badge: 'RDV + MoMo',
+    description: 'Système complet de prise de rendez-vous (En Clinique / Téléconsultation, Date, Créneau, Mobile Money / Stripe & confirmation WhatsApp).',
+    icon: Calendar,
+    defaultData: {
+      eyebrow: '04 // Coordination Confidentielle',
+      headline: 'Planifier une Consultation',
+      subheadline: 'Choisissez votre créneau et votre mode de règlement sécurisé.',
+      whatsappNumber: '2250700000000',
+      consultationFee: '25 000 FCFA',
+      momoLabel: 'Mobile Money (Orange / Wave / MTN / Moov)',
+      specialties: ['Bilan Médical Complet', 'Cardiologie', 'Neurosciences', 'Téléconsultation'],
+      timeSlots: ['09:00', '11:00', '14:30', '16:30'],
+      buttonText: 'Confirmer & Payer via Mobile Money / WhatsApp →',
+    },
+  },
+  {
+    type: 'gastro_menu_cart',
+    category: 'sections',
+    name: 'Carte Gastronomique & Commande WhatsApp',
+    badge: 'Flagship',
+    description: 'Menu filtrable (Entrées, Plats, Desserts & Cave) avec panier en direct et commande WhatsApp/Mobile Money.',
+    icon: ShoppingBag,
+    defaultData: {
+      eyebrow: '02 // Carte de Saison',
+      headline: 'Créations Signatures & Cave',
+      whatsappNumber: '2250700000000',
+      currencyLabel: 'FCFA',
+      dishes: [
+        { id: 'd1', category: 'entrees', badge: 'SANS GLUTEN', name: 'Carpaccio de Saint-Jacques & Bissap Blanc', price: 18500, description: 'Noix de Saint-Jacques snackées minute, émulsion à l’hibiscus blanc et huile de moringa.', image: 'https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=700&q=80' },
+        { id: 'd2', category: 'plats', badge: 'SIGNATURE', name: 'Filet de Bœuf Wagyu & Jus au Soumbala Noir', price: 38000, description: 'Mousseline d’igname rôtie au beurre noisette et réduction corsée aux épices torréfiées.', image: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=700&q=80' },
+      ],
+    },
+  },
+  {
+    type: 'clinical_telemetry_hero',
+    category: 'sections',
+    name: 'Hero Télémétrie ECG & KPIs',
+    badge: 'Flagship',
+    description: 'Hero médical immersif avec double CTA (RDV + WhatsApp), 3 KPIs et carte Télémétrie ECG animée.',
+    icon: Layers,
+    defaultData: {
+      promoBadge: 'GENÈVE • ABIDJAN • OUAGADOUGOU • PARIS',
+      headline: 'L’alliance absolue de la science médicale et du soin humain.',
+      subheadline: 'Chirurgiens spécialisés, imagerie prédictive assistée par IA et prise en charge privée d’exception.',
+      buttonText: 'Consulter un Spécialiste →',
+      whatsappText: 'WhatsApp Médical',
+      whatsappNumber: '2250700000000',
+      telemetryEyebrow: 'Télémétrie Clinique Live',
+      telemetryTitle: 'Unité de Diagnostic Prédictif',
+      awardTitle: 'Top 3 Mondial 2026',
+      awardSubtitle: 'Innovation Chirurgicale & IA',
+      kpis: [
+        { value: '99.4 %', label: 'Taux de réussite chirurgicale' },
+        { value: '140', label: 'Professeurs & Chirurgiens' },
+        { value: '15 Min.', label: 'Délai Diagnostic IA' },
+      ],
+    },
+  },
+  {
+    type: 'clinical_plateau_pro',
+    category: 'sections',
+    name: 'Plateau Technique & Check-Up (Sombre)',
+    badge: 'Flagship',
+    description: 'Section contrastée sombre avec liste d’équipements et programme Executive Check-Up.',
+    icon: ShieldCheck,
+    defaultData: {
+      eyebrow: '02 // Plateau Technique de Pointe',
+      headline: 'Voir l’invisible pour agir avant l’apparition des symptômes.',
+      subheadline: 'Nos blocs opératoires hybrides intègrent les technologies médicales les plus avancées.',
+      checkupEyebrow: 'Protocole Exclusif',
+      checkupTitle: 'Executive Check-Up',
+      checkupDuration: '1 Journée',
+      equipments: [
+        { title: 'Blocs Opératoires Robotisés Da Vinci Xi', badge: 'Précision 0.1 mm', description: 'Vision 3D haute définition magnifiée 10x.' },
+        { title: 'IRM 7 Tesla & Intelligence Artificielle', badge: 'Détection Précoce', description: 'Analyse algorithmique croisée de 4 000 biomarqueurs.' },
+      ],
+      schedule: [
+        { time: '08:30', title: 'Accueil Privé & Bilan Génomique', description: 'Suite privée et bilan biologique complet.' },
+        { time: '10:00', title: 'Imagerie Corps Entier & Cardiaque', description: 'IRM haute résolution et Doppler 4D.' },
+        { time: '14:30', title: 'Synthèse & Plan de Longévité', description: 'Passeport santé numérique chiffré.' },
+      ],
+    },
+  },
+  {
+    type: 'international_desk_banner',
+    category: 'cta',
+    name: 'Bannière Patients Internationaux',
+    badge: 'Flagship',
+    description: 'Bannière dégradée sombre avec boutons WhatsApp Conciergerie et Second Avis.',
+    icon: MessageSquare,
+    defaultData: {
+      eyebrow: 'International Patient Desk • Stripe & Mobile Money',
+      headline: 'Vous résidez à l’étranger ? Nous organisons l’intégralité de votre parcours.',
+      subheadline: 'Second avis médical sous 48h, assistance visa, transfert privé et règlement sécurisé.',
+      whatsappText: 'WhatsApp Conciergerie',
+      whatsappNumber: '2250700000000',
+      ctaText: 'Demander un Second Avis',
+    },
+  },
+  {
+    type: 'flagship_centered_hero',
+    category: 'sections',
+    name: 'Hero Architectural Centré & 4 KPIs',
+    badge: 'Flagship',
+    description: 'Hero centré avec dégradé métallique, double CTA (Modale Brief + Ancrage) et 4 KPIs intégrés.',
+    icon: Layers,
+    defaultData: {
+      promoBadge: 'ENTERPRISE DIGITAL ENGINEERING • PARIS • ABIDJAN • DUBAÏ',
+      headline: 'Nous forgeons les infrastructures digitales des leaders mondiaux.',
+      subheadline: 'De la conception de plateformes SaaS multi-tenants au déploiement d’agents IA autonomes et d’écosystèmes Fintech haute fréquence.',
+      buttonText: 'Planifier un Audit Stratégique →',
+      secondaryText: 'Explorer nos Études de Cas',
+      secondaryHref: '#realisations',
+      modalTitle: 'Initier une collaboration',
+      modalSubtitle: 'Un Directeur Technique vous répondra sous 12h ouvrées.',
+      modalCta: 'Transmettre le Brief au Comité Technique',
+      kpis: [
+        { value: '$420M+', label: 'Volume transactionnel généré' },
+        { value: '99.98%', label: 'SLA Disponibilité Cloud Edge' },
+        { value: '< 45ms', label: 'Latence moyenne mondiale' },
+        { value: '3.8x', label: 'ROI moyen à 12 mois' },
+      ],
+    },
   },
 
   // --- FORMULAIRES ---
@@ -343,7 +955,8 @@ export const READY_TO_USE_BLOCKS = [
       text: 'Plateforme certifiée • Transactions 100% sécurisées • Accréditation NaNa Academy',
       badges: ['Cryptage SSL 256-Bit', 'Paiement Wave Direct', 'Orange Money', 'Certificat Agréé']
     }
-  }
+  },
+  ...MODULAR_PRO_BLOCKS
 ];
 
 // Étapes standards du Funnel
@@ -359,20 +972,24 @@ export const THEME_PRESETS = FUNNEL_PALETTES;
 
 export const UltimateFunnelBuilder = ({
   initialData = null,
+  product = null,
   sourceType = 'course', // 'course' | 'webinar' | 'product'
+  subscription = null,
   isOpen = true,
   onClose = () => {},
   onSave = () => {},
   onPublish = () => {},
   onDelete = () => {}
 }) => {
+  const resolvedInitialData = initialData || product;
+
   // Source active (avec détection automatique ou simulation)
   const [currentSourceKey, setCurrentSourceKey] = useState(
-    initialData?.type || sourceType || 'course'
+    resolvedInitialData?.type || sourceType || 'course'
   );
 
   // Fusion des données de l'enseignant reçues avec le fallback
-  const activeSource = initialData || SIMULATED_SOURCES[currentSourceKey] || SIMULATED_SOURCES.course;
+  const activeSource = resolvedInitialData || SIMULATED_SOURCES[currentSourceKey] || SIMULATED_SOURCES.course;
 
   // 1. Navigation du Parcours (Capture -> Vente -> Upsell -> Downsell)
   const [activeStepId, setActiveStepId] = useState('sales');
@@ -431,8 +1048,16 @@ export const UltimateFunnelBuilder = ({
       metaPixelId: passed.metaPixelId || '',
       googleAnalyticsId: passed.googleAnalyticsId || '',
       tiktokPixelId: passed.tiktokPixelId || '',
+      gtmId: passed.gtmId || '',
+      brevoListId: passed.brevoListId || '',
+      googleSheetsWebhookUrl: passed.googleSheetsWebhookUrl || '',
       webhookUrl: passed.webhookUrl || '',
-      redirectAfterPayment: passed.redirectAfterPayment || 'auto'
+      redirectAfterPayment: passed.redirectAfterPayment || 'auto',
+      redirectUrl: passed.redirectUrl || '',
+      faviconUrl: passed.faviconUrl || '',
+      customHeadScripts: passed.customHeadScripts || '',
+      customGlobalCss: passed.customGlobalCss || '',
+      installedExtensions: passed.installedExtensions || initialData?.installedExtensions || {}
     };
     try {
       // Le brouillon local ne s'applique QUE pour un nouveau tunnel (sans données passées),
@@ -456,9 +1081,98 @@ export const UltimateFunnelBuilder = ({
     }
   }, [isCustomizationModalOpen, customizationSettings]);
 
-  // Modale Export Elementor
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (!document.getElementById('saas-design-engine-css')) {
+      const styleEl = document.createElement('style');
+      styleEl.id = 'saas-design-engine-css';
+      styleEl.textContent = SAAS_DESIGN_CSS;
+      document.head.appendChild(styleEl);
+    }
+    const stopSpotlight = initSpotlightHover();
+    const stopReveal = initScrollReveal();
+    return () => {
+      stopSpotlight();
+      stopReveal();
+    };
+  }, []);
+
+  const [, setAppStateSnapshot] = useState(() => DEFAULT_APP_STATE);
+  const appStoreRef = useRef(null);
+  const appRouterRef = useRef(null);
+  if (!appStoreRef.current) {
+    appStoreRef.current = createPersistentAppStore('nanaswitch_app_state', DEFAULT_APP_STATE, (nextData) => {
+      setAppStateSnapshot({ ...nextData });
+    });
+    appRouterRef.current = createRouter(appStoreRef.current, ['/', '/dashboard', '/produit/:id', '/checkout'], false);
+  }
+  const appStore = appStoreRef.current;
+  const appRouter = appRouterRef.current;
+  const [isPublishingApp, setIsPublishingApp] = useState(false);
+  const [publishedAppUrl, setPublishedAppUrl] = useState(null);
+  const [isPublishAuditModalOpen, setIsPublishAuditModalOpen] = useState(false);
+  const [hasSpaFallback, setHasSpaFallback] = useState(true);
+  const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(false);
+  const [layoutSystemMode, setLayoutSystemMode] = useState('all'); // 'all' | 'flexbox' | 'classic'
+  const [flexStudioBlockId, setFlexStudioBlockId] = useState(null);
+  const [declaredRoutes, setDeclaredRoutes] = useState(['/', '/dashboard', '/produit/:id', '/checkout']);
+  const addDeclaredRoute = (path) => {
+    const clean = String(path || '').trim();
+    if (!clean) return;
+    setDeclaredRoutes((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+  };
+  const [localDirHandle, setLocalDirHandle] = useState(null);
+  const [isGithubPushModalOpen, setIsGithubPushModalOpen] = useState(false);
+  const [ghToken, setGhToken] = useState('');
+  const [ghOwner, setGhOwner] = useState('');
+  const [ghRepo, setGhRepo] = useState('');
+  const [ghBranch, setGhBranch] = useState('main');
+  const [isPushingGithub, setIsPushingGithub] = useState(false);
+  const [lastGhCommitUrl, setLastGhCommitUrl] = useState(null);
+  const [customAppDomain, setCustomAppDomain] = useState('');
+  const [isBindingAppDomain, setIsBindingAppDomain] = useState(false);
+  const [boundAppDomainMsg, setBoundAppDomainMsg] = useState(null);
+
+  // Pages personnalisées (Site Multi-Pages & Thèmes Complets)
+  const [customPages, setCustomPages] = useState(() => {
+    const passedPages = initialData?.pages || initialData?.funnelData?.pages;
+    if (Array.isArray(passedPages)) {
+      return passedPages.filter((p) => p?.isCustom);
+    }
+    return [];
+  });
+  const homeStepId = customizationSettings?.homeStepId || 'optin';
+  const allPages = useMemo(() => {
+    const overrides = customizationSettings?.pageNameOverrides || {};
+    const list = [
+      ...FUNNEL_JOURNEY_STEPS.map((s) => ({
+        ...s,
+        name: overrides[s.id] || s.name,
+        isCustom: false,
+        isHome: s.id === homeStepId,
+      })),
+      ...customPages.map((p) => ({
+        ...p,
+        name: overrides[p.id] || p.name,
+        icon: p.icon || Layout,
+        conversion: p.conversion || 'Page',
+        isCustom: true,
+        isHome: p.id === homeStepId,
+      })),
+    ];
+    return list.sort((a, b) => (a.isHome === b.isHome ? 0 : a.isHome ? -1 : 1));
+  }, [customPages, customizationSettings?.pageNameOverrides, homeStepId]);
+  const [isAddPageModalOpen, setIsAddPageModalOpen] = useState(false);
+  const [isThemeKitsModalOpen, setIsThemeKitsModalOpen] = useState(false);
+  const [isAiChatOpen, setIsAiChatOpen] = useState(false);
+  const [newPageName, setNewPageName] = useState('');
+
+  // Modale Studio d'Exportation (HTML/CSS, Thème Kit JSON, Elementor)
   const [isElementorModalOpen, setIsElementorModalOpen] = useState(false);
   const [copiedElementor, setCopiedElementor] = useState(false);
+  const [exportModalTab, setExportModalTab] = useState('html'); // 'html' | 'css' | 'theme_kit' | 'elementor'
+  const [showImportThemeKit, setShowImportThemeKit] = useState(false);
+  const [importThemeKitText, setImportThemeKitText] = useState('');
 
   // État de sauvegarde
   const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved'
@@ -466,6 +1180,9 @@ export const UltimateFunnelBuilder = ({
   // Inspecteur latéral rétractable (Visual / Code)
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [inspectorMode, setInspectorMode] = useState('visual'); // 'visual' | 'code'
+  const [inspectorTab, setInspectorTab] = useState('content'); // 'content' | 'style' | 'responsive' | 'tree'
+  const [undoHistory, setUndoHistory] = useState([]);
+  const [redoHistory, setRedoHistory] = useState([]);
   const [codeTab, setCodeTab] = useState('html'); // 'html' | 'css' | 'js'
 
   // Tiroirs / Drawers mobiles (< lg)
@@ -475,6 +1192,8 @@ export const UltimateFunnelBuilder = ({
   // Recherche et filtrage dans la banque d'outils
   const [toolSearchQuery, setToolSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [toolboxTab, setToolboxTab] = useState('elements'); // 'elements' (Outils de Base) | 'sections' (Sections Pro)
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Bloc sélectionné sur le Canvas
   const [selectedBlockId, setSelectedBlockId] = useState(null);
@@ -511,187 +1230,24 @@ export const UltimateFunnelBuilder = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Génération dynamique des blocs pour les 4 étapes selon les données reçues et les paramètres sauvegardés
+  // Initialisation propre du Canvas (vide par défaut, prêt pour glisser-déposer, IA ou AppsMarket)
   const [funnelCanvasData, setFunnelCanvasData] = useState(() => {
-    const initTitle = customizationSettings?.funnelTitle || activeSource.title;
-    const initSubtitle = customizationSettings?.funnelSubtitle || activeSource.subtitle;
-    const initInstructor = customizationSettings?.instructorName || activeSource.instructor;
-    const initRole = customizationSettings?.instructorRole || activeSource.category;
-    const initPrice = Number(customizationSettings?.salePrice) || activeSource.price || 35000;
-    const initOrigPrice = Number(customizationSettings?.originalPrice) || activeSource.originalPrice || 75000;
-    const initImage = customizationSettings?.ogImageUrl || activeSource.image;
-    const initBadge = customizationSettings?.discountBadge || '⚡ OFFRE DE LANCEMENT EXCLUSIVE';
-
     const defaultSteps = {
-      optin: [
-        {
-          id: 'block-optin-hero',
-          type: 'hero_live_masterclass',
-          name: 'Hero 3D Live & Masterclass',
-          data: {
-            headline: `Accédez Gratuitement à l'Avant-Première : ${initTitle}`,
-            subheadline: `Animé par ${initInstructor}. Réservez votre accès avant la fermeture des inscriptions.`,
-            promoBadge: '🎁 ACCÈS PRIVILÈGE 100% GRATUIT',
-            instructorName: initInstructor,
-            instructorRole: initRole,
-            instructorAvatar: activeSource.instructorAvatar,
-            image: initImage,
-            buttonText: 'Réserver Ma Place Gratuite Maintenant ⚡'
-          }
-        },
-        {
-          id: 'block-optin-form',
-          type: 'webinar_registration_form',
-          name: 'Inscription Live WhatsApp & Email',
-          data: {
-            headline: 'Recevez le lien privé et les supports par WhatsApp 📲',
-            subheadline: 'Indiquez vos coordonnées pour recevoir votre billet nominatif.',
-            buttonText: 'Confirmer Mon Inscription en 1-Clic 🚀',
-            reassurance: '🔒 Accès immédiat • Zéro spam garanti',
-            seatsLeft: 14
-          }
-        }
-      ],
-      sales: [
-        {
-          id: 'block-sales-hero',
-          type: 'hero_live_masterclass',
-          name: 'Hero 3D Live & Masterclass',
-          data: {
-            headline: initTitle,
-            subheadline: initSubtitle,
-            promoBadge: initBadge,
-            instructorName: initInstructor,
-            instructorRole: initRole,
-            instructorAvatar: activeSource.instructorAvatar,
-            image: initImage,
-            price: initPrice,
-            originalPrice: initOrigPrice,
-            buttonText: `Rejoindre le Programme • ${formatCFA(initPrice)} 🚀`
-          }
-        },
-        {
-          id: 'block-sales-timer',
-          type: 'countdown_timer',
-          name: 'Minuteur Urgence Défilant (FOMO)',
-          data: {
-            title: '🚨 CETTE OFFRE SPECIALE PREND FIN DANS :',
-            initialHours: 18,
-            initialMinutes: 30,
-            initialSeconds: 45
-          }
-        },
-        {
-          id: 'block-sales-seats',
-          type: 'seats_progress_bar',
-          name: 'Jauge de Rareté des Places en Direct',
-          data: {
-            text: 'Dernières places disponibles avant clôture définitive !',
-            percentage: 84
-          }
-        },
-        {
-          id: 'block-sales-syllabus',
-          type: 'syllabus_modules',
-          name: 'Programme & Syllabus de Cours',
-          data: {
-            headline: 'Le Programme Structuré pour Réussir',
-            subheadline: 'Une méthodologie claire et immédiatement applicable.',
-            modules: [
-              { title: 'Module 1 : Maîtrise des Outils & Configuration Pro', duration: '3h 30m', lessons: '8 leçons' },
-              { title: 'Module 2 : Stratégies de Croissance & Cas Pratiques', duration: '4h 45m', lessons: '12 leçons' },
-              { title: 'Module 3 : Passage à l\'Échelle & Certification Officielle', duration: '5h 15m', lessons: '15 leçons' }
-            ]
-          }
-        },
-        {
-          id: 'block-sales-bio',
-          type: 'instructor_bio',
-          name: 'Fiche Formateur & Certifications',
-          data: {
-            name: initInstructor,
-            title: 'Expert Agréé • NaNa Academy',
-            bio: 'Spécialiste reconnu pour son approche concrète axée sur les résultats rapides et mesurables.',
-            avatar: activeSource.instructorAvatar,
-            badges: ['Note 4.9/5', 'Certifié Formateur Élite', 'Support Direct WhatsApp']
-          }
-        },
-        {
-          id: 'block-sales-cta',
-          type: 'neon_pulse_cta',
-          name: 'Bouton Géant Pulse Néon 3D',
-          data: {
-            buttonText: 'VALIDER MON ACCÈS INTÉGRAL EN 1-CLIC 🚀',
-            subtext: '🔒 Garantie satisfait ou remboursé 30 jours • Paiement Mobile Money & Carte'
-          }
-        },
-        {
-          id: 'block-sales-faq',
-          type: 'faq_webinar',
-          name: 'FAQ Levée des Objections',
-          data: {
-            headline: 'Tout Ce Que Vous Devez Savoir Avant d\'Adhérer',
-            items: [
-              { q: 'Puis-je suivre la formation à mon propre rythme ?', a: 'Oui, vous disposez d\'un accès illimité à vie avec mises à jour gratuites incluses.' },
-              { q: 'Comment se déroule le paiement ?', a: 'Vous pouvez payer directement par Wave, Orange Money, Moov Money, MTN ou Carte Bancaire.' }
-            ]
-          }
-        },
-        {
-          id: 'block-sales-trust',
-          type: 'trust_badges_edu',
-          name: 'Sceaux Accréditation & Paiement Sécurisé',
-          data: {
-            text: 'Diplôme certifié NaNa Academy • Accréditation internationale',
-            badges: ['Cryptage SSL 256-Bit', 'Paiement Wave Instantané', 'Orange Money Agréé', 'Garantie 30 Jours']
-          }
-        }
-      ],
-      upsell: [
-        {
-          id: 'block-upsell-hero',
-          type: 'hero_live_masterclass',
-          name: 'Hero 3D Live & Masterclass',
-          data: {
-            headline: '🚨 ATTENDEZ ! Ajoutez 1 Heure de Coaching Privé 1-on-1 (-65%)',
-            subheadline: 'Une séance stratégique confidentielle avec votre instructeur pour auditer votre projet.',
-            promoBadge: 'OFFRE COMPLÉMENTAIRE PRIVILÈGE',
-            instructorName: initInstructor,
-            instructorRole: 'Séance Privée Zoom / Daily.co',
-            instructorAvatar: activeSource.instructorAvatar,
-            image: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&auto=format&fit=crop&q=80',
-            price: 15000,
-            originalPrice: 45000,
-            buttonText: 'OUI ! AJOUTER LE COACHING PRIVÉ (+15 000 F) ⚡'
-          }
-        }
-      ],
-      downsell: [
-        {
-          id: 'block-downsell-hero',
-          type: 'hero_live_masterclass',
-          name: 'Hero 3D Live & Masterclass',
-          data: {
-            headline: 'Dernière Chance : Accédez au Pack Résumés & Replays Seuls 🏷️',
-            subheadline: 'Si le programme complet dépasse votre budget actuel, gardez les enregistrements essentiels.',
-            promoBadge: 'TARIF SAUVETAGE ÉTUDIANT',
-            instructorName: initInstructor,
-            instructorRole: 'Pack Replay Seul',
-            instructorAvatar: activeSource.instructorAvatar,
-            image: initImage,
-            price: 12500,
-            originalPrice: 25000,
-            buttonText: 'PROFITER DU PACK REPLAY À 12 500 F CFA 🚀'
-          }
-        }
-      ]
+      optin: [],
+      sales: [],
+      checkout: [],
+      upsell: [],
+      downsell: []
     };
 
     try {
-      const slugToLoad = (customizationSettings?.subdomain || 'ia-masterclass').toLowerCase().trim().replace(/[^a-z0-9-]/g, '') || 'ia-masterclass';
-      const rawSaved = localStorage.getItem(`nana_funnel_f_${slugToLoad}`) ||
-        localStorage.getItem(`nana_funnel_f-${slugToLoad}`) ||
-        localStorage.getItem(`nana_funnel_${slugToLoad}`);
+      const explicitSub = String(customizationSettings?.subdomain || '').toLowerCase().trim().replace(/[^a-z0-9-]/g, '');
+      const slugToLoad = explicitSub && explicitSub !== 'ia-masterclass' ? explicitSub : '';
+      const rawSaved = slugToLoad
+        ? localStorage.getItem(`nana_funnel_f_${slugToLoad}`) ||
+          localStorage.getItem(`nana_funnel_f-${slugToLoad}`) ||
+          localStorage.getItem(`nana_funnel_${slugToLoad}`)
+        : null;
       if (rawSaved) {
         const parsed = JSON.parse(rawSaved);
         const payload = parsed.template_data || parsed;
@@ -713,11 +1269,12 @@ export const UltimateFunnelBuilder = ({
     return defaultSteps;
   });
 
-  // Synchronisation au montage avec Supabase (Network-First) pour que l'éditeur affiche exactement ce qui est publié en ligne
+  // Synchronisation au montage avec Supabase (Network-First) uniquement si un sous-domaine utilisateur est défini
   useEffect(() => {
     let isCancelled = false;
-    const slugToLoad = (customizationSettings?.subdomain || 'ia-masterclass').toLowerCase().trim().replace(/[^a-z0-9-]/g, '') || 'ia-masterclass';
-    getFunnelBySlug(slugToLoad, 'f').then((remoteFunnel) => {
+    const explicitSub = String(customizationSettings?.subdomain || '').toLowerCase().trim().replace(/[^a-z0-9-]/g, '');
+    if (!explicitSub || explicitSub === 'ia-masterclass') return;
+    getFunnelBySlug(explicitSub, 'f').then((remoteFunnel) => {
       if (isCancelled || !remoteFunnel) return;
       const payload = remoteFunnel.template_data || remoteFunnel;
       if (!payload || typeof payload !== 'object') return;
@@ -765,10 +1322,84 @@ export const UltimateFunnelBuilder = ({
     };
   }, []);
 
+  const stepBlocks = funnelCanvasData;
+  const setStepBlocks = setFunnelCanvasData;
+  const funnelName = customizationSettings?.funnelTitle || activeSource?.title || 'Mon App';
+
   const triggerToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
+
+  // Collaboration Temps Réel (Supabase Realtime Presence + Broadcast + Curseurs)
+  const [collabRoomId, setCollabRoomId] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const q = new URLSearchParams(window.location.search).get('collab');
+      if (q) return q;
+    }
+    return String(activeSource?.id || 'appsforger-live');
+  });
+  const [isCollabEnabled, setIsCollabEnabled] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return Boolean(new URLSearchParams(window.location.search).get('collab'));
+    }
+    return false;
+  });
+  const [isCollabPopoverOpen, setIsCollabPopoverOpen] = useState(false);
+
+  const {
+    peers: collabPeers,
+    isConnected: isCollabConnected,
+    broadcastCursor,
+    getShareUrl: getCollabShareUrl
+  } = useBuilderCollaboration({
+    enabled: isCollabEnabled,
+    roomId: collabRoomId,
+    userName: customizationSettings?.instructorName || activeSource?.instructor || 'Créateur',
+    activePageId: activeStepId,
+    selectedBlockId,
+    funnelCanvasData,
+    customPages,
+    customizationSettings,
+    onRemoteSync: (payload) => {
+      if (payload.funnelCanvasData) setFunnelCanvasData(payload.funnelCanvasData);
+      if (Array.isArray(payload.customPages)) setCustomPages(payload.customPages);
+      if (payload.customizationSettings) setCustomizationSettings(payload.customizationSettings);
+    }
+  });
+
+  // Versioning Visuel Léger (LocalStorage TTL + Supabase Auto-Cleanup)
+  const [isVersionsDrawerOpen, setIsVersionsDrawerOpen] = useState(false);
+  const [versionSummaryInput, setVersionSummaryInput] = useState('');
+  const {
+    versions: builderVersions,
+    isSaving: isSavingVersion,
+    saveVersion: saveBuilderVersion,
+    restoreVersion: restoreBuilderVersion,
+    deleteLocalVersion: deleteLocalBuilderVersion
+  } = useBuilderVersioning({
+    projectId: String(activeSource?.id || customizationSettings?.funnelTitle || 'appsforger-default'),
+    authorName: customizationSettings?.instructorName || activeSource?.instructor || 'Créateur',
+    getSnapshot: () => ({
+      funnelCanvasData: JSON.parse(JSON.stringify(funnelCanvasData)),
+      customPages: JSON.parse(JSON.stringify(customPages)),
+      customizationSettings: JSON.parse(JSON.stringify(customizationSettings)),
+      appState: appStore.getAll(),
+      declaredRoutes
+    }),
+    onRestoreSnapshot: (snap) => {
+      if (snap.funnelCanvasData) setFunnelCanvasData(snap.funnelCanvasData);
+      if (Array.isArray(snap.customPages)) setCustomPages(snap.customPages);
+      if (snap.customizationSettings) setCustomizationSettings(snap.customizationSettings);
+      if (snap.appState && typeof snap.appState === 'object') {
+        Object.entries(snap.appState).forEach(([k, v]) => appStore.set(k, v));
+      }
+      if (Array.isArray(snap.declaredRoutes)) setDeclaredRoutes(snap.declaredRoutes);
+      try { playValidationBeep(); } catch (e) {}
+      triggerToast('⏪ Version restaurée avec succès !');
+      setIsVersionsDrawerOpen(false);
+    }
+  });
 
   // Sauvegarde et application dynamique des paramètres et personnalisation
   const handleSaveCustomization = async () => {
@@ -883,6 +1514,8 @@ export const UltimateFunnelBuilder = ({
       product: activeSource || null,
       products: activeSource ? [activeSource] : [],
       source: activeSource,
+      pages: allPages.map(({ id, name, isCustom }) => ({ id, name, slug: id, isCustom: Boolean(isCustom) })),
+      installedExtensions: updatedSettings.installedExtensions || {},
       steps: computedSteps,
       // La vue en ligne affiche toujours la page de vente (et non l'étape ouverte dans l'éditeur)
       blocks: salesBlocks,
@@ -933,7 +1566,7 @@ export const UltimateFunnelBuilder = ({
       try { onSave(funnelPayload); } catch (e) {}
     }
 
-    triggerToast(`✅ Tunnel enregistré ! Lien direct : https://nsore.shop/f/${targetSubdomain} ✨`);
+    triggerToast(`✅ Tunnel enregistré ! Lien direct : https://nsore.shop/f/${targetSubdomain}`);
     try { playCashChime(); } catch (e) {}
     setIsCustomizationModalOpen(false);
   };
@@ -997,7 +1630,7 @@ export const UltimateFunnelBuilder = ({
   // Synchronisation des champs de code lors du changement de bloc
   useEffect(() => {
     if (currentSelectedBlock) {
-      setCustomHtmlInput(currentSelectedBlock.data?.customHtml || `<div class="p-6 text-center">\n  <h2 class="text-2xl font-black text-amber-400">${currentSelectedBlock.data?.headline || currentSelectedBlock.name}</h2>\n  <p class="text-sm text-slate-300 mt-2">${currentSelectedBlock.data?.subheadline || ''}</p>\n</div>`);
+      setCustomHtmlInput(currentSelectedBlock.data?.customHtml || `<div class="p-6 text-center">\n  <h2 class="text-2xl font-black text-blue-400">${currentSelectedBlock.data?.headline || currentSelectedBlock.name}</h2>\n  <p class="text-sm text-slate-300 mt-2">${currentSelectedBlock.data?.subheadline || ''}</p>\n</div>`);
       setCustomCssInput(currentSelectedBlock.data?.customCss || `/* Styles personnalisés pour ${currentSelectedBlock.name} */\n.block-custom {\n  transition: all 0.3s ease;\n  backdrop-filter: blur(16px);\n}`);
       setCustomJsInput(currentSelectedBlock.data?.customJs || `// Injection de scripts (Tracking Pixels, Event Listeners)\nconsole.log("Bloc actif : ${currentSelectedBlock.name}");`);
     }
@@ -1076,7 +1709,7 @@ export const UltimateFunnelBuilder = ({
       const blockTemplate = JSON.parse(rawData);
       insertBlockAtIndex(blockTemplate, targetIndex);
       try { playValidationBeep(); } catch (err) {}
-      triggerToast(`✨ Bloc "${blockTemplate.name}" inséré avec succès !`);
+      triggerToast(`Bloc "${blockTemplate.name}" inséré avec succès !`);
     } catch (err) {
       console.error('Drop error:', err);
     }
@@ -1102,7 +1735,7 @@ export const UltimateFunnelBuilder = ({
       }
 
       try { playValidationBeep(); } catch (err) {}
-      triggerToast(`✨ Composant "${blockTemplate.name}" déposé avec succès !`);
+      triggerToast(`Composant "${blockTemplate.name}" déposé avec succès !`);
     } catch (err) {
       console.error('Drop error:', err);
     }
@@ -1110,7 +1743,7 @@ export const UltimateFunnelBuilder = ({
 
   const addNewBlock = (blockTemplate) => {
     const newBlock = insertBlockAtIndex(blockTemplate, currentStepBlocks.length);
-    triggerToast(`✨ Bloc "${blockTemplate.name}" ajouté au Canvas !`);
+    triggerToast(`Bloc "${blockTemplate.name}" ajouté au Canvas !`);
     return newBlock;
   };
 
@@ -1163,8 +1796,50 @@ export const UltimateFunnelBuilder = ({
     try { playCancelSound(); } catch (e) {}
   };
 
+  const pushHistorySnapshot = useCallback((snapshot) => {
+    setUndoHistory((prev) => [...prev.slice(-24), snapshot]);
+    setRedoHistory([]);
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    if (undoHistory.length === 0) return;
+    playTapBeep();
+    const previous = undoHistory[undoHistory.length - 1];
+    setUndoHistory((prev) => prev.slice(0, -1));
+    setRedoHistory((prev) => [...prev, funnelCanvasData]);
+    setFunnelCanvasData(previous);
+  }, [undoHistory, funnelCanvasData]);
+
+  const handleRedo = useCallback(() => {
+    if (redoHistory.length === 0) return;
+    playTapBeep();
+    const next = redoHistory[redoHistory.length - 1];
+    setRedoHistory((prev) => prev.slice(0, -1));
+    setUndoHistory((prev) => [...prev, funnelCanvasData]);
+    setFunnelCanvasData(next);
+  }, [redoHistory, funnelCanvasData]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, handleUndo, handleRedo]);
+
   const updateSelectedBlock = (field, value) => {
     if (!selectedBlockId) return;
+    pushHistorySnapshot(funnelCanvasData);
     let targetBlockType = null;
     setFunnelCanvasData(prev => ({
       ...prev,
@@ -1216,7 +1891,7 @@ export const UltimateFunnelBuilder = ({
     updateSelectedBlock('customCss', customCssInput);
     updateSelectedBlock('customJs', customJsInput);
     try { playValidationBeep(); } catch (e) {}
-    triggerToast('Code HTML/CSS/JS injecté avec succès dans le Canvas ! ⚡');
+    triggerToast('Code HTML/CSS/JS injecté avec succès dans le Canvas ! ');
   };
 
   const effectiveSubdomain = (
@@ -1226,6 +1901,33 @@ export const UltimateFunnelBuilder = ({
   ).toLowerCase().trim().replace(/[^a-z0-9-]/g, '') || 'ia-masterclass';
 
   const handleSave = async () => {
+    try {
+      const storedUser = JSON.parse(localStorage.getItem('nana_store_auth_user') || 'null');
+      const storedSub = storedUser?.subscription || JSON.parse(localStorage.getItem('nana_store_sub') || 'null');
+      const isSuperAdmin = storedUser?.role === 'super_admin' || storedUser?.role === 'SUPER_ADMIN';
+      const isPaidSub = Boolean(
+        isSuperAdmin ||
+        (storedSub &&
+          String(storedSub.status || '').toUpperCase() === 'ACTIVE' &&
+          !String(storedSub.plan || storedSub.planId || '').toLowerCase().includes('free') &&
+          !String(storedSub.plan || storedSub.planId || '').toLowerCase().includes('zero') &&
+          !String(storedSub.plan || storedSub.planId || '').toLowerCase().includes('pay-as-you-go'))
+      );
+      if (!isPaidSub) {
+        const { consumePaygModuleUsage } = await import('../../services/paygBillingService');
+        const paygRes = await consumePaygModuleUsage({
+          ownerKey: storedUser?.storeId || storedUser?.uid || storedUser?.id || '',
+          moduleId: 'sales-funnel-pro',
+          actionLabel: 'Publication Tunnel de Vente Ultimate',
+          hasActivePaidSubscription: false,
+          isSuperAdmin: false,
+        });
+        if (!paygRes.allowed) {
+          alert(paygRes.message || 'Solde NaNa Wallet insuffisant (5 000 F CFA requis pour publier un tunnel de vente).');
+          return;
+        }
+      }
+    } catch {}
     const liveTheme = resolveFunnelTheme({ settings: customizationSettings });
     try { playCashChime(); } catch (e) {}
     setSaveStatus('saving');
@@ -1345,48 +2047,246 @@ export const UltimateFunnelBuilder = ({
     setSaveStatus('saved');
     if (onSave) onSave(funnelPayload);
     if (isRealCustom && cleanCustomDomain) {
-      triggerToast(`💾 Tunnel enregistré et lié au domaine : https://${cleanCustomDomain} ⚡`);
+      triggerToast(`💾 Tunnel enregistré et lié au domaine : https://${cleanCustomDomain} `);
     } else {
       triggerToast(`💾 Tunnel enregistré ! Lien direct : https://nsore.shop/f/${effectiveSubdomain}`);
     }
     setTimeout(() => setSaveStatus('idle'), 2500);
   };
 
-  // Export JSON Elementor
-  const generateElementorJson = () => {
-    return JSON.stringify({
-      version: '0.4',
-      title: `NaNa NextGen Funnel - ${activeSource.title} - [${activeStepId.toUpperCase()}]`,
-      type: 'page',
-      content: currentStepBlocks.map((block, idx) => ({
-        id: `el_sec_${block.id}`,
-        elType: 'section',
-        settings: {
-          background_background: 'classic',
-          background_color: block.data?.bgColor || '#0a0e1a',
-          padding: { top: 45, bottom: 45, unit: 'px' }
-        },
-        elements: [
-          {
-            id: `el_col_${idx}`,
-            elType: 'column',
-            elements: [
-              {
-                id: `el_heading_${idx}`,
-                elType: 'widget',
-                widgetType: 'heading',
-                settings: {
-                  title: block.data?.headline || block.name,
-                  align: 'center',
-                  title_color: '#ffffff'
-                }
-              }
-            ]
-          }
-        ]
-      }))
-    }, null, 2);
+  // Gestion Multi-Pages (ajout / suppression de pages pour sites web & thèmes complets)
+  const handleAddCustomPage = (pageLabel) => {
+    const cleanName = String(pageLabel || '').trim();
+    if (!cleanName) return;
+    const baseSlug = cleanName
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'page';
+    let uniqueId = baseSlug;
+    let counter = 2;
+    while (allPages.some((p) => p.id === uniqueId)) {
+      uniqueId = `${baseSlug}-${counter++}`;
+    }
+
+    const newPage = { id: uniqueId, name: cleanName, isCustom: true };
+    setCustomPages((prev) => [...prev, newPage]);
+
+    // Copier l'en-tête et le pied de page globaux s'ils existent sur la page active, + un Hero starter
+    const existingHeader = (funnelCanvasData[activeStepId] || []).find((b) => b.type === 'funnel_header_pro');
+    const existingFooter = (funnelCanvasData[activeStepId] || []).find((b) => b.type === 'funnel_footer_pro');
+    const starterHero = {
+      id: `block-${uniqueId}-hero-${Date.now()}`,
+      type: 'hero_live_masterclass',
+      name: `Hero — ${cleanName}`,
+      data: {
+        headline: cleanName,
+        subheadline: `Section personnalisée de votre page ${cleanName}. Modifiez le texte, les visuels et les couleurs librement.`,
+        promoBadge: cleanName.toUpperCase(),
+        buttonText: 'Découvrir maintenant'
+      }
+    };
+    const starterBlocks = [
+      ...(existingHeader ? [{ ...existingHeader, id: `${existingHeader.id}-${uniqueId}` }] : []),
+      starterHero,
+      ...(existingFooter ? [{ ...existingFooter, id: `${existingFooter.id}-${uniqueId}` }] : [])
+    ];
+
+    setFunnelCanvasData((prev) => ({
+      ...prev,
+      [uniqueId]: starterBlocks
+    }));
+    setActiveStepId(uniqueId);
+    setSelectedBlockId(starterHero.id);
+    setIsAddPageModalOpen(false);
+    setNewPageName('');
+    try { playValidationBeep(); } catch (e) {}
+    triggerToast(`📄 Page "${cleanName}" ajoutée au site !`);
   };
+
+  const handleDeleteCustomPage = (pageId) => {
+    setCustomPages((prev) => prev.filter((p) => p.id !== pageId));
+    setFunnelCanvasData((prev) => {
+      const next = { ...prev };
+      delete next[pageId];
+      return next;
+    });
+    if (activeStepId === pageId) {
+      setActiveStepId('sales');
+    }
+    triggerToast('🗑️ Page personnalisée supprimée.');
+  };
+
+  const handleRenamePage = (pageId, currentName) => {
+    if (typeof window === 'undefined') return;
+    const nextName = window.prompt('Nouveau nom de la page :', currentName);
+    if (!nextName || !nextName.trim()) return;
+    const clean = nextName.trim();
+    setCustomPages((prev) => prev.map((p) => (p.id === pageId ? { ...p, name: clean } : p)));
+    setCustomizationSettings((prev) => ({
+      ...prev,
+      pageNameOverrides: {
+        ...(prev?.pageNameOverrides || {}),
+        [pageId]: clean,
+      },
+    }));
+    try { playValidationBeep(); } catch {}
+    triggerToast(`✏️ Page renommée en "${clean}" !`);
+  };
+
+  const handleSetHomePage = (pageId) => {
+    setCustomizationSettings((prev) => ({
+      ...prev,
+      homeStepId: pageId,
+    }));
+    try { playValidationBeep(); } catch {}
+    triggerToast('🏠 Page définie comme Accueil principal !');
+  };
+
+  const handleSyncGlobalBlockToAllPages = (sourceBlock) => {
+    if (!sourceBlock || !['funnel_header_pro', 'funnel_footer_pro'].includes(sourceBlock.type)) return;
+    const isHeader = sourceBlock.type === 'funnel_header_pro';
+    setFunnelCanvasData((prev) => {
+      const next = { ...prev };
+      allPages.forEach((p) => {
+        const list = Array.isArray(next[p.id]) ? [...next[p.id]] : [];
+        const existingIdx = list.findIndex((b) => b.type === sourceBlock.type);
+        const clonedBlock = {
+          ...sourceBlock,
+          id: existingIdx >= 0 ? list[existingIdx].id : `${sourceBlock.type}-${p.id}-${Date.now()}`,
+          data: JSON.parse(JSON.stringify(sourceBlock.data || {})),
+          pixelStyle: sourceBlock.pixelStyle ? JSON.parse(JSON.stringify(sourceBlock.pixelStyle)) : undefined
+        };
+        if (existingIdx >= 0) {
+          list[existingIdx] = clonedBlock;
+        } else if (isHeader) {
+          list.unshift(clonedBlock);
+        } else {
+          list.push(clonedBlock);
+        }
+        next[p.id] = list;
+      });
+      return next;
+    });
+    try { playValidationBeep(); } catch (e) {}
+    triggerToast(
+      isHeader
+        ? `🌐 Entête appliqué à toutes les ${allPages.length} pages !`
+        : `🌐 Pied de page appliqué à toutes les ${allPages.length} pages !`
+    );
+  };
+
+  const handleImportThemeKit = () => {
+    const parsed = parseThemeKitJson(importThemeKitText);
+    if (!parsed) {
+      triggerToast('❌ JSON Thème Kit invalide. Vérifiez le format.');
+      return;
+    }
+    const importedCustom = parsed.pages.filter(
+      (p) => !FUNNEL_JOURNEY_STEPS.some((s) => s.id === p.id)
+    );
+    setCustomPages(importedCustom);
+    setFunnelCanvasData((prev) => ({
+      ...prev,
+      ...parsed.stepsData
+    }));
+    if (parsed.themeMeta) {
+      setCustomizationSettings((prev) => ({
+        ...prev,
+        funnelTitle: parsed.themeMeta.title || prev.funnelTitle,
+        funnelSubtitle: parsed.themeMeta.subtitle || prev.funnelSubtitle,
+        primaryColor: parsed.themeMeta.primaryColor || prev.primaryColor,
+        accentColor: parsed.themeMeta.accentColor || prev.accentColor,
+        bgColor: parsed.themeMeta.bgColor || prev.bgColor,
+        installedExtensions: parsed.installedExtensions || prev.installedExtensions || {}
+      }));
+    }
+    if (parsed.pages[0]?.id) {
+      setActiveStepId(parsed.pages[0].id);
+    }
+    setShowImportThemeKit(false);
+    setImportThemeKitText('');
+    setIsElementorModalOpen(false);
+    try { playValidationBeep(); } catch (e) {}
+    triggerToast(`✅ Thème Kit importé (${parsed.pages.length} page(s)) !`);
+  };
+
+  const handleApplyPresetThemeKit = (kit) => {
+    if (!kit) return;
+    const importedCustom = (kit.pages || []).filter(
+      (p) => !FUNNEL_JOURNEY_STEPS.some((s) => s.id === p.id)
+    );
+    setCustomPages(importedCustom);
+    setFunnelCanvasData((prev) => ({
+      ...prev,
+      ...JSON.parse(JSON.stringify(kit.stepsData || {}))
+    }));
+    const clonedAppState = kit.themeKit?.settings?.appState || kit.appState;
+    if (clonedAppState && typeof clonedAppState === 'object') {
+      try {
+        Object.entries(clonedAppState).forEach(([k, v]) => {
+          appStore.set(k, v);
+        });
+      } catch (e) {}
+    }
+    if (kit.themeMeta) {
+      setCustomizationSettings((prev) => ({
+        ...prev,
+        funnelTitle: kit.themeMeta.title || prev.funnelTitle,
+        funnelSubtitle: kit.themeMeta.subtitle || prev.funnelSubtitle,
+        primaryColor: kit.themeMeta.primaryColor || prev.primaryColor,
+        accentColor: kit.themeMeta.accentColor || prev.accentColor,
+        bgColor: kit.themeMeta.bgColor || prev.bgColor
+      }));
+    }
+    if (kit.pages?.[0]?.id) {
+      setActiveStepId(kit.pages[0].id);
+    }
+    setIsThemeKitsModalOpen(false);
+    try { playValidationBeep(); } catch (e) {}
+    triggerToast(`🎨 Kit "${kit.name}" appliqué (${kit.pages?.length || 1} pages + AppState) !`);
+  };
+
+  React.useEffect(() => {
+    try {
+      const pendingRaw = localStorage.getItem('nana_pending_cloned_kit_v1');
+      if (pendingRaw) {
+        localStorage.removeItem('nana_pending_cloned_kit_v1');
+        const pendingKit = JSON.parse(pendingRaw);
+        if (pendingKit) {
+          handleApplyPresetThemeKit(pendingKit);
+        }
+      }
+    } catch (e) {}
+  }, []);
+
+  const exporterParams = useMemo(
+    () => ({
+      title: customizationSettings?.funnelTitle || activeSource?.title || 'Mon Site Web',
+      subtitle: customizationSettings?.funnelSubtitle || activeSource?.subtitle || '',
+      pages: allPages.map(({ id, name, isCustom }) => ({ id, name, slug: id, isCustom: Boolean(isCustom) })),
+      stepsData: funnelCanvasData,
+      brandColor: customizationSettings?.primaryColor,
+      primaryColor: customizationSettings?.primaryColor,
+      accentColor: customizationSettings?.accentColor,
+      bgColor: customizationSettings?.bgColor,
+      salePrice: customizationSettings?.salePrice || activeSource?.price,
+      currency: customizationSettings?.currency || 'FCFA',
+      activePageId: activeStepId,
+      webhookUrl: customizationSettings?.webhookUrl || '',
+      whatsappPhone: customizationSettings?.merchantWhatsapp || '',
+      installedExtensions: customizationSettings?.installedExtensions || {},
+      metaPixelId: customizationSettings?.metaPixelId || '',
+      googleAnalyticsId: customizationSettings?.googleAnalyticsId || '',
+      tiktokPixelId: customizationSettings?.tiktokPixelId || '',
+      gtmId: customizationSettings?.gtmId || ''
+    }),
+    [customizationSettings, activeSource, allPages, funnelCanvasData, activeStepId]
+  );
+
+  // Export JSON Elementor enrichi (widgets natifs)
+  const generateElementorJson = () => generateRichElementorJson(exporterParams, activeStepId);
 
   const funnelOrigin = typeof window !== 'undefined'
     ? (window.location.hostname.includes('localhost') ? window.location.origin : 'https://nsore.shop')
@@ -1404,15 +2304,15 @@ export const UltimateFunnelBuilder = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] h-screen h-[100dvh] max-h-screen w-screen max-w-[100vw] overflow-hidden bg-[#040711] flex flex-col font-sans select-none text-slate-100 animate-in fade-in duration-300">
+    <div className="fixed inset-0 z-[200] h-[100dvh] w-full overflow-hidden bg-[#020612] flex flex-col font-sans select-none text-slate-100">
       
       {/* ================================================================== */}
       {/* 1. LE MENU SUPÉRIEUR FIXE (NAVIGATION & HUB DE PUBLICATION)       */}
       {/* ================================================================== */}
-      <header className="sticky top-0 z-40 h-16 w-full px-4 bg-slate-900/95 border-b border-slate-800/80 flex items-center justify-between shrink-0 backdrop-blur-xl shadow-2xl select-none">
+      <header className="sticky top-0 z-40 h-14 sm:h-16 w-full px-2.5 sm:px-4 bg-[#071126]/95 border-b border-blue-900/50 flex items-center justify-between gap-2 shrink-0 backdrop-blur-xl shadow-2xl select-none">
         
         {/* Identité & Données reçues du Cours/Webinaire */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0 lg:min-w-0">
           {/* Bouton de Retour */}
           <button
             type="button"
@@ -1420,22 +2320,22 @@ export const UltimateFunnelBuilder = ({
               try { playTapBeep(); } catch (e) {}
               if (onClose) onClose();
             }}
-            className="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 transition active:scale-95 cursor-pointer flex items-center gap-1.5 shrink-0 shadow-sm"
+            className="p-2 sm:px-3 sm:py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white border border-blue-500/35 transition active:scale-95 cursor-pointer flex items-center gap-1.5 shrink-0 shadow-sm"
             title="Retour au Dashboard"
           >
-            <ArrowLeft className="w-4 h-4 text-amber-400" />
+            <ArrowLeft className="w-4 h-4 text-blue-400" />
             <span className="hidden md:inline text-xs font-bold">Retour</span>
           </button>
 
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-amber-400 flex items-center justify-center shadow-lg shadow-amber-500/25 text-slate-950 font-black shrink-0">
-            <Zap className="w-4 h-4 sm:w-5 sm:h-5 fill-slate-950" />
+          <div className="hidden lg:flex w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-blue-700 via-blue-600 to-blue-500 items-center justify-center shadow-lg shadow-blue-600/30 text-white font-black shrink-0">
+            <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
           </div>
 
-          <div className="truncate">
+          <div className="hidden lg:block truncate">
             <div className="flex items-center gap-2">
               <h1 className="text-xs sm:text-base font-black text-white tracking-tight flex items-center gap-1.5 truncate">
-                <span className="truncate">Ultimate Funnel</span>
-                <span className="text-amber-400 shrink-0">⚡</span>
+                <span className="truncate">Apps Forger</span>
+                <Zap className="w-4 h-4 text-blue-400 shrink-0" />
               </h1>
 
               {/* Badge du type de source */}
@@ -1451,72 +2351,309 @@ export const UltimateFunnelBuilder = ({
           </div>
         </div>
 
-        {/* Sélecteur de Parcours Client (Stepper Tabs Haute Conversion) */}
-        <div className="hidden lg:flex items-center bg-slate-950/80 p-1 rounded-2xl border border-slate-800/80">
-          {FUNNEL_JOURNEY_STEPS.map((step) => {
-            const Icon = step.icon;
+        {/* Sélecteur de Pages & Parcours Client (Multi-Pages & Site Web Complet) */}
+        <div className="hidden lg:flex items-center bg-[#040a18]/90 p-1 rounded-2xl border border-blue-900/50 max-w-[46vw] overflow-x-auto no-scrollbar">
+          {allPages.map((step) => {
+            const Icon = step.icon || Layout;
             const isActive = activeStepId === step.id;
             return (
-              <button
-                key={step.id}
-                onClick={() => {
-                  try { playTapBeep(); } catch (e) {}
-                  setActiveStepId(step.id);
-                }}
-                className={`relative px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                  isActive ? 'text-white shadow-lg' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
+              <div key={step.id} className="relative flex items-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { playTapBeep(); } catch (e) {}
+                    setActiveStepId(step.id);
+                  }}
+                  className={`relative px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    isActive ? 'text-white shadow-lg' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.div
+                      layoutId="ultimateStepperIndicator"
+                      className="absolute inset-0 bg-gradient-to-r from-blue-700/40 to-blue-500/30 border border-blue-500/50 rounded-xl"
+                      transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                    />
+                  )}
+                  <Icon className={`w-3.5 h-3.5 relative z-10 ${isActive ? 'text-blue-400' : 'text-slate-400'}`} />
+                  {step.isHome && <Home className="w-3 h-3 relative z-10 text-blue-400" title="Page d'Accueil" />}
+                  <span className="relative z-10 whitespace-nowrap">{step.name}</span>
+                  <span className="relative z-10 text-[10px] font-mono text-blue-300 bg-blue-500/15 px-1.5 py-0.2 rounded-md border border-blue-500/30">
+                    {step.conversion}
+                  </span>
+                </button>
                 {isActive && (
-                  <motion.div
-                    layoutId="ultimateStepperIndicator"
-                    className="absolute inset-0 bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/40 rounded-xl"
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                  />
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRenamePage(step.id, step.name);
+                      }}
+                      title="Renommer cette page"
+                      className="relative z-10 p-1 rounded-lg text-slate-400 hover:text-blue-300 hover:bg-blue-500/10 cursor-pointer"
+                    >
+                      <Type className="w-3 h-3" />
+                    </button>
+                    {!step.isHome && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSetHomePage(step.id);
+                        }}
+                        title="Définir comme page d'Accueil"
+                        className="relative z-10 p-1 rounded-lg text-slate-400 hover:text-blue-300 hover:bg-blue-500/10 cursor-pointer"
+                      >
+                        <Home className="w-3 h-3" />
+                      </button>
+                    )}
+                  </>
                 )}
-                <Icon className={`w-3.5 h-3.5 relative z-10 ${isActive ? 'text-amber-400' : 'text-slate-400'}`} />
-                <span className="relative z-10">{step.name}</span>
-                <span className="relative z-10 text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded-md border border-emerald-500/20">
-                  {step.conversion}
-                </span>
-              </button>
+                {step.isCustom && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteCustomPage(step.id);
+                    }}
+                    title="Supprimer cette page"
+                    className="relative z-10 -ml-1 mr-1 p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
             );
           })}
+          <button
+            type="button"
+            onClick={() => {
+              try { playTapBeep(); } catch (e) {}
+              setIsAddPageModalOpen(true);
+            }}
+            className="ml-1 px-2.5 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/40 text-[11px] font-black flex items-center gap-1 cursor-pointer shrink-0 transition"
+            title="Ajouter une nouvelle page (Accueil, À propos, Catalogue, Contact...)"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Page</span>
+          </button>
         </div>
 
         {/* Actions & Hub de Publication */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Undo / Redo rapides sur Mobile */}
+          <div className="flex lg:hidden items-center gap-0.5 bg-slate-950 p-0.5 rounded-xl border border-slate-800 shrink-0">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={undoHistory.length === 0}
+              title="Annuler"
+              className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 disabled:opacity-25 cursor-pointer"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={redoHistory.length === 0}
+              title="Rétablir"
+              className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 disabled:opacity-25 cursor-pointer"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
           
-          {/* Bouton Paramètres & Personnalisation (Visible & accessible sur mobile et desktop) */}
+          {/* Bouton Historique & Versioning Visuel */}
+          <button
+            type="button"
+            onClick={() => {
+              try { playTapBeep(); } catch (e) {}
+              setIsVersionsDrawerOpen(true);
+            }}
+            className="px-2.5 sm:px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/35 hover:border-blue-400 text-blue-100 hover:text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0 shadow-sm"
+            title="Historique des versions (LocalStorage + Supabase TTL)"
+          >
+            <History className="w-3.5 h-3.5 text-blue-400" />
+            <span className="hidden xl:inline">Versions ({builderVersions.length})</span>
+          </button>
+
+          {/* Bouton Collaboration Temps Réel (Live Collab) */}
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsCollabPopoverOpen((o) => !o)}
+              className={`px-2.5 sm:px-3 py-2 rounded-xl border font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-sm ${
+                isCollabEnabled
+                  ? 'bg-blue-600/25 border-blue-400 text-white'
+                  : 'bg-[#0d1b38] hover:bg-[#13264d] border-blue-500/35 hover:border-blue-400 text-blue-100 hover:text-white'
+              }`}
+              title="Collaboration temps réel & curseurs partagés"
+            >
+              <Users className="w-3.5 h-3.5 text-blue-400" />
+              <span className="hidden xl:inline">
+                {isCollabEnabled
+                  ? `Live (${collabPeers.length + 1})`
+                  : 'Live Collab'}
+              </span>
+              {isCollabEnabled && (
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isCollabConnected ? 'bg-emerald-400 animate-pulse' : 'bg-blue-400'
+                  }`}
+                />
+              )}
+            </button>
+
+            {isCollabPopoverOpen && (
+              <div className="absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl p-4 z-50 space-y-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-black text-white">Collaboration Temps Réel</div>
+                    <div className="text-[11px] text-slate-400">
+                      {isCollabEnabled
+                        ? isCollabConnected
+                          ? `Connecté • ${collabPeers.length + 1} actif(s)`
+                          : 'Connexion Supabase Realtime...'
+                        : 'Session collaborative inactive'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsCollabPopoverOpen(false)}
+                    className="p-1 rounded-lg hover:bg-slate-800 text-slate-400"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !isCollabEnabled;
+                      setIsCollabEnabled(next);
+                      triggerToast(
+                        next
+                          ? '🟢 Live Collab activé ! Partagez le lien pour éditer ensemble.'
+                          : 'Live Collab désactivé.'
+                      );
+                    }}
+                    className={`flex-1 py-2 rounded-xl font-bold transition ${
+                      isCollabEnabled
+                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    }`}
+                  >
+                    {isCollabEnabled ? 'Quitter la session' : 'Démarrer Live Collab'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isCollabEnabled) setIsCollabEnabled(true);
+                      try {
+                        navigator.clipboard.writeText(getCollabShareUrl());
+                        triggerToast('🔗 Lien Live Collab copié !');
+                      } catch {}
+                    }}
+                    className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold inline-flex items-center gap-1"
+                    title="Copier le lien d'invitation"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Inviter</span>
+                  </button>
+                </div>
+
+                {isCollabEnabled && (
+                  <div className="pt-2 border-t border-slate-800 space-y-1.5 max-h-40 overflow-y-auto">
+                    <div className="text-[10px] uppercase font-bold text-slate-400">
+                      Participants ({collabPeers.length + 1})
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] bg-slate-950/70 px-2.5 py-1.5 rounded-lg">
+                      <span className="font-semibold text-white">Vous ({customizationSettings?.instructorName || 'Créateur'})</span>
+                      <span className="text-emerald-400 font-bold">En ligne</span>
+                    </div>
+                    {collabPeers.map((p) => (
+                      <div
+                        key={p.clientId}
+                        className="flex items-center justify-between text-[11px] bg-slate-950/70 px-2.5 py-1.5 rounded-lg"
+                      >
+                        <span className="flex items-center gap-1.5 font-semibold text-slate-200 truncate">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ background: p.color }}
+                          />
+                          <span className="truncate">{p.userName}</span>
+                        </span>
+                        <span className="text-[10px] text-slate-400 shrink-0">
+                          {p.activePageId || 'canvas'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Bouton Paramètres & Personnalisation (Desktop — sur mobile dans la barre Elementor en bas) */}
           <button
             type="button"
             onClick={() => {
               try { playTapBeep(); } catch (e) {}
               setIsCustomizationModalOpen(true);
             }}
-            className="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-amber-300 hover:text-white border border-amber-500/40 hover:border-amber-400 font-bold text-xs flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm group shrink-0"
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white border border-blue-500/35 hover:border-blue-400 font-bold text-xs items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm group shrink-0"
             title="Paramètres généraux, branding, design et personnalisation du tunnel"
           >
-            <Settings className="w-3.5 h-3.5 text-amber-400 group-hover:rotate-90 transition-transform duration-300" />
-            <span className="hidden sm:inline">Paramètres & Personnalisation</span>
-            <span className="sm:hidden text-[11px] font-bold">Paramètres</span>
+            <Settings className="w-3.5 h-3.5 text-blue-400 group-hover:rotate-90 transition-transform duration-300" />
+            <span>Paramètres &amp; Personnalisation</span>
           </button>
 
-          {/* Bouton Magique "Ouvrir dans Elementor" */}
+          {/* Bouton IA Canvas Builder (Desktop — sur mobile dans la barre Elementor en bas) */}
           <button
+            type="button"
+            onClick={() => {
+              try { playTapBeep(); } catch (e) {}
+              setIsAiChatOpen(true);
+            }}
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white border border-blue-500/35 hover:border-blue-400 text-xs font-bold items-center gap-1.5 transition cursor-pointer shadow-sm shrink-0"
+            title="Demander conseil ou générer un bloc essentiel avec Mentor code"
+          >
+            <Bot className="w-3.5 h-3.5 text-blue-400" />
+            <span>IA Canvas</span>
+          </button>
+
+          {/* Bouton Marketplace de Thèmes & Sites Web (Explorer, Vendre, Activer) */}
+          <button
+            type="button"
+            onClick={() => {
+              try { playTapBeep(); } catch (e) {}
+              setIsThemeKitsModalOpen(true);
+            }}
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-blue-500/35 hover:border-blue-400 shadow-sm shrink-0"
+            title="Explorer la Marketplace de Thèmes ou vendre votre création (80% créateur)"
+          >
+            <Palette className="w-3.5 h-3.5 text-blue-400" />
+            <span>Marketplace Thèmes</span>
+          </button>
+
+          {/* Bouton Studio d'Exportation HTML / CSS / JSON */}
+          <button
+            type="button"
             onClick={() => {
               try { playTapBeep(); } catch (e) {}
               setIsElementorModalOpen(true);
             }}
-            className="hidden md:flex px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-slate-700/60 shadow-sm shrink-0"
-            title="Exporter directement la structure en JSON Elementor 3.x"
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white text-xs font-bold items-center gap-1.5 transition cursor-pointer border border-blue-500/35 hover:border-blue-400 shadow-sm shrink-0"
+            title="Exporter en HTML/CSS autonome, CSS global, Thème Kit JSON ou Structure Page JSON"
           >
-            <FileCode2 className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Ouvrir dans Elementor</span>
+            <FileCode2 className="w-3.5 h-3.5 text-blue-400" />
+            <span>Exporter HTML / JSON</span>
           </button>
 
           {/* ============================================================== */}
-          {/* BOUTON D'ACTION PRINCIPAL CLIGNOTANT : PUBLIER LE FUNNEL 🚀    */}
+          {/* BOUTON D'ACTION PRINCIPAL : PUBLIER L'APP / SITE               */}
           {/* ============================================================== */}
           <div className="relative" ref={publishDropdownRef}>
             
@@ -1525,16 +2662,15 @@ export const UltimateFunnelBuilder = ({
                 try { playTapBeep(); } catch (e) {}
                 setIsPublishDropdownOpen(!isPublishDropdownOpen);
               }}
-              className="relative px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-400 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs flex items-center gap-1.5 transition cursor-pointer shadow-lg shadow-amber-500/30 active:scale-95 group overflow-hidden"
+              className="relative px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-blue-700 via-blue-600 to-blue-500 hover:from-blue-600 hover:to-blue-400 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-lg shadow-blue-600/35 active:scale-95 group overflow-hidden border border-blue-400/40"
             >
-              {/* Effet clignotant / palpitant Silicon Valley */}
-              <span className="absolute -inset-1 rounded-xl bg-amber-400/30 animate-pulse pointer-events-none" />
-              <Rocket className="w-4 h-4 text-slate-950 relative z-10 group-hover:rotate-12 transition-transform" />
-              <span className="relative z-10">Publier le Funnel 🚀</span>
+              <Rocket className="w-4 h-4 text-white relative z-10 group-hover:rotate-12 transition-transform" />
+              <span className="relative z-10 hidden sm:inline">Publier App / Site</span>
+              <span className="relative z-10 sm:hidden">Publier</span>
               <ChevronDown className={`w-3.5 h-3.5 relative z-10 transition-transform ${isPublishDropdownOpen ? 'rotate-180' : ''}`} />
             </button>
 
-            {/* Menu Déroulant Premium de Publication (3 Options) */}
+            {/* Menu Déroulant Premium de Publication */}
             <AnimatePresence>
               {isPublishDropdownOpen && (
                 <motion.div
@@ -1542,9 +2678,32 @@ export const UltimateFunnelBuilder = ({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 10, scale: 0.95 }}
                   transition={{ duration: 0.18 }}
-                  className="absolute right-0 mt-2 w-72 bg-slate-900 border border-slate-800 rounded-2xl p-2 shadow-2xl backdrop-blur-xl z-50 divide-y divide-slate-800/60"
+                  className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-slate-900 border border-slate-800 rounded-2xl p-2 shadow-2xl backdrop-blur-xl z-50 divide-y divide-slate-800/60"
                 >
-                  {/* Option 1 : Publier sur le Web */}
+                  {/* Option 0 : Publier App / Site Web (Audit + 1-Clic + SPA) */}
+                  <button
+                    onClick={async () => {
+                      setIsPublishDropdownOpen(false);
+                      await handleSave();
+                      setIsPublishAuditModalOpen(true);
+                      try { playValidationBeep(); } catch (e) {}
+                    }}
+                    className="w-full p-2.5 rounded-xl hover:bg-slate-800/80 flex items-start gap-3 transition cursor-pointer text-left group"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                      <Rocket className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-white group-hover:text-indigo-300 transition">
+                        Publier App / Site Web (1-Clic)
+                      </h4>
+                      <p className="text-[10px] text-slate-400 mt-0.5">
+                        Audit /100, React TSX, fallback SPA &amp; domaine custom.
+                      </p>
+                    </div>
+                  </button>
+
+                  {/* Option 1 : Publier sur le Web (Funnel) */}
                   <button
                     onClick={async () => {
                       setIsPublishDropdownOpen(false);
@@ -1559,7 +2718,7 @@ export const UltimateFunnelBuilder = ({
                     </div>
                     <div>
                       <h4 className="text-xs font-bold text-white group-hover:text-emerald-300 transition">
-                        Publier sur le Web
+                        Publier Tunnel sur le Web
                       </h4>
                       <p className="text-[10px] text-slate-400 mt-0.5">
                         Génère une URL publique instantanée avec SSL et QR Code.
@@ -1600,11 +2759,11 @@ export const UltimateFunnelBuilder = ({
                     }}
                     className="w-full p-2.5 rounded-xl hover:bg-slate-800/80 flex items-start gap-3 transition cursor-pointer text-left group"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <div className="w-8 h-8 rounded-lg bg-blue-600/10 border border-blue-600/20 text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
                       <Compass className="w-4 h-4" />
                     </div>
                     <div>
-                      <h4 className="text-xs font-bold text-white group-hover:text-amber-300 transition">
+                      <h4 className="text-xs font-bold text-white group-hover:text-blue-300 transition">
                         Publier en Interne
                       </h4>
                       <p className="text-[10px] text-slate-400 mt-0.5">
@@ -1617,39 +2776,83 @@ export const UltimateFunnelBuilder = ({
             </AnimatePresence>
           </div>
 
-          {/* Bouton Sauvegarder */}
+          {/* Icône unique Paramètres (roue dentée en haut sur Mobile) */}
+          <button
+            type="button"
+            onClick={() => {
+              try { playTapBeep(); } catch (e) {}
+              setIsCustomizationModalOpen(true);
+            }}
+            className="lg:hidden p-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-300 hover:text-white border border-blue-500/35 cursor-pointer shrink-0 active:scale-95 transition"
+            title="Paramètres"
+            aria-label="Paramètres"
+          >
+            <Settings className="w-4 h-4 text-blue-400" />
+          </button>
+
+          {/* Bouton Sidebar Dépliable sur Mobile (regroupe tous les boutons par priorité) */}
+          <button
+            type="button"
+            onClick={() => {
+              try { playTapBeep(); } catch (e) {}
+              setIsMobileMenuOpen(true);
+            }}
+            className="lg:hidden px-3 py-2 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 hover:text-white border border-blue-500/35 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 active:scale-95 transition"
+            title="Ouvrir le menu d'actions"
+          >
+            <Layers className="w-4 h-4 text-blue-400" />
+            <span>Menu</span>
+          </button>
+
+          {/* Bouton Voir le Rendu en Direct (Desktop) */}
+          <a
+            href={publicFunnelUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => {
+              try { playTapBeep(); } catch (e) {}
+              void handleSave();
+            }}
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-bold text-xs items-center gap-1.5 transition cursor-pointer shrink-0"
+            title="Voir le rendu en direct"
+          >
+            <Eye className="w-4 h-4" />
+            <span>Voir</span>
+          </a>
+
+          {/* Bouton Sauvegarder (Desktop) */}
           <button
             onClick={handleSave}
             disabled={saveStatus === 'saving'}
-            className="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+            className="hidden lg:flex px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-bold text-xs items-center gap-1.5 transition cursor-pointer"
             title="Sauvegarder en brouillon"
           >
             {saveStatus === 'saving' ? (
-              <RefreshCw className="w-4 h-4 animate-spin text-amber-400" />
+              <RefreshCw className="w-4 h-4 animate-spin text-blue-400" />
             ) : saveStatus === 'saved' ? (
               <Check className="w-4 h-4 text-emerald-400" />
             ) : (
               <Save className="w-4 h-4" />
             )}
-            <span className="hidden md:inline">{saveStatus === 'saved' ? 'Enregistré ✓' : 'Sauvegarder'}</span>
+            <span>{saveStatus === 'saved' ? 'Enregistré ✓' : 'Sauvegarder'}</span>
           </button>
 
-          {/* Bouton Supprimer */}
+          {/* Bouton Supprimer (Desktop) */}
           <button
             onClick={() => setIsDeleteModalOpen(true)}
-            className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition cursor-pointer"
+            className="hidden lg:flex p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition cursor-pointer"
             title="Supprimer ce funnel"
           >
             <Trash2 className="w-4 h-4" />
           </button>
 
-          {/* Fermer */}
+          {/* Fermer (Desktop) */}
           <button
             onClick={() => {
               try { playTapBeep(); } catch (e) {}
               onClose();
             }}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer ml-1"
+            className="hidden lg:flex p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer ml-1"
             title="Fermer le constructeur"
           >
             <X className="w-5 h-5" />
@@ -1660,8 +2863,8 @@ export const UltimateFunnelBuilder = ({
 
       {/* Bannière de Notification Toast */}
       {toastMessage && (
-        <div className="absolute top-18 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-slate-900/95 border border-amber-500/50 text-amber-300 text-xs font-bold shadow-2xl backdrop-blur-md flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-          <CheckCircle2 className="w-4 h-4 text-amber-400" />
+        <div className="absolute top-18 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-slate-900/95 border border-blue-600/50 text-blue-300 text-xs font-bold shadow-2xl backdrop-blur-md flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+          <CheckCircle2 className="w-4 h-4 text-blue-400" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -1691,20 +2894,20 @@ export const UltimateFunnelBuilder = ({
           <div className="p-4 border-b border-slate-800/80 space-y-3 shrink-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-amber-400" />
+                <Layers className="w-4 h-4 text-blue-400" />
                 <h2 className="text-xs font-black uppercase tracking-wider text-slate-200">
-                  Banque d'Outils ⚡
+                  Banque d&apos;Outils
                 </h2>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
+                <span className="text-[10px] font-mono text-blue-300 bg-blue-500/15 px-1.5 py-0.5 rounded border border-blue-500/30">
                   Prêt au Drop
                 </span>
                 {/* Bouton Fermer sur Mobile */}
                 <button
                   type="button"
                   onClick={() => setIsModulesOpen(false)}
-                  className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition lg:hidden cursor-pointer"
+                  className="p-1.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-200 hover:text-white transition lg:hidden cursor-pointer border border-blue-500/30"
                   title="Fermer la banque d'outils"
                 >
                   <X className="w-4 h-4" />
@@ -1712,92 +2915,245 @@ export const UltimateFunnelBuilder = ({
               </div>
             </div>
 
+            {/* Onglets Elementor : Outils de Base vs Sections Pré-faites */}
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#040a18] border border-blue-900/50">
+              <button
+                type="button"
+                onClick={() => {
+                  setToolboxTab('elements');
+                  try { playTapBeep(); } catch {}
+                }}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                  toolboxTab === 'elements'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                <span>Outils de Base</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setToolboxTab('sections');
+                  try { playTapBeep(); } catch {}
+                }}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                  toolboxTab === 'sections'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Sections Pro</span>
+              </button>
+            </div>
+
             {/* Recherche de blocs */}
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-500" />
+              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-blue-400/70" />
               <input
                 type="text"
                 value={toolSearchQuery}
                 onChange={(e) => setToolSearchQuery(e.target.value)}
-                placeholder="Chercher (Hero, Programme, WhatsApp...)"
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 transition"
+                placeholder={toolboxTab === 'elements' ? 'Chercher un outil (Flexbox, Titre, Image...)' : 'Chercher une section (Hero, CRO, Paiement...)'}
+                className="w-full bg-[#040a18] border border-blue-900/50 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500 transition"
               />
             </div>
 
-            {/* Filtres par Catégorie */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none">
-              {BLOCK_CATEGORIES.map(cat => (
-                <button
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold shrink-0 transition cursor-pointer ${
-                    selectedCategory === cat.id
-                      ? 'bg-amber-500 text-slate-950'
-                      : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
+            {/* Filtres par Catégorie (onglet Sections Pro) */}
+            {toolboxTab === 'sections' && (
+              <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none">
+                {BLOCK_CATEGORIES.map(cat => (
+                  <button
+                    key={cat.id}
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold shrink-0 transition cursor-pointer ${
+                      selectedCategory === cat.id
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-[#040a18] text-slate-400 hover:text-white border border-blue-900/40'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Liste des blocs déplaçables - Défilement indépendant façon macOS */}
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-2.5 custom-scrollbar">
-            <p className="text-[11px] text-slate-400 font-medium px-1 flex items-center gap-1">
-              <MousePointer className="w-3 h-3 text-amber-400" />
-              <span>Glissez-déposez vers le Canvas :</span>
-            </p>
+          {/* Contenu du Tiroir */}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-4 custom-scrollbar">
+            {toolboxTab === 'elements' ? (
+              (() => {
+                const q = toolSearchQuery.trim().toLowerCase();
+                const structureTypes = ['custom_tsx_app', 'atomic_spacer'];
+                const basicTypes = [
+                  ...(layoutSystemMode !== 'classic' ? ['flex_container'] : []),
+                  ...(layoutSystemMode !== 'flexbox' ? ['grid_row_container'] : []),
+                  'atomic_heading',
+                  'atomic_text',
+                  'atomic_image',
+                  'autoplay_video',
+                  'neon_pulse_cta',
+                  'icon_feature_box_pro',
+                  'webinar_registration_form',
+                  'multistep_form',
+                  'countdown_timer',
+                  'accordion_pro',
+                  'tabs_toggle_pro',
+                  'html_shortcode_pro',
+                  'funnel_header_pro',
+                  'funnel_footer_pro',
+                ];
+                const matchQuery = (b) =>
+                  !q || b.name.toLowerCase().includes(q) || b.description.toLowerCase().includes(q);
+                const structureBlocks = structureTypes
+                  .map((t) => READY_TO_USE_BLOCKS.find((b) => b.type === t))
+                  .filter((b) => b && matchQuery(b));
+                const basicBlocks = basicTypes
+                  .map((t) => READY_TO_USE_BLOCKS.find((b) => b.type === t))
+                  .filter((b) => b && matchQuery(b));
 
-            {READY_TO_USE_BLOCKS
-              .filter(b => (selectedCategory === 'all' || b.category === selectedCategory) &&
-                           (b.name.toLowerCase().includes(toolSearchQuery.toLowerCase()) || b.description.toLowerCase().includes(toolSearchQuery.toLowerCase())))
-              .map((block) => {
-                const Icon = block.icon;
-                return (
-                  <div
-                    key={block.type}
-                    draggable
-                    onDragStart={(e) => handleDragStart(e, block)}
-                    onDragEnd={handleDragEnd}
-                    className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 hover:border-amber-500/50 hover:bg-slate-800/40 transition-all duration-200 cursor-grab active:cursor-grabbing group shadow-sm flex flex-col gap-1.5 select-none relative overflow-hidden"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-                          <Icon className="w-3.5 h-3.5" />
-                        </div>
-                        <h4 className="font-bold text-xs text-white group-hover:text-amber-300 transition">
-                          {block.name}
-                        </h4>
+                const renderTile = (block) => {
+                  const Icon = block.icon;
+                  return (
+                    <button
+                      key={block.type}
+                      type="button"
+                      draggable
+                      onDragStart={(e) => handleDragStart(e, block)}
+                      onDragEnd={handleDragEnd}
+                      onClick={() => {
+                        addNewBlock(block);
+                        try { playValidationBeep(); } catch (e) {}
+                        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                          setIsModulesOpen(false);
+                        }
+                      }}
+                      className="p-3 rounded-2xl bg-[#040a18]/90 border border-blue-900/40 hover:border-blue-500/70 hover:bg-[#08142c] active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-2 cursor-pointer group shadow-sm"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <Icon className="w-4 h-4" />
                       </div>
-                      {block.badge && (
-                        <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                          {block.badge}
+                      <span className="text-[11px] font-bold text-slate-100 leading-tight line-clamp-2">
+                        {block.name}
+                      </span>
+                    </button>
+                  );
+                };
+
+                return (
+                  <>
+                    {/* Sélecteur de système de mise en page (style Elementor : Flexbox vs Classique Colonnes) */}
+                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#040a18] border border-blue-900/50">
+                      {[
+                        { id: 'all', label: 'Tous' },
+                        { id: 'flexbox', label: 'Flexbox Pro' },
+                        { id: 'classic', label: 'Classique' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setLayoutSystemMode(opt.id)}
+                          className={`py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                            layoutSystemMode === opt.id
+                              ? 'bg-blue-600 text-white shadow'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {basicBlocks.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between px-1">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-blue-400">
+                            Éléments de base
+                          </span>
+                          <span className="text-[9.5px] text-slate-500">Tap = Ajouter</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {basicBlocks.map(renderTile)}
+                        </div>
+                      </div>
+                    )}
+
+                    {structureBlocks.length > 0 && (
+                      <div className="space-y-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1 block">
+                          Structure avancée
                         </span>
-                      )}
-                    </div>
-
-                    <p className="text-[10.5px] text-slate-400 leading-relaxed line-clamp-2">
-                      {block.description}
-                    </p>
-
-                    <div className="pt-1.5 flex items-center justify-between border-t border-slate-800/60 text-[10px] text-slate-500">
-                      <span>Glisser vers le centre</span>
-                      <button
-                        onClick={() => {
-                          addNewBlock(block);
-                          try { playValidationBeep(); } catch (e) {}
-                        }}
-                        className="text-amber-400 hover:text-amber-300 font-bold flex items-center gap-0.5 cursor-pointer"
-                      >
-                        <Plus className="w-3 h-3" />
-                        <span>Ajouter</span>
-                      </button>
-                    </div>
-                  </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {structureBlocks.map(renderTile)}
+                        </div>
+                      </div>
+                    )}
+                  </>
                 );
-              })}
+              })()
+            ) : (
+              <>
+                <p className="text-[11px] text-slate-400 font-medium px-1 flex items-center gap-1">
+                  <MousePointer className="w-3 h-3 text-blue-400" />
+                  <span>Glissez ou appuyez sur + Ajouter :</span>
+                </p>
+
+                {READY_TO_USE_BLOCKS
+                  .filter(b => (selectedCategory === 'all' || b.category === selectedCategory) &&
+                               (b.name.toLowerCase().includes(toolSearchQuery.toLowerCase()) || b.description.toLowerCase().includes(toolSearchQuery.toLowerCase())))
+                  .map((block) => {
+                    const Icon = block.icon;
+                    return (
+                      <div
+                        key={block.type}
+                        draggable
+                        onDragStart={(e) => handleDragStart(e, block)}
+                        onDragEnd={handleDragEnd}
+                        className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 hover:border-blue-600/50 hover:bg-slate-800/40 transition-all duration-200 cursor-grab active:cursor-grabbing group shadow-sm flex flex-col gap-1.5 select-none relative overflow-hidden"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-xl bg-blue-600/10 border border-blue-600/20 text-blue-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                              <Icon className="w-3.5 h-3.5" />
+                            </div>
+                            <h4 className="font-bold text-xs text-white group-hover:text-blue-300 transition">
+                              {block.name}
+                            </h4>
+                          </div>
+                          {block.badge && (
+                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-blue-600/10 text-blue-400 border border-blue-600/20">
+                              {block.badge}
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="text-[10.5px] text-slate-400 leading-relaxed line-clamp-2">
+                          {block.description}
+                        </p>
+
+                        <div className="pt-1.5 flex items-center justify-between border-t border-slate-800/60 text-[10px] text-slate-500">
+                          <span>Glisser vers le centre</span>
+                          <button
+                            onClick={() => {
+                              addNewBlock(block);
+                              try { playValidationBeep(); } catch (e) {}
+                              if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                                setIsModulesOpen(false);
+                              }
+                            }}
+                            className="text-blue-400 hover:text-blue-300 font-bold flex items-center gap-0.5 cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Ajouter</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </>
+            )}
           </div>
 
           {/* Bouton fixe en bas : "Importer des Outils Personnalisés" */}
@@ -1806,7 +3162,7 @@ export const UltimateFunnelBuilder = ({
               onClick={() => setIsImportModalOpen(true)}
               className="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5 text-amber-400" />
+              <Plus className="w-3.5 h-3.5 text-blue-400" />
               <span>Importer des Outils Personnalisés</span>
             </button>
           </div>
@@ -1823,14 +3179,93 @@ export const UltimateFunnelBuilder = ({
           onDragLeave={handleCanvasDragLeave}
           onDrop={handleCanvasDrop}
         >
-          {/* Barre d'Outils du Canvas (Sélecteur d'Écran Responsive) - Fixe en haut */}
-          <div className="h-12 px-6 bg-slate-900/60 border-b border-slate-800/80 flex items-center justify-between shrink-0 backdrop-blur-sm z-20">
+          {/* Sélecteur de Pages Mobile / Tablette (< lg) */}
+          <div className="lg:hidden px-3 py-2 bg-slate-950/90 border-b border-slate-800/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+            {allPages.map((step) => {
+              const isActive = activeStepId === step.id;
+              return (
+                <div key={step.id} className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try { playTapBeep(); } catch (e) {}
+                      setActiveStepId(step.id);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer transition flex items-center gap-1 ${
+                      isActive
+                        ? 'bg-blue-600/20 text-blue-300 border border-blue-600/40'
+                        : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
+                    }`}
+                  >
+                    {step.isHome && <span><Home className="w-3 h-3 inline text-blue-400" /></span>}
+                    <span>{step.name}</span>
+                  </button>
+                  {isActive && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleRenamePage(step.id, step.name)}
+                        title="Renommer cette page"
+                        className="p-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] cursor-pointer"
+                      >
+                        ✏️
+                      </button>
+                      {!step.isHome && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetHomePage(step.id)}
+                          title="Définir comme page d'Accueil"
+                          className="p-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] cursor-pointer"
+                        >
+                          🏠
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                try { playTapBeep(); } catch (e) {}
+                setIsAddPageModalOpen(true);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-blue-600/15 text-blue-300 border border-blue-600/30 text-[11px] font-black flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3 h-3" />
+              <span>Page</span>
+            </button>
+          </div>
+
+          {/* Barre d'Outils du Canvas (Sélecteur d'Écran Responsive) - Desktop uniquement (Mobile a Undo/Redo en haut) */}
+          <div className="hidden lg:flex h-12 px-6 bg-slate-900/60 border-b border-slate-800/80 items-center justify-between shrink-0 backdrop-blur-sm z-20">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>Canvas WYSIWYG :</span>
               <span className="text-white bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-700">
-                {FUNNEL_JOURNEY_STEPS.find(s => s.id === activeStepId)?.name}
+                {allPages.find(s => s.id === activeStepId)?.name || activeStepId}
               </span>
+              <div className="flex items-center gap-1 ml-2 bg-slate-950 p-0.5 rounded-lg border border-slate-800">
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={undoHistory.length === 0}
+                  title="Annuler (Ctrl+Z)"
+                  className="p-1 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-25 cursor-pointer"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={redoHistory.length === 0}
+                  title="Rétablir (Ctrl+Y)"
+                  className="p-1 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-25 cursor-pointer"
+                >
+                  <Redo2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             {/* Sélecteur de périphérique */}
@@ -1870,14 +3305,45 @@ export const UltimateFunnelBuilder = ({
             </div>
           </div>
 
-          {/* Espace de Rendu du Canvas - Défilement indépendant façon macOS */}
+          {/* Espace de Rendu du Canvas - Pleine largeur bord à bord sur Mobile, centré sur Desktop */}
           <div
             ref={canvasScrollRef}
-            className="flex-1 overflow-y-auto h-full min-h-0 overscroll-contain p-4 sm:p-8 flex flex-col items-center custom-scrollbar relative"
+            onMouseMove={(e) => {
+              if (!isCollabEnabled) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              broadcastCursor(
+                Math.round(e.clientX - rect.left),
+                Math.round(e.clientY - rect.top + e.currentTarget.scrollTop)
+              );
+            }}
+            className="flex-1 overflow-y-auto overflow-x-hidden h-full min-h-0 overscroll-contain p-0 pb-4 lg:p-8 lg:pb-24 flex flex-col items-center custom-scrollbar relative bg-gradient-to-b from-[#08142c] via-[#040a18] to-[#02040a]"
           >
+            {/* Curseurs en direct des collaborateurs */}
+            {isCollabEnabled &&
+              collabPeers.map((peer) =>
+                peer.cursor ? (
+                  <div
+                    key={peer.clientId}
+                    className="pointer-events-none absolute z-50 flex items-start gap-1 transition-all duration-75"
+                    style={{ left: peer.cursor.x, top: peer.cursor.y }}
+                  >
+                    <MousePointer
+                      className="w-4 h-4 drop-shadow"
+                      style={{ color: peer.color, fill: peer.color }}
+                    />
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white shadow-lg whitespace-nowrap"
+                      style={{ background: peer.color }}
+                    >
+                      {peer.userName}
+                    </span>
+                  </div>
+                ) : null
+              )}
+
             {/* Bannière flottante d'aide au drop en cours de manipulation */}
             {isDraggingActive && (
-              <div className="sticky top-2 z-40 mx-auto w-fit px-4 py-1.5 rounded-full bg-amber-500 text-slate-950 font-black text-xs shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2 mb-4">
+              <div className="sticky top-2 z-40 mx-auto w-fit px-4 py-1.5 rounded-full bg-blue-600 text-white font-black text-xs shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2 mb-4">
                 <PlusCircle className="w-3.5 h-3.5" />
                 <span>Zone de dépôt active : Déposez le bloc dans la zone de votre choix</span>
               </div>
@@ -1894,22 +3360,65 @@ export const UltimateFunnelBuilder = ({
                     borderColor: canvasTheme.surfaceBorder,
                     fontFamily: customizationSettings?.fontFamily ? `${customizationSettings.fontFamily}, sans-serif` : undefined
                   }}
-                  className={`transition-all duration-300 h-fit min-h-full pb-56 sm:pb-72 relative ${
+                  className={`transition-all duration-300 h-fit min-h-full pb-12 lg:pb-32 relative w-full overflow-x-hidden ${
                     canvasDevice === 'mobile'
-                      ? 'w-[380px] rounded-[44px] border-[8px] border-slate-800 shadow-[0_30px_90px_rgba(0,0,0,0.45)] ring-1 ring-slate-700/60'
+                      ? 'lg:w-[380px] lg:rounded-[44px] lg:border-[8px] lg:border-slate-800 lg:shadow-[0_30px_90px_rgba(0,0,0,0.45)] lg:ring-1 lg:ring-slate-700/60'
                       : canvasDevice === 'tablet'
-                      ? 'w-[640px] rounded-3xl border-2 shadow-2xl'
-                      : 'w-full max-w-4xl rounded-3xl border shadow-2xl'
+                      ? 'lg:w-[640px] lg:rounded-3xl lg:border-2 lg:shadow-2xl'
+                      : 'lg:max-w-4xl lg:rounded-3xl lg:border lg:shadow-2xl'
                   } ${
-                    isDraggingActive ? 'ring-2 ring-amber-500/40 shadow-[0_0_50px_rgba(245,158,11,0.1)]' : ''
+                    isDraggingActive ? 'ring-2 ring-blue-600/40 shadow-[0_0_50px_rgba(37,99,235,0.1)]' : ''
                   }`}
                 >
-                  {/* Encoche smartphone si mode mobile */}
+                  {/* Encoche smartphone uniquement sur Desktop en simulation Mobile */}
                   {canvasDevice === 'mobile' && (
-                    <div className="h-6 bg-slate-900 flex items-center justify-center border-b border-slate-800/60">
+                    <div className="hidden lg:flex h-6 bg-slate-900 items-center justify-center border-b border-slate-800/60">
                       <div className="w-24 h-3.5 bg-slate-950 rounded-full" />
                     </div>
                   )}
+
+                  <CanvasDebugBar
+                    currentRoute={appStore.get('route') || '/'}
+                    routeParams={appStore.get('routeParams') || {}}
+                    isLoading={Boolean(appStore.get('isLoading'))}
+                    apiError={appStore.get('apiError') || null}
+                    authUser={appStore.get('auth.user') || null}
+                    onNavigate={(path) => appRouter?.navigate(path)}
+                    onClearError={() => appStore.set('apiError', null)}
+                    isPublishing={isPublishingApp}
+                    publishedUrl={publishedAppUrl}
+                    localDirConnected={Boolean(localDirHandle)}
+                    onSyncLocal={async () => {
+                      try {
+                        const dir = localDirHandle || (await connectLocalDirectory());
+                        if (!localDirHandle) setLocalDirHandle(dir);
+                        const html = generateStandaloneSiteHtml({
+                          title: customizationSettings?.brandName || funnelName || 'Mon App',
+                          subtitle: customizationSettings?.tagline || '',
+                          primaryColor: customizationSettings?.primaryColor || '#6366f1',
+                          brandColor: customizationSettings?.primaryColor || '#6366f1',
+                          presetId: customizationSettings?.themePreset || 'saas_dark',
+                          pages: allPages,
+                          blocksByPage: stepBlocks,
+                          settings: customizationSettings,
+                        });
+                        const files = buildProjectFilesMap({
+                          html,
+                          spaConfigs: buildSpaHostConfigs(),
+                          blocksByPage: stepBlocks,
+                        });
+                        const { writtenCount } = await syncFilesToLocalDirectory(dir, files);
+                        if (typeof triggerToast === 'function') {
+                          triggerToast(`📁 ${writtenCount} fichier(s) synchronisé(s) dans le dossier local !`);
+                        }
+                      } catch (err) {
+                        appStore.set('apiError', err?.message || 'Erreur synchro locale');
+                      }
+                    }}
+                    onOpenGithubPush={() => setIsGithubPushModalOpen(true)}
+                    onOpenWorkbench={() => setIsWorkbenchOpen(true)}
+                    onPublish={() => setIsPublishAuditModalOpen(true)}
+                  />
 
                   {/* Zone de Dépôt Supérieure Permissive (Insérer au début du tunnel) */}
                   <div
@@ -1930,17 +3439,17 @@ export const UltimateFunnelBuilder = ({
                     }}
                     className={`transition-all duration-200 select-none ${
                       dropTargetZone === 'top'
-                        ? 'h-16 bg-gradient-to-b from-amber-500/20 to-transparent border-b-2 border-amber-400 flex items-center justify-center'
+                        ? 'h-16 bg-gradient-to-b from-blue-600/20 to-transparent border-b-2 border-blue-400 flex items-center justify-center'
                         : isDraggingActive
-                        ? 'h-10 border-b border-dashed border-amber-500/40 bg-amber-500/[0.03] flex items-center justify-center'
+                        ? 'h-10 border-b border-dashed border-blue-600/40 bg-blue-600/[0.03] flex items-center justify-center'
                         : 'h-2 hover:h-6 opacity-0 hover:opacity-100 flex items-center justify-center'
                     }`}
                   >
                     {(isDraggingActive || dropTargetZone === 'top') && (
                       <span className={`text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 px-3 py-1 rounded-full transition shadow-sm ${
                         dropTargetZone === 'top'
-                          ? 'bg-amber-500 text-slate-950 shadow-amber-500/30 animate-pulse'
-                          : 'bg-slate-900/90 text-amber-400 border border-amber-500/30'
+                          ? 'bg-blue-600 text-white shadow-blue-600/30 animate-pulse'
+                          : 'bg-slate-900/90 text-blue-400 border border-blue-600/30'
                       }`}>
                         <Plus className="w-3.5 h-3.5" />
                         <span>Insérer au début du tunnel</span>
@@ -1949,78 +3458,170 @@ export const UltimateFunnelBuilder = ({
                   </div>
 
                   {/* Rendu des blocs avec micro-animations Framer Motion au survol */}
-                  <div className="pb-40" style={{ borderColor: canvasTheme.surfaceBorder }}>
+                  <div className="pb-8 lg:pb-24" style={{ borderColor: canvasTheme.surfaceBorder }}>
+                    {currentStepBlocks.length === 0 && (
+                      <div className="m-4 sm:m-8 p-8 sm:p-12 rounded-3xl bg-[#07132b]/85 border border-blue-500/30 text-center space-y-5 shadow-2xl">
+                        <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-blue-700 to-blue-500 flex items-center justify-center text-white shadow-lg shadow-blue-600/30">
+                          <Layers className="w-7 h-7" />
+                        </div>
+                        <div className="space-y-1.5 max-w-md mx-auto">
+                          <h3 className="text-base sm:text-lg font-black text-white">
+                            Canvas prêt à bâtir
+                          </h3>
+                          <p className="text-xs sm:text-sm text-blue-200/75 leading-relaxed">
+                            Créez votre <strong>Application Web / SaaS</strong>, <strong>Site professionnel</strong> ou <strong>Funnel complet</strong> : ajoutez un bloc, générez avec l&apos;IA ou clonez un modèle depuis AppsMarket.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => setIsModulesOpen(true)}
+                            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-700 via-blue-600 to-blue-500 hover:from-blue-600 hover:to-blue-400 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-lg shadow-blue-600/30 cursor-pointer transition"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>Ajouter un bloc</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsAiChatOpen(true)}
+                            className="px-4 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 border border-blue-500/35 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition"
+                          >
+                            <Bot className="w-4 h-4 text-blue-400" />
+                            <span>Générer avec IA</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsThemeKitsModalOpen(true)}
+                            className="px-4 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-100 border border-blue-500/35 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition"
+                          >
+                            <Palette className="w-4 h-4 text-blue-400" />
+                            <span>Modèles AppsMarket</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {currentStepBlocks.map((block, index) => {
                       const isSelected = block.id === selectedBlockId;
                       const isHoveredDropZone = dropTargetZone === index + 1;
                       const blkTheme = resolveBlockTheme(block.data, canvasTheme);
+                      const isHiddenOnDevice = isBlockHiddenForDevice(block.data?.pixelStyle, canvasDevice);
+                      const pixelStyleCss = computeBlockContainerStyle(block.data?.pixelStyle, canvasDevice);
+                      const scopedCss = compileScopedCustomCss(
+                        `[data-funnel-block-id="${block.id}"]`,
+                        block.data?.pixelStyle?.customCss || block.data?.customCss
+                      );
 
                       return (
                         <React.Fragment key={block.id}>
                           <motion.div
                             layout
+                            data-funnel-block-id={block.id}
                             onClick={() => setSelectedBlockId(block.id)}
                             whileHover={{ scale: 1.002 }}
                             transition={{ duration: 0.15 }}
-                            className={`relative group p-6 transition-all duration-200 cursor-pointer border-b ${
+                            className={`relative group p-2.5 sm:p-6 transition-all duration-200 cursor-pointer border-b ${
                               isSelected
-                                ? 'ring-2 ring-amber-500 shadow-lg'
+                                ? 'ring-2 ring-blue-600 shadow-lg'
                                 : ''
-                            }`}
+                            } ${isHiddenOnDevice ? 'opacity-35 grayscale' : ''}`}
                             style={{
                               background: block.data?.bgColor ? blkTheme.moduleGradient : undefined,
                               backgroundColor: block.data?.bgColor || undefined,
                               color: blkTheme.text,
-                              borderColor: canvasTheme.surfaceBorder
+                              borderColor: canvasTheme.surfaceBorder,
+                              ...pixelStyleCss,
                             }}
                           >
-                            {/* Barre d'actions contextuelle au survol */}
+                            {scopedCss && <style>{scopedCss}</style>}
+                            {isHiddenOnDevice && (
+                              <div className="mb-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold">
+                                👁️ Masqué sur {canvasDevice}
+                              </div>
+                            )}
+                            {/* Poignée Elementor non-superposée AU-DESSUS du bloc (ne cache jamais le contenu) */}
                             <div
-                              className={`absolute top-2 right-3 z-30 flex items-center gap-1 bg-slate-900/95 border border-slate-700 px-2.5 py-1 rounded-xl shadow-xl backdrop-blur-md transition-opacity duration-200 ${
-                                isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                              className={`mb-2 flex items-center justify-between gap-2 bg-slate-900/95 border border-slate-700/90 px-2.5 py-1.5 rounded-xl shadow-lg text-white transition-all ${
+                                isSelected ? 'flex' : 'hidden group-hover:flex'
                               }`}
                             >
-                              <span className="text-[10px] font-bold text-amber-400 mr-1.5 truncate max-w-[110px]">
-                                {block.name}
+                              <span className="text-[10.5px] font-black text-blue-400 truncate">
+                                #{index + 1} · {block.name}
                               </span>
 
-                              <button
-                                onClick={(e) => { e.stopPropagation(); moveBlock(index, 'up'); }}
-                                disabled={index === 0}
-                                className="p-1 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-30 cursor-pointer"
-                                title="Monter"
-                              >
-                                <ArrowUp className="w-3 h-3" />
-                              </button>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedBlockId(block.id);
+                                    setIsSettingsOpen(true);
+                                    setIsModulesOpen(false);
+                                    try { playTapBeep(); } catch {}
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-black text-[10px] flex items-center gap-1 cursor-pointer"
+                                  title="Éditer ce module"
+                                >
+                                  <Sliders className="w-3 h-3" />
+                                  <span>Éditer</span>
+                                </button>
 
-                              <button
-                                onClick={(e) => { e.stopPropagation(); moveBlock(index, 'down'); }}
-                                disabled={index === currentStepBlocks.length - 1}
-                                className="p-1 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-30 cursor-pointer"
-                                title="Descendre"
-                              >
-                                <ArrowDown className="w-3 h-3" />
-                              </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); moveBlock(index, 'up'); }}
+                                  disabled={index === 0}
+                                  className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 disabled:opacity-30 cursor-pointer"
+                                  title="Monter"
+                                >
+                                  <ArrowUp className="w-3.5 h-3.5" />
+                                </button>
 
-                              <button
-                                onClick={(e) => { e.stopPropagation(); duplicateBlock(index); }}
-                                className="p-1 rounded hover:bg-slate-800 text-indigo-300 cursor-pointer"
-                                title="Dupliquer ce bloc"
-                              >
-                                <DuplicateIcon className="w-3 h-3" />
-                              </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); moveBlock(index, 'down'); }}
+                                  disabled={index === currentStepBlocks.length - 1}
+                                  className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 disabled:opacity-30 cursor-pointer"
+                                  title="Descendre"
+                                >
+                                  <ArrowDown className="w-3.5 h-3.5" />
+                                </button>
 
-                              <button
-                                onClick={(e) => { e.stopPropagation(); deleteBlock(index); }}
-                                className="p-1 rounded hover:bg-rose-950/60 text-rose-400 cursor-pointer"
-                                title="Supprimer ce bloc"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); duplicateBlock(index); }}
+                                  className="p-1.5 rounded-lg hover:bg-slate-800 text-indigo-300 cursor-pointer"
+                                  title="Dupliquer ce bloc"
+                                >
+                                  <DuplicateIcon className="w-3.5 h-3.5" />
+                                </button>
+
+                                {block.type === 'flex_container' && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setFlexStudioBlockId(block.id);
+                                    }}
+                                    className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                    title="Ouvrir FlexStudio Pro (3 Onglets, Imbrication & Export)"
+                                  >
+                                    <Layers className="w-3 h-3" />
+                                    <span>FlexStudio Pro</span>
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); deleteBlock(index); }}
+                                  className="p-1.5 rounded-lg hover:bg-rose-950/60 text-rose-400 cursor-pointer"
+                                  title="Supprimer ce bloc"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </div>
 
                             {/* Composant Visuel de Rendu WYSIWYG */}
-                            {renderWYSIWYGBlock(block, activeSource, customizationSettings)}
+                            {renderWYSIWYGBlock(block, activeSource, customizationSettings, canvasDevice, 0, { appStore, router: appRouter })}
 
                           </motion.div>
 
@@ -2043,20 +3644,20 @@ export const UltimateFunnelBuilder = ({
                         }}
                         className={`transition-all duration-200 flex items-center justify-center relative select-none ${
                           isHoveredDropZone
-                            ? 'h-14 bg-gradient-to-r from-amber-500/15 via-amber-500/25 to-amber-500/15 border-y-2 border-amber-400'
+                            ? 'h-14 bg-gradient-to-r from-blue-600/15 via-blue-600/25 to-blue-600/15 border-y-2 border-blue-400'
                             : isDraggingActive
-                            ? 'h-9 border-y border-dashed border-amber-500/30 bg-amber-500/[0.02]'
+                            ? 'h-9 border-y border-dashed border-blue-600/30 bg-blue-600/[0.02]'
                             : 'h-2 hover:h-6'
                         }`}
                       >
                         {(isDraggingActive || isHoveredDropZone) && (
                           <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-bold transition shadow-sm ${
                             isHoveredDropZone
-                              ? 'bg-amber-500 text-slate-950 scale-105 shadow-amber-500/30'
-                              : 'bg-slate-900/90 text-amber-400 border border-amber-500/20'
+                              ? 'bg-blue-600 text-white scale-105 shadow-blue-600/30'
+                              : 'bg-slate-900/90 text-blue-400 border border-blue-600/20'
                           }`}>
                             <Plus className="w-3 h-3" />
-                            <span>Insérer ici ⚡</span>
+                            <span>Insérer ici </span>
                           </div>
                         )}
                       </div>
@@ -2084,37 +3685,35 @@ export const UltimateFunnelBuilder = ({
                     handleDropAtIndex(e, currentStepBlocks.length);
                   }}
                   onClick={() => {
-                    const firstTool = READY_TO_USE_BLOCKS[0];
-                    if (firstTool) {
-                      addNewBlock(firstTool);
-                      try { playValidationBeep(); } catch (err) {}
-                    }
+                    try { playTapBeep(); } catch (err) {}
+                    setIsModulesOpen(true);
+                    setIsSettingsOpen(false);
                   }}
                   className={`w-full min-h-[140px] sm:min-h-[160px] rounded-3xl border-2 border-dashed transition-all duration-200 flex flex-col items-center justify-center p-6 text-center cursor-pointer group select-none ${
                     dropTargetZone === 'bottom'
-                      ? 'border-amber-400 bg-amber-500/15 text-amber-200 scale-[1.01] shadow-2xl shadow-amber-500/20 ring-4 ring-amber-500/20'
+                      ? 'border-blue-400 bg-blue-600/15 text-blue-200 scale-[1.01] shadow-2xl shadow-blue-600/20 ring-4 ring-blue-600/20'
                       : isDraggingActive
-                      ? 'border-amber-500/60 bg-amber-500/[0.04] text-amber-300 ring-2 ring-amber-500/20 animate-pulse'
-                      : 'border-slate-800 hover:border-amber-500/50 bg-slate-900/40 hover:bg-slate-900/70 text-slate-400 hover:text-slate-200'
+                      ? 'border-blue-600/60 bg-blue-600/[0.04] text-blue-300 ring-2 ring-blue-600/20 animate-pulse'
+                      : 'border-slate-800 hover:border-blue-600/50 bg-slate-900/40 hover:bg-slate-900/70 text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-3 transition-transform duration-200 group-hover:scale-110 ${
                     dropTargetZone === 'bottom'
-                      ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/40'
-                      : 'bg-amber-500/10 border border-amber-500/20 text-amber-400'
+                      ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/40'
+                      : 'bg-blue-600/10 border border-blue-600/20 text-blue-400'
                   }`}>
                     <Plus className="w-6 h-6" />
                   </div>
                   <h4 className="text-sm font-black text-white tracking-wide flex items-center gap-1.5">
-                    <span>Zone de Dépôt Permissive</span>
-                    <span className="text-amber-400">⚡</span>
+                    <span>Construisez votre Page, Tunnel ou Thème</span>
+                    <span className="text-blue-400"><Zap className="w-3.5 h-3.5 inline text-blue-400" /></span>
                   </h4>
-                  <p className="text-xs text-slate-400 mt-1 max-w-sm">
-                    Glissez-déposez n'importe quel bloc depuis la Banque d'outils à gauche, ou cliquez pour insérer un bloc à la suite.
+                  <p className="text-xs text-slate-300 mt-1.5 max-w-md leading-relaxed">
+                    Touchez ici pour ouvrir les <strong>Outils de Base</strong> (Flexbox, Colonnes, Titre, Image, Bouton) ou les <strong>Sections Pro</strong>, renommez vos pages en haut pour créer un site complet (Accueil, Blog, Boutique…), ou ouvrez <strong>Thèmes</strong> pour installer ou vendre votre création.
                   </p>
-                  <div className="mt-3 flex items-center gap-2 text-[10.5px] font-semibold text-amber-400/80 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20">
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>Dépôt ultra-tolérant : glissez sans frustration</span>
+                  <div className="mt-3 flex items-center gap-2 text-[10.5px] font-bold text-blue-300 bg-blue-600/10 px-3 py-1 rounded-full border border-blue-600/25">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Funnels · Sites Web · Thèmes Complets</span>
                   </div>
                 </div>
               </div>
@@ -2146,7 +3745,7 @@ export const UltimateFunnelBuilder = ({
             {isInspectorOpen ? (
               <>
                 <div className="flex items-center gap-2">
-                  <Sliders className="w-4 h-4 text-amber-400" />
+                  <Sliders className="w-4 h-4 text-blue-400" />
                   <h3 className="text-xs font-black uppercase tracking-wider text-slate-200">
                     Inspecteur & Code
                   </h3>
@@ -2167,7 +3766,7 @@ export const UltimateFunnelBuilder = ({
                   <button
                     onClick={() => setInspectorMode('visual')}
                     className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                      inspectorMode === 'visual' ? 'bg-amber-500 text-slate-950 font-black' : 'text-slate-400 hover:text-white'
+                      inspectorMode === 'visual' ? 'bg-blue-600 text-white font-black' : 'text-slate-400 hover:text-white'
                     }`}
                   >
                     Visual
@@ -2194,7 +3793,7 @@ export const UltimateFunnelBuilder = ({
             ) : (
               <button
                 onClick={() => setIsInspectorOpen(true)}
-                className="w-full h-full flex items-center justify-center text-slate-400 hover:text-amber-400 transition cursor-pointer"
+                className="w-full h-full flex items-center justify-center text-slate-400 hover:text-blue-400 transition cursor-pointer"
                 title="Déplier l'inspecteur"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -2216,7 +3815,7 @@ export const UltimateFunnelBuilder = ({
                 <div className="space-y-4 animate-in fade-in duration-200">
                   <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] font-black uppercase text-amber-400">
+                      <span className="text-[10px] font-black uppercase text-blue-400">
                         Bloc Sélectionné
                       </span>
                       <h4 className="text-xs font-bold text-white">
@@ -2228,6 +3827,32 @@ export const UltimateFunnelBuilder = ({
                     </span>
                   </div>
 
+                  {/* Onglets Inspecteur style Elementor / Webflow */}
+                  <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800">
+                    {[
+                      { id: 'content', label: '📝 Contenu' },
+                      { id: 'style', label: '🎨 Style' },
+                      { id: 'responsive', label: '📱 Écran' },
+                      { id: 'tree', label: '🌳 Arbre' },
+                    ].map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setInspectorTab(t.id)}
+                        className={`py-1.5 px-1 rounded-lg text-[10px] font-extrabold transition cursor-pointer truncate ${
+                          inspectorTab === t.id
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {inspectorTab === 'content' && (
+                    <>
+
                   {/* Titre d'Accroche */}
                   {currentSelectedBlock.data?.headline !== undefined && (
                     <div>
@@ -2238,7 +3863,7 @@ export const UltimateFunnelBuilder = ({
                         rows={2}
                         value={currentSelectedBlock.data.headline}
                         onChange={(e) => updateSelectedBlock('headline', e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 resize-none leading-relaxed"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-600 resize-none leading-relaxed"
                       />
                     </div>
                   )}
@@ -2253,7 +3878,7 @@ export const UltimateFunnelBuilder = ({
                         rows={2}
                         value={currentSelectedBlock.data.subheadline}
                         onChange={(e) => updateSelectedBlock('subheadline', e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 resize-none"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-600 resize-none"
                       />
                     </div>
                   )}
@@ -2268,7 +3893,7 @@ export const UltimateFunnelBuilder = ({
                         type="text"
                         value={currentSelectedBlock.data.buttonText}
                         onChange={(e) => updateSelectedBlock('buttonText', e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-600"
                       />
                     </div>
                   )}
@@ -2284,7 +3909,7 @@ export const UltimateFunnelBuilder = ({
                           type="number"
                           value={currentSelectedBlock.data.price}
                           onChange={(e) => updateSelectedBlock('price', Number(e.target.value))}
-                          className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-amber-400 font-bold focus:outline-none focus:border-amber-500"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-blue-400 font-bold focus:outline-none focus:border-blue-600"
                         />
                       </div>
                       <div>
@@ -2295,7 +3920,7 @@ export const UltimateFunnelBuilder = ({
                           type="number"
                           value={currentSelectedBlock.data.originalPrice || 0}
                           onChange={(e) => updateSelectedBlock('originalPrice', Number(e.target.value))}
-                          className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-400 line-through focus:outline-none focus:border-amber-500"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-400 line-through focus:outline-none focus:border-blue-600"
                         />
                       </div>
                     </div>
@@ -2311,7 +3936,7 @@ export const UltimateFunnelBuilder = ({
                         type="url"
                         value={currentSelectedBlock.data.image}
                         onChange={(e) => updateSelectedBlock('image', e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 mb-2"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-600 mb-2"
                       />
                       <div className="h-28 rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
                         <img src={currentSelectedBlock.data.image} alt="Aperçu" className="w-full h-full object-cover" />
@@ -2404,6 +4029,1701 @@ export const UltimateFunnelBuilder = ({
                     </div>
                   </div>
 
+                  {/* Éditeur Rangée Multi-Colonnes (grid_row_container) */}
+                  {currentSelectedBlock.type === 'grid_row_container' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-black uppercase text-blue-400">
+                          🧱 Colonnes ({currentSelectedBlock.data?.columnsCount || 2})
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {[1, 2, 3, 4].map((cnt) => (
+                            <button
+                              key={cnt}
+                              type="button"
+                              onClick={() => {
+                                const prevCells = currentSelectedBlock.data?.cells || [];
+                                const nextCells = Array.from({ length: cnt }, (_, idx) =>
+                                  prevCells[idx] || {
+                                    id: `cell_${Date.now()}_${idx}`,
+                                    title: `Colonne ${idx + 1}`,
+                                    text: 'Contenu de votre colonne...',
+                                    imageUrl: '',
+                                    buttonText: '',
+                                  }
+                                );
+                                updateSelectedBlock('columnsCount', cnt);
+                                updateSelectedBlock('cells', nextCells);
+                              }}
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                                (currentSelectedBlock.data?.columnsCount || 2) === cnt
+                                  ? 'bg-blue-600 text-white border-blue-400'
+                                  : 'bg-slate-900 text-slate-300 border-slate-700'
+                              }`}
+                            >
+                              {cnt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-[10px] text-slate-400 mb-0.5">
+                          <span>Espacement entre colonnes (Gap)</span>
+                          <span className="text-blue-400 font-mono">{currentSelectedBlock.data?.gapPx ?? 20}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={48}
+                          step={4}
+                          value={currentSelectedBlock.data?.gapPx ?? 20}
+                          onChange={(e) => updateSelectedBlock('gapPx', Number(e.target.value))}
+                          className="w-full accent-blue-600 cursor-pointer"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        {(currentSelectedBlock.data?.cells || []).map((cell, cIdx) => (
+                          <div key={cell.id || cIdx} className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                            <span className="text-[10px] font-black text-indigo-400 block">Colonne #{cIdx + 1}</span>
+                            <input
+                              type="text"
+                              value={cell.title || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cells || []).map((c, i) =>
+                                  i === cIdx ? { ...c, title: e.target.value } : c
+                                );
+                                updateSelectedBlock('cells', next);
+                              }}
+                              placeholder="Titre colonne..."
+                              className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                            />
+                            <textarea
+                              rows={2}
+                              value={cell.text || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cells || []).map((c, i) =>
+                                  i === cIdx ? { ...c, text: e.target.value } : c
+                                );
+                                updateSelectedBlock('cells', next);
+                              }}
+                              placeholder="Texte colonne..."
+                              className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none resize-none"
+                            />
+                            <input
+                              type="url"
+                              value={cell.imageUrl || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cells || []).map((c, i) =>
+                                  i === cIdx ? { ...c, imageUrl: e.target.value } : c
+                                );
+                                updateSelectedBlock('cells', next);
+                              }}
+                              placeholder="URL image (optionnel)"
+                              className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={cell.buttonText || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cells || []).map((c, i) =>
+                                  i === cIdx ? { ...c, buttonText: e.target.value } : c
+                                );
+                                updateSelectedBlock('cells', next);
+                              }}
+                              placeholder="Bouton CTA (optionnel)"
+                              className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Éditeur Titre Libre & Texte Libre (atomic_heading / atomic_text) */}
+                  {(currentSelectedBlock.type === 'atomic_heading' || currentSelectedBlock.type === 'atomic_text') && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-blue-900/50 space-y-3">
+                      {currentSelectedBlock.type === 'atomic_heading' && (
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">Balise HTML (H1–H4)</label>
+                          <select
+                            value={currentSelectedBlock.data?.tag || 'h2'}
+                            onChange={(e) => updateSelectedBlock('tag', e.target.value)}
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white outline-none"
+                          >
+                            <option value="h1">H1 (Très grand titre)</option>
+                            <option value="h2">H2 (Titre de section)</option>
+                            <option value="h3">H3 (Sous-titre)</option>
+                            <option value="h4">H4 (Petit titre)</option>
+                          </select>
+                        </div>
+                      )}
+
+                      <div>
+                        <div className="flex justify-between text-[11px] font-bold text-slate-300 mb-1">
+                          <span>Taille du texte</span>
+                          <span className="text-blue-400 font-mono">
+                            {currentSelectedBlock.data?.fontSize || (currentSelectedBlock.type === 'atomic_heading' ? 32 : 16)}px
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={12}
+                          max={72}
+                          step={1}
+                          value={currentSelectedBlock.data?.fontSize || (currentSelectedBlock.type === 'atomic_heading' ? 32 : 16)}
+                          onChange={(e) => updateSelectedBlock('fontSize', Number(e.target.value))}
+                          className="w-full accent-blue-600 cursor-pointer"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-300 mb-1.5">Couleur du texte</label>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <input
+                            type="color"
+                            value={currentSelectedBlock.data?.textColor || '#ffffff'}
+                            onChange={(e) => updateSelectedBlock('textColor', e.target.value)}
+                            className="w-8 h-8 rounded-lg bg-transparent border border-slate-700 cursor-pointer"
+                          />
+                          {['#ffffff', '#60a5fa', '#22d3ee', '#34d399', '#f59e0b', '#0f172a'].map((col) => (
+                            <button
+                              key={col}
+                              type="button"
+                              onClick={() => updateSelectedBlock('textColor', col)}
+                              className={`w-6 h-6 rounded-full border cursor-pointer ${
+                                currentSelectedBlock.data?.textColor === col ? 'border-white scale-110' : 'border-slate-700'
+                              }`}
+                              style={{ backgroundColor: col }}
+                              title={col}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[10.5px] font-bold text-slate-300 mb-1">Alignement</label>
+                          <select
+                            value={currentSelectedBlock.data?.textAlign || 'left'}
+                            onChange={(e) => updateSelectedBlock('textAlign', e.target.value)}
+                            className="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-white"
+                          >
+                            <option value="left">Gauche</option>
+                            <option value="center">Centré</option>
+                            <option value="right">Droite</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10.5px] font-bold text-slate-300 mb-1">Épaisseur</label>
+                          <select
+                            value={currentSelectedBlock.data?.fontWeight || (currentSelectedBlock.type === 'atomic_heading' ? '800' : '400')}
+                            onChange={(e) => updateSelectedBlock('fontWeight', e.target.value)}
+                            className="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-white"
+                          >
+                            <option value="400">Normal</option>
+                            <option value="600">Semi-gras</option>
+                            <option value="700">Gras</option>
+                            <option value="800">Extra-gras</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Éditeur Image Libre (atomic_image) */}
+                  {currentSelectedBlock.type === 'atomic_image' && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-300 mb-1">Légende (optionnel)</label>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.caption || ''}
+                        onChange={(e) => updateSelectedBlock('caption', e.target.value)}
+                        placeholder="Ex: Aperçu du produit..."
+                        className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white outline-none"
+                      />
+                    </div>
+                  )}
+
+                  {/* Éditeur Espaceur / Séparateur (atomic_spacer) */}
+                  {currentSelectedBlock.type === 'atomic_spacer' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <div>
+                        <div className="flex justify-between text-[10.5px] text-slate-300 mb-1">
+                          <span>Hauteur de l'espaceur</span>
+                          <span className="text-blue-400 font-mono">{currentSelectedBlock.data?.heightPx ?? 40}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={8}
+                          max={200}
+                          step={4}
+                          value={currentSelectedBlock.data?.heightPx ?? 40}
+                          onChange={(e) => updateSelectedBlock('heightPx', Number(e.target.value))}
+                          className="w-full accent-blue-600 cursor-pointer"
+                        />
+                      </div>
+                      <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer">
+                        <span>Afficher la ligne de séparation</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentSelectedBlock.data?.showDivider)}
+                          onChange={(e) => updateSelectedBlock('showDivider', e.target.checked)}
+                          className="w-4 h-4 rounded text-blue-600"
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  {/* Éditeur Tableau de Tarifs (pricing_table_pro) */}
+                  {currentSelectedBlock.type === 'pricing_table_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-black uppercase text-blue-400">
+                          💳 Formules ({(currentSelectedBlock.data?.plans || []).length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.plans || [];
+                            if (prev.length >= 3) return;
+                            updateSelectedBlock('plans', [
+                              ...prev,
+                              {
+                                id: `plan_${Date.now()}`,
+                                name: `Pack #${prev.length + 1}`,
+                                price: 45000,
+                                badge: '',
+                                features: ['Avantage 1', 'Avantage 2'],
+                                buttonText: 'Choisir ce pack',
+                                highlighted: false,
+                              },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-blue-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter formule
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.plans || []).map((plan, pIdx) => (
+                        <div key={plan.id || pIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={plan.name || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.plans || []).map((p, i) =>
+                                  i === pIdx ? { ...p, name: e.target.value } : p
+                                );
+                                updateSelectedBlock('plans', next);
+                              }}
+                              placeholder="Nom formule"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                            />
+                            <input
+                              type="number"
+                              value={plan.price || 0}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.plans || []).map((p, i) =>
+                                  i === pIdx ? { ...p, price: Number(e.target.value) } : p
+                                );
+                                updateSelectedBlock('plans', next);
+                              }}
+                              placeholder="Prix FCFA"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-blue-400 font-bold text-[11px] outline-none"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={plan.buttonText || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.plans || []).map((p, i) =>
+                                i === pIdx ? { ...p, buttonText: e.target.value } : p
+                              );
+                              updateSelectedBlock('plans', next);
+                            }}
+                            placeholder="Texte du bouton CTA"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Témoignages (testimonials_grid_pro) */}
+                  {currentSelectedBlock.type === 'testimonials_grid_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-black uppercase text-blue-400">
+                          ⭐ Témoignages ({(currentSelectedBlock.data?.items || []).length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.items || [];
+                            updateSelectedBlock('items', [
+                              ...prev,
+                              { id: `t_${Date.now()}`, name: 'Client Vérifié', city: 'Abidjan', quote: 'Excellent produit !' },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-blue-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter avis
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.items || []).map((item, tIdx) => (
+                        <div key={item.id || tIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={item.name || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.items || []).map((it, i) =>
+                                  i === tIdx ? { ...it, name: e.target.value } : it
+                                );
+                                updateSelectedBlock('items', next);
+                              }}
+                              placeholder="Nom"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={item.city || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.items || []).map((it, i) =>
+                                  i === tIdx ? { ...it, city: e.target.value } : it
+                                );
+                                updateSelectedBlock('items', next);
+                              }}
+                              placeholder="Ville"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                            />
+                          </div>
+                          <textarea
+                            rows={2}
+                            value={item.quote || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.items || []).map((it, i) =>
+                                i === tIdx ? { ...it, quote: e.target.value } : it
+                              );
+                              updateSelectedBlock('items', next);
+                            }}
+                            placeholder="Citation client..."
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none resize-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Compteurs & Barres de Progression (stats_counters_pro) */}
+                  {currentSelectedBlock.type === 'stats_counters_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-black uppercase text-blue-400">
+                          📊 Compteurs ({(currentSelectedBlock.data?.stats || []).length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.stats || [];
+                            updateSelectedBlock('stats', [
+                              ...prev,
+                              { id: `s_${Date.now()}`, value: '100%', label: 'Nouveau critère', percent: 90 },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-blue-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter compteur
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.stats || []).map((st, sIdx) => (
+                        <div key={st.id || sIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={st.value || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.stats || []).map((it, i) =>
+                                  i === sIdx ? { ...it, value: e.target.value } : it
+                                );
+                                updateSelectedBlock('stats', next);
+                              }}
+                              placeholder="Chiffre (ex: 98%)"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-blue-400 font-bold text-[11px] outline-none"
+                            />
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={st.percent ?? 90}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.stats || []).map((it, i) =>
+                                  i === sIdx ? { ...it, percent: Math.min(100, Math.max(0, Number(e.target.value))) } : it
+                                );
+                                updateSelectedBlock('stats', next);
+                              }}
+                              placeholder="% barre (0-100)"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={st.label || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.stats || []).map((it, i) =>
+                                i === sIdx ? { ...it, label: e.target.value } : it
+                              );
+                              updateSelectedBlock('stats', next);
+                            }}
+                            placeholder="Libellé (ex: Taux de satisfaction)"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Onglets / Toggle Comparatif (tabs_toggle_pro) */}
+                  {currentSelectedBlock.type === 'tabs_toggle_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-black uppercase text-blue-400">
+                          🗂️ Onglets ({(currentSelectedBlock.data?.tabs || []).length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.tabs || [];
+                            if (prev.length >= 4) return;
+                            updateSelectedBlock('tabs', [
+                              ...prev,
+                              { id: `tab_${Date.now()}`, label: `Onglet ${prev.length + 1}`, title: 'Titre onglet', description: 'Contenu...' },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-blue-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter onglet
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.tabs || []).map((tab, tIdx) => (
+                        <div key={tab.id || tIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                          <input
+                            type="text"
+                            value={tab.label || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.tabs || []).map((it, i) =>
+                                i === tIdx ? { ...it, label: e.target.value } : it
+                              );
+                              updateSelectedBlock('tabs', next);
+                            }}
+                            placeholder="Nom de l'onglet"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-blue-400 font-bold text-[11px] outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={tab.title || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.tabs || []).map((it, i) =>
+                                i === tIdx ? { ...it, title: e.target.value } : it
+                              );
+                              updateSelectedBlock('tabs', next);
+                            }}
+                            placeholder="Titre affiché"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                          />
+                          <textarea
+                            rows={2}
+                            value={tab.description || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.tabs || []).map((it, i) =>
+                                i === tIdx ? { ...it, description: e.target.value } : it
+                              );
+                              updateSelectedBlock('tabs', next);
+                            }}
+                            placeholder="Description détaillée..."
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none resize-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Popup Offre & Exit-Intent (popup_offer_pro) */}
+                  {currentSelectedBlock.type === 'popup_offer_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-blue-400 block">
+                        🎁 Configuration Popup
+                      </span>
+                      <select
+                        value={currentSelectedBlock.data?.triggerMode || 'exit_intent'}
+                        onChange={(e) => updateSelectedBlock('triggerMode', e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-[11px] outline-none"
+                      >
+                        <option value="exit_intent">Déclencheur : Intention de sortie (Exit-Intent)</option>
+                        <option value="delay">Déclencheur : Après délai (secondes)</option>
+                        <option value="click">Déclencheur : Au clic uniquement</option>
+                      </select>
+                      {currentSelectedBlock.data?.triggerMode === 'delay' && (
+                        <input
+                          type="number"
+                          min={1}
+                          max={60}
+                          value={currentSelectedBlock.data?.delaySeconds ?? 5}
+                          onChange={(e) => updateSelectedBlock('delaySeconds', Number(e.target.value))}
+                          placeholder="Délai (secondes)"
+                          className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[11px] outline-none"
+                        />
+                      )}
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.triggerButtonText || ''}
+                        onChange={(e) => updateSelectedBlock('triggerButtonText', e.target.value)}
+                        placeholder="Bouton d'ouverture"
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[11px] outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.promoCode || ''}
+                          onChange={(e) => updateSelectedBlock('promoCode', e.target.value)}
+                          placeholder="Code promo (ex: VIP15)"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-blue-400 font-bold text-[11px] outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.ctaText || ''}
+                          onChange={(e) => updateSelectedBlock('ctaText', e.target.value)}
+                          placeholder="Bouton action popup"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[11px] outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Éditeur Boîte Icône + Texte (icon_feature_box_pro) */}
+                  {currentSelectedBlock.type === 'icon_feature_box_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <span className="text-[10.5px] font-black uppercase text-blue-400 block">
+                        🛡️ Icône, Disposition & Couleurs
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.icon || ''}
+                          onChange={(e) => updateSelectedBlock('icon', e.target.value)}
+                          placeholder="Emoji / Icône (ex: 🛡️)"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-xs outline-none"
+                        />
+                        <select
+                          value={currentSelectedBlock.data?.layout || 'horizontal'}
+                          onChange={(e) => updateSelectedBlock('layout', e.target.value)}
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[11px] outline-none"
+                        >
+                          <option value="horizontal">Horizontale</option>
+                          <option value="vertical">Centrée / Verticale</option>
+                        </select>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        {[
+                          { key: 'iconColor', label: 'Couleur Icône' },
+                          { key: 'iconBgColor', label: 'Fond Icône' },
+                          { key: 'titleColor', label: 'Couleur Titre' },
+                          { key: 'cardBgColor', label: 'Fond Carte' },
+                        ].map((cp) => (
+                          <div key={cp.key} className="flex items-center justify-between bg-slate-900 px-2 py-1 rounded-lg border border-slate-800">
+                            <span className="text-[10px] text-slate-300">{cp.label}</span>
+                            <input
+                              type="color"
+                              value={currentSelectedBlock.data?.[cp.key] || '#F59E0B'}
+                              onChange={(e) => updateSelectedBlock(cp.key, e.target.value)}
+                              className="w-6 h-6 rounded border border-slate-700 bg-transparent cursor-pointer"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Éditeur Accordéon Pro (accordion_pro) */}
+                  {currentSelectedBlock.type === 'accordion_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-black uppercase text-blue-400">
+                          📂 Accordéon ({(currentSelectedBlock.data?.items || []).length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.items || [];
+                            updateSelectedBlock('items', [
+                              ...prev,
+                              { id: `acc_${Date.now()}`, title: `Question #${prev.length + 1}`, content: 'Votre réponse détaillée...' },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-blue-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter élément
+                        </button>
+                      </div>
+                      <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer">
+                        <span>Autoriser plusieurs ouverts</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentSelectedBlock.data?.allowMultiple)}
+                          onChange={(e) => updateSelectedBlock('allowMultiple', e.target.checked)}
+                          className="w-4 h-4 rounded text-blue-600"
+                        />
+                      </label>
+                      {(currentSelectedBlock.data?.items || []).map((item, aIdx) => (
+                        <div key={item.id || aIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                          <input
+                            type="text"
+                            value={item.title || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.items || []).map((it, i) =>
+                                i === aIdx ? { ...it, title: e.target.value } : it
+                              );
+                              updateSelectedBlock('items', next);
+                            }}
+                            placeholder="Titre de l'élément"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white font-bold text-[11px] outline-none"
+                          />
+                          <textarea
+                            rows={2}
+                            value={item.content || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.items || []).map((it, i) =>
+                                i === aIdx ? { ...it, content: e.target.value } : it
+                              );
+                              updateSelectedBlock('items', next);
+                            }}
+                            placeholder="Contenu dépliable..."
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none resize-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Code HTML & Shortcodes (html_shortcode_pro) */}
+                  {currentSelectedBlock.type === 'html_shortcode_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-blue-400 block">
+                        🧩 HTML & Shortcodes Dynamiques
+                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        {['{{funnel_title}}', '{{sale_price}}', '{{year}}'].map((sc) => (
+                          <button
+                            key={sc}
+                            type="button"
+                            onClick={() => updateSelectedBlock('htmlCode', `${currentSelectedBlock.data?.htmlCode || ''} ${sc}`)}
+                            className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-blue-300 font-mono text-[10px] cursor-pointer hover:border-blue-400"
+                          >
+                            + {sc}
+                          </button>
+                        ))}
+                      </div>
+                      <textarea
+                        rows={5}
+                        value={currentSelectedBlock.data?.htmlCode || ''}
+                        onChange={(e) => updateSelectedBlock('htmlCode', e.target.value)}
+                        placeholder="<div>Votre HTML ou shortcode...</div>"
+                        className="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-emerald-300 font-mono text-[11px] outline-none resize-y"
+                      />
+                    </div>
+                  )}
+
+                  {/* Éditeur En-tête Pro (funnel_header_pro) */}
+                  {currentSelectedBlock.type === 'funnel_header_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-blue-400 block">
+                        🔝 Configuration En-tête (Header)
+                      </span>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.brandName || ''}
+                        onChange={(e) => updateSelectedBlock('brandName', e.target.value)}
+                        placeholder="Nom de la marque / Logo texte"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                      />
+                      <input
+                        type="url"
+                        value={currentSelectedBlock.data?.logoUrl || ''}
+                        onChange={(e) => updateSelectedBlock('logoUrl', e.target.value)}
+                        placeholder="URL Logo image (optionnel)"
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px] outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.ctaText || ''}
+                        onChange={(e) => updateSelectedBlock('ctaText', e.target.value)}
+                        placeholder="Bouton CTA (ex: Commander 🚀)"
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-blue-400 font-bold text-[11px] outline-none"
+                      />
+                      <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer">
+                        <span>Fixe au défilement (Sticky)</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentSelectedBlock.data?.sticky)}
+                          onChange={(e) => updateSelectedBlock('sticky', e.target.checked)}
+                          className="w-4 h-4 rounded text-blue-600"
+                        />
+                      </label>
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold text-slate-400">Liens de navigation</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const prev = currentSelectedBlock.data?.links || [];
+                              updateSelectedBlock('links', [...prev, { id: `h_${Date.now()}`, label: 'Lien', href: '#' }]);
+                            }}
+                            className="text-[10px] font-bold text-blue-400 hover:underline cursor-pointer"
+                          >
+                            + Ajouter lien
+                          </button>
+                        </div>
+                        {(currentSelectedBlock.data?.links || []).map((lnk, lIdx) => (
+                          <div key={lnk.id || lIdx} className="grid grid-cols-2 gap-1">
+                            <input
+                              type="text"
+                              value={lnk.label || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.links || []).map((it, i) =>
+                                  i === lIdx ? { ...it, label: e.target.value } : it
+                                );
+                                updateSelectedBlock('links', next);
+                              }}
+                              placeholder="Libellé"
+                              className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px] outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={lnk.href || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.links || []).map((it, i) =>
+                                  i === lIdx ? { ...it, href: e.target.value } : it
+                                );
+                                updateSelectedBlock('links', next);
+                              }}
+                              placeholder="URL (# ou https://...)"
+                              className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10.5px] outline-none"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleSyncGlobalBlockToAllPages(currentSelectedBlock)}
+                        className="w-full py-2 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 text-[11px] font-bold cursor-pointer transition"
+                      >
+                        🌐 Appliquer cet Entête à toutes les pages ({allPages.length})
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Éditeur Pied de Page Pro (funnel_footer_pro) */}
+                  {currentSelectedBlock.type === 'funnel_footer_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-blue-400 block">
+                        🔻 Configuration Pied de Page (Footer)
+                      </span>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.brandName || ''}
+                        onChange={(e) => updateSelectedBlock('brandName', e.target.value)}
+                        placeholder="Nom de la marque"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                      />
+                      <textarea
+                        rows={2}
+                        value={currentSelectedBlock.data?.description || ''}
+                        onChange={(e) => updateSelectedBlock('description', e.target.value)}
+                        placeholder="Description courte..."
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px] outline-none resize-none"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="email"
+                          value={currentSelectedBlock.data?.contactEmail || ''}
+                          onChange={(e) => updateSelectedBlock('contactEmail', e.target.value)}
+                          placeholder="Email support"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px] outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.whatsappNumber || ''}
+                          onChange={(e) => updateSelectedBlock('whatsappNumber', e.target.value)}
+                          placeholder="WhatsApp"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px] outline-none"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.copyrightText || ''}
+                        onChange={(e) => updateSelectedBlock('copyrightText', e.target.value)}
+                        placeholder="Copyright..."
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10.5px] outline-none"
+                      />
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold text-slate-400">Liens pied de page</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const prev = currentSelectedBlock.data?.links || [];
+                              updateSelectedBlock('links', [...prev, { id: `f_${Date.now()}`, label: 'Lien', href: '#' }]);
+                            }}
+                            className="text-[10px] font-bold text-blue-400 hover:underline cursor-pointer"
+                          >
+                            + Ajouter lien
+                          </button>
+                        </div>
+                        {(currentSelectedBlock.data?.links || []).map((lnk, lIdx) => (
+                          <div key={lnk.id || lIdx} className="grid grid-cols-2 gap-1">
+                            <input
+                              type="text"
+                              value={lnk.label || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.links || []).map((it, i) =>
+                                  i === lIdx ? { ...it, label: e.target.value } : it
+                                );
+                                updateSelectedBlock('links', next);
+                              }}
+                              placeholder="Libellé"
+                              className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px] outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={lnk.href || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.links || []).map((it, i) =>
+                                  i === lIdx ? { ...it, href: e.target.value } : it
+                                );
+                                updateSelectedBlock('links', next);
+                              }}
+                              placeholder="URL (# ou https://...)"
+                              className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10.5px] outline-none"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleSyncGlobalBlockToAllPages(currentSelectedBlock)}
+                        className="w-full py-2 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 text-[11px] font-bold cursor-pointer transition"
+                      >
+                        🌐 Appliquer ce Pied de Page à toutes les pages ({allPages.length})
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Éditeur Bandeau Marquee (marquee_partners) */}
+                  {currentSelectedBlock.type === 'marquee_partners' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-blue-400 block">
+                        Éléments du Bandeau Marquee
+                      </span>
+                      <textarea
+                        rows={4}
+                        value={(currentSelectedBlock.data?.items || []).join('\n')}
+                        onChange={(e) =>
+                          updateSelectedBlock(
+                            'items',
+                            e.target.value.split('\n').map((s) => s.trim()).filter(Boolean)
+                          )
+                        }
+                        placeholder="1 partenaire / techno par ligne"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] outline-none"
+                      />
+                    </div>
+                  )}
+
+                  {/* Éditeur Grille Bento Asymétrique (bento_grid_pro) */}
+                  {currentSelectedBlock.type === 'bento_grid_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <span className="text-[10.5px] font-black uppercase text-blue-400 block">
+                        🧩 Grille Bento (Colonnes & Cartes)
+                      </span>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.eyebrow || ''}
+                        onChange={(e) => updateSelectedBlock('eyebrow', e.target.value)}
+                        placeholder="Sur-titre (ex: 01 // Capacités)"
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-indigo-300 text-[10.5px] outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.headline || ''}
+                        onChange={(e) => updateSelectedBlock('headline', e.target.value)}
+                        placeholder="Titre principal"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                      />
+                      <textarea
+                        rows={2}
+                        value={currentSelectedBlock.data?.subheadline || ''}
+                        onChange={(e) => updateSelectedBlock('subheadline', e.target.value)}
+                        placeholder="Sous-titre..."
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10.5px] outline-none resize-none"
+                      />
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[10px] font-bold text-slate-400">Colonnes / Cartes Bento</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.cards || [];
+                            updateSelectedBlock('cards', [
+                              ...prev,
+                              { id: `b_${Date.now()}`, span: 5, badge: 'MODULE', title: 'Nouvelle Carte', description: 'Description...', tags: ['Tag 1'] },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-blue-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter colonne
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.cards || []).map((card, cIdx) => (
+                        <div key={card.id || cIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <select
+                              value={Number(card.span) === 4 ? '4' : Number(card.span) === 5 ? '5' : '7'}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cards || []).map((it, i) =>
+                                  i === cIdx ? { ...it, span: Number(e.target.value) } : it
+                                );
+                                updateSelectedBlock('cards', next);
+                              }}
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-indigo-300 font-bold"
+                            >
+                              <option value="7">Large (7/12)</option>
+                              <option value="5">Moyenne (5/12)</option>
+                              <option value="4">3 Col (4/12)</option>
+                            </select>
+                            <input
+                              type="text"
+                              value={card.badge || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cards || []).map((it, i) =>
+                                  i === cIdx ? { ...it, badge: e.target.value } : it
+                                );
+                                updateSelectedBlock('cards', next);
+                              }}
+                              placeholder="Badge"
+                              className="flex-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => updateSelectedBlock('cards', (currentSelectedBlock.data?.cards || []).filter((_, i) => i !== cIdx))}
+                              className="text-rose-400 text-[10px] font-bold px-1.5 cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            value={card.title || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.cards || []).map((it, i) =>
+                                i === cIdx ? { ...it, title: e.target.value } : it
+                              );
+                              updateSelectedBlock('cards', next);
+                            }}
+                            placeholder="Titre carte"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[11px] font-bold text-white"
+                          />
+                          <textarea
+                            rows={2}
+                            value={card.description || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.cards || []).map((it, i) =>
+                                i === cIdx ? { ...it, description: e.target.value } : it
+                              );
+                              updateSelectedBlock('cards', next);
+                            }}
+                            placeholder="Description..."
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-slate-300 resize-none"
+                          />
+                          <input
+                            type="text"
+                            value={(card.tags || []).join(', ')}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.cards || []).map((it, i) =>
+                                i === cIdx ? { ...it, tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) } : it
+                              );
+                              updateSelectedBlock('cards', next);
+                            }}
+                            placeholder="Tags séparés par virgule"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-slate-400"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Études de Cas Filtrables (case_studies_pro) */}
+                  {currentSelectedBlock.type === 'case_studies_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <span className="text-[10.5px] font-black uppercase text-blue-400 block">
+                        📊 Études de Cas & Portfolio
+                      </span>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.eyebrow || ''}
+                        onChange={(e) => updateSelectedBlock('eyebrow', e.target.value)}
+                        placeholder="Sur-titre"
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-indigo-300 text-[10.5px] outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.headline || ''}
+                        onChange={(e) => updateSelectedBlock('headline', e.target.value)}
+                        placeholder="Titre section"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                      />
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[10px] font-bold text-slate-400">Projets / Cartes</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.cases || [];
+                            updateSelectedBlock('cases', [
+                              ...prev,
+                              { id: `c_${Date.now()}`, category: 'SAAS', tag: 'SAAS', metric: '+180% ROI', metricTitle: 'Performance', metricValue: 'LIVE', progress: 85, title: 'Nouveau Projet', description: 'Description...', stack: 'REACT • CLOUD', year: '2026' },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-blue-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter projet
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.cases || []).map((cs, cIdx) => (
+                        <div key={cs.id || cIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <input
+                              type="text"
+                              value={cs.title || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cases || []).map((it, i) =>
+                                  i === cIdx ? { ...it, title: e.target.value } : it
+                                );
+                                updateSelectedBlock('cases', next);
+                              }}
+                              placeholder="Nom du projet"
+                              className="flex-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[11px] font-bold text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => updateSelectedBlock('cases', (currentSelectedBlock.data?.cases || []).filter((_, i) => i !== cIdx))}
+                              className="text-rose-400 text-[10px] font-bold px-1.5 cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1">
+                            <input
+                              type="text"
+                              value={cs.category || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cases || []).map((it, i) =>
+                                  i === cIdx ? { ...it, category: e.target.value } : it
+                                );
+                                updateSelectedBlock('cases', next);
+                              }}
+                              placeholder="Catégorie filtre"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-indigo-300"
+                            />
+                            <input
+                              type="text"
+                              value={cs.metric || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.cases || []).map((it, i) =>
+                                  i === cIdx ? { ...it, metric: e.target.value } : it
+                                );
+                                updateSelectedBlock('cases', next);
+                              }}
+                              placeholder="Métrique (+240%)"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-emerald-400"
+                            />
+                          </div>
+                          <textarea
+                            rows={2}
+                            value={cs.description || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.cases || []).map((it, i) =>
+                                i === cIdx ? { ...it, description: e.target.value } : it
+                              );
+                              updateSelectedBlock('cases', next);
+                            }}
+                            placeholder="Description..."
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-slate-300 resize-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Protocole 4 Phases (protocol_steps_pro) */}
+                  {currentSelectedBlock.type === 'protocol_steps_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <span className="text-[10.5px] font-black uppercase text-blue-400 block">
+                        🧭 Protocole en Phases
+                      </span>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.eyebrow || ''}
+                        onChange={(e) => updateSelectedBlock('eyebrow', e.target.value)}
+                        placeholder="Sur-titre"
+                        className="w-full px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-indigo-300 text-[10.5px] outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.headline || ''}
+                        onChange={(e) => updateSelectedBlock('headline', e.target.value)}
+                        placeholder="Titre principal"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                      />
+                      {(currentSelectedBlock.data?.steps || []).map((st, sIdx) => (
+                        <div key={st.id || sIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+                          <div className="grid grid-cols-3 gap-1">
+                            <input
+                              type="text"
+                              value={st.stepLabel || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.steps || []).map((it, i) =>
+                                  i === sIdx ? { ...it, stepLabel: e.target.value } : it
+                                );
+                                updateSelectedBlock('steps', next);
+                              }}
+                              placeholder="PHASE 01"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-indigo-300 font-bold"
+                            />
+                            <input
+                              type="text"
+                              value={st.title || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.steps || []).map((it, i) =>
+                                  i === sIdx ? { ...it, title: e.target.value } : it
+                                );
+                                updateSelectedBlock('steps', next);
+                              }}
+                              placeholder="Titre phase"
+                              className="col-span-2 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10.5px] font-bold text-white"
+                            />
+                          </div>
+                          <textarea
+                            rows={2}
+                            value={st.description || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.steps || []).map((it, i) =>
+                                i === sIdx ? { ...it, description: e.target.value } : it
+                              );
+                              updateSelectedBlock('steps', next);
+                            }}
+                            placeholder="Description..."
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-slate-300 resize-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Simulateur Budget & Délais (roi_simulator_pro) */}
+                  {currentSelectedBlock.type === 'roi_simulator_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <span className="text-[10.5px] font-black uppercase text-blue-400 block">
+                        🧮 Simulateur Budget & Délais
+                      </span>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.headline || ''}
+                        onChange={(e) => updateSelectedBlock('headline', e.target.value)}
+                        placeholder="Titre simulateur"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.currencySymbol || '$'}
+                          onChange={(e) => updateSelectedBlock('currencySymbol', e.target.value)}
+                          placeholder="Devise ($ / € / F)"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px]"
+                        />
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.ctaText || ''}
+                          onChange={(e) => updateSelectedBlock('ctaText', e.target.value)}
+                          placeholder="Texte CTA"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-blue-300 text-[10.5px]"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[10px] font-bold text-slate-400">Options cochables</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.modules || [];
+                            updateSelectedBlock('modules', [
+                              ...prev,
+                              { id: `m_${Date.now()}`, title: 'Nouveau Module', subtitle: 'Détails...', price: 5000, weeks: 2, badge: '+2 sem.', checked: false },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-blue-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter module
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.modules || []).map((mod, mIdx) => (
+                        <div key={mod.id || mIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <input
+                              type="text"
+                              value={mod.title || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.modules || []).map((it, i) =>
+                                  i === mIdx ? { ...it, title: e.target.value } : it
+                                );
+                                updateSelectedBlock('modules', next);
+                              }}
+                              placeholder="Titre option"
+                              className="flex-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10.5px] font-bold text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => updateSelectedBlock('modules', (currentSelectedBlock.data?.modules || []).filter((_, i) => i !== mIdx))}
+                              className="text-rose-400 text-[10px] font-bold px-1.5 cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1">
+                            <input
+                              type="number"
+                              value={mod.price ?? 0}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.modules || []).map((it, i) =>
+                                  i === mIdx ? { ...it, price: Number(e.target.value) } : it
+                                );
+                                updateSelectedBlock('modules', next);
+                              }}
+                              placeholder="Prix"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-emerald-300"
+                            />
+                            <input
+                              type="number"
+                              value={mod.weeks ?? 0}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.modules || []).map((it, i) =>
+                                  i === mIdx ? { ...it, weeks: Number(e.target.value) } : it
+                                );
+                                updateSelectedBlock('modules', next);
+                              }}
+                              placeholder="Semaines"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-indigo-300"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Grille Spécialistes / Équipe (specialists_grid_pro) */}
+                  {currentSelectedBlock.type === 'specialists_grid_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <span className="text-[10.5px] font-black uppercase text-blue-400 block">
+                        🩺 Équipe & Spécialistes
+                      </span>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.headline || ''}
+                        onChange={(e) => updateSelectedBlock('headline', e.target.value)}
+                        placeholder="Titre section"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                      />
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[10px] font-bold text-slate-400">Profils</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.members || [];
+                            updateSelectedBlock('members', [
+                              ...prev,
+                              { id: `sp_${Date.now()}`, badge: 'SPÉCIALISTE', role: 'Département', name: 'Dr. Nouveau Praticien', bio: 'Expertise clinique...', languages: 'FR • EN', ctaText: 'Téléconsultation →', image: '' },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-blue-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter profil
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.members || []).map((m, mIdx) => (
+                        <div key={m.id || mIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <input
+                              type="text"
+                              value={m.name || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.members || []).map((it, i) =>
+                                  i === mIdx ? { ...it, name: e.target.value } : it
+                                );
+                                updateSelectedBlock('members', next);
+                              }}
+                              placeholder="Nom du praticien"
+                              className="flex-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10.5px] font-bold text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => updateSelectedBlock('members', (currentSelectedBlock.data?.members || []).filter((_, i) => i !== mIdx))}
+                              className="text-rose-400 text-[10px] font-bold px-1.5 cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            value={m.role || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.members || []).map((it, i) =>
+                                i === mIdx ? { ...it, role: e.target.value } : it
+                              );
+                              updateSelectedBlock('members', next);
+                            }}
+                            placeholder="Spécialité / Rôle"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-teal-300"
+                          />
+                          <input
+                            type="url"
+                            value={m.image || ''}
+                            onChange={(e) => {
+                              const next = (currentSelectedBlock.data?.members || []).map((it, i) =>
+                                i === mIdx ? { ...it, image: e.target.value } : it
+                              );
+                              updateSelectedBlock('members', next);
+                            }}
+                            placeholder="URL Photo"
+                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-slate-300"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Réservation WhatsApp & Mobile Money (booking_whatsapp_momo) */}
+                  {currentSelectedBlock.type === 'booking_whatsapp_momo' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-emerald-400 block">
+                        📅 Réservation WhatsApp & Mobile Money
+                      </span>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.headline || ''}
+                        onChange={(e) => updateSelectedBlock('headline', e.target.value)}
+                        placeholder="Titre réservation"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.whatsappNumber || ''}
+                          onChange={(e) => updateSelectedBlock('whatsappNumber', e.target.value)}
+                          placeholder="N° WhatsApp (ex: 22507...)"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-emerald-300 text-[10.5px]"
+                        />
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.consultationFee || ''}
+                          onChange={(e) => updateSelectedBlock('consultationFee', e.target.value)}
+                          placeholder="Tarif (ex: 25 000 FCFA)"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-blue-300 text-[10.5px]"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.momoLabel || ''}
+                        onChange={(e) => updateSelectedBlock('momoLabel', e.target.value)}
+                        placeholder="Libellé Mobile Money"
+                        className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10.5px]"
+                      />
+                      <textarea
+                        rows={3}
+                        value={(currentSelectedBlock.data?.specialties || []).join('\n')}
+                        onChange={(e) =>
+                          updateSelectedBlock('specialties', e.target.value.split('\n').map((s) => s.trim()).filter(Boolean))
+                        }
+                        placeholder="1 spécialité par ligne"
+                        className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-[10.5px]"
+                      />
+                      <input
+                        type="text"
+                        value={(currentSelectedBlock.data?.timeSlots || []).join(', ')}
+                        onChange={(e) =>
+                          updateSelectedBlock('timeSlots', e.target.value.split(',').map((s) => s.trim()).filter(Boolean))
+                        }
+                        placeholder="Créneaux (ex: 09:00, 11:00, 14:30)"
+                        className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10.5px]"
+                      />
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.buttonText || ''}
+                        onChange={(e) => updateSelectedBlock('buttonText', e.target.value)}
+                        placeholder="Texte bouton"
+                        className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-blue-300 text-[10.5px] font-bold"
+                      />
+                    </div>
+                  )}
+
+                  {/* Éditeur Carte Gastronomique & Commande WhatsApp (gastro_menu_cart) */}
+                  {currentSelectedBlock.type === 'gastro_menu_cart' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                      <span className="text-[10.5px] font-black uppercase text-blue-400 block">
+                        🍽️ Carte & Commande WhatsApp
+                      </span>
+                      <input
+                        type="text"
+                        value={currentSelectedBlock.data?.headline || ''}
+                        onChange={(e) => updateSelectedBlock('headline', e.target.value)}
+                        placeholder="Titre de la carte"
+                        className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.whatsappNumber || ''}
+                          onChange={(e) => updateSelectedBlock('whatsappNumber', e.target.value)}
+                          placeholder="WhatsApp (22507...)"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-emerald-300 text-[10.5px]"
+                        />
+                        <input
+                          type="text"
+                          value={currentSelectedBlock.data?.currencyLabel || 'FCFA'}
+                          onChange={(e) => updateSelectedBlock('currencyLabel', e.target.value)}
+                          placeholder="Devise (FCFA)"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-blue-300 text-[10.5px]"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[10px] font-bold text-slate-400">Plats & Créations</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prev = currentSelectedBlock.data?.dishes || [];
+                            updateSelectedBlock('dishes', [
+                              ...prev,
+                              { id: `d_${Date.now()}`, category: 'plats', badge: 'CHEF', name: 'Nouveau Plat', price: 22000, description: 'Description gastronomique...', image: '' },
+                            ]);
+                          }}
+                          className="text-[10px] font-bold text-blue-400 hover:underline cursor-pointer"
+                        >
+                          + Ajouter plat
+                        </button>
+                      </div>
+                      {(currentSelectedBlock.data?.dishes || []).map((dish, dIdx) => (
+                        <div key={dish.id || dIdx} className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <input
+                              type="text"
+                              value={dish.name || ''}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.dishes || []).map((it, i) =>
+                                  i === dIdx ? { ...it, name: e.target.value } : it
+                                );
+                                updateSelectedBlock('dishes', next);
+                              }}
+                              placeholder="Nom du plat"
+                              className="flex-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10.5px] font-bold text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => updateSelectedBlock('dishes', (currentSelectedBlock.data?.dishes || []).filter((_, i) => i !== dIdx))}
+                              className="text-rose-400 text-[10px] font-bold px-1.5 cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1">
+                            <select
+                              value={dish.category || 'plats'}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.dishes || []).map((it, i) =>
+                                  i === dIdx ? { ...it, category: e.target.value } : it
+                                );
+                                updateSelectedBlock('dishes', next);
+                              }}
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-blue-300"
+                            >
+                              <option value="entrees">Entrées</option>
+                              <option value="plats">Plats Nobles</option>
+                              <option value="desserts">Desserts & Cave</option>
+                            </select>
+                            <input
+                              type="number"
+                              value={dish.price ?? 0}
+                              onChange={(e) => {
+                                const next = (currentSelectedBlock.data?.dishes || []).map((it, i) =>
+                                  i === dIdx ? { ...it, price: Number(e.target.value) } : it
+                                );
+                                updateSelectedBlock('dishes', next);
+                              }}
+                              placeholder="Prix"
+                              className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-emerald-300"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Éditeur Hero Télémétrie ECG (clinical_telemetry_hero) */}
+                  {currentSelectedBlock.type === 'clinical_telemetry_hero' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-teal-400 block">
+                        💓 Hero Télémétrie ECG & KPIs
+                      </span>
+                      <input type="text" value={currentSelectedBlock.data?.promoBadge || ''} onChange={(e) => updateSelectedBlock('promoBadge', e.target.value)} placeholder="Badge villes" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-teal-300" />
+                      <input type="text" value={currentSelectedBlock.data?.headline || ''} onChange={(e) => updateSelectedBlock('headline', e.target.value)} placeholder="Titre principal" className="w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-[11px] font-bold text-white" />
+                      <textarea rows={2} value={currentSelectedBlock.data?.subheadline || ''} onChange={(e) => updateSelectedBlock('subheadline', e.target.value)} placeholder="Sous-titre..." className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-slate-300 resize-none" />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input type="text" value={currentSelectedBlock.data?.buttonText || ''} onChange={(e) => updateSelectedBlock('buttonText', e.target.value)} placeholder="Bouton principal" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-white" />
+                        <input type="text" value={currentSelectedBlock.data?.whatsappNumber || ''} onChange={(e) => updateSelectedBlock('whatsappNumber', e.target.value)} placeholder="N° WhatsApp" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-emerald-300" />
+                      </div>
+                      <input type="text" value={currentSelectedBlock.data?.telemetryTitle || ''} onChange={(e) => updateSelectedBlock('telemetryTitle', e.target.value)} placeholder="Titre carte télémétrie" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-white" />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input type="url" value={currentSelectedBlock.data?.photo1 || ''} onChange={(e) => updateSelectedBlock('photo1', e.target.value)} placeholder="URL Photo 1" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300" />
+                        <input type="url" value={currentSelectedBlock.data?.photo2 || ''} onChange={(e) => updateSelectedBlock('photo2', e.target.value)} placeholder="URL Photo 2" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300" />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Éditeur Plateau Technique & Check-Up (clinical_plateau_pro) */}
+                  {currentSelectedBlock.type === 'clinical_plateau_pro' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-teal-400 block">
+                        🏥 Plateau Technique (Fond Sombre)
+                      </span>
+                      <input type="text" value={currentSelectedBlock.data?.headline || ''} onChange={(e) => updateSelectedBlock('headline', e.target.value)} placeholder="Titre plateau" className="w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-[11px] font-bold text-white" />
+                      <input type="text" value={currentSelectedBlock.data?.checkupTitle || ''} onChange={(e) => updateSelectedBlock('checkupTitle', e.target.value)} placeholder="Titre Check-Up" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-teal-300" />
+                      <input type="text" value={currentSelectedBlock.data?.checkupDuration || ''} onChange={(e) => updateSelectedBlock('checkupDuration', e.target.value)} placeholder="Durée (ex: 1 Journée)" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-blue-300" />
+                    </div>
+                  )}
+
+                  {/* Éditeur Bannière Patients Internationaux (international_desk_banner) */}
+                  {currentSelectedBlock.type === 'international_desk_banner' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-teal-400 block">
+                        ✈️ Bannière Patients Internationaux
+                      </span>
+                      <input type="text" value={currentSelectedBlock.data?.headline || ''} onChange={(e) => updateSelectedBlock('headline', e.target.value)} placeholder="Titre bannière" className="w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-[11px] font-bold text-white" />
+                      <textarea rows={2} value={currentSelectedBlock.data?.subheadline || ''} onChange={(e) => updateSelectedBlock('subheadline', e.target.value)} placeholder="Description..." className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-slate-300 resize-none" />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input type="text" value={currentSelectedBlock.data?.whatsappNumber || ''} onChange={(e) => updateSelectedBlock('whatsappNumber', e.target.value)} placeholder="N° WhatsApp" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-emerald-300" />
+                        <input type="text" value={currentSelectedBlock.data?.ctaText || ''} onChange={(e) => updateSelectedBlock('ctaText', e.target.value)} placeholder="Texte CTA" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-white" />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Éditeur Hero Architectural Centré (flagship_centered_hero) */}
+                  {currentSelectedBlock.type === 'flagship_centered_hero' && (
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[10.5px] font-black uppercase text-indigo-400 block">
+                        🌐 Hero Centré & 4 KPIs + Modale Brief
+                      </span>
+                      <input type="text" value={currentSelectedBlock.data?.promoBadge || ''} onChange={(e) => updateSelectedBlock('promoBadge', e.target.value)} placeholder="Badge stratégique" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-indigo-300" />
+                      <input type="text" value={currentSelectedBlock.data?.headline || ''} onChange={(e) => updateSelectedBlock('headline', e.target.value)} placeholder="Titre principal" className="w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-[11px] font-bold text-white" />
+                      <textarea rows={2} value={currentSelectedBlock.data?.subheadline || ''} onChange={(e) => updateSelectedBlock('subheadline', e.target.value)} placeholder="Sous-titre..." className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-slate-300 resize-none" />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input type="text" value={currentSelectedBlock.data?.buttonText || ''} onChange={(e) => updateSelectedBlock('buttonText', e.target.value)} placeholder="CTA Principal (Modale)" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-white" />
+                        <input type="text" value={currentSelectedBlock.data?.secondaryText || ''} onChange={(e) => updateSelectedBlock('secondaryText', e.target.value)} placeholder="CTA Secondaire" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300" />
+                      </div>
+                      <input type="text" value={currentSelectedBlock.data?.modalTitle || ''} onChange={(e) => updateSelectedBlock('modalTitle', e.target.value)} placeholder="Titre Modale Brief" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10.5px] text-blue-300" />
+                    </div>
+                  )}
+
+                    {currentSelectedBlock.type === 'flex_container' && (
+                      <button
+                        type="button"
+                        onClick={() => setFlexStudioBlockId(currentSelectedBlock.id)}
+                        className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-blue-700 via-blue-600 to-cyan-600 hover:brightness-110 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-900/40 cursor-pointer"
+                      >
+                        <Layers className="w-4 h-4" />
+                        <span>Ouvrir FlexStudio Pro (3 Onglets &amp; Export)</span>
+                      </button>
+                    )}
+
+                    <FunnelModularProInspector
+                      block={currentSelectedBlock}
+                      updateField={updateSelectedBlock}
+                      appStore={appStore}
+                    />
+                    </>
+                  )}
+
+                  {inspectorTab === 'style' && (
+                    <FunnelPixelStyleTab
+                      pixelStyle={currentSelectedBlock.data?.pixelStyle || {}}
+                      device={canvasDevice}
+                      onChange={(nextStyle) => updateSelectedBlock('pixelStyle', nextStyle)}
+                      onReset={() => updateSelectedBlock('pixelStyle', {})}
+                    />
+                  )}
+
+                  {inspectorTab === 'responsive' && (
+                    <FunnelResponsiveTab
+                      pixelStyle={currentSelectedBlock.data?.pixelStyle || {}}
+                      onChange={(nextStyle) => updateSelectedBlock('pixelStyle', nextStyle)}
+                    />
+                  )}
+
+                  {inspectorTab === 'tree' && (
+                    <div className="space-y-2 animate-in fade-in duration-150">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-blue-400 block">
+                        🌳 Arborescence ({currentStepBlocks.length} sections)
+                      </span>
+                      <div className="space-y-1.5">
+                        {currentStepBlocks.map((b, bIdx) => (
+                          <div
+                            key={b.id}
+                            onClick={() => setSelectedBlockId(b.id)}
+                            className={`p-2 rounded-xl border flex items-center justify-between gap-2 cursor-pointer transition ${
+                              b.id === selectedBlockId
+                                ? 'bg-blue-600/15 border-blue-600 text-white'
+                                : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                            }`}
+                          >
+                            <span className="text-[11px] font-bold truncate">
+                              #{bIdx + 1} {b.name}
+                            </span>
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={bIdx === 0}
+                                onClick={(e) => { e.stopPropagation(); moveBlock(bIdx, 'up'); }}
+                                className="p-1 rounded hover:bg-slate-800 disabled:opacity-25 cursor-pointer"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={bIdx === currentStepBlocks.length - 1}
+                                onClick={(e) => { e.stopPropagation(); moveBlock(bIdx, 'down'); }}
+                                className="p-1 rounded hover:bg-slate-800 disabled:opacity-25 cursor-pointer"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); deleteBlock(bIdx); }}
+                                className="p-1 rounded hover:bg-rose-950/60 text-rose-400 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                 </div>
 
               ) : (
@@ -2425,7 +5745,7 @@ export const UltimateFunnelBuilder = ({
                     <button
                       onClick={() => setCodeTab('html')}
                       className={`py-1 rounded-lg transition cursor-pointer ${
-                        codeTab === 'html' ? 'bg-slate-800 text-amber-400 font-bold' : 'text-slate-400 hover:text-white'
+                        codeTab === 'html' ? 'bg-slate-800 text-blue-400 font-bold' : 'text-slate-400 hover:text-white'
                       }`}
                     >
                       HTML
@@ -2453,7 +5773,7 @@ export const UltimateFunnelBuilder = ({
                     <div className="px-3 py-1.5 bg-[#161b22] border-b border-slate-800/80 flex items-center justify-between text-[10px] font-mono text-slate-400">
                       <span className="flex items-center gap-1.5">
                         <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80 inline-block" />
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80 inline-block" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-blue-600/80 inline-block" />
                         <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block" />
                         <span className="ml-2 font-bold text-slate-300">
                           {codeTab === 'html' ? 'block.html' : codeTab === 'css' ? 'theme.css' : 'tracking-pixels.js'}
@@ -2480,7 +5800,7 @@ export const UltimateFunnelBuilder = ({
                     className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 transition cursor-pointer active:scale-95"
                   >
                     <Check className="w-4 h-4 text-emerald-300" />
-                    <span>Appliquer et Injecter au Canvas ⚡</span>
+                    <span>Appliquer et Injecter au Canvas </span>
                   </button>
                 </div>
               )}
@@ -2491,35 +5811,236 @@ export const UltimateFunnelBuilder = ({
       </div>
 
       {/* ================================================================== */}
-      {/* BOUTONS FLOTTANTS (FAB) MOBILE : ACCÈS RAPIDE TIROIRS (lg:hidden)  */}
+      {/* SIDEBAR MOBILE DÉPLIABLE CLASSÉE PAR PRIORITÉ & PLAN D'ACTION         */}
       {/* ================================================================== */}
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] lg:hidden flex items-center gap-3 bg-slate-900/95 backdrop-blur-xl p-2 rounded-2xl border border-slate-700/80 shadow-[0_12px_40px_rgba(0,0,0,0.85)]">
-        <button
-          type="button"
-          onClick={() => {
-            setIsModulesOpen(true);
-            setIsSettingsOpen(false);
-            try { playTapBeep(); } catch (e) {}
-          }}
-          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg shadow-amber-500/30 active:scale-95 transition cursor-pointer"
+      {isMobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-[260] bg-black/75 backdrop-blur-sm flex justify-end animate-in fade-in duration-150"
+          onClick={() => setIsMobileMenuOpen(false)}
         >
-          <Plus className="w-4 h-4 stroke-[3]" />
-          <span>Modules</span>
-        </button>
+          <aside
+            className="w-[86vw] max-w-xs h-full bg-[#071126] border-l border-blue-900/60 shadow-2xl flex flex-col text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3.5 border-b border-blue-900/50 bg-[#040a18] flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 text-blue-400" />
+                <span className="text-sm font-black tracking-tight">Plan d&apos;Action Builder</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="p-1.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] text-blue-200 hover:text-white border border-blue-500/30 cursor-pointer"
+                title="Fermer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setIsSettingsOpen(true);
-            setIsModulesOpen(false);
-            try { playTapBeep(); } catch (e) {}
-          }}
-          className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-xs flex items-center gap-1.5 border border-slate-700 active:scale-95 transition cursor-pointer shadow-md"
-        >
-          <Sliders className="w-4 h-4 text-indigo-400" />
-          <span>Éditer</span>
-        </button>
-      </div>
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-5 text-xs">
+              {/* PRIORITÉ 1 : CONSTRUIRE */}
+              <div className="space-y-2">
+                <div className="text-[10px] font-black uppercase tracking-wider text-blue-400 px-1">
+                  1. Construire
+                </div>
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsModulesOpen(true);
+                      setIsSettingsOpen(false);
+                      try { playTapBeep(); } catch {}
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-blue-700 via-blue-600 to-blue-500 text-white font-bold flex items-center gap-2.5 shadow-md cursor-pointer active:scale-95"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Ajouter un Bloc / Outils</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsAiChatOpen(true);
+                      try { playTapBeep(); } catch {}
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Bot className="w-4 h-4 text-blue-400" />
+                    <span>Générer avec IA Canvas</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsThemeKitsModalOpen(true);
+                      try { playTapBeep(); } catch {}
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Palette className="w-4 h-4 text-blue-400" />
+                    <span>Modèles AppsMarket</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsAddPageModalOpen(true);
+                      try { playTapBeep(); } catch {}
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Layout className="w-4 h-4 text-blue-400" />
+                    <span>Ajouter une Page</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* PRIORITÉ 2 : ÉDITER & COLLABORER */}
+              <div className="space-y-2">
+                <div className="text-[10px] font-black uppercase tracking-wider text-blue-400 px-1">
+                  2. Éditer &amp; Collaborer
+                </div>
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsSettingsOpen(true);
+                      setIsModulesOpen(false);
+                      try { playTapBeep(); } catch {}
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Sliders className="w-4 h-4 text-blue-400" />
+                    <span>Inspecteur du Bloc</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsCollabPopoverOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center justify-between cursor-pointer active:scale-95"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Users className="w-4 h-4 text-blue-400" />
+                      <span>Live Collab</span>
+                    </span>
+                    <span className="text-[10px] text-blue-300">
+                      {isCollabEnabled ? `${collabPeers.length + 1} actif(s)` : 'Off'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsVersionsDrawerOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center justify-between cursor-pointer active:scale-95"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <History className="w-4 h-4 text-blue-400" />
+                      <span>Versions &amp; Rollback</span>
+                    </span>
+                    <span className="text-[10px] text-blue-300">{builderVersions.length}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      void handleSave();
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Save className="w-4 h-4 text-blue-400" />
+                    <span>{saveStatus === 'saved' ? 'Enregistré' : 'Sauvegarder'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* PRIORITÉ 3 : TESTER, EXPORTER & PUBLIER */}
+              <div className="space-y-2">
+                <div className="text-[10px] font-black uppercase tracking-wider text-blue-400 px-1">
+                  3. Tester, Exporter &amp; Publier
+                </div>
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIsMobileMenuOpen(false);
+                      await handleSave();
+                      setIsPublishAuditModalOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-blue-700 via-blue-600 to-blue-500 text-white font-bold flex items-center gap-2.5 shadow-md cursor-pointer active:scale-95"
+                  >
+                    <Rocket className="w-4 h-4" />
+                    <span>Audit &amp; Publier (1-Clic)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsWorkbenchOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Terminal className="w-4 h-4 text-blue-400" />
+                    <span>Code &amp; Agent IA</span>
+                  </button>
+
+                  <a
+                    href={publicFunnelUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      try { playTapBeep(); } catch {}
+                      void handleSave();
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Eye className="w-4 h-4 text-blue-400" />
+                    <span>Voir en direct</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsElementorModalOpen(true);
+                      try { playTapBeep(); } catch {}
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1b38] hover:bg-[#13264d] border border-blue-500/30 text-blue-100 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <FileCode2 className="w-4 h-4 text-blue-400" />
+                    <span>Exporter HTML / JSON</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsDeleteModalOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/30 text-rose-300 font-bold flex items-center gap-2.5 cursor-pointer active:scale-95"
+                  >
+                    <Trash2 className="w-4 h-4 text-rose-400" />
+                    <span>Supprimer le projet</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
 
       {/* ================================================================== */}
       {/* MODALE 1 : PUBLIER SUR LE WEB                                      */}
@@ -2610,7 +6131,7 @@ export const UltimateFunnelBuilder = ({
             <div className="rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden shadow-lg">
               <div className="h-32 bg-cover bg-center" style={{ backgroundImage: `url(${activeSource.image})` }} />
               <div className="p-4 space-y-1">
-                <span className="text-[10px] font-black uppercase text-amber-400">NaNa Academy</span>
+                <span className="text-[10px] font-black uppercase text-blue-400">NaNa Academy</span>
                 <h4 className="text-xs font-black text-white leading-snug">{activeSource.title}</h4>
                 <p className="text-[11px] text-slate-400 line-clamp-2">{activeSource.subtitle}</p>
               </div>
@@ -2649,8 +6170,8 @@ export const UltimateFunnelBuilder = ({
       {/* ================================================================== */}
       {activePublishModal === 'internal' && (
         <div className="fixed inset-0 z-[130] bg-black/85 flex items-center justify-center p-4 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-slate-900 border border-amber-500/40 rounded-3xl p-6 shadow-2xl text-center space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto">
+          <div className="w-full max-w-md bg-slate-900 border border-blue-600/40 rounded-3xl p-6 shadow-2xl text-center space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-blue-600/10 text-blue-400 flex items-center justify-center mx-auto">
               <Compass className="w-7 h-7" />
             </div>
 
@@ -2687,7 +6208,7 @@ export const UltimateFunnelBuilder = ({
                   triggerToast('Tunnel publié avec succès dans le catalogue interne NaNa ! 🚀');
                   try { playCashChime(); } catch (e) {}
                 }}
-                className="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow-lg shadow-amber-500/20"
+                className="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs cursor-pointer shadow-lg shadow-blue-600/20"
               >
                 Confirmer la Publication
               </button>
@@ -2706,13 +6227,13 @@ export const UltimateFunnelBuilder = ({
             {/* Entête de la Modale */}
             <div className="flex items-center justify-between p-5 border-b border-slate-800 bg-slate-950/60">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center shadow-lg shadow-amber-500/10">
+                <div className="w-10 h-10 rounded-2xl bg-blue-600/10 border border-blue-600/30 text-blue-400 flex items-center justify-center shadow-lg shadow-blue-600/10">
                   <Settings className="w-5 h-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-black text-white">Paramètres & Personnalisation</h3>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-blue-600/10 text-blue-400 border border-blue-600/20 text-[10px] font-bold">
                       Global Funnel Studio
                     </span>
                   </div>
@@ -2755,7 +6276,7 @@ export const UltimateFunnelBuilder = ({
                     }}
                     className={`px-3.5 py-2.5 rounded-t-xl text-xs font-bold flex items-center gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
                       isActive
-                        ? 'border-amber-400 text-amber-400 bg-slate-800/50'
+                        ? 'border-blue-400 text-blue-400 bg-slate-800/50'
                         : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/20'
                     }`}
                   >
@@ -2774,7 +6295,7 @@ export const UltimateFunnelBuilder = ({
                   {/* Presets */}
                   <div>
                     <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3 flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-amber-400" />
+                      <CheckCircle2 className="w-4 h-4 text-blue-400" />
                       <span>Palettes Modernes Autonomes (Claires, Éditoriales & Profondes — Sans Noir)</span>
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -2816,14 +6337,14 @@ export const UltimateFunnelBuilder = ({
                             }}
                             className={`p-3.5 rounded-2xl border transition-all cursor-pointer relative ${
                               isSelected
-                                ? 'bg-slate-800/90 border-amber-400 ring-2 ring-amber-400/30 shadow-lg'
+                                ? 'bg-slate-800/90 border-blue-400 ring-2 ring-blue-400/30 shadow-lg'
                                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
                             }`}
                           >
                             <div className="flex items-center justify-between mb-1.5">
                               <span className="text-xs font-black text-white">{p.name}</span>
                               {isSelected && (
-                                <CheckCircle2 className="w-4 h-4 text-amber-400" />
+                                <CheckCircle2 className="w-4 h-4 text-blue-400" />
                               )}
                             </div>
                             <p className="text-[11px] text-slate-400 mb-3">{p.desc}</p>
@@ -2834,7 +6355,7 @@ export const UltimateFunnelBuilder = ({
                                 <span className="w-5 h-5 rounded-full border border-white/20 shadow-inner" style={{ backgroundColor: p.bg }} title="Couleur de Fond" />
                               </div>
                               <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700">
-                                {p.category === 'light_modern' ? '☀️ Clair' : '✨ Profond'}
+                                {p.category === 'light_modern' ? '☀️ Clair' : 'Profond'}
                               </span>
                             </div>
                           </div>
@@ -2846,7 +6367,7 @@ export const UltimateFunnelBuilder = ({
                   {/* Combinaisons de Dégradés (Modules & Textes) */}
                   <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
                     <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-amber-400" />
+                      <Layers className="w-4 h-4 text-blue-400" />
                       <span>Combinaisons de Dégradés (Modules, Cartes & Textes)</span>
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2864,7 +6385,7 @@ export const UltimateFunnelBuilder = ({
                             }}
                             className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
                               isGradSelected
-                                ? 'bg-slate-800/90 border-amber-400 ring-1 ring-amber-400/30'
+                                ? 'bg-slate-800/90 border-blue-400 ring-1 ring-blue-400/30'
                                 : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
                             }`}
                           >
@@ -2978,13 +6499,13 @@ export const UltimateFunnelBuilder = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800">
                       <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-2 flex items-center gap-1.5">
-                        <Type className="w-3.5 h-3.5 text-amber-400" />
+                        <Type className="w-3.5 h-3.5 text-blue-400" />
                         <span>Police de Caractères</span>
                       </label>
                       <select
                         value={tempSettings.fontFamily || 'Inter'}
                         onChange={(e) => setTempSettings(prev => ({ ...prev, fontFamily: e.target.value }))}
-                        className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 cursor-pointer font-bold"
+                        className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-400 cursor-pointer font-bold"
                       >
                         <option value="Inter">Inter (Moderne & Épuré)</option>
                         <option value="Poppins">Poppins (Dynamique & Start-up)</option>
@@ -3002,7 +6523,7 @@ export const UltimateFunnelBuilder = ({
                       <select
                         value={tempSettings.borderRadius || 'rounded-2xl'}
                         onChange={(e) => setTempSettings(prev => ({ ...prev, borderRadius: e.target.value }))}
-                        className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 cursor-pointer font-bold"
+                        className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-400 cursor-pointer font-bold"
                       >
                         <option value="rounded-lg">Subtil (8px)</option>
                         <option value="rounded-xl">Moyen (12px)</option>
@@ -3017,7 +6538,7 @@ export const UltimateFunnelBuilder = ({
                   <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-between">
                     <div>
                       <h5 className="text-xs font-bold text-white flex items-center gap-2">
-                        <Zap className="w-3.5 h-3.5 text-amber-400" />
+                        <Zap className="w-3.5 h-3.5 text-blue-400" />
                         <span>Halo Lumineux Pulsant (CTA Glow Effect)</span>
                       </h5>
                       <p className="text-[11px] text-slate-400 mt-0.5">
@@ -3031,7 +6552,7 @@ export const UltimateFunnelBuilder = ({
                         onChange={(e) => setTempSettings(prev => ({ ...prev, ctaGlow: e.target.checked }))}
                         className="sr-only peer"
                       />
-                      <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                      <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
                     </label>
                   </div>
 
@@ -3059,7 +6580,7 @@ export const UltimateFunnelBuilder = ({
                               border: `1px solid ${alpha(previewTheme.primary, 0.35)}`
                             }}
                           >
-                            ⚡ Badge Offre Spéciale
+                             Badge Offre Spéciale
                           </span>
                           <h4 className="text-sm font-black max-w-md" style={{ color: previewTheme.text }}>
                             {tempSettings.funnelTitle || 'Titre de votre Tunnel de Vente'}
@@ -3098,7 +6619,7 @@ export const UltimateFunnelBuilder = ({
                       value={tempSettings.funnelTitle || ''}
                       onChange={(e) => setTempSettings(prev => ({ ...prev, funnelTitle: e.target.value }))}
                       placeholder="Ex: Masterclass Complète : Intelligence Artificielle & Automatisation"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-bold"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-bold"
                     />
                   </div>
 
@@ -3111,7 +6632,7 @@ export const UltimateFunnelBuilder = ({
                       value={tempSettings.funnelSubtitle || ''}
                       onChange={(e) => setTempSettings(prev => ({ ...prev, funnelSubtitle: e.target.value }))}
                       placeholder="Ex: Propulsez votre entreprise au niveau supérieur avec les outils de pointe."
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-medium resize-none leading-relaxed"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-medium resize-none leading-relaxed"
                     />
                   </div>
 
@@ -3125,7 +6646,7 @@ export const UltimateFunnelBuilder = ({
                         value={tempSettings.instructorName || ''}
                         onChange={(e) => setTempSettings(prev => ({ ...prev, instructorName: e.target.value }))}
                         placeholder="Ex: Prof. Amadou Traoré"
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-bold"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-bold"
                       />
                     </div>
 
@@ -3138,7 +6659,7 @@ export const UltimateFunnelBuilder = ({
                         value={tempSettings.instructorRole || ''}
                         onChange={(e) => setTempSettings(prev => ({ ...prev, instructorRole: e.target.value }))}
                         placeholder="Ex: Lead AI Architect • Intelligence Artificielle & Business"
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-bold"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-bold"
                       />
                     </div>
                   </div>
@@ -3153,7 +6674,7 @@ export const UltimateFunnelBuilder = ({
                         value={tempSettings.headerBadge || ''}
                         onChange={(e) => setTempSettings(prev => ({ ...prev, headerBadge: e.target.value }))}
                         placeholder="Ex: Espace Professeurs, Masterclass Certifiante..."
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-bold"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-bold"
                       />
                     </div>
 
@@ -3166,7 +6687,7 @@ export const UltimateFunnelBuilder = ({
                         value={tempSettings.logoUrl || ''}
                         onChange={(e) => setTempSettings(prev => ({ ...prev, logoUrl: e.target.value }))}
                         placeholder="https://..."
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-mono"
                       />
                     </div>
                   </div>
@@ -3187,9 +6708,9 @@ export const UltimateFunnelBuilder = ({
                           value={tempSettings.salePrice || ''}
                           onChange={(e) => setTempSettings(prev => ({ ...prev, salePrice: e.target.value }))}
                           placeholder="35000"
-                          className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-black"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-black"
                         />
-                        <span className="absolute right-3 top-2.5 text-xs text-amber-400 font-bold">F CFA</span>
+                        <span className="absolute right-3 top-2.5 text-xs text-blue-400 font-bold">F CFA</span>
                       </div>
                     </div>
 
@@ -3203,7 +6724,7 @@ export const UltimateFunnelBuilder = ({
                           value={tempSettings.originalPrice || ''}
                           onChange={(e) => setTempSettings(prev => ({ ...prev, originalPrice: e.target.value }))}
                           placeholder="75000"
-                          className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-400 placeholder-slate-500 focus:outline-none focus:border-amber-400 font-bold line-through"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-400 placeholder-slate-500 focus:outline-none focus:border-blue-400 font-bold line-through"
                         />
                         <span className="absolute right-3 top-2.5 text-xs text-slate-400 font-bold">F CFA</span>
                       </div>
@@ -3218,7 +6739,7 @@ export const UltimateFunnelBuilder = ({
                         value={tempSettings.discountBadge || ''}
                         onChange={(e) => setTempSettings(prev => ({ ...prev, discountBadge: e.target.value }))}
                         placeholder="-53% OFFRE LIMITÉE"
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-amber-300 placeholder-slate-500 focus:outline-none focus:border-amber-400 font-bold"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-blue-300 placeholder-slate-500 focus:outline-none focus:border-blue-400 font-bold"
                       />
                     </div>
                   </div>
@@ -3246,7 +6767,7 @@ export const UltimateFunnelBuilder = ({
                             type="checkbox"
                             checked={tempSettings[gateway.key] !== false}
                             onChange={(e) => setTempSettings(prev => ({ ...prev, [gateway.key]: e.target.checked }))}
-                            className="rounded border-slate-700 text-amber-500 focus:ring-amber-400 cursor-pointer"
+                            className="rounded border-slate-700 text-blue-600 focus:ring-blue-400 cursor-pointer"
                           />
                           <span className="text-sm">{gateway.icon}</span>
                           <span className="text-xs font-bold text-slate-200">{gateway.label}</span>
@@ -3265,9 +6786,59 @@ export const UltimateFunnelBuilder = ({
                       value={tempSettings.merchantWhatsapp || ''}
                       onChange={(e) => setTempSettings(prev => ({ ...prev, merchantWhatsapp: e.target.value }))}
                       placeholder="+225 07 00 00 00 00"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-mono"
                     />
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                        Devise d'affichage & facturation
+                      </label>
+                      <select
+                        value={tempSettings.currency || 'F CFA'}
+                        onChange={(e) => setTempSettings(prev => ({ ...prev, currency: e.target.value }))}
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-blue-400 font-bold"
+                      >
+                        <option value="F CFA">F CFA (XOF - Afrique de l'Ouest)</option>
+                        <option value="FCFA">FCFA (XAF - Afrique Centrale)</option>
+                        <option value="€">Euro (€)</option>
+                        <option value="$">Dollar US ($)</option>
+                        <option value="MAD">Dirham Marocain (MAD)</option>
+                        <option value="GNF">Franc Guinéen (GNF)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                        Redirection après paiement
+                      </label>
+                      <select
+                        value={tempSettings.redirectAfterPayment || 'auto'}
+                        onChange={(e) => setTempSettings(prev => ({ ...prev, redirectAfterPayment: e.target.value }))}
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-blue-400 font-bold"
+                      >
+                        <option value="auto">Page de remerciement automatique</option>
+                        <option value="whatsapp">Rediriger vers WhatsApp Marchand</option>
+                        <option value="custom_url">URL personnalisée</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {tempSettings.redirectAfterPayment === 'custom_url' && (
+                    <div>
+                      <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                        URL de redirection après paiement
+                      </label>
+                      <input
+                        type="url"
+                        value={tempSettings.redirectUrl || ''}
+                        onChange={(e) => setTempSettings(prev => ({ ...prev, redirectUrl: e.target.value }))}
+                        placeholder="https://votresite.com/merci"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-mono"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -3284,7 +6855,7 @@ export const UltimateFunnelBuilder = ({
                         onClick={() => setTempSettings(prev => ({ ...prev, hostingType: 'subdomain' }))}
                         className={`p-3.5 rounded-2xl border cursor-pointer transition ${
                           tempSettings.hostingType === 'subdomain'
-                            ? 'bg-slate-800/80 border-amber-400 ring-2 ring-amber-400/20'
+                            ? 'bg-slate-800/80 border-blue-400 ring-2 ring-blue-400/20'
                             : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
                         }`}
                       >
@@ -3299,13 +6870,13 @@ export const UltimateFunnelBuilder = ({
                         onClick={() => setTempSettings(prev => ({ ...prev, hostingType: 'custom_domain' }))}
                         className={`p-3.5 rounded-2xl border cursor-pointer transition ${
                           tempSettings.hostingType === 'custom_domain'
-                            ? 'bg-slate-800/80 border-amber-400 ring-2 ring-amber-400/20'
+                            ? 'bg-slate-800/80 border-blue-400 ring-2 ring-blue-400/20'
                             : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1">
                           <span className="text-xs font-black text-white">Nom de Domaine Personnalisé</span>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 text-[10px] font-bold">Pro</span>
+                          <span className="px-2 py-0.5 rounded-full bg-blue-600/20 text-blue-400 text-[10px] font-bold">Pro</span>
                         </div>
                         <p className="text-[11px] text-slate-400">Liez votre propre domaine (ex: formation.mon-site.com).</p>
                       </div>
@@ -3319,7 +6890,7 @@ export const UltimateFunnelBuilder = ({
                           <label className="text-xs font-bold text-slate-300 uppercase tracking-wider">
                             Votre Nom de Domaine (ex: www.maboutique.com ou promo.maboutique.com)
                           </label>
-                          <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
+                          <span className="text-[10px] font-bold text-blue-400 bg-blue-600/10 px-2 py-0.5 rounded-md border border-blue-600/20">
                             CNAME Requis
                           </span>
                         </div>
@@ -3328,7 +6899,7 @@ export const UltimateFunnelBuilder = ({
                           value={tempSettings.customDomain || ''}
                           onChange={(e) => setTempSettings(prev => ({ ...prev, customDomain: e.target.value.toLowerCase().trim() }))}
                           placeholder="promo.maboutique.com"
-                          className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-mono"
                         />
                       </div>
 
@@ -3336,7 +6907,7 @@ export const UltimateFunnelBuilder = ({
                       <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950/30 border border-slate-800 space-y-3 text-xs">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-xs">
+                            <div className="w-6 h-6 rounded-lg bg-blue-600/20 text-blue-400 flex items-center justify-center font-bold text-xs">
                               1
                             </div>
                             <h5 className="font-bold text-white text-xs">
@@ -3354,8 +6925,8 @@ export const UltimateFunnelBuilder = ({
 
                         {/* Carte Enregistrement CNAME */}
                         <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800/80 space-y-2 font-mono text-[11px]">
-                          <div className="text-[10px] uppercase font-bold tracking-wider text-amber-400 flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                          <div className="text-[10px] uppercase font-bold tracking-wider text-blue-400 flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
                             <span>Enregistrement CNAME Recommandé (Sous-domaine ou WWW) :</span>
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-slate-200">
@@ -3370,7 +6941,7 @@ export const UltimateFunnelBuilder = ({
                             <div className="p-2 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between">
                               <div>
                                 <span className="text-[10px] text-slate-400 block font-sans">Cible / Valeur :</span>
-                                <span className="font-bold text-amber-300">hosting.nsore.shop</span>
+                                <span className="font-bold text-blue-300">hosting.nsore.shop</span>
                               </div>
                               <button
                                 type="button"
@@ -3379,7 +6950,7 @@ export const UltimateFunnelBuilder = ({
                                   triggerToast('Cible "hosting.nsore.shop" copiée ! ✓');
                                   try { playValidationBeep(); } catch (e) {}
                                 }}
-                                className="p-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-amber-300 hover:text-white transition cursor-pointer"
+                                className="p-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-blue-300 hover:text-white transition cursor-pointer"
                                 title="Copier la cible"
                               >
                                 <Copy className="w-3.5 h-3.5" />
@@ -3393,13 +6964,13 @@ export const UltimateFunnelBuilder = ({
                           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                           <div>
                             <span className="text-slate-200 font-bold">Domaine racine (sans www) : </span>
-                            Créez un enregistrement <code className="text-amber-300 font-mono">CNAME</code> ou <code className="text-amber-300 font-mono">A</code> pointant vers <code className="text-amber-300 font-mono">cname.nsore.shop</code> (Réseau Cloudflare Edge & SSL automatique).
+                            Créez un enregistrement <code className="text-blue-300 font-mono">CNAME</code> ou <code className="text-blue-300 font-mono">A</code> pointant vers <code className="text-blue-300 font-mono">cname.nsore.shop</code> (Réseau Cloudflare Edge & SSL automatique).
                           </div>
                         </div>
 
                         <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-800/60">
                           <span className="flex items-center gap-1 text-slate-400">
-                            <Clock className="w-3 h-3 text-amber-400" />
+                            <Clock className="w-3 h-3 text-blue-400" />
                             <span>Propagation DNS : 5 à 30 minutes</span>
                           </span>
                           <span className="text-emerald-400 font-bold">
@@ -3415,11 +6986,11 @@ export const UltimateFunnelBuilder = ({
                           Lien de Partage Direct (Path-based URL universelle)
                         </label>
                         <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
-                          Accessible Immédiatement (Style Shopify / Systeme.io)
+                          Accessible Immédiatement (Lien Direct Instantané)
                         </span>
                       </div>
-                      <div className="flex items-center rounded-xl bg-slate-950 border border-slate-800 focus-within:border-amber-400 transition overflow-hidden">
-                        <span className="bg-slate-900 px-3.5 py-2.5 text-xs text-amber-400 font-mono font-bold border-r border-slate-800 select-none shrink-0">
+                      <div className="flex items-center rounded-xl bg-slate-950 border border-slate-800 focus-within:border-blue-400 transition overflow-hidden">
+                        <span className="bg-slate-900 px-3.5 py-2.5 text-xs text-blue-400 font-mono font-bold border-r border-slate-800 select-none shrink-0">
                           https://nsore.shop/f/
                         </span>
                         <input
@@ -3437,7 +7008,7 @@ export const UltimateFunnelBuilder = ({
                             triggerToast('Lien copié : ' + fullUrl);
                             try { playCashChime(); } catch (e) {}
                           }}
-                          className="px-3.5 py-2.5 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 text-xs font-bold font-mono border-l border-amber-600/40 flex items-center gap-1.5 transition shrink-0 cursor-pointer shadow-sm"
+                          className="px-3.5 py-2.5 bg-blue-600 hover:bg-blue-400 active:scale-95 text-slate-950 text-xs font-bold font-mono border-l border-blue-700/40 flex items-center gap-1.5 transition shrink-0 cursor-pointer shadow-sm"
                           title="Copier le lien direct du tunnel"
                         >
                           <Copy className="w-3.5 h-3.5" />
@@ -3446,7 +7017,7 @@ export const UltimateFunnelBuilder = ({
                       </div>
                       <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5">
                         <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        <span>Votre tunnel est automatiquement prêt sur : <strong className="text-amber-300 font-mono">https://nsore.shop/f/{tempSettings.subdomain || 'mon-tunnel'}</strong> (1 clic, sans configuration DNS).</span>
+                        <span>Votre tunnel est automatiquement prêt sur : <strong className="text-blue-300 font-mono">https://nsore.shop/f/{tempSettings.subdomain || 'mon-tunnel'}</strong> (1 clic, sans configuration DNS).</span>
                       </p>
                     </div>
                   )}
@@ -3462,7 +7033,7 @@ export const UltimateFunnelBuilder = ({
                         value={tempSettings.metaTitle || ''}
                         onChange={(e) => setTempSettings(prev => ({ ...prev, metaTitle: e.target.value }))}
                         placeholder="Masterclass IA & Automatisation No-Code"
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-bold"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-bold"
                       />
                     </div>
 
@@ -3487,7 +7058,20 @@ export const UltimateFunnelBuilder = ({
                       value={tempSettings.metaDescription || ''}
                       onChange={(e) => setTempSettings(prev => ({ ...prev, metaDescription: e.target.value }))}
                       placeholder="Découvrez notre masterclass certifiante pour transformer votre carrière..."
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-medium resize-none leading-relaxed"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-medium resize-none leading-relaxed"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                      Icône d'onglet / Favicon (URL PNG ou ICO)
+                    </label>
+                    <input
+                      type="url"
+                      value={tempSettings.faviconUrl || ''}
+                      onChange={(e) => setTempSettings(prev => ({ ...prev, faviconUrl: e.target.value }))}
+                      placeholder="https://votresite.com/favicon.png"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-mono"
                     />
                   </div>
 
@@ -3537,7 +7121,7 @@ export const UltimateFunnelBuilder = ({
                           value={tempSettings.metaPixelId || ''}
                           onChange={(e) => setTempSettings(prev => ({ ...prev, metaPixelId: e.target.value }))}
                           placeholder="Ex: 8492019482019"
-                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-mono"
                         />
                       </div>
 
@@ -3548,7 +7132,7 @@ export const UltimateFunnelBuilder = ({
                           value={tempSettings.googleAnalyticsId || ''}
                           onChange={(e) => setTempSettings(prev => ({ ...prev, googleAnalyticsId: e.target.value }))}
                           placeholder="Ex: G-XXXXXXXXXX"
-                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-mono"
                         />
                       </div>
 
@@ -3559,7 +7143,17 @@ export const UltimateFunnelBuilder = ({
                           value={tempSettings.tiktokPixelId || ''}
                           onChange={(e) => setTempSettings(prev => ({ ...prev, tiktokPixelId: e.target.value }))}
                           placeholder="Ex: C89F0A3810..."
-                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-bold block mb-1">Google Tag Manager (GTM)</label>
+                        <input
+                          type="text"
+                          value={tempSettings.gtmId || ''}
+                          onChange={(e) => setTempSettings(prev => ({ ...prev, gtmId: e.target.value }))}
+                          placeholder="Ex: GTM-XXXXXXX"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-mono"
                         />
                       </div>
                     </div>
@@ -3567,11 +7161,11 @@ export const UltimateFunnelBuilder = ({
 
                   <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
                     <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <Zap className="w-4 h-4 text-amber-400" />
+                      <Zap className="w-4 h-4 text-blue-400" />
                       <span>Webhook d'Automatisation (Make, Zapier, n8n)</span>
                     </h4>
                     <p className="text-[11px] text-slate-400">
-                      Recevez un événement JSON instantané à chaque nouvelle commande réussie.
+                      Recevez un événement JSON instantané à chaque nouvelle commande ou formulaire.
                     </p>
 
                     <div className="flex gap-2">
@@ -3580,18 +7174,91 @@ export const UltimateFunnelBuilder = ({
                         value={tempSettings.webhookUrl || ''}
                         onChange={(e) => setTempSettings(prev => ({ ...prev, webhookUrl: e.target.value }))}
                         placeholder="https://hook.eu1.make.com/..."
-                        className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+                        className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 font-mono"
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          try { playValidationBeep(); } catch (e) {}
-                          triggerToast('Webhook de test déclenché avec succès ! payload {"event":"sale_test"} envoyé.');
+                        onClick={async () => {
+                          const targetUrl = (tempSettings.webhookUrl || '').trim();
+                          if (!targetUrl) {
+                            triggerToast('⚠️ Renseignez d’abord une URL de Webhook.');
+                            return;
+                          }
+                          try {
+                            await fetch(targetUrl, {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              mode: 'no-cors',
+                              body: JSON.stringify({ event: 'sale_test', source: 'NaNaSwitch Studio', timestamp: new Date().toISOString() })
+                            });
+                            try { playValidationBeep(); } catch (e) {}
+                            triggerToast('✅ Requête test envoyée vers votre Webhook !');
+                          } catch {
+                            triggerToast('⚠️ Impossible de joindre cette URL Webhook.');
+                          }
                         }}
-                        className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-bold transition cursor-pointer"
+                        className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-blue-300 border border-blue-600/30 text-xs font-bold transition cursor-pointer"
                       >
                         Tester
                       </button>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+                    <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                      <Globe className="w-4 h-4 text-emerald-400" />
+                      <span>Intégrations Emailing & CRM (Brevo / Google Sheets)</span>
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-bold block mb-1">Brevo / Auto-répondeur (ID Liste)</label>
+                        <input
+                          type="text"
+                          value={tempSettings.brevoListId || ''}
+                          onChange={(e) => setTempSettings(prev => ({ ...prev, brevoListId: e.target.value }))}
+                          placeholder="Ex: 14"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-bold block mb-1">Google Sheets Sync (Apps Script URL)</label>
+                        <input
+                          type="url"
+                          value={tempSettings.googleSheetsWebhookUrl || ''}
+                          onChange={(e) => setTempSettings(prev => ({ ...prev, googleSheetsWebhookUrl: e.target.value }))}
+                          placeholder="https://script.google.com/macros/s/..."
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 font-mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+                    <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                      <Code2 className="w-4 h-4 text-blue-400" />
+                      <span>Scripts &lt;head&gt; &amp; CSS Global du Site / Tunnel</span>
+                    </h4>
+                    <div className="space-y-3">
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-bold block mb-1">Scripts personnalisés (&lt;head&gt; — Clarity, Crisp, Hotjar, etc.)</label>
+                        <textarea
+                          rows={3}
+                          value={tempSettings.customHeadScripts || ''}
+                          onChange={(e) => setTempSettings(prev => ({ ...prev, customHeadScripts: e.target.value }))}
+                          placeholder="<!-- Collez votre script de suivi ici -->"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-blue-200 placeholder-slate-500 focus:outline-none focus:border-blue-400 font-mono resize-y"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-bold block mb-1">CSS Global Personnalisé</label>
+                        <textarea
+                          rows={3}
+                          value={tempSettings.customGlobalCss || ''}
+                          onChange={(e) => setTempSettings(prev => ({ ...prev, customGlobalCss: e.target.value }))}
+                          placeholder=".mon-bouton { letter-spacing: 0.05em; }"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-emerald-200 placeholder-slate-500 focus:outline-none focus:border-emerald-400 font-mono resize-y"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -3621,7 +7288,7 @@ export const UltimateFunnelBuilder = ({
                 <button
                   type="button"
                   onClick={handleSaveCustomization}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-lg shadow-amber-500/20 active:scale-95 transition cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-600 hover:to-blue-400 text-white text-xs font-black flex items-center gap-1.5 shadow-lg shadow-blue-600/20 active:scale-95 transition cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4 text-slate-950" />
                   <span>Enregistrer & Appliquer</span>
@@ -3634,42 +7301,538 @@ export const UltimateFunnelBuilder = ({
       )}
 
       {/* ================================================================== */}
-      {/* MODALE : OUVRIR DANS ELEMENTOR                                     */}
+      {/* MODALE : STUDIO D'EXPORTATION HTML / CSS / THÈME KIT JSON          */}
       {/* ================================================================== */}
-      {isElementorModalOpen && (
-        <div className="fixed inset-0 z-[130] bg-black/85 flex items-center justify-center p-4 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col max-h-[90vh]">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
-                  <FileCode2 className="w-5 h-5" />
+      {isElementorModalOpen && (() => {
+        const safeSlug = (customizationSettings?.subdomain || 'mon-site')
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, '-') || 'mon-site';
+        const activeExportContent =
+          exportModalTab === 'html'
+            ? generateStandaloneSiteHtml(exporterParams)
+            : exportModalTab === 'css'
+            ? generateThemeCss(exporterParams)
+            : exportModalTab === 'theme_kit'
+            ? generateThemeKitJson(exporterParams)
+            : generateElementorJson();
+
+        return (
+          <div className="fixed inset-0 z-[130] bg-black/85 flex items-center justify-center p-4 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col max-h-[90vh]">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                    <FileCode2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-white">Studio d'Exportation Multi-Pages & Thèmes 🚀</h3>
+                    <p className="text-xs text-slate-400">
+                      Exportez votre site complet ({allPages.length} page{allPages.length > 1 ? 's' : ''}) en HTML/CSS autonome, Thème Kit JSON ou Structure Page JSON
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-base font-black text-white">Exportateur Magique Elementor 3.x ⚡</h3>
-                  <p className="text-xs text-slate-400">Structure JSON compatible avec l'importateur WordPress / Elementor</p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsElementorModalOpen(false);
+                    setShowImportThemeKit(false);
+                  }}
+                  className="p-2 rounded-full hover:bg-slate-800 text-slate-400 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button onClick={() => setIsElementorModalOpen(false)} className="p-2 rounded-full hover:bg-slate-800 text-slate-400">
+
+              {/* Onglets d'export */}
+              <div className="flex flex-wrap items-center gap-1.5 mt-3 bg-slate-950 p-1.5 rounded-2xl border border-slate-800">
+                {[
+                  { id: 'html', label: '🌐 Site HTML/CSS Complet' },
+                  { id: 'css', label: '🎨 CSS Thème (theme.css)' },
+                  { id: 'theme_kit', label: '📦 Thème Kit JSON' },
+                  { id: 'elementor', label: ' Structure Page JSON' }
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setExportModalTab(tab.id);
+                      setShowImportThemeKit(false);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      exportModalTab === tab.id
+                        ? 'bg-indigo-600 text-white shadow'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowImportThemeKit((v) => !v)}
+                  className="ml-auto px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600/15 hover:bg-blue-600/25 text-blue-300 border border-blue-600/30 cursor-pointer"
+                >
+                  {showImportThemeKit ? '← Retour Aperçu' : '📥 Importer Thème Kit JSON'}
+                </button>
+              </div>
+
+              {showImportThemeKit ? (
+                <div className="flex-1 my-4 flex flex-col gap-3">
+                  <p className="text-xs text-slate-300">
+                    Collez le contenu d'un fichier <strong>Thème Kit JSON</strong> exporté depuis NaNaSwitch pour restaurer toutes ses pages et styles :
+                  </p>
+                  <textarea
+                    rows={12}
+                    value={importThemeKitText}
+                    onChange={(e) => setImportThemeKitText(e.target.value)}
+                    placeholder='{ "schemaVersion": "2.0", "pages": [ ... ] }'
+                    className="flex-1 w-full p-4 rounded-2xl bg-slate-950 border border-slate-800 font-mono text-xs text-blue-300 focus:outline-none focus:border-blue-600"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowImportThemeKit(false)}
+                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleImportThemeKit}
+                      className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black cursor-pointer"
+                    >
+                      Importer & Appliquer le Thème
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <pre className="flex-1 p-4 my-4 rounded-2xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-emerald-400 overflow-y-auto select-text leading-relaxed">
+                    {activeExportContent}
+                  </pre>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {exportModalTab === 'html' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const zipBlob = generateThemeZipBlob(exporterParams);
+                              downloadBlobFile(`${safeSlug}-theme-pack.zip`, zipBlob);
+                              triggerToast('📦 Archive ZIP multi-fichiers (index.html, pages, theme.css, JSON) téléchargée !');
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span>Télécharger Pack ZIP Multi-Fichiers (.zip)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const subTarget = subscription || initialData?.subscription || initialData?.plan;
+                              const unlocked = isFeatureUnlocked(subTarget, 'PWA_WEBAPP_EXPORT');
+                              if (!unlocked) {
+                                triggerProFeatureUpsell('PWA_WEBAPP_EXPORT');
+                                triggerToast('🔒 L’export Application Web (PWA + Manifest + Service Worker) est réservé au plan Pro.');
+                                return;
+                              }
+                              const pwaZipBlob = generatePwaWebAppZipBlob({
+                                ...exporterParams,
+                                faviconUrl: customizationSettings?.faviconUrl || '',
+                              });
+                              downloadBlobFile(`${safeSlug}-webapp-pwa.zip`, pwaZipBlob);
+                              triggerToast('📱 Application Web PWA exportée (manifest.webmanifest + sw.js + icône injectés) !');
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg border border-indigo-400/40 cursor-pointer"
+                            title="Exporte votre site en Application Web installable (manifest.webmanifest + Service Worker sw.js) — Fonctionnalité Pro"
+                          >
+                            <Smartphone className="w-4 h-4" />
+                            <span>Exporter en Application Web (PWA)</span>
+                            <span className="ml-1 px-1.5 py-0.5 rounded bg-blue-400 text-slate-950 text-[9px] font-black uppercase">
+                              {isFeatureUnlocked(subscription || initialData?.subscription || initialData?.plan, 'PWA_WEBAPP_EXPORT') ? 'PRO' : '🔒 PRO'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              downloadTextFile(`${safeSlug}-site-complet.html`, activeExportContent, 'text/html;charset=utf-8');
+                              triggerToast('🌐 Site multi-pages HTML/CSS téléchargé !');
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span>Fichier Unique (.html)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const singleHtml = generateStandaloneSiteHtml(exporterParams, { singlePageId: activeStepId });
+                              downloadTextFile(`${safeSlug}-${activeStepId}.html`, singleHtml, 'text/html;charset=utf-8');
+                              triggerToast(`📄 Page "${activeStepId}.html" téléchargée !`);
+                            }}
+                            className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 border border-slate-700 cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Page active (.html)</span>
+                          </button>
+                        </>
+                      )}
+                      {exportModalTab === 'css' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            downloadTextFile(`${safeSlug}-theme.css`, activeExportContent, 'text/css;charset=utf-8');
+                            triggerToast('🎨 Fichier theme.css téléchargé !');
+                          }}
+                          className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Télécharger theme.css</span>
+                        </button>
+                      )}
+                      {exportModalTab === 'theme_kit' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            downloadTextFile(`${safeSlug}-theme-kit.json`, activeExportContent, 'application/json;charset=utf-8');
+                            triggerToast('📦 Thème Kit JSON téléchargé !');
+                          }}
+                          className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Télécharger Thème Kit (.json)</span>
+                        </button>
+                      )}
+                      {exportModalTab === 'elementor' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            downloadTextFile(`${safeSlug}-${activeStepId}-structure.json`, activeExportContent, 'application/json;charset=utf-8');
+                            triggerToast(' Fichier Structure JSON téléchargé !');
+                          }}
+                          className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Télécharger Structure (.json)</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(activeExportContent);
+                        setCopiedElementor(true);
+                        try { playValidationBeep(); } catch (e) {}
+                        setTimeout(() => setCopiedElementor(false), 2000);
+                      }}
+                      className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                    >
+                      {copiedElementor ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
+                      <span>{copiedElementor ? 'Copié dans le presse-papier !' : 'Copier le Code'}</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {isPublishAuditModalOpen && (() => {
+        const slug = (customizationSettings?.brandName || funnelName || 'mon-app')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'mon-app';
+        const audit = runPrePublishAudit({
+          blocksByPage: stepBlocks,
+          appState: appStore.getAll(),
+          declaredRoutes,
+          seo: {
+            title: customizationSettings?.brandName || funnelName || '',
+            description: customizationSettings?.tagline || '',
+          },
+          subdomain: slug,
+          hasSpaFallback,
+          onInitStateKey: (pathKey, defVal) => appStore.set(pathKey, defVal),
+          onEnableSpaFallback: () => setHasSpaFallback(true),
+        });
+        return (
+          <div className="fixed inset-0 z-[136] bg-black/80 flex items-center justify-center p-4 backdrop-blur-md">
+            <PrePublishChecklist
+              audit={audit}
+              isPublishing={isPublishingApp}
+              onClose={() => setIsPublishAuditModalOpen(false)}
+              customDomain={customAppDomain}
+              onChangeCustomDomain={setCustomAppDomain}
+              isBindingDomain={isBindingAppDomain}
+              boundDomainMessage={boundAppDomainMsg}
+              onBindCustomDomain={async () => {
+                try {
+                  setIsBindingAppDomain(true);
+                  const res = await fetch('/api/deploy/domain', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ domain: customAppDomain, subdomain: slug }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data.message || 'Erreur liaison domaine');
+                  setBoundAppDomainMsg(`✓ Domaine ${data.domain} relié à /app/${data.subdomain}`);
+                } catch (err) {
+                  appStore.set('apiError', err?.message || 'Erreur liaison domaine');
+                } finally {
+                  setIsBindingAppDomain(false);
+                }
+              }}
+              onFocusNode={(nodeId, pageId) => {
+                if (pageId && pageId !== activeStepId) setActiveStepId(pageId);
+                setSelectedBlockId(nodeId);
+                setIsPublishAuditModalOpen(false);
+              }}
+              onPublish={async () => {
+                try {
+                  setIsPublishingApp(true);
+                  let html = generateStandaloneSiteHtml({
+                    title: customizationSettings?.brandName || funnelName || 'Mon App',
+                    subtitle: customizationSettings?.tagline || '',
+                    primaryColor: customizationSettings?.primaryColor || '#6366f1',
+                    brandColor: customizationSettings?.primaryColor || '#6366f1',
+                    presetId: customizationSettings?.themePreset || 'saas_dark',
+                    pages: allPages,
+                    blocksByPage: stepBlocks,
+                    settings: customizationSettings,
+                  });
+                  const { importMapTag, compiledHtmlBlocks } = await compileCustomTsxBlocksForPublish(
+                    stepBlocks,
+                    compileMonacoToSandboxDoc
+                  );
+                  if (importMapTag) {
+                    html = html.replace('</head>', `${importMapTag}\n</head>`);
+                  }
+                  if (compiledHtmlBlocks) {
+                    html = html.replace('</body>', `${compiledHtmlBlocks}\n</body>`);
+                  }
+                  const res = await publishFunnelBundle(html, slug);
+                  setPublishedAppUrl(res.publicUrl);
+                  setIsPublishAuditModalOpen(false);
+                  saveBuilderVersion({
+                    summary: `Publication (${res.publicUrl})`,
+                    sourceType: 'publish',
+                    isPublished: true,
+                    skipThrottle: true
+                  }).catch(() => {});
+                  if (typeof triggerToast === 'function') {
+                    triggerToast(`🚀 App publiée : ${res.publicUrl}`);
+                  }
+                } catch (err) {
+                  appStore.set('apiError', err?.message || 'Erreur publication');
+                } finally {
+                  setIsPublishingApp(false);
+                }
+              }}
+            />
+          </div>
+        );
+      })()}
+
+      {isWorkbenchOpen && (() => {
+        const currentHtml = generateStandaloneSiteHtml({
+          title: customizationSettings?.brandName || funnelName || 'Mon App',
+          subtitle: customizationSettings?.tagline || '',
+          primaryColor: customizationSettings?.primaryColor || '#6366f1',
+          accentColor: customizationSettings?.accentColor || '#3b82f6',
+          bgColor: customizationSettings?.bgColor || '#08080c',
+          designPreset: customizationSettings?.themePreset || 'saas_dark',
+          pages: allPages,
+          stepsData: stepBlocks || {},
+        });
+        return (
+          <div className="fixed inset-0 z-[137] bg-black/85 flex items-center justify-center p-2 sm:p-4 backdrop-blur-md">
+            <div className="w-full max-w-6xl h-[92vh] sm:h-[85vh]">
+              <OnlineCodeWorkbench
+                initialCode={currentHtml}
+                currentTree={stepBlocks}
+                appState={appStore.getAll()}
+                declaredRoutes={declaredRoutes}
+                userId={initialData?.userId || initialData?.ownerId}
+                subscription={initialData?.subscription || null}
+                onClose={() => setIsWorkbenchOpen(false)}
+                onApplyCodeToBuilder={async (_code, aiResult) => {
+                  await onApplyAgentResultToBuilder({
+                    aiResult,
+                    activePageId: activeStepId,
+                    selectedBlockId,
+                    setStepBlocks,
+                    appStore,
+                    addDeclaredRoute,
+                  });
+                  saveBuilderVersion({
+                    summary: aiResult?.explanation || 'Génération Agent IA',
+                    sourceType: 'ai_agent',
+                    isPublished: false
+                  }).catch(() => {});
+                  if (typeof triggerToast === 'function') {
+                    triggerToast('🤖 Agent IA appliqué au builder (blocs, outils & workflows) !');
+                  }
+                }}
+              />
+            </div>
+          </div>
+        );
+      })()}
+
+      {isGithubPushModalOpen && (
+        <div className="fixed inset-0 z-[138] bg-black/80 flex items-center justify-center p-4 backdrop-blur-md">
+          <div className="w-full max-w-md bg-[#111117] border border-white/10 rounded-2xl p-5 space-y-3 text-xs shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white">🐙 Push GitHub (1 commit)</h3>
+              <button
+                type="button"
+                onClick={() => setIsGithubPushModalOpen(false)}
+                className="px-2 py-1 rounded bg-white/10 text-zinc-300 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <input
+              type="password"
+              value={ghToken}
+              onChange={(e) => setGhToken(e.target.value)}
+              placeholder="Token GitHub (scope repo)"
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={ghOwner}
+                onChange={(e) => setGhOwner(e.target.value.trim())}
+                placeholder="Owner (ex: mon-user)"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+              />
+              <input
+                type="text"
+                value={ghRepo}
+                onChange={(e) => setGhRepo(e.target.value.trim())}
+                placeholder="Repo (ex: mon-app)"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+              />
+            </div>
+            <input
+              type="text"
+              value={ghBranch}
+              onChange={(e) => setGhBranch(e.target.value.trim())}
+              placeholder="Branche (main)"
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+            />
+            {lastGhCommitUrl && (
+              <a
+                href={lastGhCommitUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block text-emerald-300 underline truncate"
+              >
+                ✓ Dernier commit : {lastGhCommitUrl}
+              </a>
+            )}
+            <button
+              type="button"
+              disabled={isPushingGithub || !ghToken || !ghOwner || !ghRepo}
+              onClick={async () => {
+                try {
+                  setIsPushingGithub(true);
+                  const html = generateStandaloneSiteHtml({
+                    title: customizationSettings?.brandName || funnelName || 'Mon App',
+                    subtitle: customizationSettings?.tagline || '',
+                    primaryColor: customizationSettings?.primaryColor || '#6366f1',
+                    brandColor: customizationSettings?.primaryColor || '#6366f1',
+                    presetId: customizationSettings?.themePreset || 'saas_dark',
+                    pages: allPages,
+                    blocksByPage: stepBlocks,
+                    settings: customizationSettings,
+                  });
+                  const files = buildProjectFilesMap({
+                    html,
+                    spaConfigs: buildSpaHostConfigs(),
+                    blocksByPage: stepBlocks,
+                  });
+                  const { commitUrl } = await pushFilesToGithubRepo({
+                    token: ghToken,
+                    owner: ghOwner,
+                    repo: ghRepo,
+                    branch: ghBranch || 'main',
+                    files,
+                  });
+                  setLastGhCommitUrl(commitUrl);
+                  if (typeof triggerToast === 'function') {
+                    triggerToast('🐙 Projet poussé sur GitHub en 1 commit !');
+                  }
+                } catch (err) {
+                  appStore.set('apiError', err?.message || 'Erreur Push GitHub');
+                } finally {
+                  setIsPushingGithub(false);
+                }
+              }}
+              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold cursor-pointer"
+            >
+              {isPushingGithub ? 'Push en cours...' : 'Envoyer tout le projet (1 commit)'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================== */}
+      {/* MODALE : AJOUTER UNE PAGE (SITE WEB MULTI-PAGES & THÈMES)          */}
+      {/* ================================================================== */}
+      {isAddPageModalOpen && (
+        <div className="fixed inset-0 z-[135] bg-black/85 flex items-center justify-center p-4 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-white flex items-center gap-2">
+                <Layout className="w-4 h-4 text-blue-400" />
+                <span>Nouvelle Page du Site</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsAddPageModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
-
-            <pre className="flex-1 p-4 my-4 rounded-2xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-emerald-400 overflow-y-auto select-text leading-relaxed">
-              {generateElementorJson()}
-            </pre>
-
-            <div className="flex items-center justify-end gap-2">
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(generateElementorJson());
-                  setCopiedElementor(true);
-                  try { playValidationBeep(); } catch (e) {}
-                  setTimeout(() => setCopiedElementor(false), 2000);
+            <p className="text-xs text-slate-400">
+              Créez un site web ou thème complet en ajoutant des pages (l'entête et le pied de page actifs sont automatiquement repris).
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {['Accueil', 'Blog', 'À propos', 'Services & Tarifs', 'Catalogue', 'Contact', 'Mentions Légales'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => handleAddCustomPage(preset)}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-blue-600/20 hover:text-blue-300 border border-slate-700 hover:border-blue-600/40 text-xs font-bold text-slate-200 cursor-pointer transition"
+                >
+                  + {preset}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2 pt-1">
+              <input
+                type="text"
+                value={newPageName}
+                onChange={(e) => setNewPageName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleAddCustomPage(newPageName);
                 }}
-                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
+                placeholder="Ou nom personnalisé (ex: Témoignages)..."
+                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-600"
+              />
+              <button
+                type="button"
+                onClick={() => handleAddCustomPage(newPageName)}
+                disabled={!newPageName.trim()}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-400 disabled:opacity-40 text-white font-bold text-xs cursor-pointer"
               >
-                {copiedElementor ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
-                <span>{copiedElementor ? 'Copié dans le presse-papier !' : 'Copier la Structure Elementor'}</span>
+                Créer
               </button>
             </div>
           </div>
@@ -3677,22 +7840,135 @@ export const UltimateFunnelBuilder = ({
       )}
 
       {/* ================================================================== */}
+      {flexStudioBlockId && (() => {
+        const targetBlock = currentStepBlocks.find((b) => b.id === flexStudioBlockId);
+        return (
+          <FlexStudioProModal
+            isOpen={Boolean(flexStudioBlockId)}
+            initialTree={targetBlock?.data?.flexStudioTree || null}
+            projectTitle={customizationSettings?.funnelTitle || activeSource?.title || 'FlexStudio Pro'}
+            onClose={() => setFlexStudioBlockId(null)}
+            onApplyToBuilder={({ tree, columnsCount, gapPx }) => {
+              setFunnelCanvasData((prev) => ({
+                ...prev,
+                [activeStepId]: (prev[activeStepId] || []).map((b) =>
+                  b.id === flexStudioBlockId
+                    ? {
+                        ...b,
+                        data: {
+                          ...(b.data || {}),
+                          columnsCount,
+                          gapPx,
+                          flexStudioTree: tree
+                        }
+                      }
+                    : b
+                )
+              }));
+              triggerToast('FlexStudio Pro appliqué et synchronisé sur le Canvas !');
+            }}
+          />
+        );
+      })()}
+
+      {/* ================================================================== */}
+      {/* MODALE : MARKETPLACE DE THÈMES & SITES WEB                         */}
+      {/* ================================================================== */}
+      <ThemeMarketplaceModal
+        isOpen={isThemeKitsModalOpen}
+        onClose={() => setIsThemeKitsModalOpen(false)}
+        currentProject={exporterParams}
+        defaultAuthorName={customizationSettings?.instructorName || activeSource?.instructor || 'Mon Studio'}
+        onInstallTheme={handleApplyPresetThemeKit}
+        onNotify={triggerToast}
+        installedExtensions={customizationSettings?.installedExtensions || {}}
+        onToggleExtension={(ext, enabled) => {
+          setCustomizationSettings((prev) => {
+            const currentExts = prev.installedExtensions || {};
+            return {
+              ...prev,
+              installedExtensions: {
+                ...currentExts,
+                [ext.id]: {
+                  enabled,
+                  installedAt: currentExts[ext.id]?.installedAt || new Date().toISOString(),
+                  settings: { ...ext.defaultSettings, ...(currentExts[ext.id]?.settings || {}) }
+                }
+              }
+            };
+          });
+          try { playValidationBeep(); } catch (e) {}
+          triggerToast(
+            enabled
+              ? `🧩 Extension "${ext.name}" activée !`
+              : `Extension "${ext.name}" désactivée.`
+          );
+        }}
+        onUpdateExtensionSetting={(extId, key, value) => {
+          setCustomizationSettings((prev) => {
+            const currentExts = prev.installedExtensions || {};
+            const target = currentExts[extId] || { enabled: true, settings: {} };
+            return {
+              ...prev,
+              installedExtensions: {
+                ...currentExts,
+                [extId]: {
+                  ...target,
+                  settings: { ...(target.settings || {}), [key]: value }
+                }
+              }
+            };
+          });
+        }}
+      />
+
+      {/* ================================================================== */}
+      {/* TIROIR : AÏCHA IA CANVAS BUILDER (CHAT + CRÉDITS IA)               */}
+      {/* ================================================================== */}
+      <CanvasAiChatDrawer
+        isOpen={isAiChatOpen}
+        onClose={() => setIsAiChatOpen(false)}
+        currentTitle={customizationSettings?.funnelTitle || activeSource?.title || 'Mon Site Web'}
+        currentPages={allPages.map(({ id, name, isCustom }) => ({ id, name, slug: id, isCustom: Boolean(isCustom) }))}
+        activePageId={activeStepId}
+        userId={initialData?.userId || initialData?.ownerId}
+        subscription={initialData?.subscription || null}
+        onAppendBlocks={(newBlocks, targetPageId) => {
+          const pageKey = targetPageId || activeStepId || 'sales';
+          setFunnelCanvasData((prev) => ({
+            ...prev,
+            [pageKey]: [...(prev[pageKey] || []), ...newBlocks]
+          }));
+          triggerToast(`Partie essentielle ajoutée par Mentor code sur la page "${pageKey}".`);
+        }}
+        onApplyGeneratedSite={(generated) => {
+          handleApplyPresetThemeKit({
+            name: generated.themeMeta?.title || 'Site IA',
+            pages: generated.pages || [],
+            stepsData: generated.stepsData || {},
+            themeMeta: generated.themeMeta
+          });
+        }}
+        onNotify={triggerToast}
+      />
+
+      {/* ================================================================== */}
       {/* MODALE : IMPORTER DES OUTILS PERSONNALISÉS                         */}
       {/* ================================================================== */}
       {isImportModalOpen && (
         <div className="fixed inset-0 z-[130] bg-black/85 flex items-center justify-center p-4 backdrop-blur-md animate-in fade-in duration-200">
           <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-2xl bg-blue-600/10 text-blue-400 flex items-center justify-center mx-auto">
               <Plus className="w-6 h-6" />
             </div>
-            <h3 className="text-base font-black text-white">Importer un Bloc Personnalisé ⚡</h3>
+            <h3 className="text-base font-black text-white">Importer un Bloc Personnalisé </h3>
             <p className="text-xs text-slate-400">Collez votre composant HTML ou Tailwind pour l'ajouter à votre banque d'outils.</p>
             <textarea
               rows={4}
               value={customToolSnippet}
               onChange={(e) => setCustomToolSnippet(e.target.value)}
               placeholder="<div class='p-6 rounded-2xl bg-slate-950...'>Mon Nouveau Bloc</div>"
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-mono text-emerald-400 focus:outline-none focus:border-amber-500"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-mono text-emerald-400 focus:outline-none focus:border-blue-600"
             />
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => setIsImportModalOpen(false)} className="py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">
@@ -3704,7 +7980,7 @@ export const UltimateFunnelBuilder = ({
                   triggerToast('Bloc personnalisé ajouté avec succès à la banque ! ✓');
                   try { playValidationBeep(); } catch (e) {}
                 }}
-                className="py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs"
+                className="py-2.5 rounded-xl bg-blue-600 text-white font-black text-xs"
               >
                 Ajouter à la Banque
               </button>
@@ -3744,22 +8020,167 @@ export const UltimateFunnelBuilder = ({
       )}
 
       {/* ================================================================== */}
-      {/* BOUTON FLOTTANT PARAMÈTRES POUR MOBILE (IMAGE 124)                 */}
+      {/* TIROIR : VERSIONING VISUEL LÉGER (LOCALSTORAGE + SUPABASE TTL)     */}
       {/* ================================================================== */}
-      <div className="md:hidden fixed bottom-5 right-5 z-40">
-        <button
-          type="button"
-          onClick={() => {
-            try { playTapBeep(); } catch (e) {}
-            setIsCustomizationModalOpen(true);
-          }}
-          className="flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-amber-400 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs shadow-2xl shadow-amber-500/50 border border-amber-300 active:scale-95 transition cursor-pointer"
-          title="Ouvrir les paramètres du tunnel"
+      {isVersionsDrawerOpen && (
+        <div
+          className="fixed inset-0 z-[140] bg-black/70 backdrop-blur-sm flex justify-end"
+          onClick={() => setIsVersionsDrawerOpen(false)}
         >
-          <Settings className="w-4 h-4" />
-          <span>Paramètres</span>
-        </button>
-      </div>
+          <div
+            className="w-full max-w-md h-full bg-[#0c101b] border-l border-slate-800 flex flex-col shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-black text-white flex items-center gap-2">
+                  <History className="w-4 h-4 text-indigo-400" />
+                  <span>Historique des versions ({builderVersions.length})</span>
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  LocalStorage + Supabase (TTL 14j brouillons • 90j publiés • auto-purge)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsVersionsDrawerOpen(false)}
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Sauvegarde manuelle rapide */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await saveBuilderVersion({
+                  summary: versionSummaryInput.trim() || 'Snapshot manuel',
+                  sourceType: 'manual',
+                  isPublished: false,
+                  skipThrottle: true
+                });
+                setVersionSummaryInput('');
+                if (res?.reason === 'DEDUPLICATED') {
+                  triggerToast('ℹ️ Aucun changement depuis la dernière version.');
+                } else {
+                  triggerToast('💾 Version sauvegardée (Local + Supabase) !');
+                }
+              }}
+              className="p-4 border-b border-slate-800 space-y-2 bg-slate-900/50"
+            >
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={versionSummaryInput}
+                  onChange={(e) => setVersionSummaryInput(e.target.value)}
+                  placeholder="Note de version (ex: Nouveau Hero + Checkout)"
+                  className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={isSavingVersion}
+                  className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  {isSavingVersion ? '...' : 'Sauvegarder'}
+                </button>
+              </div>
+            </form>
+
+            {/* Liste chronologique */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+              {builderVersions.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 text-center space-y-1.5">
+                  <p className="text-xs font-bold text-white">Aucune version enregistrée</p>
+                  <p className="text-[11px] text-slate-400">
+                    Cliquez sur « Sauvegarder » ou publiez votre app pour créer votre premier point de restauration.
+                  </p>
+                </div>
+              ) : (
+                builderVersions.map((ver) => {
+                  const pageCount = Object.keys(ver.snapshot?.funnelCanvasData || {}).length;
+                  const blockCount = Object.values(ver.snapshot?.funnelCanvasData || {}).reduce(
+                    (s, arr) => s + (Array.isArray(arr) ? arr.length : 0),
+                    0
+                  );
+                  return (
+                    <div
+                      key={ver.id}
+                      className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-indigo-500/40 transition space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 font-black text-[11px]">
+                            {ver.versionLabel}
+                          </span>
+                          {ver.isPublished && (
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">
+                              Publiée
+                            </span>
+                          )}
+                          {ver.sourceType === 'ai_agent' && (
+                            <span className="px-2 py-0.5 rounded-md bg-blue-600/20 text-blue-300 font-bold text-[10px]">
+                              Agent IA
+                            </span>
+                          )}
+                          {ver.sourceType === 'rollback_backup' && (
+                            <span className="px-2 py-0.5 rounded-md bg-slate-700 text-slate-300 font-bold text-[10px]">
+                              Backup
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-400">
+                          {ver.storage === 'cloud' ? '☁️ Cloud + Local' : '💾 Local'}
+                        </span>
+                      </div>
+
+                      <div className="text-xs font-semibold text-white">
+                        {ver.summary || 'Snapshot projet'}
+                      </div>
+
+                      <div className="flex items-center justify-between text-[10px] text-slate-400">
+                        <span>
+                          {pageCount} pages • {blockCount} blocs • {ver.authorName}
+                        </span>
+                        <span>
+                          {ver.createdAt
+                            ? new Date(ver.createdAt).toLocaleString('fr-FR', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })
+                            : ''}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        {ver.storage === 'local' && (
+                          <button
+                            type="button"
+                            onClick={() => deleteLocalBuilderVersion(ver.id)}
+                            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Supprimer
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => restoreBuilderVersion(ver)}
+                          className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Restaurer</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );
@@ -3768,7 +8189,7 @@ export const UltimateFunnelBuilder = ({
 // ============================================================================
 // 5. MOTEUR DE RENDU DES BLOCS DU CANVAS (WYSIWYG RENDERER)
 // ============================================================================
-function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}) {
+function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}, canvasDevice = 'desktop', depth = 0, appCtx = null) {
   const d = block.data || {};
   const resolvedTheme = resolveFunnelTheme({ settings: customizationSettings });
   const blk = resolveBlockTheme(d, resolvedTheme);
@@ -3780,6 +8201,593 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}) {
   const btnGradient = resolvedBtn.gradient;
 
   switch (block.type) {
+    case 'grid_row_container': {
+      const colsCount = Number(d.columnsCount) || 2;
+      const gapPx = typeof d.gapPx === 'number' ? d.gapPx : 20;
+      const cells = Array.isArray(d.cells) ? d.cells.slice(0, colsCount) : [];
+      const gridColsClass =
+        colsCount === 1
+          ? 'grid-cols-1'
+          : colsCount === 3
+            ? 'grid-cols-1 md:grid-cols-3'
+            : colsCount === 4
+              ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+              : 'grid-cols-1 md:grid-cols-2';
+      return (
+        <div className="space-y-4">
+          {d.headline && (
+            <h3 className="text-xl sm:text-2xl font-black text-center" style={{ color: blk.text }}>
+              {d.headline}
+            </h3>
+          )}
+          <div className={`grid ${gridColsClass}`} style={{ gap: `${gapPx}px` }}>
+            {cells.map((cell, idx) => (
+              <div
+                key={cell.id || idx}
+                className="p-5 rounded-2xl border flex flex-col justify-between gap-3"
+                style={{
+                  backgroundColor: blk.surface || 'rgba(15, 23, 42, 0.45)',
+                  borderColor: blk.surfaceBorder || 'rgba(148, 163, 184, 0.25)',
+                }}
+              >
+                {cell.imageUrl && (
+                  <img
+                    src={cell.imageUrl}
+                    alt={cell.title || ''}
+                    className="w-full h-40 object-cover rounded-xl"
+                  />
+                )}
+                <div className="space-y-1.5">
+                  {cell.title && (
+                    <h4 className="text-base font-extrabold" style={{ color: blk.text }}>
+                      {cell.title}
+                    </h4>
+                  )}
+                  {cell.text && (
+                    <p className="text-xs leading-relaxed opacity-85" style={{ color: blk.text }}>
+                      {cell.text}
+                    </p>
+                  )}
+                </div>
+                {cell.buttonText && (
+                  <button
+                    type="button"
+                    className="w-full py-2.5 px-4 rounded-xl font-bold text-xs cursor-pointer transition hover:opacity-90"
+                    style={{ background: btnGradient || btnBg, color: btnText }}
+                  >
+                    {cell.buttonText}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case 'atomic_heading': {
+      const Tag = ['h1', 'h2', 'h3', 'h4'].includes(d.tag) ? d.tag : 'h2';
+      const defaultSize =
+        Tag === 'h1' ? 'text-3xl sm:text-5xl' : Tag === 'h3' ? 'text-xl sm:text-2xl' : Tag === 'h4' ? 'text-lg' : 'text-2xl sm:text-4xl';
+      return (
+        <Tag
+          className={`${d.fontSize ? '' : defaultSize} font-black tracking-tight`}
+          style={{
+            color: d.textColor || blk.text,
+            fontSize: d.fontSize ? `${d.fontSize}px` : undefined,
+            textAlign: d.textAlign || undefined,
+            fontWeight: d.fontWeight || undefined,
+          }}
+        >
+          {d.headline || 'Votre Titre Ici'}
+        </Tag>
+      );
+    }
+
+    case 'atomic_text':
+      return (
+        <p
+          className={`${d.fontSize ? '' : 'text-sm sm:text-base'} leading-relaxed opacity-90`}
+          style={{
+            color: d.textColor || blk.text,
+            fontSize: d.fontSize ? `${d.fontSize}px` : undefined,
+            textAlign: d.textAlign || undefined,
+            fontWeight: d.fontWeight || undefined,
+          }}
+        >
+          {d.subheadline || 'Votre paragraphe ici...'}
+        </p>
+      );
+
+    case 'atomic_image':
+      return (
+        <figure className="space-y-2 flex flex-col items-center">
+          {d.image && (
+            <img
+              src={d.image}
+              alt={d.caption || 'Visuel'}
+              className="w-full max-h-[460px] object-cover rounded-2xl shadow-lg"
+            />
+          )}
+          {d.caption && (
+            <figcaption className="text-xs opacity-75 text-center" style={{ color: blk.text }}>
+              {d.caption}
+            </figcaption>
+          )}
+        </figure>
+      );
+
+    case 'atomic_spacer': {
+      const h = typeof d.heightPx === 'number' ? d.heightPx : 40;
+      return (
+        <div className="w-full flex items-center justify-center" style={{ height: `${h}px` }}>
+          {d.showDivider && <div className="w-full border-t border-current opacity-20" />}
+        </div>
+      );
+    }
+
+    case 'pricing_table_pro': {
+      const plans = Array.isArray(d.plans) ? d.plans : [];
+      return (
+        <div className="space-y-6">
+          {d.headline && (
+            <h3 className="text-2xl sm:text-3xl font-black text-center" style={{ color: blk.text }}>
+              {d.headline}
+            </h3>
+          )}
+          <div className={`grid grid-cols-1 ${plans.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-5`}>
+            {plans.map((plan, idx) => (
+              <div
+                key={plan.id || idx}
+                className={`p-6 rounded-3xl border flex flex-col justify-between gap-5 ${
+                  plan.highlighted ? 'ring-2 ring-amber-400 shadow-2xl scale-[1.01]' : ''
+                }`}
+                style={{
+                  backgroundColor: blk.surface || 'rgba(15, 23, 42, 0.55)',
+                  borderColor: plan.highlighted ? '#F59E0B' : (blk.surfaceBorder || 'rgba(148,163,184,0.25)'),
+                }}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-lg font-black" style={{ color: blk.text }}>{plan.name}</h4>
+                    {plan.badge && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black uppercase">
+                        {plan.badge}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-3xl font-black" style={{ color: themePrimary }}>
+                    {formatCFA(plan.price || 0)}
+                  </div>
+                  <ul className="space-y-2 pt-2">
+                    {(plan.features || []).map((f, fIdx) => (
+                      <li key={fIdx} className="flex items-center gap-2 text-xs" style={{ color: blk.text }}>
+                        <Check className="w-4 h-4 shrink-0 text-emerald-400" />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <button
+                  type="button"
+                  className="w-full py-3 px-4 rounded-xl font-black text-xs cursor-pointer transition hover:opacity-90"
+                  style={{ background: btnGradient || btnBg, color: btnText }}
+                >
+                  {plan.buttonText || 'Choisir cette offre'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case 'testimonials_grid_pro': {
+      const items = Array.isArray(d.items) ? d.items : [];
+      return (
+        <div className="space-y-5">
+          {d.headline && (
+            <h3 className="text-2xl font-black text-center" style={{ color: blk.text }}>
+              {d.headline}
+            </h3>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {items.map((item, idx) => (
+              <div
+                key={item.id || idx}
+                className="p-5 rounded-2xl border space-y-3"
+                style={{
+                  backgroundColor: blk.surface || 'rgba(15, 23, 42, 0.45)',
+                  borderColor: blk.surfaceBorder || 'rgba(148, 163, 184, 0.25)',
+                }}
+              >
+                <div className="text-amber-400 text-xs tracking-widest">★★★★★</div>
+                <p className="text-xs sm:text-sm leading-relaxed italic opacity-90" style={{ color: blk.text }}>
+                  &ldquo;{item.quote}&rdquo;
+                </p>
+                <div className="text-xs font-bold" style={{ color: themePrimary }}>
+                  {item.name} {item.city ? `• ${item.city}` : ''}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case 'stats_counters_pro':
+      return (
+        <StatsCountersProBlock
+          headline={d.headline}
+          stats={d.stats}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'tabs_toggle_pro':
+      return (
+        <TabsToggleProBlock
+          headline={d.headline}
+          tabs={d.tabs}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'popup_offer_pro':
+      return (
+        <PopupOfferProBlock
+          badgeText={d.badgeText}
+          headline={d.headline}
+          subheadline={d.subheadline}
+          promoCode={d.promoCode}
+          ctaText={d.ctaText}
+          triggerButtonText={d.triggerButtonText}
+          triggerMode={d.triggerMode}
+          delaySeconds={d.delaySeconds}
+          isBuilderMode={true}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'icon_feature_box_pro':
+      return (
+        <IconFeatureBoxProBlock
+          icon={d.icon}
+          headline={d.headline}
+          subheadline={d.subheadline}
+          layout={d.layout}
+          iconColor={d.iconColor}
+          iconBgColor={d.iconBgColor}
+          titleColor={d.titleColor}
+          cardBgColor={d.cardBgColor}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'accordion_pro':
+      return (
+        <AccordionProBlock
+          headline={d.headline}
+          allowMultiple={d.allowMultiple}
+          items={d.items}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'html_shortcode_pro':
+      return (
+        <HtmlShortcodeProBlock
+          htmlCode={d.htmlCode}
+          funnelTitle={activeSource?.title || 'Votre Offre'}
+          salePrice={formatCFA(activeSource?.price || 35000)}
+          textColor={blk.text}
+        />
+      );
+
+    case 'funnel_header_pro':
+      return (
+        <FunnelHeaderProBlock
+          brandName={d.brandName}
+          logoUrl={d.logoUrl}
+          links={d.links}
+          ctaText={d.ctaText}
+          sticky={d.sticky}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'funnel_footer_pro':
+      return (
+        <FunnelFooterProBlock
+          brandName={d.brandName}
+          description={d.description}
+          links={d.links}
+          contactEmail={d.contactEmail}
+          whatsappNumber={d.whatsappNumber}
+          copyrightText={d.copyrightText}
+          textColor={blk.text}
+          accentColor={themePrimary}
+          surfaceColor={blk.surface}
+          borderColor={blk.surfaceBorder}
+        />
+      );
+
+    case 'marquee_partners':
+      return (
+        <div className="py-4 px-3 rounded-xl border border-white/10 bg-slate-950/70 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-black tracking-widest uppercase text-slate-400">
+            {(d.items || []).map((it, i) => (
+              <span key={i} className="px-2 py-0.5 rounded bg-white/5">{it}</span>
+            ))}
+          </div>
+        </div>
+      );
+
+    case 'bento_grid_pro':
+      return (
+        <div className="space-y-4">
+          {d.eyebrow && <div className="text-[10px] font-mono uppercase tracking-widest" style={{ color: themePrimary }}>{d.eyebrow}</div>}
+          {d.headline && <h3 className="text-xl font-black" style={{ color: blk.text }}>{d.headline}</h3>}
+          {d.subheadline && <p className="text-xs opacity-75" style={{ color: blk.text }}>{d.subheadline}</p>}
+          <div className="grid grid-cols-12 gap-3">
+            {(d.cards || []).map((c, idx) => (
+              <div key={c.id || idx} className={`${Number(c.span) === 5 ? 'col-span-12 md:col-span-5' : 'col-span-12 md:col-span-7'} p-4 rounded-2xl border`} style={{ backgroundColor: blk.surface, borderColor: blk.surfaceBorder }}>
+                {c.badge && <span className="inline-block text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 mb-2">{c.badge}</span>}
+                <h4 className="text-sm font-black mb-1" style={{ color: blk.text }}>{c.title}</h4>
+                <p className="text-xs opacity-75 mb-3" style={{ color: blk.text }}>{c.description}</p>
+                {Array.isArray(c.tags) && (
+                  <div className="flex flex-wrap gap-1">
+                    {c.tags.map((t, tIdx) => <span key={tIdx} className="text-[9px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-300">{t}</span>)}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+
+    case 'case_studies_pro':
+      return (
+        <div className="space-y-4">
+          {d.eyebrow && <div className="text-[10px] font-mono uppercase tracking-widest" style={{ color: themePrimary }}>{d.eyebrow}</div>}
+          {d.headline && <h3 className="text-xl font-black" style={{ color: blk.text }}>{d.headline}</h3>}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {(d.cases || []).map((cs, idx) => (
+              <div key={cs.id || idx} className="rounded-2xl border overflow-hidden" style={{ backgroundColor: blk.surface, borderColor: blk.surfaceBorder }}>
+                <div className="p-3 bg-gradient-to-br from-indigo-950/80 to-slate-950 border-b border-white/10 space-y-2">
+                  <div className="flex justify-between text-[9px] font-mono">
+                    <span className="text-indigo-300">{cs.tag || cs.category}</span>
+                    <span className="text-emerald-400">{cs.metric}</span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-black/40 border border-white/10 text-[10px] text-white font-bold flex justify-between">
+                    <span>{cs.metricTitle || 'KPI'}</span>
+                    <span className="text-emerald-400">{cs.metricValue || 'LIVE'}</span>
+                  </div>
+                </div>
+                <div className="p-3">
+                  <h4 className="text-sm font-black mb-1" style={{ color: blk.text }}>{cs.title}</h4>
+                  <p className="text-[11px] opacity-75" style={{ color: blk.text }}>{cs.description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+
+    case 'protocol_steps_pro':
+      return (
+        <div className="space-y-4">
+          {d.eyebrow && <div className="text-[10px] font-mono uppercase tracking-widest text-center" style={{ color: themePrimary }}>{d.eyebrow}</div>}
+          {d.headline && <h3 className="text-xl font-black text-center" style={{ color: blk.text }}>{d.headline}</h3>}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+            {(d.steps || []).map((st, idx) => (
+              <div key={st.id || idx} className="p-4 rounded-2xl border" style={{ backgroundColor: blk.surface, borderColor: blk.surfaceBorder }}>
+                <span className="text-[10px] font-mono font-bold" style={{ color: themePrimary }}>{st.stepLabel}</span>
+                <h4 className="text-sm font-black mt-1 mb-1" style={{ color: blk.text }}>{st.title}</h4>
+                <p className="text-[11px] opacity-75" style={{ color: blk.text }}>{st.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+
+    case 'roi_simulator_pro': {
+      const mods = Array.isArray(d.modules) ? d.modules : [];
+      const curr = d.currencySymbol || '$';
+      const total = mods.filter((m) => m.checked).reduce((a, m) => a + (Number(m.price) || 0), 0) || (Number(mods[0]?.price) || 15000);
+      const wks = mods.filter((m) => m.checked).reduce((a, m) => a + (Number(m.weeks) || 0), 0) || (Number(mods[0]?.weeks) || 4);
+      return (
+        <div className="p-5 rounded-2xl border space-y-4" style={{ backgroundColor: blk.surface, borderColor: blk.surfaceBorder }}>
+          <div>
+            {d.eyebrow && <div className="text-[10px] font-mono uppercase tracking-widest" style={{ color: themePrimary }}>{d.eyebrow}</div>}
+            {d.headline && <h3 className="text-lg font-black" style={{ color: blk.text }}>{d.headline}</h3>}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+            <div className="md:col-span-7 space-y-2">
+              {mods.map((m, idx) => (
+                <div key={m.id || idx} className="p-2.5 rounded-xl border border-white/10 bg-black/20 flex items-center justify-between text-xs">
+                  <span className="font-bold" style={{ color: blk.text }}>{m.checked ? '☑️' : '⬜'} {m.title}</span>
+                  <span className="font-mono text-[10px] opacity-70">{m.badge || `+${m.weeks} sem.`}</span>
+                </div>
+              ))}
+            </div>
+            <div className="md:col-span-5 p-4 rounded-xl bg-black/30 border border-white/10 text-center space-y-2">
+              <div className="text-[10px] font-mono uppercase opacity-70">Estimation</div>
+              <div className="text-2xl font-black" style={{ color: themePrimary }}>{curr}{total.toLocaleString('en-US')}</div>
+              <div className="text-xs opacity-80">Délai : <strong>{wks} semaines</strong></div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    case 'specialists_grid_pro':
+      return (
+        <div className="space-y-4">
+          {d.eyebrow && <div className="text-[10px] font-mono uppercase tracking-widest text-center" style={{ color: themePrimary }}>{d.eyebrow}</div>}
+          {d.headline && <h3 className="text-xl font-black text-center" style={{ color: blk.text }}>{d.headline}</h3>}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {(d.members || []).map((m, idx) => (
+              <div key={m.id || idx} className="p-3 rounded-2xl border space-y-2" style={{ backgroundColor: blk.surface, borderColor: blk.surfaceBorder }}>
+                <div className="h-28 rounded-xl bg-slate-900 overflow-hidden relative flex items-end p-2.5">
+                  {m.image && <img src={m.image} alt={m.name} className="absolute inset-0 w-full h-full object-cover object-top opacity-75" />}
+                  <div className="relative z-10 text-white">
+                    <div className="text-[9px] font-mono text-teal-300">{m.role}</div>
+                    <div className="text-xs font-black">{m.name}</div>
+                  </div>
+                </div>
+                <p className="text-[11px] opacity-75 line-clamp-2" style={{ color: blk.text }}>{m.bio}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+
+    case 'booking_whatsapp_momo':
+      return (
+        <div className="p-5 rounded-2xl border space-y-3" style={{ backgroundColor: blk.surface, borderColor: blk.surfaceBorder }}>
+          <div className="text-center">
+            {d.eyebrow && <div className="text-[10px] font-mono uppercase tracking-widest" style={{ color: themePrimary }}>{d.eyebrow}</div>}
+            {d.headline && <h3 className="text-lg font-black" style={{ color: blk.text }}>{d.headline}</h3>}
+            {d.subheadline && <p className="text-xs opacity-75" style={{ color: blk.text }}>{d.subheadline}</p>}
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div className="p-2 rounded-lg border border-white/10 bg-black/20">🏥 En Clinique / 📹 Vidéo</div>
+            <div className="p-2 rounded-lg border border-white/10 bg-black/20">📱 Mobile Money ({d.consultationFee || '25 000 FCFA'})</div>
+          </div>
+          <div className="p-2.5 rounded-xl text-center text-xs font-black text-white" style={{ backgroundColor: themePrimary }}>
+            {d.buttonText || 'Confirmer via WhatsApp & Mobile Money →'}
+          </div>
+        </div>
+      );
+
+    case 'gastro_menu_cart':
+      return (
+        <div className="space-y-4">
+          {d.eyebrow && <div className="text-[10px] font-mono uppercase tracking-widest" style={{ color: themePrimary }}>{d.eyebrow}</div>}
+          {d.headline && <h3 className="text-xl font-black" style={{ color: blk.text }}>{d.headline}</h3>}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {(d.dishes || []).map((dish, idx) => (
+              <div key={dish.id || idx} className="rounded-2xl border overflow-hidden" style={{ backgroundColor: blk.surface, borderColor: blk.surfaceBorder }}>
+                {dish.image && <img src={dish.image} alt={dish.name} className="w-full h-24 object-cover" />}
+                <div className="p-3 space-y-1">
+                  <div className="flex justify-between gap-2 text-xs font-black" style={{ color: blk.text }}>
+                    <span>{dish.name}</span>
+                    <span style={{ color: themePrimary }}>{Number(dish.price || 0).toLocaleString('fr-FR')} {d.currencyLabel || 'FCFA'}</span>
+                  </div>
+                  <p className="text-[10.5px] opacity-75 line-clamp-2" style={{ color: blk.text }}>{dish.description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+
+    case 'clinical_telemetry_hero':
+      return (
+        <div className="p-5 rounded-2xl bg-gradient-to-br from-teal-700 via-teal-800 to-slate-950 text-white grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          <div className="md:col-span-7 space-y-2">
+            {d.promoBadge && <span className="inline-block text-[9px] font-mono uppercase px-2 py-0.5 rounded-full bg-white/15">{d.promoBadge}</span>}
+            <h3 className="text-xl font-black leading-tight">{d.headline}</h3>
+            <p className="text-xs text-teal-100">{d.subheadline}</p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <span className="px-3 py-1.5 rounded-lg bg-teal-500 text-slate-950 text-[10px] font-black">{d.buttonText || 'Consulter'}</span>
+              <span className="px-3 py-1.5 rounded-lg bg-white text-slate-950 text-[10px] font-black">💬 {d.whatsappText || 'WhatsApp'}</span>
+            </div>
+          </div>
+          <div className="md:col-span-5 p-4 rounded-2xl bg-[#071923] border border-white/10 space-y-2">
+            <div className="text-[9px] font-mono text-teal-400 uppercase">{d.telemetryEyebrow || 'Télémétrie Clinique Live'}</div>
+            <div className="text-xs font-black">{d.telemetryTitle || 'Unité de Diagnostic Prédictif'}</div>
+            <div className="p-2 rounded-lg bg-[#0b2534] text-[10px] font-mono text-emerald-400 flex justify-between">
+              <span>RYTHME SINUSAL • 68 BPM</span><span>STABLE</span>
+            </div>
+          </div>
+        </div>
+      );
+
+    case 'clinical_plateau_pro':
+      return (
+        <div className="p-5 rounded-2xl bg-[#071923] text-white grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+          <div className="space-y-2">
+            {d.eyebrow && <div className="text-[9px] font-mono text-teal-400 uppercase">{d.eyebrow}</div>}
+            <h3 className="text-lg font-black">{d.headline}</h3>
+            {(d.equipments || []).map((eq, i) => (
+              <div key={i} className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-xs">
+                <div className="font-bold">{eq.title}</div>
+                <div className="text-[10px] text-slate-400">{eq.description}</div>
+              </div>
+            ))}
+          </div>
+          <div className="p-4 rounded-2xl bg-[#0b2534] border border-white/10 space-y-2">
+            <div className="flex justify-between items-center text-xs font-black">
+              <span>{d.checkupTitle || 'Executive Check-Up'}</span>
+              <span className="text-[10px] font-mono text-amber-300">{d.checkupDuration || '1 Journée'}</span>
+            </div>
+            {(d.schedule || []).map((sc, i) => (
+              <div key={i} className="text-[10.5px] flex gap-2">
+                <span className="font-mono text-teal-400 font-bold">{sc.time}</span>
+                <span>{sc.title}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+
+    case 'international_desk_banner':
+      return (
+        <div className="p-5 rounded-2xl bg-gradient-to-r from-[#071923] to-[#0e3144] text-white flex flex-wrap items-center justify-between gap-3">
+          <div className="max-w-md">
+            {d.eyebrow && <div className="text-[9px] font-mono text-teal-300 uppercase">{d.eyebrow}</div>}
+            <h3 className="text-base font-black">{d.headline}</h3>
+          </div>
+          <div className="flex gap-2">
+            <span className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-[10px] font-black">💬 {d.whatsappText || 'WhatsApp'}</span>
+            <span className="px-3 py-1.5 rounded-lg bg-teal-400 text-slate-950 text-[10px] font-black">{d.ctaText || 'Second Avis'}</span>
+          </div>
+        </div>
+      );
+
+    case 'flagship_centered_hero':
+      return (
+        <div className="p-6 rounded-2xl bg-[#050507] text-white text-center space-y-4 border border-white/10">
+          {d.promoBadge && <span className="inline-block text-[9px] font-mono uppercase px-3 py-1 rounded-full bg-white/5 border border-white/10 text-indigo-300">{d.promoBadge}</span>}
+          <h3 className="text-2xl font-black leading-tight">{d.headline}</h3>
+          <p className="text-xs text-slate-400 max-w-xl mx-auto">{d.subheadline}</p>
+          <div className="flex justify-center gap-2 pt-1">
+            <span className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-[11px] font-bold">{d.buttonText || 'Audit →'}</span>
+            {d.secondaryText && <span className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-[11px]">{d.secondaryText}</span>}
+          </div>
+          {Array.isArray(d.kpis) && d.kpis.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/10">
+              {d.kpis.map((k, idx) => (
+                <div key={idx}>
+                  <div className="text-lg font-black">{k.value}</div>
+                  <div className="text-[9px] font-mono uppercase text-slate-400">{k.label}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+
     case 'autoplay_video':
       return (
         <AutoplayVideoBlock
@@ -4088,7 +9096,17 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}) {
         </div>
       );
 
-    default:
+    default: {
+      const modularProRendered = renderModularProBlock(
+        block,
+        blk,
+        resolvedBtn,
+        canvasDevice,
+        (childBlock, nextDepth) => renderWYSIWYGBlock(childBlock, activeSource, customizationSettings, canvasDevice, nextDepth, appCtx),
+        depth,
+        appCtx
+      );
+      if (modularProRendered) return modularProRendered;
       return (
         <div
           className="p-4 rounded-xl text-center text-xs border"
@@ -4097,6 +9115,7 @@ function renderWYSIWYGBlock(block, activeSource, customizationSettings = {}) {
           Bloc : {block.name}
         </div>
       );
+    }
   }
 }
 

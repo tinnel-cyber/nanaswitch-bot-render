@@ -117,10 +117,7 @@ export const ElectroFooter: React.FC<ElectroFooterProps> = ({
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newsletterEmail || !newsletterEmail.includes('@')) {
-      alert("Veuillez saisir une adresse email valide.");
-      return;
-    }
+    if (!newsletterEmail || !newsletterEmail.includes('@')) return;
     playValidationBeep();
     setSubscribedToast(true);
     setNewsletterEmail('');
@@ -300,7 +297,7 @@ export const ElectroFooter: React.FC<ElectroFooterProps> = ({
             </div>
             <div>
               <h3 className="text-xl sm:text-2xl font-black tracking-tight leading-tight">
-                {customConfig?.footerNewsletterTitle || 'Sign up to Newsletter'}
+                {customConfig?.footerNewsletterTitle || 'Inscrivez-vous aux offres exclusives'}
               </h3>
               <p className="text-xs sm:text-sm text-white/90 font-medium">
                 {customConfig?.footerNewsletterSubtitle || (
@@ -467,31 +464,54 @@ export const ElectroFooter: React.FC<ElectroFooterProps> = ({
           {/* Colonne 4 : Service Client (Customer Care) */}
           <div className="space-y-3">
             <h4 className="text-sm font-extrabold text-[#333E48] uppercase tracking-wider">
-              Customer Care
+              Service Client
             </h4>
             <ul className="space-y-2 text-slate-500">
-              {[
-                'My Account', 
-                'Order Tracking', 
-                'Wish List', 
-                'Customer Service', 
-                'Returns / Exchange', 
-                'FAQs & Aide', 
-                'Product Support'
-              ].map((link) => (
-                <li key={link}>
-                  <button 
-                    type="button" 
-                    onClick={() => {
-                      playTapBeep();
-                      alert(`Service Client : Accès à la rubrique ${link}.`);
-                    }}
-                    className="hover:text-[#FF6A00] transition text-left cursor-pointer"
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    onNavigateCatalog?.();
+                  }}
+                  className="hover:text-[#FF6A00] transition text-left cursor-pointer"
+                >
+                  Tous nos produits
+                </button>
+              </li>
+              {whatsappPhone && (
+                <li>
+                  <a
+                    href={`https://wa.me/${whatsappPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Bonjour ${storeName || ''}, je souhaite suivre ma commande.`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#FF6A00] transition text-left inline-block"
                   >
-                    {link}
-                  </button>
+                    Suivi de commande WhatsApp
+                  </a>
                 </li>
-              ))}
+              )}
+              {whatsappPhone && (
+                <li>
+                  <a
+                    href={`https://wa.me/${whatsappPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Bonjour ${storeName || ''}, j'ai une question sur un produit.`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#FF6A00] transition text-left inline-block"
+                  >
+                    Assistance & SAV direct
+                  </a>
+                </li>
+              )}
+              <li>
+                <button
+                  type="button"
+                  onClick={scrollToTop}
+                  className="hover:text-[#FF6A00] transition text-left cursor-pointer"
+                >
+                  Retour en haut de page
+                </button>
+              </li>
             </ul>
           </div>
 

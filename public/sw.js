@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nanasore-v53-bf-sms-checkout';
+const CACHE_NAME = 'nanasore-v63-pwa-standalone-clean';
 const WASM_CACHE_NAME = 'nanasore-v8-wasm';
 const IMAGE_CACHE_NAME = 'nanasore-v8-images';
 const REELS_VIDEO_CACHE_NAME = 'wameet-reels-video-v4';
@@ -7,12 +7,28 @@ const REELS_VIDEO_CACHE_NAME = 'wameet-reels-video-v4';
 const STATIC_PRECACHE_URLS = [
   '/',
   '/index.html',
-  '/manifest.json?v=nanasore_arrow_v3',
-  '/nanasore-icon.svg?v=nanasore_arrow_v3',
-  '/favicon.svg?v=nanasore_arrow_v3',
-  '/icon.svg?v=nanasore_arrow_v3',
-  '/pwa-192x192.png?v=nanasore_arrow_v3',
-  '/pwa-512x512.png?v=nanasore_arrow_v3'
+  '/manifest.json?v=nanasore_v8',
+  '/manifest-wallet.json?v=wallet_v4',
+  '/manifest-pos.json?v=pos_v2',
+  '/manifest-market.json?v=market_v2',
+  '/manifest-campus.json?v=campus_v2',
+  '/nanasore-icon.svg?v=nanasore_v6',
+  '/favicon.svg?v=nanasore_v6',
+  '/icon.svg?v=nanasore_v6',
+  '/apple-touch-icon.png?v=nanasore_v8',
+  '/pwa-192x192.png?v=nanasore_v8',
+  '/pwa-512x512.png?v=nanasore_v8',
+  '/wallet-icon-192.png?v=wallet_v4',
+  '/wallet-icon-512.png?v=wallet_v4',
+  '/pos-icon.svg?v=pos_v1',
+  '/pos-icon-192.png?v=pos_v2',
+  '/pos-icon-512.png?v=pos_v2',
+  '/market-icon.svg?v=market_v1',
+  '/market-icon-192.png?v=market_v2',
+  '/market-icon-512.png?v=market_v2',
+  '/campus-icon.svg?v=campus_v1',
+  '/campus-icon-192.png?v=campus_v2',
+  '/campus-icon-512.png?v=campus_v2'
 ];
 
 // URLs des fichiers WebAssembly FFmpeg à pré-cacher pour le hors-ligne
@@ -109,7 +125,6 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/auth') ||
     url.pathname.startsWith('/login') ||
     url.pathname.startsWith('/register') ||
-    url.pathname.startsWith('/dashboard') ||
     url.pathname.startsWith('/admin')
   ) {
     return;
@@ -158,8 +173,10 @@ self.addEventListener('fetch', (event) => {
           if (networkRes && networkRes.status === 200) {
             const resClone = networkRes.clone();
             cache.put(req, resClone);
-            cache.put('/index.html', networkRes.clone());
-            cache.put('/', networkRes.clone());
+            if (!url.pathname.startsWith('/nana-wallet')) {
+              cache.put('/index.html', networkRes.clone());
+              cache.put('/', networkRes.clone());
+            }
             return networkRes;
           }
           // Repli direct réseau SPA vers /index.html si la sous-route renvoie 404

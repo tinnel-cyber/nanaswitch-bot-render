@@ -315,40 +315,40 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-5xl max-h-[92vh] flex flex-col rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
+      <div className="relative w-full max-w-5xl max-h-[92vh] flex flex-col rounded-3xl bg-white border border-[#E2E8F0] shadow-2xl overflow-hidden text-[#0F172A]">
         
         {/* En-tête de la Modal */}
-        <div className="px-6 py-4 border-b border-slate-800 bg-slate-950/80 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-[#E2E8F0] bg-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-inner">
+            <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shadow-2xs">
               <Brain className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-black text-white">
+                <h3 className="text-base font-black text-[#0F172A]">
                   Moteur Quiz Adaptatif IRT & Devoirs
                 </h3>
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 text-[10px] font-bold border border-amber-500/30">
+                <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold border border-amber-200">
                   Item Response Theory (N1 - N5)
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
-                Nœud sélectionné : <span className="font-semibold text-slate-200">{nodeTitle}</span>
+              <p className="text-xs text-slate-500">
+                Nœud sélectionné : <span className="font-semibold text-[#0F172A]">{nodeTitle}</span>
               </p>
             </div>
           </div>
 
           {/* Onglets Questions / Simulateur Live */}
           <div className="flex items-center gap-2">
-            <div className="flex p-1 bg-slate-900 border border-slate-800 rounded-xl">
+            <div className="flex p-1 bg-[#F8F9FA] border border-[#E2E8F0] rounded-xl">
               <button
                 type="button"
                 onClick={() => setActiveTab('QUESTIONS')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   activeTab === 'QUESTIONS'
-                    ? 'bg-amber-500 text-slate-950 shadow-md'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#1D4ED8] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-[#0F172A]'
                 }`}
               >
                 <Layers className="w-3.5 h-3.5" />
@@ -359,8 +359,8 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                 onClick={() => setActiveTab('SIMULATOR')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   activeTab === 'SIMULATOR'
-                    ? 'bg-amber-500 text-slate-950 shadow-md'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#1D4ED8] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-[#0F172A]'
                 }`}
               >
                 <Play className="w-3.5 h-3.5" />
@@ -371,7 +371,7 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+              className="p-2 rounded-xl text-slate-500 hover:text-[#0F172A] hover:bg-[#F8F9FA] transition cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -379,26 +379,26 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
         </div>
 
         {/* Corps de la Modal */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-[#F8F9FA]">
           {activeTab === 'QUESTIONS' ? (
             <>
               {/* Configuration Mode IA Elite 👑 */}
-              <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950/20 p-4 rounded-2xl border border-amber-500/30 space-y-3">
+              <div className="bg-amber-50/70 p-4 rounded-2xl border border-amber-200 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                    <div className="w-8 h-8 rounded-xl bg-white border border-amber-200 flex items-center justify-center text-amber-600">
                       <Crown className="w-4 h-4" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 className="text-xs font-black text-white flex items-center gap-1.5">
+                        <h4 className="text-xs font-black text-[#0F172A] flex items-center gap-1.5">
                           Mode IA Elite 👑
                         </h4>
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 text-[9.5px] font-bold border border-amber-500/30">
+                        <span className="px-2 py-0.5 rounded-full bg-white text-amber-700 text-[9.5px] font-bold border border-amber-200">
                           Google AI Studio Powered
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-slate-600">
                         Correction et évaluation automatique continue des devoirs et quiz par IA selon vos critères
                       </p>
                     </div>
@@ -425,8 +425,8 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                       }}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-amber-500 peer-checked:to-amber-400 shadow-inner"></div>
-                    <span className="ml-2.5 text-xs font-bold text-slate-300">
+                    <div className="w-11 h-6 bg-[#F8F9FA] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-amber-500 peer-checked:to-amber-400 shadow-inner"></div>
+                    <span className="ml-2.5 text-xs font-bold text-slate-700">
                       {aiEliteGradingEnabled ? (
                         <span className="text-amber-400 font-black">Activé</span>
                       ) : (
@@ -438,12 +438,12 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
 
                 {/* Champ texte multiligne si activé */}
                 {aiEliteGradingEnabled && (
-                  <div className="space-y-2 pt-2 border-t border-slate-800 animate-fadeIn">
+                  <div className="space-y-2 pt-2 border-t border-[#E2E8F0] animate-fadeIn">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                      <label className="text-xs font-bold text-amber-700 flex items-center gap-1.5">
                         <span>📝 Instructions de correction pour l&apos;IA (ex: Les critères de réussite attendus)</span>
                       </label>
-                      <span className="text-[10px] text-slate-400 font-mono">
+                      <span className="text-[10px] text-slate-500 font-mono">
                         {aiGradingInstructions.length} caractères
                       </span>
                     </div>
@@ -453,12 +453,12 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                       value={aiGradingInstructions}
                       onChange={e => setAiGradingInstructions(e.target.value)}
                       placeholder="ex: L'étudiant doit justifier l'usage d'une clé d'idempotence, expliquer la tolérance aux pannes réseau et proposer un modèle de réconciliation..."
-                      className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700/80 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500 resize-none font-sans"
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] text-xs text-[#0F172A] placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500 resize-none font-sans"
                     />
 
                     {/* Suggestions rapides de critères */}
                     <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                      <span className="text-[10px] text-slate-400 font-semibold">Critères rapides :</span>
+                      <span className="text-[10px] text-slate-500 font-semibold">Critères rapides :</span>
                       {[
                         "+ Idempotence Mobile Money",
                         "+ Tolérance aux pannes réseau",
@@ -475,7 +475,7 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                               setAiGradingInstructions(prev => prev ? `${prev} Critère attendu : ${cleanChip}.` : `Critère attendu : ${cleanChip}.`);
                             }
                           }}
-                          className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 hover:text-white border border-slate-700 transition cursor-pointer"
+                          className="px-2 py-0.5 rounded-md bg-[#F8F9FA] hover:bg-slate-100 text-[10px] text-slate-700 hover:text-[#0F172A] border border-[#E2E8F0] transition cursor-pointer"
                         >
                           {chip}
                         </button>
@@ -486,10 +486,10 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
               </div>
 
               {/* Barre d'outils et configuration du seuil */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-950/60 p-4 rounded-2xl border border-slate-800">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-[#F8F9FA] p-4 rounded-2xl border border-[#E2E8F0]">
                 {/* Seuil de validation */}
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                  <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                     <Award className="w-3.5 h-3.5 text-amber-400" />
                     <span>Seuil de Réussite Déclencheur</span>
                   </label>
@@ -507,21 +507,21 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                       {passingScore}%
                     </span>
                   </div>
-                  <p className="text-[10px] text-slate-400">
+                  <p className="text-[10px] text-slate-500">
                     Les scores &lt; {passingScore}% dirigent l&apos;étudiant vers la branche de remédiation.
                   </p>
                 </div>
 
                 {/* Filtre par Niveau IRT */}
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                    <TrendingUp className="w-3.5 h-3.5 text-indigo-400" />
+                  <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <TrendingUp className="w-3.5 h-3.5 text-[#1D4ED8]" />
                     <span>Filtrer par Difficulté</span>
                   </label>
                   <select
                     value={selectedLevelFilter}
                     onChange={e => setSelectedLevelFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
-                    className="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-medium focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] text-xs text-[#0F172A] font-medium focus:ring-1 focus:ring-amber-500"
                   >
                     <option value="ALL">Tous les Niveaux (1 à 5)</option>
                     <option value="1">Niveau 1 : Rappel (&beta; = -1.5)</option>
@@ -550,7 +550,7 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                     }}
                     className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 disabled:opacity-60 cursor-pointer group"
                   >
-                    <Sparkles className="w-4 h-4 group-hover:rotate-12 transition-transform" />
+                    <BrainCircuit className="w-4 h-4" />
                     <span>{isGeneratingAI ? 'Génération en cours...' : '+ IA Générer Question Calibrée'}</span>
                     <Crown className="w-3.5 h-3.5 text-slate-950 fill-slate-950 shrink-0" />
                   </button>
@@ -560,10 +560,10 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
               {/* Liste des Questions */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Questions Calibrées IRT ({filteredQuestions.length})
                   </h4>
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-slate-500">
                     Architecture d&apos;évaluation adaptative continue
                   </span>
                 </div>
@@ -572,25 +572,25 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                   {filteredQuestions.map((q, index) => (
                     <div
                       key={q.id}
-                      className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 transition space-y-3"
+                      className="p-4 rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] hover:border-[#E2E8F0] transition space-y-3"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className={`px-2 py-0.5 rounded-md text-[10px] font-black border ${
-                              q.level === 1 ? 'bg-blue-500/20 text-blue-300 border-blue-500/30' :
+                              q.level === 1 ? 'bg-blue-500/20 text-[#1D4ED8] border-blue-500/30' :
                               q.level === 2 ? 'bg-teal-500/20 text-teal-300 border-teal-500/30' :
-                              q.level === 3 ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' :
+                              q.level === 3 ? 'bg-amber-500/20 text-amber-700 border-amber-500/30' :
                               q.level === 4 ? 'bg-orange-500/20 text-orange-300 border-orange-500/30' :
-                              'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                              'bg-rose-500/20 text-rose-700 border-rose-500/30'
                             }`}>
                               Niveau {q.level} • {q.levelName}
                             </span>
-                            <span className="text-[10px] font-mono text-slate-400">
+                            <span className="text-[10px] font-mono text-slate-500">
                               Difficulté &beta; = {q.difficultyBeta} | Discrimination &alpha; = {q.discriminationAlpha}
                             </span>
                           </div>
-                          <p className="text-xs font-bold text-white pt-1">
+                          <p className="text-xs font-bold text-[#0F172A] pt-1">
                             {index + 1}. {q.questionText}
                           </p>
                         </div>
@@ -614,12 +614,12 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                               key={optIdx}
                               className={`p-2 rounded-xl text-xs flex items-center gap-2 border ${
                                 isCorrect
-                                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 font-semibold'
-                                  : 'bg-slate-900/60 border-slate-800 text-slate-300'
+                                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 font-semibold'
+                                  : 'bg-white border-[#E2E8F0] text-slate-700'
                               }`}
                             >
                               <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black shrink-0 ${
-                                isCorrect ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'
+                                isCorrect ? 'bg-emerald-500 text-slate-950' : 'bg-[#F8F9FA] text-slate-500'
                               }`}>
                                 {isCorrect ? '✓' : String.fromCharCode(65 + optIdx)}
                               </span>
@@ -630,17 +630,17 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                       </div>
 
                       {/* Indice Pédagogique & Explication */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-slate-800/80 text-[11px]">
-                        <div className="flex items-start gap-1.5 text-amber-300/90 bg-amber-500/5 p-2 rounded-xl border border-amber-500/20">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-[#E2E8F0] text-[11px]">
+                        <div className="flex items-start gap-1.5 text-amber-700/90 bg-amber-500/5 p-2 rounded-xl border border-amber-500/20">
                           <Lightbulb className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                           <div>
                             <strong className="text-amber-400">Indice Pédagogique :</strong> {q.hint}
                           </div>
                         </div>
-                        <div className="flex items-start gap-1.5 text-slate-300 bg-slate-900/60 p-2 rounded-xl border border-slate-800">
-                          <HelpCircle className="w-3.5 h-3.5 text-indigo-400 shrink-0 mt-0.5" />
+                        <div className="flex items-start gap-1.5 text-slate-700 bg-white p-2 rounded-xl border border-[#E2E8F0]">
+                          <HelpCircle className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0 mt-0.5" />
                           <div>
-                            <strong className="text-indigo-300">Justification :</strong> {q.explanation}
+                            <strong className="text-[#1D4ED8]">Justification :</strong> {q.explanation}
                           </div>
                         </div>
                       </div>
@@ -653,18 +653,18 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
             /* SIMULATEUR D'EXPÉRIENCE ÉTUDIANT IRT */
             <div className="space-y-6">
               {/* Tableau de bord de l'aptitude θ en temps réel */}
-              <div className="bg-gradient-to-br from-slate-950 to-slate-900 p-5 rounded-2xl border border-slate-800 space-y-4">
+              <div className="bg-white p-5 rounded-2xl border border-[#E2E8F0] shadow-xs space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-3">
                   <div>
                     <span className="text-[10px] font-black uppercase tracking-wider text-amber-400">
                       Modèle Psychométrique IRT en Direct
                     </span>
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
                       <span>Aptitude Estimée de l&apos;Apprenant (&theta;) :</span>
                       <span className={`text-base font-black font-mono px-2 py-0.5 rounded-lg ${
-                        simTheta >= 1.0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
-                        simTheta >= 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
-                        'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                        simTheta >= 1.0 ? 'bg-emerald-500/20 text-emerald-700 border border-emerald-500/30' :
+                        simTheta >= 0 ? 'bg-amber-500/20 text-amber-700 border border-amber-500/30' :
+                        'bg-rose-500/20 text-rose-700 border border-rose-500/30'
                       }`}>
                         {simTheta > 0 ? `+${simTheta}` : simTheta}
                       </span>
@@ -673,15 +673,15 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
 
                   <div className="flex items-center gap-3">
                     <div className="text-right">
-                      <div className="text-[10px] text-slate-400">Niveau Actuel Ciblé</div>
-                      <div className="text-xs font-black text-amber-300">
+                      <div className="text-[10px] text-slate-500">Niveau Actuel Ciblé</div>
+                      <div className="text-xs font-black text-amber-700">
                         Niveau {currentSimQuestion.level} ({currentSimQuestion.levelName.split(':')[1]?.trim() || 'Pratique'})
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={handleSimReset}
-                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Réinitialiser</span>
@@ -691,12 +691,12 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
 
                 {/* Jauge graphique de l'aptitude */}
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[10px] text-slate-400">
+                  <div className="flex justify-between text-[10px] text-slate-500">
                     <span>Niveau 1 (Novice, &theta; = -3.0)</span>
                     <span>Niveau 3 (Médian, &theta; = 0.0)</span>
                     <span>Niveau 5 (Expert, &theta; = +3.0)</span>
                   </div>
-                  <div className="relative w-full h-3 bg-slate-800 rounded-full overflow-hidden p-0.5">
+                  <div className="relative w-full h-3 bg-[#F8F9FA] rounded-full overflow-hidden p-0.5">
                     <div
                       className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400"
                       style={{ width: `${Math.min(100, Math.max(0, ((simTheta + 3.0) / 6.0) * 100))}%` }}
@@ -706,17 +706,17 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
               </div>
 
               {/* Question Active pour le Test Adaptatif */}
-              <div className="bg-slate-950/90 p-5 rounded-2xl border border-slate-800 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-                  <span className="text-xs font-bold text-slate-400">
+              <div className="bg-[#F8F9FA] p-5 rounded-2xl border border-[#E2E8F0] space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
+                  <span className="text-xs font-bold text-slate-500">
                     Question Présentée #{simStep + 1}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-500/30">
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 text-xs font-bold border border-amber-500/30">
                     {currentSimQuestion.levelName}
                   </span>
                 </div>
 
-                <h4 className="text-sm font-bold text-white leading-relaxed">
+                <h4 className="text-sm font-bold text-[#0F172A] leading-relaxed">
                   {currentSimQuestion.questionText}
                 </h4>
 
@@ -726,17 +726,17 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                     const isSelected = simSelectedOption === optIdx;
                     const isCorrect = optIdx === currentSimQuestion.correctOptionIndex;
 
-                    let btnStyle = 'bg-slate-900 border-slate-800 text-slate-200 hover:border-slate-700';
+                    let btnStyle = 'bg-white border-[#E2E8F0] text-[#0F172A] hover:border-[#E2E8F0]';
                     if (simIsAnswered) {
                       if (isCorrect) {
-                        btnStyle = 'bg-emerald-500/20 border-emerald-500 text-emerald-300 font-bold';
+                        btnStyle = 'bg-emerald-500/20 border-emerald-500 text-emerald-700 font-bold';
                       } else if (isSelected && !isCorrect) {
-                        btnStyle = 'bg-rose-500/20 border-rose-500 text-rose-300 font-bold';
+                        btnStyle = 'bg-rose-500/20 border-rose-500 text-rose-700 font-bold';
                       } else {
-                        btnStyle = 'bg-slate-900/50 border-slate-800/60 text-slate-500';
+                        btnStyle = 'bg-white border-[#E2E8F0] text-slate-500';
                       }
                     } else if (isSelected) {
-                      btnStyle = 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold ring-1 ring-amber-500';
+                      btnStyle = 'bg-amber-500/20 border-amber-500 text-amber-700 font-bold ring-1 ring-amber-500';
                     }
 
                     return (
@@ -748,7 +748,7 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                         className={`w-full text-left p-3 rounded-xl border text-xs transition flex items-center justify-between cursor-pointer ${btnStyle}`}
                       >
                         <div className="flex items-center gap-3">
-                          <span className="w-5 h-5 rounded-full bg-slate-800 flex items-center justify-center text-[10px] font-black shrink-0">
+                          <span className="w-5 h-5 rounded-full bg-[#F8F9FA] flex items-center justify-center text-[10px] font-black shrink-0">
                             {String.fromCharCode(65 + optIdx)}
                           </span>
                           <span>{opt}</span>
@@ -765,7 +765,7 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                 {simIsAnswered && (
                   <div className="space-y-3 pt-2">
                     {simSelectedOption === currentSimQuestion.correctOptionIndex ? (
-                      <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
+                      <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 text-xs flex items-center gap-2">
                         <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                         <span>
                           <strong>Excellente réponse !</strong> Le modèle IRT rehausse l&apos;aptitude &theta; et proposera une question de niveau supérieur.
@@ -773,13 +773,13 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+                        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 text-xs flex items-center gap-2">
                           <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
                           <span>
                             <strong>Réponse incorrecte.</strong> L&apos;aptitude s&apos;ajuste et l&apos;algorithme adaptera la difficulté vers le bas avec renfort didactique.
                           </span>
                         </div>
-                        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2">
+                        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 text-xs flex items-start gap-2">
                           <Lightbulb className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                           <div>
                             <strong>Indice Pédagogique Automatique :</strong> {currentSimQuestion.hint}
@@ -791,7 +791,7 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                 )}
 
                 {/* Barre d'action du simulateur */}
-                <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
+                <div className="pt-3 border-t border-[#E2E8F0] flex items-center justify-between">
                   {!simIsAnswered ? (
                     <button
                       type="button"
@@ -813,7 +813,7 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                     </button>
                   )}
 
-                  <span className="text-[11px] text-slate-400 font-mono">
+                  <span className="text-[11px] text-slate-500 font-mono">
                     Historique : {simHistory.length} itérations adaptatives
                   </span>
                 </div>
@@ -821,8 +821,8 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
 
               {/* Historique des itérations */}
               {simHistory.length > 0 && (
-                <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 space-y-2">
-                  <h5 className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                <div className="bg-[#F8F9FA] p-4 rounded-2xl border border-[#E2E8F0] space-y-2">
+                  <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                     Trajectoire de l&apos;Apprenant
                   </h5>
                   <div className="flex items-center gap-2 flex-wrap">
@@ -831,8 +831,8 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
                         key={i}
                         className={`px-2.5 py-1 rounded-lg text-xs font-bold border flex items-center gap-1.5 ${
                           h.isCorrect
-                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                            : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700'
+                            : 'bg-rose-500/10 border-rose-500/30 text-rose-700'
                         }`}
                       >
                         <span>Q{i + 1} (N{h.level})</span>
@@ -848,9 +848,9 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
         </div>
 
         {/* Pied de Page de la Modal */}
-        <div className="px-6 py-4 border-t border-slate-800 bg-slate-950 flex items-center justify-between">
-          <div className="text-xs text-slate-400">
-            Algorithme adaptatif configuré pour <span className="text-white font-bold">{questions.length} questions</span>
+        <div className="px-6 py-4 border-t border-[#E2E8F0] bg-[#F8F9FA] flex items-center justify-between">
+          <div className="text-xs text-slate-500">
+            Algorithme adaptatif configuré pour <span className="text-[#0F172A] font-bold">{questions.length} questions</span>
             {aiEliteGradingEnabled && <span className="text-amber-400 font-bold ml-2">• Mode IA Elite Actif 👑</span>}
           </div>
 
@@ -858,7 +858,7 @@ export const AdaptiveQuizModal: React.FC<AdaptiveQuizModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer"
             >
               Annuler
             </button>

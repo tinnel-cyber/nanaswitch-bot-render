@@ -42,7 +42,7 @@ import {
   resolveSellerMode,
   persistSellerModeLocally 
 } from '../../utils/planFeatures';
-import { updateSellerModeInFirestore } from '../../utils/firestoreService';
+import { updateSellerModeInFirestore } from '../../utils/supabaseDataService';
 import { playTapBeep, playValidationBeep } from '../../utils/audio';
 import { isSuperAdminLocally } from '../../services/superAdminService';
 import { WameetSquircleIcon } from '../wameet/WameetLogo';
@@ -108,12 +108,30 @@ export const ALL_SOLUTIONS_CATALOG: CatalogItem[] = [
   },
   {
     id: 'app-ultimate-funnel',
-    name: 'Ultimate Funnel Builder',
+    name: 'Apps & Sites & Funnels Builder Pro',
     taxonomy: 'APPLICATION',
     category: 'Tunnels de Vente',
-    description: 'Constructeur de tunnels haute conversion avec upsells et paiements express.',
+    description: 'Constructeur d\'apps, sites web et tunnels haute conversion avec upsells et paiements express.',
     view: 'ULTIMATE_FUNNEL',
     route: '/dashboard/funnel/ultimate'
+  },
+  {
+    id: 'app-appsforger',
+    name: 'Appsforger',
+    taxonomy: 'APPLICATION',
+    category: 'Tunnels de Vente',
+    description: 'Constructeur visuel Appsforger (Apps, Sites & Funnels) avec FlexContainer, Bento & Code TSX.',
+    view: 'ULTIMATE_FUNNEL',
+    route: '/dashboard/funnel/ultimate'
+  },
+  {
+    id: 'app-appsmarket',
+    name: 'AppsMarket',
+    taxonomy: 'APPLICATION',
+    category: 'App Store & Templates',
+    description: 'Marketplace officiel FlexMarket Pro : clonez des Apps SaaS, Funnels, Sites Web et Thèmes Bento.',
+    view: 'APPS_MARKET',
+    route: '/app-store'
   },
   {
     id: 'app-modular-funnel',
@@ -144,7 +162,7 @@ export const ALL_SOLUTIONS_CATALOG: CatalogItem[] = [
   },
   {
     id: 'app-nanamarket',
-    name: 'NaNa Market (Annuaire B2B2C)',
+    name: 'Mouhoun (Marketplace B2B2C)',
     taxonomy: 'APPLICATION',
     category: 'Marketplace',
     description: 'Place de marché nationale et annuaire des marchands vérifiés.',

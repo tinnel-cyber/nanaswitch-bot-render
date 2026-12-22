@@ -5,8 +5,6 @@ import {
 } from 'lucide-react';
 import { 
   LiveChatMessage, 
-  INITIAL_CHAT_MESSAGES, 
-  MOCK_PURCHASE_EVENTS, 
   LiveProductItem 
 } from './liveStreamAssets';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../utils/audio';
@@ -25,7 +23,7 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
   onTriggerReaction
 }) => {
   const [activeTab, setActiveTab] = useState<'chat' | 'products'>('chat');
-  const [messages, setMessages] = useState<LiveChatMessage[]>(INITIAL_CHAT_MESSAGES);
+  const [messages, setMessages] = useState<LiveChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
   const chatScrollRef = useRef<HTMLDivElement>(null);
 
@@ -44,33 +42,6 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
       scrollToBottom();
     }
   }, [messages, activeTab]);
-
-  // Simulation vivante d'injections régulières de preuves sociales d'achat
-  useEffect(() => {
-    let purchaseIdx = 0;
-    const interval = setInterval(() => {
-      const currentEvent = MOCK_PURCHASE_EVENTS[purchaseIdx % MOCK_PURCHASE_EVENTS.length];
-      purchaseIdx++;
-
-      const now = new Date();
-      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-      const newPurchaseMsg: LiveChatMessage = {
-        id: `sys-purchase-${Date.now()}`,
-        sender: 'Notification Live',
-        text: `🎉 ${currentEvent.name} vient de débloquer l'offre ${currentEvent.product} !`,
-        avatarColor: 'from-amber-400 to-yellow-500',
-        badge: 'Acheteur Vérifié',
-        timestamp: timeStr,
-        isSystemPurchase: true,
-        purchaseProduct: currentEvent.product
-      };
-
-      setMessages((prev) => [...prev, newPurchaseMsg]);
-    }, 22000);
-
-    return () => clearInterval(interval);
-  }, []);
 
   // Envoi de message par le visiteur
   const handleSendMessage = (e: React.FormEvent) => {
@@ -156,6 +127,13 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
             ref={chatScrollRef}
             className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 live-scrollbar"
           >
+            {messages.length === 0 && (
+              <div className="h-full flex flex-col items-center justify-center text-center px-4 py-8 text-slate-400 space-y-2">
+                <MessageSquare className="w-7 h-7 text-indigo-400/70" />
+                <p className="text-xs font-semibold text-slate-300">Aucun message pour le moment</p>
+                <p className="text-[11px] text-slate-400">Posez votre question au présentateur ci-dessous.</p>
+              </div>
+            )}
             {messages.map((msg) => {
               // Bannière dorée de preuve d'achat
               if (msg.isSystemPurchase) {

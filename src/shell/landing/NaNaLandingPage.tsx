@@ -63,7 +63,7 @@ import {
   LandingFooterConfig,
   PlatformLegalConfig
 } from '../../types';
-import { subscribeToLandingPageConfig, subscribeToPlatformSubscriptions, subscribeToPlatformLegal, DEFAULT_PLATFORM_LEGAL } from '../../utils/firestoreService';
+import { subscribeToLandingPageConfig, subscribeToPlatformSubscriptions, subscribeToPlatformLegal, DEFAULT_PLATFORM_LEGAL } from '../../utils/supabaseDataService';
 import { subscribeToLandingPricing } from '../../services/landingPricingService';
 import { Logo } from '../../components/common/Logo';
 import { SubscriptionPaywallModal } from '../modals/SubscriptionPaywallModal';
@@ -1300,7 +1300,7 @@ const PricingSection: React.FC<PricingSectionProps> = ({
                   savings: 5000,
                   caisseDesc: 'Caisse tactile, impression tickets, clôture Z & dettes.',
                   vitrineDesc: 'Site nsore.shop, panier WhatsApp & pixels.',
-                  formateurDesc: "Jusqu'à 50 cours hébergés, diplômes QR & Wameet.",
+                  formateurDesc: "Formateur LMS, Marketplace perso (grand entrepôt) ou site complet (clinique, hôtel, fintech...).",
                 },
                 business: {
                   id: 'pro',
@@ -1312,7 +1312,7 @@ const PricingSection: React.FC<PricingSectionProps> = ({
                   savings: 10000,
                   caisseDesc: "Multi-points de vente (jusqu'à 20 caissiers PIN synchronisés).",
                   vitrineDesc: 'Stocks multi-magasins synchronisés & CRM marketing.',
-                  formateurDesc: "Multi-formateurs, cohortes d'élèves & Lives Wameet.",
+                  formateurDesc: "Multi-formateurs, Marketplace multi-entrepôts & portail Entreprise.",
                 },
                 enterprise: {
                   id: 'elite',
@@ -1324,7 +1324,7 @@ const PricingSection: React.FC<PricingSectionProps> = ({
                   savings: 20000,
                   caisseDesc: 'Nombre de caisses physiques et POS illimité.',
                   vitrineDesc: 'Marque Blanche 100% & Nom de domaine personnalisé.',
-                  formateurDesc: 'Campus illimité, API souveraines & SLA garanti 99.9%.',
+                  formateurDesc: 'Campus, Marketplace ou portail institutionnel illimité + API & SLA 99.9%.',
                 }
               };
 
@@ -1436,7 +1436,7 @@ const PricingSection: React.FC<PricingSectionProps> = ({
                         <div className="font-extrabold text-purple-200 flex items-center justify-between gap-1.5 mb-0.5">
                           <span className="flex items-center gap-1.5">
                             <GraduationCap className="w-3.5 h-3.5" />
-                            <span>Formateur uniquement</span>
+                            <span>Formateur / Marketplace / Site Pro</span>
                           </span>
                           <span className="text-[10px] opacity-75 group-hover:opacity-100">Choisir →</span>
                         </div>
@@ -2142,7 +2142,11 @@ const LandingFooter: React.FC<{
   const legalLinks = config?.legalLinks && config.legalLinks.length > 0
     ? config.legalLinks
     : DEFAULT_LANDING_PAGE_CONFIG.footerSection.legalLinks;
-  const copyrightText = config?.copyrightText || "© 2026 Nanasore Technologies Inc. Tous droits réservés.";
+  const defaultCopyrightText = "© 2026 Nanasore — Entreprise Konkobo Pousbila Telecom (RCCM BF-OUA-2023-A10-16250). Tous droits réservés.";
+  const copyrightText =
+    config?.copyrightText && !config.copyrightText.includes("Nanasore Technologies Inc")
+      ? config.copyrightText
+      : defaultCopyrightText;
   const versionText = config?.versionText || "SaaS Multi-Tenant Version 2.4 • 0% Commission";
 
   return (

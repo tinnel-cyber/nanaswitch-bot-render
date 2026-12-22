@@ -76,12 +76,11 @@ export default function PublicDealClient({ deal, slug }: PublicDealClientProps) 
     return () => clearInterval(timer)
   }, [])
 
-  // Restauration du panier sauvegardé localement
+  // Restauration du panier sauvegardé localement (cloisonné par boutique/slug)
   useEffect(() => {
     try {
-      const savedCart = localStorage.getItem('nana_checkout_cart')
-      const savedSlug = localStorage.getItem('nana_checkout_deal_slug')
-      if (savedCart && savedSlug === slug) {
+      const savedCart = localStorage.getItem(`nana_checkout_cart_${slug}`)
+      if (savedCart) {
         setCartItems(JSON.parse(savedCart))
       }
     } catch (e) {
@@ -221,13 +220,12 @@ export default function PublicDealClient({ deal, slug }: PublicDealClientProps) 
     setCartItems(selectedCart)
     setIsDrawerOpen(false)
 
-    // Injection dans le stockage global du checkout
+    // Injection dans le stockage du checkout (cloisonné par slug de boutique)
     try {
-      localStorage.setItem('nana_checkout_cart', JSON.stringify(selectedCart))
-      localStorage.setItem('nana_checkout_deal_slug', slug)
+      localStorage.setItem(`nana_checkout_cart_${slug}`, JSON.stringify(selectedCart))
       window.dispatchEvent(
         new CustomEvent('nana_cart_updated', {
-          detail: { cart: selectedCart, dealQuantity, grandTotal },
+          detail: { cart: selectedCart, dealQuantity, grandTotal, slug },
         })
       )
     } catch (err) {
@@ -242,7 +240,7 @@ export default function PublicDealClient({ deal, slug }: PublicDealClientProps) 
     setCartItems((prev) => {
       const updated = prev.filter((item) => item.id !== itemId)
       try {
-        localStorage.setItem('nana_checkout_cart', JSON.stringify(updated))
+        localStorage.setItem(`nana_checkout_cart_${slug}`, JSON.stringify(updated))
       } catch (e) {}
       return updated
     })

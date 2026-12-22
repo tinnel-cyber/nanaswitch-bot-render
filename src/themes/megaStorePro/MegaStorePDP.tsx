@@ -16,6 +16,11 @@ import {
   MINT_PHONE_IMG_1, MINT_PHONE_IMG_2,
   WATCH_IMG_1, WATCH_IMG_2
 } from './megaStoreAssets';
+import { WhatsAppQuickOrderModal, WhatsAppQuickOrderPayload } from '../../components/common/WhatsAppQuickOrderModal';
+import { WhatsAppStatusPosterModal, StatusPosterPayload } from '../../components/common/WhatsAppStatusPosterModal';
+import { StoreTrustBar } from '../../components/common/StoreTrustBar';
+import { BuyerLiveCallButton } from '../../components/live/BuyerLiveCallButton';
+import { isDigitalProduct } from '../themeUtils';
 
 interface MegaStorePDPProps {
   product: StoreProductItem;
@@ -25,6 +30,8 @@ interface MegaStorePDPProps {
   onBuyNow: (product: StoreProductItem, qty: number) => void;
   onSelectProduct: (product: StoreProductItem) => void;
   whatsappPhone?: string;
+  storeName?: string;
+  storeId?: string;
 }
 
 const COLOR_SWATCHES = [
@@ -44,7 +51,9 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
   onAddToCart,
   onBuyNow,
   onSelectProduct,
-  whatsappPhone
+  whatsappPhone,
+  storeName,
+  storeId
 }) => {
   // Galerie d'images multi-angles
   const galleryImages = useMemo(() => {
@@ -109,6 +118,8 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
   const [activeTab, setActiveTab] = useState<'description' | 'reviews' | 'shipping'>('description');
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(true);
   const [isBestSaleOpen, setIsBestSaleOpen] = useState(true);
+  const [waOrderPayload, setWaOrderPayload] = useState<WhatsAppQuickOrderPayload | null>(null);
+  const [posterPayload, setPosterPayload] = useState<StatusPosterPayload | null>(null);
 
   // Produits pour le bloc Best Sale de la barre latérale
   const bestSaleProducts = useMemo(() => {
@@ -240,11 +251,11 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                       }}
                       className="flex items-center gap-3 p-1.5 hover:bg-slate-50 rounded cursor-pointer transition group"
                     >
-                      <div className="w-12 h-12 rounded bg-slate-50 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center p-1">
+                      <div className="w-12 h-12 rounded-lg bg-slate-50 border border-slate-200/70 overflow-hidden shrink-0 flex items-center justify-center">
                         <img 
                           src={p.image || HEADSET_IMG_1} 
                           alt={p.name}
-                          className="w-full h-full object-contain group-hover:scale-105 transition-transform" 
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
                         />
                       </div>
                       <div className="flex-1 min-w-0">
@@ -268,7 +279,7 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
           <div className="lg:col-span-5 space-y-4">
             
             {/* Image Principale Agrandie */}
-            <div className="w-full aspect-square bg-[#FFFFFF] rounded border border-[#EBEBEB] relative flex items-center justify-center p-6 shadow-xs overflow-hidden group">
+            <div className="w-full aspect-square bg-[#FFFFFF] rounded-xl border border-slate-200/70 relative flex items-center justify-center shadow-xs overflow-hidden group">
               
               {/* Badge Remise en haut à gauche */}
               {discountPercent > 0 && (
@@ -286,7 +297,7 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
               <img 
                 src={galleryImages[activeImageIndex] || product.image || HEADSET_IMG_1} 
                 alt={product.name}
-                className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
 
               {/* Flèches de Défilement Rapide */}
@@ -323,7 +334,7 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                       playTapBeep();
                       setActiveImageIndex(idx);
                     }}
-                    className={`w-16 h-16 sm:w-20 sm:h-20 rounded border-2 p-1 bg-white cursor-pointer transition shrink-0 ${
+                    className={`w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden border-2 bg-white cursor-pointer transition shrink-0 ${
                       activeImageIndex === idx 
                         ? 'border-[#0056D2] shadow-sm' 
                         : 'border-[#EBEBEB] hover:border-slate-300 opacity-70 hover:opacity-100'
@@ -332,7 +343,7 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                     <img 
                       src={img} 
                       alt={`Miniature ${idx + 1}`} 
-                      className="w-full h-full object-contain"
+                      className="w-full h-full object-cover"
                     />
                   </button>
                 ))}
@@ -508,17 +519,61 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
               </div>
             </div>
 
-            {/* DOUBLE BOUTON D'ACHAT & WISHLIST */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                {/* Bouton Ajouter au Panier (Outline Bleu) */}
+            {/* BOUTON PRIORITAIRE : Digital -> Acheter | Physique & Service -> WhatsApp + PETIT BOUTON AJOUTER */}
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                {isDigitalProduct(product) ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playValidationBeep();
+                      handleBuyNow();
+                    }}
+                    className="flex-1 py-3.5 px-4 bg-[#0056D2] hover:bg-[#0046AB] text-white font-black text-xs sm:text-sm tracking-wide rounded-lg transition flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-95"
+                  >
+                    <Zap className="w-4 h-4 fill-white shrink-0" />
+                    <span>Acheter</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playValidationBeep();
+                      const cleanWa = String(whatsappPhone || '').replace(/[^0-9]/g, '');
+                      if (cleanWa) {
+                        const variantParts = [selectedColor?.name, selectedSize].filter(Boolean);
+                        setWaOrderPayload({
+                          storeId,
+                          storeName: storeName || 'Boutique',
+                          vendorWhatsapp: cleanWa,
+                          productId: product.id,
+                          productName: product.name,
+                          productPrice: Number(product.price) || 0,
+                          productImage: product.image,
+                          quantity,
+                          variantLabel: variantParts.length > 0 ? variantParts.join(' • ') : undefined,
+                          productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                        });
+                      } else {
+                        handleBuyNow();
+                      }
+                    }}
+                    className="flex-1 py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm tracking-wide rounded-lg transition flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-95"
+                  >
+                    <Zap className="w-4 h-4 fill-white shrink-0" />
+                    <span>Commander sur WhatsApp</span>
+                  </button>
+                )}
+
+                {/* Petit bouton Ajouter */}
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  className="flex-1 py-3 px-4 bg-white hover:bg-blue-50 text-[#0056D2] border-2 border-[#0056D2] font-black text-xs uppercase tracking-wider rounded-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-95"
+                  className="py-3.5 px-3.5 bg-white hover:bg-blue-50 text-[#0056D2] border border-[#0056D2] font-black text-xs rounded-lg transition flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95 shrink-0"
+                  title="Ajouter au panier"
                 >
-                  <ShoppingCart className="w-4 h-4 stroke-[2.5]" />
-                  <span>Ajouter au panier</span>
+                  <ShoppingCart className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>+ Ajouter</span>
                 </button>
 
                 {/* Bouton Wishlist */}
@@ -528,7 +583,7 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                     playTapBeep();
                     setIsWishlisted(!isWishlisted);
                   }}
-                  className={`p-3 rounded-xs border transition cursor-pointer ${
+                  className={`p-3 rounded-lg border transition cursor-pointer shrink-0 ${
                     isWishlisted 
                       ? 'bg-rose-50 border-rose-300 text-rose-600' 
                       : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
@@ -539,15 +594,48 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                 </button>
               </div>
 
-              {/* Grand Bouton Acheter Maintenant (Plein Bleu) */}
-              <button
-                type="button"
-                onClick={handleBuyNow}
-                className="w-full py-3.5 px-6 bg-[#0056D2] hover:bg-[#0046AB] text-white font-black text-sm uppercase tracking-wider rounded-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-95"
-              >
-                <Zap className="w-4 h-4 fill-white" />
-                <span>Acheter maintenant</span>
-              </button>
+              <div className="space-y-2 pt-1">
+                {Boolean(product.hasLiveDemo) && (
+                  <BuyerLiveCallButton
+                    productId={product.id}
+                    productName={product.name}
+                    productPrice={Number(product.price) || 0}
+                    productImage={product.image}
+                    storeName={storeName || 'Boutique'}
+                    whatsappPhone={whatsappPhone}
+                    sellerId={storeId}
+                    buttonText="🔴 Voir en Direct • Live Shopping (15 min)"
+                    className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition cursor-pointer"
+                  />
+                )}
+                <StoreTrustBar
+                  storeId={storeId}
+                  hasWhatsapp={Boolean(whatsappPhone)}
+                  hasLiveDemo={Boolean(product.hasLiveDemo)}
+                  salesCount={product.salesCount}
+                  variant="light"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setPosterPayload({
+                      storeName: storeName || 'Boutique',
+                      productName: product.name,
+                      productPrice: Number(product.price) || 0,
+                      originalPrice: product.originalPrice,
+                      productImage: product.image,
+                      productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                      isDigital: isDigitalProduct(product),
+                      hasLiveDemo: Boolean(product.hasLiveDemo),
+                    });
+                  }}
+                  className="w-full py-2 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <Share2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Créer une affiche Statut WhatsApp / TikTok</span>
+                </button>
+              </div>
 
               {/* Case Conditions Générales de Vente */}
               <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer pt-1">
@@ -604,8 +692,22 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
                   <button 
                     type="button" 
                     onClick={() => {
-                      if (whatsappPhone) {
-                        window.open(`https://wa.me/${whatsappPhone.replace(/[^0-9]/g, '')}?text=Bonjour, je souhaite commander le produit ${encodeURIComponent(product.name)}`, '_blank');
+                      const cleanWa = String(whatsappPhone || '').replace(/[^0-9]/g, '');
+                      if (cleanWa) {
+                        playValidationBeep();
+                        const variantParts = [selectedColor?.name, selectedSize].filter(Boolean);
+                        setWaOrderPayload({
+                          storeId,
+                          storeName: storeName || 'Boutique',
+                          vendorWhatsapp: cleanWa,
+                          productId: product.id,
+                          productName: product.name,
+                          productPrice: Number(product.price) || 0,
+                          productImage: product.image,
+                          quantity,
+                          variantLabel: variantParts.length > 0 ? variantParts.join(' • ') : undefined,
+                          productUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+                        });
                       }
                     }}
                     className="p-1.5 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer" 
@@ -764,6 +866,18 @@ export const MegaStorePDP: React.FC<MegaStorePDPProps> = ({
           </div>
         </div>
       </div>
+
+      <WhatsAppQuickOrderModal
+        isOpen={Boolean(waOrderPayload)}
+        onClose={() => setWaOrderPayload(null)}
+        payload={waOrderPayload}
+      />
+
+      <WhatsAppStatusPosterModal
+        isOpen={Boolean(posterPayload)}
+        onClose={() => setPosterPayload(null)}
+        payload={posterPayload}
+      />
     </div>
   );
 };

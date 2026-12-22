@@ -12,14 +12,14 @@ export const DailyLiveNode: React.FC<NodeProps> = ({ id, data, selected }) => {
   const getProviderBadge = () => {
     switch (provider) {
       case 'ZOOM':
-        return { label: 'Zoom Live', color: 'bg-blue-500/20 text-blue-300 border-blue-500/30' };
+        return { label: 'Zoom Live', color: 'bg-blue-50 text-[#1D4ED8] border-blue-200' };
       case 'GOOGLE_MEET':
-        return { label: 'Google Meet', color: 'bg-teal-500/20 text-teal-300 border-teal-500/30' };
+        return { label: 'Google Meet', color: 'bg-teal-50 text-teal-700 border-teal-200' };
       case 'JITSI':
-        return { label: 'Jitsi Iframe', color: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30' };
+        return { label: 'Jitsi Iframe', color: 'bg-sky-50 text-sky-700 border-sky-200' };
       case 'DAILY':
       default:
-        return { label: 'Daily.co', color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' };
+        return { label: 'Daily.co', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
     }
   };
 
@@ -27,26 +27,26 @@ export const DailyLiveNode: React.FC<NodeProps> = ({ id, data, selected }) => {
 
   return (
     <div
-      className={`min-w-[240px] max-w-[280px] rounded-2xl p-3.5 shadow-2xl transition-all duration-200 border text-slate-100 ${
+      className={`min-w-[240px] max-w-[280px] rounded-2xl p-3.5 shadow-sm transition-all duration-200 border text-[#0F172A] bg-white ${
         selected
-          ? 'ring-2 ring-emerald-500 border-emerald-400 bg-slate-900/95 shadow-emerald-950/60'
-          : 'border-slate-800 bg-slate-900/90 hover:border-slate-700'
+          ? 'ring-2 ring-emerald-400/40 border-emerald-400 shadow-md'
+          : 'border-[#E2E8F0] hover:border-emerald-300'
       }`}
     >
       {/* Target Handle (Entrée) */}
       <Handle
         type="target"
         position={Position.Top}
-        className="!w-3 !h-3 !bg-emerald-500 !border-2 !border-slate-950 -top-1.5"
+        className="!w-3 !h-3 !bg-emerald-500 !border-2 !border-white -top-1.5"
       />
 
       {/* En-tête */}
-      <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
         <div className="flex items-center gap-1.5">
-          <div className="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+          <div className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center">
             <Radio className="w-3.5 h-3.5 animate-pulse" />
           </div>
-          <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-400">
+          <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-500">
             Live Streaming
           </span>
         </div>
@@ -58,29 +58,29 @@ export const DailyLiveNode: React.FC<NodeProps> = ({ id, data, selected }) => {
 
       {/* Contenu */}
       <div className="py-2.5 space-y-1.5">
-        <h4 className="text-xs font-bold text-white leading-snug line-clamp-2">
+        <h4 className="text-xs font-bold text-[#0F172A] leading-snug line-clamp-2">
           {nodeData.title || 'Session Directe Interactive'}
         </h4>
 
-        <div className="flex items-center justify-between text-[10.5px] text-slate-400 pt-0.5">
+        <div className="flex items-center justify-between text-[10.5px] text-slate-500 pt-0.5">
           <span className="flex items-center gap-1">
-            <Calendar className="w-3 h-3 text-indigo-400" />
+            <Calendar className="w-3 h-3 text-[#1D4ED8]" />
             <span>{nodeData.liveSessionConfig?.scheduledAt ? new Date(nodeData.liveSessionConfig.scheduledAt).toLocaleDateString() : nodeData.dailyScheduledDate || 'Direct'}</span>
           </span>
-          <span className={meetingId ? 'text-emerald-400 font-bold' : 'text-slate-500 font-medium'}>
+          <span className={meetingId ? 'text-emerald-600 font-bold' : 'text-slate-400 font-medium'}>
             {meetingId ? 'Lien actif ✓' : 'À configurer'}
           </span>
         </div>
       </div>
 
       {/* Actions */}
-      <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
+      <div className="pt-2 border-t border-[#E2E8F0] flex items-center justify-between">
         <button
           type="button"
           onClick={() => nodeData.onEditNode && nodeData.onEditNode(id)}
-          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer"
+          className="px-2.5 py-1 rounded-lg bg-[#F8F9FA] hover:bg-emerald-50 border border-[#E2E8F0] hover:border-emerald-200 text-[#0F172A] text-[10.5px] font-bold transition flex items-center gap-1 cursor-pointer"
         >
-          <Edit3 className="w-3 h-3 text-emerald-400" />
+          <Edit3 className="w-3 h-3 text-emerald-600" />
           <span>Configurer</span>
         </button>
 
@@ -88,7 +88,7 @@ export const DailyLiveNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           <button
             type="button"
             onClick={() => nodeData.onDeleteNode && nodeData.onDeleteNode(id)}
-            className="p-1 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 transition cursor-pointer"
+            className="p-1 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition cursor-pointer"
             title="Supprimer"
           >
             <Trash2 className="w-3 h-3" />
@@ -100,7 +100,7 @@ export const DailyLiveNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!w-3 !h-3 !bg-emerald-500 !border-2 !border-slate-950 -bottom-1.5"
+        className="!w-3 !h-3 !bg-emerald-500 !border-2 !border-white -bottom-1.5"
       />
     </div>
   );

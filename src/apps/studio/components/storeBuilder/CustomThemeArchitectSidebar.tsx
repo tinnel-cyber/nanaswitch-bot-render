@@ -41,18 +41,27 @@ import {
   HeaderStyleType,
   FooterStyleType,
   ThemeSavedPreset,
-  SavedThemePreset
+  SavedThemePreset,
+  StoreTemplateKey,
+  CustomProductTemplate,
+  CustomStorePage,
+  StoreCurrencyCode
 } from '../../../../types';
 import { StoreProductItem } from './types';
 import { THEME_MOOD_PRESETS, resolveCustomThemeMood } from '../../../../themes/blankCustom/moodStyles';
 import { GRADIENT_COMBINATIONS, adaptTextColorsForBg, readableTextOn } from '../../../../lib/funnelColorLibrary';
 import { ARCHITECT_BLUEPRINTS, ArchitectBlueprint } from '../../../../themes/blankCustom/blueprints';
+import { STORE_EXTENSIONS_CATALOG, StoreExtensionDefinition } from '../../../../themes/blankCustom/extensionsCatalog';
 import { 
   ARCHITECT_RECOMMENDED_SECTIONS, 
   ARCHITECT_MODULES, 
   ModuleDefinition, 
   HEADER_STYLES_LIST, 
-  FOOTER_STYLES_LIST 
+  FOOTER_STYLES_LIST,
+  DEFAULT_PRODUCT_TEMPLATE_SECTIONS,
+  DEFAULT_COLLECTION_TEMPLATE_SECTIONS,
+  DEFAULT_CART_TEMPLATE_SECTIONS,
+  DEFAULT_HERO_CHILD_BLOCKS
 } from '../../../../themes/blankCustom/architectModules';
 export { 
   ARCHITECT_RECOMMENDED_SECTIONS, 
@@ -63,6 +72,7 @@ export {
 export type { ModuleDefinition };
 import { CustomSectionInspector } from './CustomSectionInspector';
 import { ThemePresetsAndDraftManager } from './ThemePresetsAndDraftManager';
+import { UltimateCheckout } from '../../../../components/payment/UltimateCheckout';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 
 export interface CustomThemeArchitectSidebarProps {
@@ -99,7 +109,45 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
   storeSlug = 'boutique'
 }) => {
   const safeConfig = config || ({} as ThemeCustomizationConfig);
-  const currentSections = Array.isArray(safeConfig.customSections) ? safeConfig.customSections : [];
+  const [activeTemplate, setActiveTemplate] = useState<StoreTemplateKey | 'pages'>('home');
+  const [activeProductTemplateId, setActiveProductTemplateId] = useState<string | null>(null);
+  const [activeCustomPageId, setActiveCustomPageId] = useState<string | null>(null);
+  const [newPageTitle, setNewPageTitle] = useState<string>('');
+  const [newProductTplName, setNewProductTplName] = useState<string>('');
+  const [isAppsPanelExpanded, setIsAppsPanelExpanded] = useState<boolean>(false);
+  const [isCurrencyPanelExpanded, setIsCurrencyPanelExpanded] = useState<boolean>(false);
+  const [checkoutExt, setCheckoutExt] = useState<StoreExtensionDefinition | null>(null);
+
+  const productTemplates: CustomProductTemplate[] = safeConfig.customProductTemplates || [];
+  const customPages: CustomStorePage[] = safeConfig.customPages || [];
+  const selectedProductTemplate = activeProductTemplateId
+    ? productTemplates.find((t) => t.id === activeProductTemplateId) || null
+    : null;
+  const selectedCustomPage = activeCustomPageId
+    ? customPages.find((p) => p.id === activeCustomPageId) || customPages[0] || null
+    : customPages[0] || null;
+
+  const currentSections: CustomSectionInstance[] = useMemo(() => {
+    if (activeTemplate === 'pages') {
+      return selectedCustomPage?.sections || [];
+    }
+    const tpls = safeConfig.pageTemplates;
+    if (activeTemplate === 'product') {
+      if (selectedProductTemplate) {
+        return selectedProductTemplate.sections || [];
+      }
+      return (tpls?.product && tpls.product.length > 0) ? tpls.product : DEFAULT_PRODUCT_TEMPLATE_SECTIONS;
+    }
+    if (activeTemplate === 'collection') {
+      return (tpls?.collection && tpls.collection.length > 0) ? tpls.collection : DEFAULT_COLLECTION_TEMPLATE_SECTIONS;
+    }
+    if (activeTemplate === 'cart') {
+      return (tpls?.cart && tpls.cart.length > 0) ? tpls.cart : DEFAULT_CART_TEMPLATE_SECTIONS;
+    }
+    return (tpls?.home && tpls.home.length > 0)
+      ? tpls.home
+      : (Array.isArray(safeConfig.customSections) ? safeConfig.customSections : []);
+  }, [activeTemplate, selectedCustomPage, selectedProductTemplate, safeConfig.pageTemplates, safeConfig.customSections]);
 
   // Pile d'Historique pour Undo / Redo
   const [historyStack, setHistoryStack] = useState<CustomSectionInstance[][]>(() => [
@@ -117,16 +165,35 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
     }
   }, [selectedSectionId]);
 
-  // Modale d'ajout de section & Blueprints
+  // Modale d'ajout de section, Blueprints & Popups Outils (Mobile-First)
+  const [activePopup, setActivePopup] = useState<'style' | 'header' | 'footer' | 'marketing' | 'apps_currency' | null>(null);
+  const [headerPopupTab, setHeaderPopupTab] = useState<'style' | 'options'>('style');
+  const [footerPopupTab, setFooterPopupTab] = useState<'style' | 'options'>('style');
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
   const [showBlueprintsModal, setShowBlueprintsModal] = useState<boolean>(false);
   const [showPresetsModal, setShowPresetsModal] = useState<boolean>(false);
   const [newPresetName, setNewPresetName] = useState<string>('');
-  const [addModalTab, setAddModalTab] = useState<'fundamental' | 'nanasore_original'>('fundamental');
+  const [addModalTab, setAddModalTab] = useState<'all' | 'header' | 'fundamental' | 'nanasore_original' | 'footer'>('all');
   const [isHeaderSectionExpanded, setIsHeaderSectionExpanded] = useState<boolean>(false);
   const [isHeaderOptionsExpanded, setIsHeaderOptionsExpanded] = useState<boolean>(false);
   const [isFooterSectionExpanded, setIsFooterSectionExpanded] = useState<boolean>(false);
   const [isFooterOptionsExpanded, setIsFooterOptionsExpanded] = useState<boolean>(false);
+
+  useEffect(() => {
+    const onOpenPopup = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.popup) {
+        setActiveInspectSectionId(null);
+        setActivePopup(detail.popup);
+        if (detail.tab === 'options' && detail.popup === 'header') setHeaderPopupTab('options');
+        if (detail.tab === 'options' && detail.popup === 'footer') setFooterPopupTab('options');
+      }
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('nana_architect_open_popup', onOpenPopup);
+      return () => window.removeEventListener('nana_architect_open_popup', onOpenPopup);
+    }
+  }, []);
 
   // États du Panneau Marketing, Pixels Publicitaires & Liens Directs (Prompt 2/3)
   const [isMarketingPanelExpanded, setIsMarketingPanelExpanded] = useState<boolean>(false);
@@ -149,14 +216,110 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
     setHistoryIndex(prev => prev + 1);
   }, [historyIndex]);
 
+  const dispatchTemplatePreview = useCallback((
+    tpl: StoreTemplateKey | 'pages',
+    opts?: { productTemplateId?: string | null; pageSlug?: string | null }
+  ) => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('nana_studio_switch_template', {
+          detail: {
+            template: tpl,
+            productTemplateId: opts?.productTemplateId ?? null,
+            pageSlug: opts?.pageSlug ?? null,
+          },
+        })
+      );
+    }
+  }, []);
+
+  const handleSwitchTemplate = useCallback((tpl: StoreTemplateKey | 'pages') => {
+    playTapBeep();
+    setActiveTemplate(tpl);
+    setActiveInspectSectionId(null);
+    if (tpl === 'pages') {
+      const targetPage = activeCustomPageId
+        ? customPages.find((p) => p.id === activeCustomPageId) || customPages[0]
+        : customPages[0];
+      if (targetPage && !activeCustomPageId) {
+        setActiveCustomPageId(targetPage.id);
+      }
+      dispatchTemplatePreview('pages', { pageSlug: targetPage?.slug || null });
+    } else if (tpl === 'product') {
+      dispatchTemplatePreview('product', { productTemplateId: activeProductTemplateId });
+    } else {
+      dispatchTemplatePreview(tpl);
+    }
+  }, [activeCustomPageId, activeProductTemplateId, customPages, dispatchTemplatePreview]);
+
   // Handler de mise à jour des sections avec historisation
   const updateSections = useCallback((nextSections: CustomSectionInstance[]) => {
     pushToHistory(nextSections);
+    if (activeTemplate === 'pages' && selectedCustomPage) {
+      onChange({
+        ...config,
+        customPages: customPages.map((p) =>
+          p.id === selectedCustomPage.id ? { ...p, sections: nextSections } : p
+        ),
+      });
+      return;
+    }
+    if (activeTemplate === 'product' && selectedProductTemplate) {
+      onChange({
+        ...config,
+        customProductTemplates: productTemplates.map((t) =>
+          t.id === selectedProductTemplate.id ? { ...t, sections: nextSections } : t
+        ),
+      });
+      return;
+    }
     onChange({
       ...config,
-      customSections: nextSections
+      ...(activeTemplate === 'home' ? { customSections: nextSections } : {}),
+      pageTemplates: {
+        ...(config.pageTemplates || {}),
+        [activeTemplate]: nextSections,
+      },
     });
-  }, [config, onChange, pushToHistory]);
+  }, [
+    activeTemplate,
+    config,
+    customPages,
+    onChange,
+    productTemplates,
+    pushToHistory,
+    selectedCustomPage,
+    selectedProductTemplate,
+  ]);
+
+  const applySectionsWithoutHistory = useCallback((targetSections: CustomSectionInstance[]) => {
+    if (activeTemplate === 'pages' && selectedCustomPage) {
+      onChange({
+        ...config,
+        customPages: customPages.map((p) =>
+          p.id === selectedCustomPage.id ? { ...p, sections: targetSections } : p
+        ),
+      });
+      return;
+    }
+    if (activeTemplate === 'product' && selectedProductTemplate) {
+      onChange({
+        ...config,
+        customProductTemplates: productTemplates.map((t) =>
+          t.id === selectedProductTemplate.id ? { ...t, sections: targetSections } : t
+        ),
+      });
+      return;
+    }
+    onChange({
+      ...config,
+      ...(activeTemplate === 'home' ? { customSections: targetSections } : {}),
+      pageTemplates: {
+        ...(config.pageTemplates || {}),
+        [activeTemplate]: targetSections,
+      },
+    });
+  }, [activeTemplate, config, customPages, onChange, productTemplates, selectedCustomPage, selectedProductTemplate]);
 
   // Undo (Ctrl+Z)
   const handleUndo = useCallback(() => {
@@ -165,12 +328,9 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
       const targetIndex = historyIndex - 1;
       const targetSections = historyStack[targetIndex];
       setHistoryIndex(targetIndex);
-      onChange({
-        ...config,
-        customSections: targetSections
-      });
+      applySectionsWithoutHistory(targetSections);
     }
-  }, [historyIndex, historyStack, config, onChange]);
+  }, [historyIndex, historyStack, applySectionsWithoutHistory]);
 
   // Redo (Ctrl+Y / Ctrl+Shift+Z)
   const handleRedo = useCallback(() => {
@@ -179,12 +339,9 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
       const targetIndex = historyIndex + 1;
       const targetSections = historyStack[targetIndex];
       setHistoryIndex(targetIndex);
-      onChange({
-        ...config,
-        customSections: targetSections
-      });
+      applySectionsWithoutHistory(targetSections);
     }
-  }, [historyIndex, historyStack, config, onChange]);
+  }, [historyIndex, historyStack, applySectionsWithoutHistory]);
 
   // 3 Presets d'Excellence par Défaut
   const defaultPresets: ThemeSavedPreset[] = useMemo(() => [
@@ -351,8 +508,6 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleUndo, handleRedo]);
 
-  if (!isOpen) return null;
-
   // Résolution de la section en cours d'inspection
   const inspectedSection = useMemo(() => {
     if (!activeInspectSectionId) return null;
@@ -414,15 +569,39 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
     }
 
     const nextMood = THEME_MOOD_PRESETS[bp.moodPreset];
+    const nowTs = Date.now();
     const freshSections = bp.sections.map((s, idx) => ({
       ...s,
-      id: `sec_${s.type}_${Date.now()}_${idx}`
+      id: `sec_${s.type}_${nowTs}_${idx}`
     }));
+    const freshProductSections = bp.productPageSections?.map((s, idx) => ({
+      ...s,
+      id: `sec_pdp_${s.type}_${nowTs}_${idx}`
+    }));
+    const freshCollectionSections = bp.collectionPageSections?.map((s, idx) => ({
+      ...s,
+      id: `sec_col_${s.type}_${nowTs}_${idx}`
+    }));
+    const freshCartSections = bp.cartPageSections?.map((s, idx) => ({
+      ...s,
+      id: `sec_cart_${s.type}_${nowTs}_${idx}`
+    }));
+
     updateSections(freshSections);
     onChange({
       ...config,
       savedPresets: nextPresets,
       customSections: freshSections,
+      ...(freshProductSections ? { productPageSections: freshProductSections } : {}),
+      ...(freshCollectionSections ? { collectionPageSections: freshCollectionSections } : {}),
+      ...(freshCartSections ? { cartPageSections: freshCartSections } : {}),
+      pageTemplates: {
+        ...(config.pageTemplates || {}),
+        home: freshSections as any,
+        ...(freshProductSections ? { product: freshProductSections as any } : {}),
+        ...(freshCollectionSections ? { collection: freshCollectionSections as any } : {}),
+        ...(freshCartSections ? { cart: freshCartSections as any } : {}),
+      },
       customMood: nextMood,
       headerStyle: bp.headerStyle || config.headerStyle || 'mega_hub_marketplace',
       footerStyle: (bp as any).footerStyle || config.footerStyle || 'bento_map_trust_footer'
@@ -438,14 +617,45 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
       title: mod.defaultTitle,
       subtitle: mod.defaultSubtitle,
       visible: true,
-      spacingTop: 'md',
-      spacingBottom: 'md',
+      spacingTop: mod.category === 'header' || mod.category === 'footer' ? 'none' : 'md',
+      spacingBottom: mod.category === 'header' || mod.category === 'footer' ? 'none' : 'md',
       backgroundStyle: 'default',
       settings: { ...mod.defaultSettings }
     };
 
-    const nextSections = [...currentSections, newInstance];
-    updateSections(nextSections);
+    const nextSections =
+      mod.category === 'header'
+        ? [newInstance, ...currentSections]
+        : [...currentSections, newInstance];
+
+    if (mod.category === 'header' && mod.defaultSettings?.headerStyle) {
+      onChange({
+        ...config,
+        headerStyle: mod.defaultSettings.headerStyle,
+        ...(activeCustomPage
+          ? {
+              customPages: customPages.map((p) =>
+                p.id === activeCustomPage.id ? { ...p, sections: nextSections } : p
+              ),
+            }
+          : { customSections: nextSections }),
+      });
+    } else if (mod.category === 'footer' && mod.defaultSettings?.footerStyle) {
+      onChange({
+        ...config,
+        footerStyle: mod.defaultSettings.footerStyle,
+        ...(activeCustomPage
+          ? {
+              customPages: customPages.map((p) =>
+                p.id === activeCustomPage.id ? { ...p, sections: nextSections } : p
+              ),
+            }
+          : { customSections: nextSections }),
+      });
+    } else {
+      updateSections(nextSections);
+    }
+
     setShowAddModal(false);
     handleSelectSection(newInstance.id);
   };
@@ -608,11 +818,13 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
     return arePixelsConfigured(config);
   }, [config]);
 
+  if (!isOpen) return null;
+
   // Si un module est sélectionné pour édition -> Afficher l'Inspecteur Contextuel
   if (inspectedSection) {
     return (
       <aside 
-        className="w-full md:w-[380px] lg:w-[410px] shrink-0 h-[calc(100vh-64px)] bg-slate-950 text-white border-r border-slate-800/80 flex flex-col shadow-2xl z-40 select-none animate-in slide-in-from-left duration-200"
+        className="w-full md:w-[380px] lg:w-[410px] shrink-0 h-full bg-slate-950 text-white border-r border-slate-800/80 flex flex-col shadow-2xl z-40 select-none"
         aria-label="Nanasore Architect OS - Section Inspector"
       >
         <CustomSectionInspector
@@ -644,31 +856,28 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
 
   return (
     <aside 
-      className="w-full md:w-[380px] lg:w-[410px] shrink-0 h-[calc(100vh-64px)] bg-slate-950 text-white border-r border-slate-800/80 flex flex-col shadow-2xl z-40 select-none animate-in slide-in-from-left duration-200"
+      className="w-full md:w-[380px] lg:w-[410px] shrink-0 h-full bg-slate-950 text-white border-r border-slate-800/80 flex flex-col shadow-2xl z-40 select-none"
       aria-label="Nanasore Architect OS - Layer Tree"
     >
-      {/* 1. Barre Supérieure d'Outils Architecte */}
-      <div className="p-4 border-b border-slate-800/80 bg-slate-900/90 backdrop-blur-md flex flex-col gap-3 shrink-0">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="p-1.5 rounded-xl bg-blue-600/20 text-blue-400 border border-blue-500/30">
+      {/* 1. BARRE SUPÉRIEURE COMPACTE & UNIFIÉE (MOBILE-FIRST — TOUS LES OUTILS EN POPUP) */}
+      <div className="px-3 pt-2.5 pb-2.5 border-b border-slate-800/80 bg-slate-900/95 backdrop-blur-md flex flex-col gap-2 shrink-0">
+        {/* Ligne 1 : Titre + Undo/Redo + Publier rapide + Fermer */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="p-1.5 rounded-xl bg-blue-600/20 text-blue-400 border border-blue-500/30 shrink-0">
               <Layers className="w-4 h-4" />
             </span>
-            <div>
-              <h2 className="text-sm font-black text-white tracking-tight flex items-center gap-1.5">
-                Architecte OS
-                <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-blue-600 text-white">
-                  5A • D&D
+            <div className="min-w-0">
+              <h2 className="text-xs sm:text-sm font-black text-white tracking-tight flex items-center gap-1.5 truncate">
+                <span>Architecte OS</span>
+                <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-blue-600 text-white shrink-0">
+                  Mobile-First
                 </span>
               </h2>
-              <p className="text-[10px] text-slate-400">
-                Arborescence & Design Tokens en temps réel
-              </p>
             </div>
           </div>
 
-          {/* Outils Undo / Redo & Fermeture */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               disabled={historyIndex <= 0}
@@ -701,903 +910,462 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
               type="button"
               onClick={() => {
                 playTapBeep();
+                onPublish();
+              }}
+              disabled={isPublishing}
+              title="Publier sur nsore.shop"
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black flex items-center gap-1 transition cursor-pointer ${
+                isPublishing
+                  ? 'bg-blue-400 text-white cursor-wait'
+                  : hasUnsavedChanges
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/30 animate-pulse'
+                    : 'bg-blue-600 hover:bg-blue-500 text-white'
+              }`}
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{isPublishing ? '...' : 'Publier'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
                 onClose();
               }}
-              title="Masquer le panneau"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 ml-1 cursor-pointer"
+              title="Voir l'aperçu"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* 2. Sélecteur rapide de "Mood & Design System" (10 Palettes Autonomes Sans Noir + Dégradés) */}
-        <div className="p-2.5 rounded-2xl bg-slate-950/70 border border-slate-800/80 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-              <Palette className="w-3 h-3 text-blue-400" />
-              Palettes Autonomes (Sans Noir)
-            </span>
-            <span className="text-[10px] font-black text-emerald-400 capitalize">
-              {currentMood.presetId.replace('-', ' ')}
-            </span>
-          </div>
+        {/* Ligne 2 : Barre unique de tous les outils (regroupés en 1 lieu, ouvrant chacun un Popup) */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setShowAddModal(true);
+            }}
+            className="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-[11px] flex items-center gap-1 shadow-md shadow-blue-600/30 cursor-pointer shrink-0 active:scale-95"
+          >
+            <Plus className="w-3.5 h-3.5 stroke-[3]" />
+            <span>Module</span>
+          </button>
 
-          {/* 10 Pastilles de Mood (Claires & Profondes Sans Noir) */}
-          <div className="grid grid-cols-5 gap-1.5 pt-0.5">
-            {[
-              { id: 'nanasore-royal' as CustomThemeMoodPreset, name: 'Ivoire Royal & Cobalt', dot: '#2563EB', bg: '#F8FAFC', ring: 'ring-blue-500' },
-              { id: 'pearl-emerald' as CustomThemeMoodPreset, name: 'Albâtre & Émeraude', dot: '#0D9488', bg: '#F4FBF9', ring: 'ring-teal-500' },
-              { id: 'hermes-sand' as CustomThemeMoodPreset, name: 'Sable & Terracotta', dot: '#C25E00', bg: '#FAF6F0', ring: 'ring-amber-500' },
-              { id: 'cashmere-violet' as CustomThemeMoodPreset, name: 'Cachemire & Lavande', dot: '#7C3AED', bg: '#F6F4FA', ring: 'ring-violet-500' },
-              { id: 'rose-couture' as CustomThemeMoodPreset, name: 'Rose Poudré & Rubis', dot: '#E11D48', bg: '#FFF7F9', ring: 'ring-rose-500' },
-              { id: 'sapphire-ocean' as CustomThemeMoodPreset, name: 'Saphir Océan & Azur', dot: '#0284C7', bg: '#0C192C', ring: 'ring-sky-400' },
-              { id: 'imperial-plum' as CustomThemeMoodPreset, name: 'Pourpre Impérial', dot: '#9333EA', bg: '#1A102E', ring: 'ring-purple-400' },
-              { id: 'emerald-botanic' as CustomThemeMoodPreset, name: 'Forêt Boréale', dot: '#10B981', bg: '#091E1A', ring: 'ring-emerald-400' },
-              { id: 'spotify-obsidian' as CustomThemeMoodPreset, name: 'Ardoise & Émeraude', dot: '#10B981', bg: '#121824', ring: 'ring-emerald-500' },
-              { id: 'cyber-neon' as CustomThemeMoodPreset, name: 'Indigo Céleste & Cyan', dot: '#06B6D4', bg: '#0F152A', ring: 'ring-cyan-500' }
-            ].map((p) => {
-              const isSelected = currentMood.presetId === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handleSelectMoodPreset(p.id)}
-                  title={p.name}
-                  className={`h-7 rounded-xl border border-slate-700/80 flex items-center justify-center gap-1 transition-all cursor-pointer ${
-                    isSelected
-                      ? `ring-2 ${p.ring} scale-105 shadow-lg`
-                      : 'hover:scale-105 opacity-85 hover:opacity-100'
-                  }`}
-                  style={{
-                    background: `linear-gradient(135deg, ${p.bg} 45%, ${p.dot} 100%)`
-                  }}
-                >
-                  {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" style={{ color: readableTextOn(p.dot) }} />}
-                </button>
-              );
-            })}
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setActivePopup('header');
+            }}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer shrink-0 active:scale-95"
+          >
+            <span>👑</span>
+            <span>En-tête</span>
+          </button>
 
-          {/* Combinaisons de Dégradés & Couleurs Sur-Mesure */}
-          <div className="pt-2 border-t border-slate-800/60 space-y-1.5">
-            <div className="flex items-center justify-between gap-1 text-[10px]">
-              <span className="text-slate-400 font-medium">Dégradés :</span>
-              <div className="flex items-center gap-1 flex-wrap">
-                {GRADIENT_COMBINATIONS.map((grad) => {
-                  const isActiveGrad = (currentMood.gradientStyle || 'aurora_mesh') === grad.id;
-                  return (
-                    <button
-                      key={grad.id}
-                      type="button"
-                      onClick={() => {
-                        playTapBeep();
-                        onChange({
-                          ...config,
-                          gradientStyle: grad.id,
-                          customMood: {
-                            ...currentMood,
-                            gradientStyle: grad.id
-                          }
-                        });
-                      }}
-                      className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold transition cursor-pointer ${
-                        isActiveGrad
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-slate-900 text-slate-400 hover:text-white'
-                      }`}
-                      title={grad.description}
-                    >
-                      {grad.name.split(' ')[0]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setActivePopup('style');
+            }}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer shrink-0 active:scale-95"
+          >
+            <Palette className="w-3.5 h-3.5 text-blue-400" />
+            <span>Style</span>
+          </button>
 
-            <div className="flex items-center justify-between gap-2 text-[10px] pt-1">
-              <div className="flex items-center gap-1.5">
-                <span className="text-slate-400">Primaire :</span>
-                <input
-                  type="color"
-                  value={currentMood.accentColor || '#2563EB'}
-                  onChange={(e) => {
-                    const accentVal = e.target.value;
-                    const adaptive = adaptTextColorsForBg(currentMood.bgColor, accentVal, accentVal);
-                    onChange({
-                      ...config,
-                      primaryAccentColor: accentVal,
-                      customMood: {
-                        ...currentMood,
-                        presetId: 'custom',
-                        accentColor: accentVal,
-                        textColor: adaptive.headingText,
-                        mutedTextColor: adaptive.mutedText
-                      }
-                    });
-                  }}
-                  className="w-5 h-5 rounded border border-slate-700 bg-transparent cursor-pointer p-0"
-                  title="Couleur primaire (texte adapté automatiquement)"
-                />
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-slate-400">Fond :</span>
-                <input
-                  type="color"
-                  value={currentMood.bgColor || '#F8FAFC'}
-                  onChange={(e) => {
-                    const bgVal = e.target.value;
-                    const adaptive = adaptTextColorsForBg(bgVal, currentMood.accentColor, currentMood.accentColor);
-                    onChange({
-                      ...config,
-                      customMood: {
-                        ...currentMood,
-                        presetId: 'custom',
-                        bgColor: bgVal,
-                        surfaceColor: adaptive.surface,
-                        textColor: adaptive.headingText,
-                        mutedTextColor: adaptive.mutedText
-                      }
-                    });
-                  }}
-                  className="w-5 h-5 rounded border border-slate-700 bg-transparent cursor-pointer p-0"
-                  title="Couleur de fond (contraste texte auto-ajusté)"
-                />
-              </div>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setActivePopup('footer');
+            }}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer shrink-0 active:scale-95"
+          >
+            <span>⚓</span>
+            <span>Footer</span>
+          </button>
 
-          {/* Arrondi des Boutons */}
-          <div className="pt-2 border-t border-slate-800/60 flex items-center justify-between gap-1 text-[10px]">
-            <span className="text-slate-400 font-medium">Arrondi boutons :</span>
-            <div className="flex items-center gap-1">
-              {[
-                { id: 'none' as const, label: 'Carré' },
-                { id: 'md' as const, label: 'Doux' },
-                { id: 'xl' as const, label: 'Moderne' },
-                { id: 'full' as const, label: 'Pilule' }
-              ].map(r => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => handleSelectButtonRadius(r.id)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
-                    currentMood.buttonRadius === r.id
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-900 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setShowBlueprintsModal(true);
+            }}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 font-bold text-[11px] flex items-center gap-1 cursor-pointer shrink-0 active:scale-95"
+          >
+            <Zap className="w-3.5 h-3.5 text-amber-400" />
+            <span>Blueprints</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setShowPresetsModal(true);
+            }}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-blue-300 border border-blue-500/30 font-bold text-[11px] flex items-center gap-1 cursor-pointer shrink-0 active:scale-95"
+          >
+            <span>💾</span>
+            <span>Presets ({activeSavedPresets.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setActivePopup('marketing');
+            }}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 font-bold text-[11px] flex items-center gap-1 cursor-pointer shrink-0 active:scale-95"
+          >
+            <span>🚀</span>
+            <span>Pixels{pixelsAreActive ? ' 🟢' : ''}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setActivePopup('apps_currency');
+            }}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-purple-300 border border-purple-500/30 font-bold text-[11px] flex items-center gap-1 cursor-pointer shrink-0 active:scale-95"
+          >
+            <span>🧩</span>
+            <span>Apps &amp; 💱</span>
+          </button>
         </div>
       </div>
 
-      {/* 2.5 Bouton 1-Clic Blueprints Pré-Assemblés */}
-      <div className="px-3 pt-3 pb-0 bg-slate-900/40">
-        <button
-          type="button"
-          onClick={() => {
-            playTapBeep();
-            setShowBlueprintsModal(true);
-          }}
-          className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 hover:from-blue-900/80 hover:to-indigo-900/80 text-blue-200 font-bold text-xs border border-blue-500/40 flex items-center justify-between transition cursor-pointer active:scale-98 shadow-sm group"
-        >
-          <span className="flex items-center gap-1.5">
-            <Zap className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
-            <span className="text-white">⚡ 4 Blueprints en 1 Clic</span>
-          </span>
-          <span className="text-[10px] text-blue-300 font-bold bg-blue-950/80 px-2 py-0.5 rounded-md border border-blue-600/40">
-            Charger →
-          </span>
-        </button>
-      </div>
+      {/* 4. Arborescence des Sections (100% dédiée aux modules de la page active) */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
 
-      {/* 2.6 Bouton 💾 Mes Presets de Boutique (Snapshots) */}
-      <div className="px-3 pt-2 pb-0 bg-slate-900/40">
-        <button
-          type="button"
-          onClick={() => {
-            playTapBeep();
-            setShowPresetsModal(true);
-          }}
-          className="w-full py-2.5 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-blue-200 font-bold text-xs border border-blue-500/30 flex items-center justify-between transition cursor-pointer active:scale-98 shadow-sm group"
-        >
-          <span className="flex items-center gap-1.5">
-            <span className="text-sm">💾</span>
-            <span className="text-white">Mes Presets &amp; Snapshots</span>
-          </span>
-          <span className="text-[10px] text-blue-300 font-bold bg-blue-950/80 px-2 py-0.5 rounded-md border border-blue-600/40">
-            {activeSavedPresets.length} sauvegardés →
-          </span>
-        </button>
-      </div>
-
-      {/* 2.7 Bouton Rapide : 🚀 Marketing, Pixels & Liens Publicitaires (Prompt 2/3) */}
-      <div className="px-3 pt-2 pb-0 bg-slate-900/40">
-        <button
-          type="button"
-          onClick={() => {
-            playTapBeep();
-            setIsMarketingPanelExpanded(prev => !prev);
-          }}
-          className={`w-full py-2.5 px-3.5 rounded-xl border flex items-center justify-between transition cursor-pointer active:scale-98 shadow-sm group ${
-            isMarketingPanelExpanded
-              ? 'bg-blue-600 text-white border-blue-400 shadow-blue-600/30'
-              : 'bg-slate-900 hover:bg-slate-800 text-blue-200 border-blue-500/30'
-          }`}
-        >
-          <span className="flex items-center gap-1.5">
-            <span className="text-sm">🚀</span>
-            <span className={isMarketingPanelExpanded ? 'text-white font-extrabold text-xs' : 'text-white text-xs'}>
-              Marketing, Pixels &amp; Liens Pub
-            </span>
-          </span>
-          <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border flex items-center gap-1 ${
-            pixelsAreActive
-              ? 'bg-emerald-950 text-emerald-300 border-emerald-500/50'
-              : 'bg-slate-950 text-slate-400 border-slate-700'
-          }`}>
-            <span>{pixelsAreActive ? '🟢 Actifs' : '⚪ Configurer'}</span>
-            <ChevronDown className={`w-3 h-3 transition-transform ${isMarketingPanelExpanded ? 'rotate-180' : ''}`} />
-          </span>
-        </button>
-      </div>
-
-      {/* 3. Bouton Principal : + Ajouter un Module */}
-      <div className="p-3 border-b border-slate-800/80 bg-slate-900/40">
-        <button
-          type="button"
-          onClick={() => {
-            playTapBeep();
-            setShowAddModal(true);
-          }}
-          className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 cursor-pointer transition active:scale-95"
-        >
-          <Plus className="w-4 h-4 stroke-[3]" />
-          <span>+ Ajouter un Module à ma Boutique</span>
-        </button>
-      </div>
-
-      {/* 4. Arborescence des Sections en Glisser-Déposer (Drag & Drop natif HTML5) */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2">
-        {/* ========================================================================= */}
-        {/* 🚀 PANNEAU MARKETING, PIXELS PUBLICITAIRES & LIENS DIRECTS (PROMPT 2/3) */}
-        {/* ========================================================================= */}
-        {isMarketingPanelExpanded && (
-          <div className="rounded-2xl border-2 border-blue-500 bg-white text-slate-900 p-4 shadow-2xl mb-4 space-y-4 animate-in fade-in zoom-in-95 duration-200">
-            {/* Header du Panneau */}
-            <div className="flex items-center justify-between pb-3 border-b border-blue-100">
-              <div className="flex items-center gap-2">
-                <span className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center text-sm shadow-md shadow-blue-600/20">
-                  🎯
-                </span>
-                <div>
-                  <h3 className="text-xs font-black uppercase text-slate-950 tracking-wider">
-                    Hub Marketing &amp; Pixels Pub
-                  </h3>
-                  <p className="text-[10px] text-slate-500 font-medium">
-                    Meta Pixel, TikTok Pixel &amp; Liens Directs Vues Larges
-                  </p>
-                </div>
-              </div>
-
+        {/* SÉLECTEUR MULTI-MODÈLES (ACCUEIL / PRODUIT / RAYON / PANIER / PAGES LIBRES) */}
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
+            {[
+              { key: 'home' as const, label: '🏠 Accueil' },
+              { key: 'product' as const, label: '📦 Produit' },
+              { key: 'collection' as const, label: '🗂️ Rayon' },
+              { key: 'cart' as const, label: '🛒 Panier' },
+              { key: 'pages' as const, label: '📄 Pages' },
+            ].map((tpl) => (
               <button
+                key={tpl.key}
                 type="button"
-                onClick={() => setIsMarketingPanelExpanded(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                onClick={() => handleSwitchTemplate(tpl.key)}
+                className={`py-1.5 px-1 rounded-lg text-[10px] font-extrabold transition cursor-pointer truncate ${
+                  activeTemplate === tpl.key
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                }`}
               >
-                <X className="w-4 h-4" />
+                {tpl.label}
               </button>
-            </div>
-
-            {/* 1. INDICATEUR D'ÉTAT DYNAMIQUE */}
-            {pixelsAreActive ? (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0 shadow-sm" />
-                <span>🟢 Pixels actifs sur vos Grilles, Vues Larges, Tunnels &amp; Boutons WhatsApp.</span>
-              </div>
-            ) : (
-              <div className="p-3 rounded-xl bg-blue-50/60 border border-blue-200 text-blue-900 text-[11px] font-medium flex items-center gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0" />
-                <span>⚪ Pixels inactifs — Renseignez vos IDs pour tracker vos pubs Facebook Ads &amp; TikTok Ads en temps réel.</span>
-              </div>
-            )}
-
-            {/* 2. FORMULAIRE DE SAISIE DES PIXELS EN 1 CLIC */}
-            <div className="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-              <span className="text-[10px] font-black uppercase text-blue-700 tracking-wider block">
-                ⚙️ Configuration des Identifiants Pixels
-              </span>
-
-              {/* Champ Meta / Facebook Pixel */}
-              <div>
-                <label className="text-[11px] font-bold text-slate-700 flex items-center justify-between mb-1">
-                  <span>ID Pixel Facebook / Meta :</span>
-                  <span className="text-[10px] font-semibold text-blue-600 font-mono">fbq</span>
-                </label>
-                <input
-                  type="text"
-                  value={config.metaPixelId || ''}
-                  placeholder="Ex: 1234567890123456"
-                  onChange={(e) => {
-                    onChange({
-                      ...config,
-                      metaPixelId: e.target.value.trim()
-                    });
-                  }}
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs text-slate-900 placeholder-slate-400 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition shadow-2xs"
-                />
-              </div>
-
-              {/* Champ TikTok Pixel */}
-              <div>
-                <label className="text-[11px] font-bold text-slate-700 flex items-center justify-between mb-1">
-                  <span>ID Pixel TikTok :</span>
-                  <span className="text-[10px] font-semibold text-pink-600 font-mono">ttq</span>
-                </label>
-                <input
-                  type="text"
-                  value={config.tiktokPixelId || ''}
-                  placeholder="Ex: C9ABCDE1234567890"
-                  onChange={(e) => {
-                    onChange({
-                      ...config,
-                      tiktokPixelId: e.target.value.trim()
-                    });
-                  }}
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs text-slate-900 placeholder-slate-400 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition shadow-2xs"
-                />
-              </div>
-
-              {/* Champ Google Tag / GA4 (Optionnel) */}
-              <div>
-                <label className="text-[11px] font-bold text-slate-700 flex items-center justify-between mb-1">
-                  <span>ID Google Tag / GA4 (Optionnel) :</span>
-                  <span className="text-[10px] font-semibold text-amber-600 font-mono">gtag</span>
-                </label>
-                <input
-                  type="text"
-                  value={config.googleTagId || ''}
-                  placeholder="Ex: G-XXXXXXXXXX ou AW-XXXXXXXXX"
-                  onChange={(e) => {
-                    onChange({
-                      ...config,
-                      googleTagId: e.target.value.trim()
-                    });
-                  }}
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs text-slate-900 placeholder-slate-400 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition shadow-2xs"
-                />
-              </div>
-            </div>
-
-            {/* 3. GÉNÉRATEUR DE LIENS DIRECTS "PORTE OUVERTE" & QR CODES */}
-            <div className="space-y-3 pt-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-wide">
-                    🔗 Liens Directs "Porte Ouverte" Publicités
-                  </h4>
-                  <p className="text-[10px] text-slate-500">
-                    Atterrissage direct sans clic intermédiaire pour vos campagnes Facebook Ads &amp; TikTok Ads
-                  </p>
-                </div>
-                <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                  {filteredMarketingProducts.length} articles
-                </span>
-              </div>
-
-              {/* Barre de recherche si plus de 2 produits */}
-              {products.length > 2 && (
-                <input
-                  type="text"
-                  value={marketingProductSearch}
-                  placeholder="🔍 Filtrer les produits..."
-                  onChange={(e) => setMarketingProductSearch(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-600"
-                />
-              )}
-
-              {/* Liste des produits avec les 3 boutons */}
-              <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
-                {filteredMarketingProducts.map((prod) => {
-                  const prodSlug = prod.slug || prod.productSlug || prod.id;
-                  const wideUrl = `https://nsore.shop/s/${storeSlug}?product=${encodeURIComponent(prodSlug)}`;
-                  const funnelUrl = `https://nsore.shop/s/${storeSlug}?funnel=${encodeURIComponent(prod.linkedFunnelId || prod.id)}`;
-                  const wideKey = `wide_${prod.id}`;
-                  const funnelKey = `funnel_${prod.id}`;
-
-                  return (
-                    <div 
-                      key={prod.id}
-                      className="p-3 rounded-xl bg-slate-50 hover:bg-blue-50/40 border border-slate-200 transition-colors space-y-2.5"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <img
-                          src={prod.image || 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=200'}
-                          alt={prod.name}
-                          className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0 bg-white"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <h5 className="text-xs font-bold text-slate-900 truncate">
-                            {prod.name}
-                          </h5>
-                          <span className="text-[11px] font-extrabold text-blue-600">
-                            {prod.price?.toLocaleString('fr-FR')} FCFA
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Les 3 Boutons d'Action Clairs */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-1">
-                        {/* Bouton 1 : 🔗 Copier Lien Vue Large Shopify */}
-                        <button
-                          type="button"
-                          onClick={() => handleCopyMarketingLink(wideUrl, wideKey)}
-                          title="Lien direct vers la Grande Vue Produit ouverte (parfait pour Facebook/TikTok Ads)"
-                          className={`py-1.5 px-2 rounded-lg font-bold text-[10px] flex items-center justify-center gap-1 transition cursor-pointer active:scale-95 ${
-                            copiedLinkInfo === wideKey
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-blue-600 hover:bg-blue-700 text-white shadow-2xs'
-                          }`}
-                        >
-                          {copiedLinkInfo === wideKey ? (
-                            <>
-                              <Check className="w-3 h-3 stroke-[3]" />
-                              <span>✓ Copié !</span>
-                            </>
-                          ) : (
-                            <>
-                              <Share2 className="w-3 h-3" />
-                              <span>🔗 Vue Large Pub</span>
-                            </>
-                          )}
-                        </button>
-
-                        {/* Bouton 2 : ⚡ Copier Lien Tunnel Direct */}
-                        <button
-                          type="button"
-                          onClick={() => handleCopyMarketingLink(funnelUrl, funnelKey)}
-                          title="Lien direct ouvrant le tiroir tunnel d'achat instantané"
-                          className={`py-1.5 px-2 rounded-lg font-bold text-[10px] flex items-center justify-center gap-1 transition cursor-pointer active:scale-95 ${
-                            copiedLinkInfo === funnelKey
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs'
-                          }`}
-                        >
-                          {copiedLinkInfo === funnelKey ? (
-                            <>
-                              <Check className="w-3 h-3 stroke-[3]" />
-                              <span>✓ Copié !</span>
-                            </>
-                          ) : (
-                            <>
-                              <Zap className="w-3 h-3" />
-                              <span>⚡ Lien Tunnel</span>
-                            </>
-                          )}
-                        </button>
-
-                        {/* Bouton 3 : 📱 Télécharger le QR Code du Produit */}
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadProductQrCode(prod)}
-                          title="Télécharger le QR Code haute définition de ce produit (affiche boutique, flyer)"
-                          className="py-1.5 px-2 rounded-lg font-bold text-[10px] bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 flex items-center justify-center gap-1 transition cursor-pointer active:scale-95 shadow-2xs"
-                        >
-                          <QrCode className="w-3 h-3 text-blue-600" />
-                          <span>📱 QR Code</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* BLOC SPÉCIAL ÉPINGLÉ : 👑 EN-TÊTE DE LA BOUTIQUE (HEADER) */}
-        <div className="rounded-2xl border-2 border-blue-500/70 bg-gradient-to-b from-blue-950/40 to-slate-900/90 p-3 shadow-lg shadow-blue-950/50 mb-3">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="flex items-center gap-2">
-              <span className="text-base">👑</span>
-              <div>
-                <span className="text-xs font-black text-white tracking-wide block">
-                  En-Tête de la Boutique (Header)
-                </span>
-                <span className="text-[10px] text-blue-400 font-bold">
-                  {HEADER_STYLES_LIST.find(h => h.id === (config.headerStyle || 'mega_hub_marketplace'))?.title}
-                </span>
-              </div>
-            </div>
-            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-600 text-white shadow-sm">
-              ÉPINGLÉ
-            </span>
+            ))}
           </div>
 
-          {/* Boutons d'actions Header : Changer de Style & Personnaliser */}
-          <div className="grid grid-cols-2 gap-2 mt-2">
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                setIsHeaderSectionExpanded(!isHeaderSectionExpanded);
-                if (isHeaderOptionsExpanded) setIsHeaderOptionsExpanded(false);
-              }}
-              className="py-1.5 px-2 rounded-xl bg-slate-800/90 hover:bg-slate-750 text-slate-200 border border-slate-700 text-xs font-bold flex items-center justify-between transition cursor-pointer"
-            >
-              <span className="truncate">🎨 Style ({HEADER_STYLES_LIST.length})</span>
-              <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isHeaderSectionExpanded ? 'rotate-180 text-blue-400' : ''}`} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                setIsHeaderOptionsExpanded(!isHeaderOptionsExpanded);
-                if (isHeaderSectionExpanded) setIsHeaderSectionExpanded(false);
-              }}
-              className="py-1.5 px-2 rounded-xl bg-slate-800/90 hover:bg-slate-750 text-slate-200 border border-slate-700 text-xs font-bold flex items-center justify-between transition cursor-pointer"
-            >
-              <span className="truncate">⚙️ Options</span>
-              <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isHeaderOptionsExpanded ? 'rotate-180 text-blue-400' : ''}`} />
-            </button>
-          </div>
-
-          {/* 1. Grille des 6 styles d'en-têtes */}
-          {isHeaderSectionExpanded && (
-            <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-800 animate-in fade-in duration-150">
-              {HEADER_STYLES_LIST.map((hs) => {
-                const isActive = (config.headerStyle || 'mega_hub_marketplace') === hs.id;
-                return (
+          {/* Panneau Multi-Modèles PDP (un modèle spécifique par produit) */}
+          {activeTemplate === 'product' && (
+            <div className="p-3 rounded-xl border border-indigo-500/30 bg-indigo-950/30 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-black text-indigo-300 uppercase tracking-wider">
+                  📦 Modèle PDP Actif
+                </span>
+                {selectedProductTemplate && (
                   <button
-                    key={hs.id}
                     type="button"
                     onClick={() => {
-                      playValidationBeep();
-                      onChange({
-                        ...config,
-                        headerStyle: hs.id
-                      });
+                      playTapBeep();
+                      const remaining = productTemplates.filter((t) => t.id !== selectedProductTemplate.id);
+                      onChange({ ...config, customProductTemplates: remaining });
+                      setActiveProductTemplateId(null);
+                      dispatchTemplatePreview('product', { productTemplateId: null });
                     }}
-                    className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between cursor-pointer ${
-                      isActive
-                        ? 'bg-blue-600/40 border-blue-500 shadow-sm ring-1 ring-blue-400 text-white'
-                        : 'bg-slate-900/80 hover:bg-slate-800 border-slate-800 text-slate-300'
-                    }`}
+                    className="text-[10px] font-bold text-rose-400 hover:underline cursor-pointer"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-1 w-full">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-base">{hs.icon}</span>
-                          <span className="text-xs font-bold truncate">{hs.title}</span>
-                        </div>
-                        {isActive && (
-                          <span className="w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px] shrink-0 font-bold">
-                            ✓
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[9px] font-black uppercase tracking-wider text-blue-400 mt-1 block">
-                        {hs.badge}
-                      </span>
-                      <p className="text-[10px] text-slate-400 mt-1 leading-tight line-clamp-2">
-                        {hs.desc}
-                      </p>
-                    </div>
+                    Supprimer
                   </button>
-                );
-              })}
+                )}
+              </div>
+
+              <select
+                value={activeProductTemplateId || ''}
+                onChange={(e) => {
+                  const nextId = e.target.value || null;
+                  playTapBeep();
+                  setActiveProductTemplateId(nextId);
+                  dispatchTemplatePreview('product', { productTemplateId: nextId });
+                }}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-[11px] font-bold text-white outline-none"
+              >
+                <option value="">Modèle Produit par défaut</option>
+                {productTemplates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    ✨ {t.name} ({t.assignedProductIds.length} produit{t.assignedProductIds.length > 1 ? 's' : ''})
+                  </option>
+                ))}
+              </select>
+
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={newProductTplName}
+                  onChange={(e) => setNewProductTplName(e.target.value)}
+                  placeholder="Ex: Fiche Longue VIP..."
+                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-[11px] outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const label = newProductTplName.trim() || `Modèle PDP #${productTemplates.length + 1}`;
+                    playValidationBeep();
+                    const baseSections = (
+                      safeConfig.pageTemplates?.product && safeConfig.pageTemplates.product.length > 0
+                        ? safeConfig.pageTemplates.product
+                        : DEFAULT_PRODUCT_TEMPLATE_SECTIONS
+                    ).map((s, idx) => ({ ...s, id: `sec_pdp_var_${Date.now()}_${idx}` }));
+                    const newTpl: CustomProductTemplate = {
+                      id: `pdp_tpl_${Date.now()}`,
+                      name: label,
+                      assignedProductIds: [],
+                      sections: baseSections,
+                    };
+                    onChange({ ...config, customProductTemplates: [...productTemplates, newTpl] });
+                    setNewProductTplName('');
+                    setActiveProductTemplateId(newTpl.id);
+                    dispatchTemplatePreview('product', { productTemplateId: newTpl.id });
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10.5px] font-bold cursor-pointer shrink-0"
+                >
+                  + Créer
+                </button>
+              </div>
+
+              {selectedProductTemplate && products.length > 0 && (
+                <div className="pt-2 border-t border-indigo-500/20 space-y-1">
+                  <span className="text-[10px] font-bold text-indigo-300 block">
+                    Produits assignés à « {selectedProductTemplate.name} » :
+                  </span>
+                  <div className="max-h-24 overflow-y-auto space-y-1 pr-1">
+                    {products.map((prod) => {
+                      const checked = selectedProductTemplate.assignedProductIds.includes(prod.id);
+                      return (
+                        <label
+                          key={prod.id}
+                          className="flex items-center gap-2 px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10.5px] cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              playTapBeep();
+                              const updated = productTemplates.map((t) => {
+                                if (t.id === selectedProductTemplate.id) {
+                                  const nextIds = checked
+                                    ? t.assignedProductIds.filter((id) => id !== prod.id)
+                                    : [...t.assignedProductIds, prod.id];
+                                  return { ...t, assignedProductIds: nextIds };
+                                }
+                                return checked
+                                  ? t
+                                  : { ...t, assignedProductIds: t.assignedProductIds.filter((id) => id !== prod.id) };
+                              });
+                              onChange({ ...config, customProductTemplates: updated });
+                            }}
+                            className="rounded text-indigo-500"
+                          />
+                          <span className="truncate font-semibold text-slate-200">{prod.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          {/* 2. Panneau de personnalisation du Header (Texte Annonce, Mega-Menu, Couleurs d'Accent) */}
-          {isHeaderOptionsExpanded && (
-            <div className="mt-2.5 pt-2 border-t border-slate-800 space-y-3 animate-in fade-in duration-150 text-xs">
-              
-              {/* Texte de la Barre d'Annonce Supérieure */}
-              <div className="space-y-1">
-                <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
-                  📢 Texte Barre d'Annonce Supérieure :
-                </label>
-                <input
-                  type="text"
-                  value={config.headerSettings?.announcementText ?? config.announcementBarText ?? '✨ Livraison rapide sur toutes vos commandes • Paiement sécurisé'}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    onChange({
-                      ...config,
-                      announcementBarText: val,
-                      headerSettings: {
-                        ...(config.headerSettings || {}),
-                        announcementText: val
-                      }
-                    });
-                  }}
-                  placeholder="✨ Livraison offerte dès 15 000 FCFA..."
-                  className="w-full py-1.5 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
-                />
+          {/* Panneau Pages Libres + SEO par Page */}
+          {activeTemplate === 'pages' && (
+            <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-black text-emerald-300 uppercase tracking-wider">
+                  📄 Pages Libres ({customPages.length})
+                </span>
+                {selectedCustomPage && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      const remaining = customPages.filter((p) => p.id !== selectedCustomPage.id);
+                      onChange({ ...config, customPages: remaining });
+                      const nextPage = remaining[0] || null;
+                      setActiveCustomPageId(nextPage?.id || null);
+                      dispatchTemplatePreview('pages', { pageSlug: nextPage?.slug || null });
+                    }}
+                    className="text-[10px] font-bold text-rose-400 hover:underline cursor-pointer"
+                  >
+                    Supprimer
+                  </button>
+                )}
               </div>
 
-              {/* Commutateur Affichage Mega-Menu */}
-              <div className="flex items-center justify-between p-2 rounded-xl bg-slate-900/80 border border-slate-800">
-                <span className="text-[11px] font-bold text-slate-300">
-                  Afficher le Mega-Menu Déroulant
-                </span>
-                <input
-                  type="checkbox"
-                  checked={config.headerSettings?.showMegaMenu !== false}
+              {customPages.length > 0 && (
+                <select
+                  value={selectedCustomPage?.id || ''}
                   onChange={(e) => {
+                    const nextId = e.target.value;
+                    const found = customPages.find((p) => p.id === nextId) || null;
                     playTapBeep();
-                    onChange({
-                      ...config,
-                      headerSettings: {
-                        ...(config.headerSettings || {}),
-                        showMegaMenu: e.target.checked
-                      }
-                    });
+                    setActiveCustomPageId(nextId || null);
+                    dispatchTemplatePreview('pages', { pageSlug: found?.slug || null });
                   }}
-                  className="w-4 h-4 rounded text-blue-600 bg-slate-800 border-slate-700 focus:ring-blue-500 cursor-pointer"
-                />
-              </div>
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-[11px] font-bold text-white outline-none"
+                >
+                  {customPages.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.published ? '🟢' : '⚪'} {p.title} (?page={p.slug})
+                    </option>
+                  ))}
+                </select>
+              )}
 
-              {/* Palette Couleurs d'Accent de l'En-Tête */}
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
-                  🎨 Couleur d'Accent de l'En-Tête :
-                </span>
-                <div className="flex items-center gap-2">
-                  {[
-                    { id: '#2563EB', name: 'Bleu Royal Nanasore (Officiel)', dot: '#2563EB', ring: 'ring-blue-400' },
-                    { id: '#FFFFFF', name: 'Blanc Pur & Perle', dot: '#FFFFFF', ring: 'ring-slate-300' },
-                    { id: '#0F172A', name: 'Anthracite Luxe', dot: '#0F172A', ring: 'ring-slate-500' },
-                    { id: '#10B981', name: 'Émeraude Botanique', dot: '#10B981', ring: 'ring-emerald-400' },
-                    { id: '#D97706', name: 'Or Prestige', dot: '#D97706', ring: 'ring-amber-400' }
-                  ].map((c) => {
-                    const isSelected = (config.headerSettings?.accentColor || '#2563EB') === c.id;
-                    return (
+              {selectedCustomPage && (
+                <div className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="font-mono text-slate-400 truncate">?page={selectedCustomPage.slug}</span>
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
-                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                            navigator.clipboard.writeText(`?page=${selectedCustomPage.slug}`);
+                          }
+                          playValidationBeep();
+                        }}
+                        className="text-emerald-400 font-bold hover:underline cursor-pointer"
+                      >
+                        Copier lien
+                      </button>
+                      <button
                         type="button"
                         onClick={() => {
                           playTapBeep();
                           onChange({
                             ...config,
-                            headerSettings: {
-                              ...(config.headerSettings || {}),
-                              accentColor: c.id
-                            }
+                            customPages: customPages.map((p) =>
+                              p.id === selectedCustomPage.id ? { ...p, published: !p.published } : p
+                            ),
                           });
                         }}
-                        title={c.name}
-                        className={`w-6 h-6 rounded-full border border-slate-600 flex items-center justify-center transition-all cursor-pointer ${
-                          isSelected ? `ring-2 ${c.ring} scale-110 shadow-md` : 'opacity-80 hover:opacity-100 hover:scale-105'
-                        }`}
-                        style={{ backgroundColor: c.dot }}
+                        className="font-bold text-slate-300 hover:text-white cursor-pointer"
                       >
-                        {isSelected && (
-                          <Check className={`w-3 h-3 stroke-[3] ${c.id === '#FFFFFF' ? 'text-slate-900' : 'text-white'}`} />
-                        )}
+                        {selectedCustomPage.published ? 'Publiée' : 'Brouillon'}
                       </button>
-                    );
-                  })}
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    value={selectedCustomPage.seoTitle || ''}
+                    onChange={(e) =>
+                      onChange({
+                        ...config,
+                        customPages: customPages.map((p) =>
+                          p.id === selectedCustomPage.id ? { ...p, seoTitle: e.target.value } : p
+                        ),
+                      })
+                    }
+                    placeholder={`Titre SEO — ${selectedCustomPage.title}`}
+                    className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                  />
+                  <textarea
+                    rows={2}
+                    value={selectedCustomPage.seoDescription || ''}
+                    onChange={(e) =>
+                      onChange({
+                        ...config,
+                        customPages: customPages.map((p) =>
+                          p.id === selectedCustomPage.id ? { ...p, seoDescription: e.target.value } : p
+                        ),
+                      })
+                    }
+                    placeholder="Méta-description Google / WhatsApp..."
+                    className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none resize-none"
+                  />
+                  <input
+                    type="url"
+                    value={selectedCustomPage.ogImage || ''}
+                    onChange={(e) =>
+                      onChange({
+                        ...config,
+                        customPages: customPages.map((p) =>
+                          p.id === selectedCustomPage.id ? { ...p, ogImage: e.target.value } : p
+                        ),
+                      })
+                    }
+                    placeholder="URL image OpenGraph (optionnel)"
+                    className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                  />
                 </div>
+              )}
+
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={newPageTitle}
+                  onChange={(e) => setNewPageTitle(e.target.value)}
+                  placeholder="Ex: À propos, Livraison..."
+                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-[11px] outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const title = newPageTitle.trim() || `Page ${customPages.length + 1}`;
+                    const baseSlug = title
+                      .toLowerCase()
+                      .normalize('NFD')
+                      .replace(/[\u0300-\u036f]/g, '')
+                      .replace(/[^a-z0-9]+/g, '-')
+                      .replace(/^-+|-+$/g, '') || `page-${Date.now()}`;
+                    const uniqueSlug = customPages.some((p) => p.slug === baseSlug)
+                      ? `${baseSlug}-${customPages.length + 1}`
+                      : baseSlug;
+                    playValidationBeep();
+                    const newPage: CustomStorePage = {
+                      id: `page_${Date.now()}`,
+                      slug: uniqueSlug,
+                      title,
+                      published: true,
+                      sections: [
+                        {
+                          id: `sec_page_hero_${Date.now()}`,
+                          type: 'bento_hero',
+                          title,
+                          subtitle: 'PAGE PERSONNALISÉE',
+                          visible: true,
+                          spacingTop: 'md',
+                          spacingBottom: 'md',
+                          backgroundStyle: 'default',
+                          settings: { layout: 'center_minimal', ctaText: 'Découvrir' },
+                          blocks: DEFAULT_HERO_CHILD_BLOCKS.map((b) =>
+                            b.type === 'hero_heading' ? { ...b, settings: { ...b.settings, text: title } } : { ...b }
+                          ),
+                        },
+                      ],
+                    };
+                    onChange({ ...config, customPages: [...customPages, newPage] });
+                    setNewPageTitle('');
+                    setActiveCustomPageId(newPage.id);
+                    dispatchTemplatePreview('pages', { pageSlug: newPage.slug });
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold cursor-pointer shrink-0"
+                >
+                  + Créer
+                </button>
               </div>
-
-              {/* Contrôles spécifiques au Header Stories Rings Viral */}
-              {(config.headerStyle === 'stories_rings_viral' || !config.headerStyle) && (
-                <div className="pt-2 border-t border-slate-800/80 space-y-2.5">
-                  <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider flex items-center gap-1">
-                    <span>📱 Stories Rings Viral :</span>
-                  </span>
-
-                  {/* Titre du Rail de Stories */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-400 block">
-                      Titre du Rail d'Anneaux :
-                    </label>
-                    <input
-                      type="text"
-                      value={config.headerSettings?.storiesRailTitle ?? '🔥 Stories & Offres Flash'}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        onChange({
-                          ...config,
-                          headerSettings: {
-                            ...(config.headerSettings || {}),
-                            storiesRailTitle: val
-                          }
-                        });
-                      }}
-                      placeholder="🔥 Stories & Offres Flash..."
-                      className="w-full py-1.5 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-
-                  {/* Filtre des Stories : Tous vs Promo Seule */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-400 block">
-                      Produits dans les Stories :
-                    </label>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {[
-                        { id: 'all', label: 'Tout le Catalogue' },
-                        { id: 'promo_only', label: '🔥 Promos Seules' }
-                      ].map((f) => {
-                        const isSelected = (config.headerSettings?.storiesFilter || 'all') === f.id;
-                        return (
-                          <button
-                            key={f.id}
-                            type="button"
-                            onClick={() => {
-                              playTapBeep();
-                              onChange({
-                                ...config,
-                                headerSettings: {
-                                  ...(config.headerSettings || {}),
-                                  storiesFilter: f.id
-                                }
-                              });
-                            }}
-                            className={`py-1.5 px-2 rounded-lg text-[10px] font-bold transition cursor-pointer text-center ${
-                              isSelected
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-slate-900 text-slate-400 hover:text-white'
-                            }`}
-                          >
-                            {f.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Contrôles spécifiques au Header Dynamic Island Glass */}
-              {config.headerStyle === 'dynamic_island_glass' && (
-                <div className="pt-2 border-t border-slate-800/80 space-y-2.5">
-                  <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider flex items-center gap-1">
-                    <span>🏝️ Dynamic Island Glass :</span>
-                  </span>
-
-                  {/* Commutateur Micro-Notifications Toast */}
-                  <div className="flex items-center justify-between p-2 rounded-xl bg-slate-900/80 border border-slate-800">
-                    <div>
-                      <span className="text-[11px] font-bold text-slate-300 block">
-                        Micro-Notifications Live
-                      </span>
-                      <span className="text-[9px] text-slate-500 block">
-                        Pulsations de forte demande & stock (20s)
-                      </span>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={config.headerSettings?.enableDynamicToasts !== false}
-                      onChange={(e) => {
-                        playTapBeep();
-                        onChange({
-                          ...config,
-                          headerSettings: {
-                            ...(config.headerSettings || {}),
-                            enableDynamicToasts: e.target.checked
-                          }
-                        });
-                      }}
-                      className="w-4 h-4 rounded text-blue-600 bg-slate-800 border-slate-700 focus:ring-blue-500 cursor-pointer"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Contrôles spécifiques au Header Live Radar & Vocal Concierge */}
-              {config.headerStyle === 'live_radar_vocal' && (
-                <div className="pt-2 border-t border-slate-800/80 space-y-2.5">
-                  <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider flex items-center gap-1">
-                    <span>🎙️ Live Radar &amp; Vocal Concierge :</span>
-                  </span>
-
-                  {/* Message Vocal d'Accueil Lu par l'IA */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-400 block">
-                      Texte lu par la voix IA de bienvenue :
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={config.headerSettings?.welcomeSpeechText ?? ''}
-                      placeholder={`Bienvenue sur ${config.storeName || 'notre boutique'} ! Découvrez nos meilleures offres...`}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        onChange({
-                          ...config,
-                          headerSettings: {
-                            ...(config.headerSettings || {}),
-                            welcomeSpeechText: val
-                          }
-                        });
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium resize-none"
-                    />
-                  </div>
-
-                  {/* URL Audio Personnalisé (MP3) */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-400 block">
-                      Fichier Audio Personnalisé (URL MP3 facultative) :
-                    </label>
-                    <input
-                      type="url"
-                      value={config.headerSettings?.welcomeAudioUrl ?? ''}
-                      placeholder="https://.../mot-de-bienvenue.mp3"
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        onChange({
-                          ...config,
-                          headerSettings: {
-                            ...(config.headerSettings || {}),
-                            welcomeAudioUrl: val
-                          }
-                        });
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
-                    />
-                  </div>
-
-                  {/* Flux Live Stream ou Replay Video URL */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-400 block">
-                      Lien Vidéo Live / Webinaire (YouTube, HLS ou MP4) :
-                    </label>
-                    <input
-                      type="url"
-                      value={config.headerSettings?.liveStreamVideoUrl ?? ''}
-                      placeholder="https://youtube.com/live/... ou vidéo"
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        onChange({
-                          ...config,
-                          headerSettings: {
-                            ...(config.headerSettings || {}),
-                            liveStreamVideoUrl: val
-                          }
-                        });
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
-                    />
-                  </div>
-
-                  {/* Bascule Session Live Actif */}
-                  <div className="flex items-center justify-between p-2 rounded-xl bg-slate-900/80 border border-slate-800">
-                    <div>
-                      <span className="text-[11px] font-bold text-slate-300 block">
-                        Session en Direct Active
-                      </span>
-                      <span className="text-[9px] text-slate-500 block">
-                        Affiche le badge clignotant &quot;EN DIRECT&quot;
-                      </span>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(config.headerSettings?.isLiveActive)}
-                      onChange={(e) => {
-                        playTapBeep();
-                        onChange({
-                          ...config,
-                          headerSettings: {
-                            ...(config.headerSettings || {}),
-                            isLiveActive: e.target.checked
-                          }
-                        });
-                      }}
-                      className="w-4 h-4 rounded text-blue-600 bg-slate-800 border-slate-700 focus:ring-blue-500 cursor-pointer"
-                    />
-                  </div>
-                </div>
-              )}
-
             </div>
           )}
         </div>
@@ -1745,331 +1513,18 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
           </div>
         )}
 
-        {/* BLOC SPÉCIAL ÉPINGLÉ : ⚓ PIED DE PAGE DE LA BOUTIQUE (FOOTER - 3 MODÈLES PREMIUM) */}
-        <div className="rounded-2xl border-2 border-blue-500/70 bg-gradient-to-b from-blue-950/40 to-slate-900/90 p-3 shadow-lg shadow-blue-950/50 mt-4">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="flex items-center gap-2">
-              <span className="text-base">⚓</span>
-              <div>
-                <span className="text-xs font-black text-white tracking-wide block">
-                  Pied de Page de la Boutique (Footer)
-                </span>
-                <span className="text-[10px] text-blue-400 font-bold">
-                  {FOOTER_STYLES_LIST.find(f => f.id === (config.footerStyle || 'bento_map_trust_footer'))?.title}
-                </span>
-              </div>
-            </div>
-            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-600 text-white shadow-sm">
-              ÉPINGLÉ
-            </span>
-          </div>
-
-          {/* Boutons d'actions Footer : Changer de Style & Personnaliser */}
-          <div className="grid grid-cols-2 gap-2 mt-2">
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                setIsFooterSectionExpanded(!isFooterSectionExpanded);
-                if (isFooterOptionsExpanded) setIsFooterOptionsExpanded(false);
-              }}
-              className="py-1.5 px-2 rounded-xl bg-slate-800/90 hover:bg-slate-750 text-slate-200 border border-slate-700 text-xs font-bold flex items-center justify-between transition cursor-pointer"
-            >
-              <span className="truncate">🎨 Style ({FOOTER_STYLES_LIST.length})</span>
-              <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isFooterSectionExpanded ? 'rotate-180 text-blue-400' : ''}`} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                setIsFooterOptionsExpanded(!isFooterOptionsExpanded);
-                if (isFooterSectionExpanded) setIsFooterSectionExpanded(false);
-              }}
-              className="py-1.5 px-2 rounded-xl bg-slate-800/90 hover:bg-slate-750 text-slate-200 border border-slate-700 text-xs font-bold flex items-center justify-between transition cursor-pointer"
-            >
-              <span className="truncate">⚙️ Options</span>
-              <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isFooterOptionsExpanded ? 'rotate-180 text-blue-400' : ''}`} />
-            </button>
-          </div>
-
-          {/* 1. Grille des 3 styles de pied de page */}
-          {isFooterSectionExpanded && (
-            <div className="mt-2.5 grid grid-cols-1 gap-2 pt-2 border-t border-slate-800 animate-in fade-in duration-150">
-              {FOOTER_STYLES_LIST.map((fs) => {
-                const isActive = (config.footerStyle || 'bento_map_trust_footer') === fs.id;
-                return (
-                  <button
-                    key={fs.id}
-                    type="button"
-                    onClick={() => {
-                      playValidationBeep();
-                      onChange({
-                        ...config,
-                        footerStyle: fs.id
-                      });
-                      if (typeof window !== 'undefined') {
-                        window.dispatchEvent(new CustomEvent('nana_change_footer_style', { detail: { style: fs.id } }));
-                      }
-                    }}
-                    className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between cursor-pointer ${
-                      isActive
-                        ? 'bg-blue-600/40 border-blue-500 shadow-sm ring-1 ring-blue-400 text-white'
-                        : 'bg-slate-900/80 hover:bg-slate-800 border-slate-800 text-slate-300'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-1 w-full">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-base">{fs.icon}</span>
-                          <span className="text-xs font-bold truncate">{fs.title}</span>
-                        </div>
-                        {isActive && (
-                          <span className="w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px] shrink-0 font-bold">
-                            ✓
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-1 flex items-center gap-1.5">
-                        <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400">
-                          {fs.badge}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-[11px] text-slate-400 line-clamp-2 leading-tight">
-                        {fs.desc}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* 2. Tiroir d'Options Avancées du Footer (Carte GPS & Newsletter) */}
-          {isFooterOptionsExpanded && (
-            <div className="mt-2.5 pt-2 border-t border-slate-800 space-y-3 animate-in fade-in duration-150">
-              <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider flex items-center gap-1">
-                <span>📍</span>
-                <span>Localisation & Mini-Map</span>
-              </span>
-
-              {/* Ville de la boutique */}
-              <div>
-                <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                  Ville & Pays affichés :
-                </label>
-                <input
-                  type="text"
-                  value={config.footerMapCity || ''}
-                  placeholder="Bobo-Dioulasso, Burkina Faso"
-                  onChange={(e) => {
-                    onChange({
-                      ...config,
-                      footerMapCity: e.target.value
-                    });
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              {/* Adresse physique */}
-              <div>
-                <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                  Adresse physique :
-                </label>
-                <input
-                  type="text"
-                  value={config.footerAddress || ''}
-                  placeholder="Avenue de la Nation, Secteur 1"
-                  onChange={(e) => {
-                    onChange({
-                      ...config,
-                      footerAddress: e.target.value
-                    });
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              {/* Coordonnées GPS */}
-              <div>
-                <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                  Coordonnées GPS (latitude, longitude) :
-                </label>
-                <input
-                  type="text"
-                  value={config.footerMapCoordinates || ''}
-                  placeholder="11.1771, -4.2979"
-                  onChange={(e) => {
-                    onChange({
-                      ...config,
-                      footerMapCoordinates: e.target.value
-                    });
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                />
-                <span className="text-[9px] text-slate-500 block mt-0.5">
-                  Ex: Bobo: 11.1771, -4.2979 | Ouaga: 12.3714, -1.5197 | Abidjan: 5.3600, -4.0083
-                </span>
-              </div>
-
-              <div className="pt-2 border-t border-slate-850">
-                <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider flex items-center gap-1 mb-2">
-                  <span>📧</span>
-                  <span>Bannière E-mailing VIP</span>
-                </span>
-
-                {/* Titre Newsletter */}
-                <div className="mb-2">
-                  <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                    Titre de la Newsletter :
-                  </label>
-                  <input
-                    type="text"
-                    value={config.footerNewsletterTitle || ''}
-                    placeholder="Rejoignez le Cercle Privé VIP"
-                    onChange={(e) => {
-                      onChange({
-                        ...config,
-                        footerNewsletterTitle: e.target.value
-                      });
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-
-                {/* Sous-titre Newsletter */}
-                <div>
-                  <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                    Sous-titre / Promesse :
-                  </label>
-                  <input
-                    type="text"
-                    value={config.footerNewsletterSubtitle || ''}
-                    placeholder="-15% immédiats avec le code secret VIP15 dès votre inscription"
-                    onChange={(e) => {
-                      onChange({
-                        ...config,
-                        footerNewsletterSubtitle: e.target.value
-                      });
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-              </div>
-
-              {/* Texte À Propos du Footer */}
-              <div className="pt-2 border-t border-slate-850">
-                <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider flex items-center gap-1 mb-2">
-                  <span>📝</span>
-                  <span>Texte À Propos & Présentation</span>
-                </span>
-                <textarea
-                  rows={2}
-                  value={config.footerAboutText || ''}
-                  placeholder="Boutique officielle certifiée Nanasore. Produits 100% authentiques..."
-                  onChange={(e) => {
-                    onChange({
-                      ...config,
-                      footerAboutText: e.target.value
-                    });
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 resize-none"
-                />
-              </div>
-
-              {/* Liens Réseaux Sociaux */}
-              <div className="pt-2 border-t border-slate-850 space-y-2">
-                <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider flex items-center gap-1 mb-1">
-                  <span>📱</span>
-                  <span>Réseaux Sociaux du Vendeur</span>
-                </span>
-                <div>
-                  <label className="text-[10px] text-slate-400 block mb-0.5">WhatsApp (numéro ou lien) :</label>
-                  <input
-                    type="text"
-                    value={config.whatsappNumber || ''}
-                    placeholder="+225 07 00 00 00 00"
-                    onChange={(e) => onChange({ ...config, whatsappNumber: e.target.value })}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-slate-400 block mb-0.5">TikTok (URL) :</label>
-                  <input
-                    type="text"
-                    value={config.socialLinks?.tiktok || ''}
-                    placeholder="https://tiktok.com/@maboutique"
-                    onChange={(e) => onChange({ ...config, socialLinks: { ...(config.socialLinks || {}), tiktok: e.target.value } })}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-slate-400 block mb-0.5">Facebook (URL) :</label>
-                  <input
-                    type="text"
-                    value={config.socialLinks?.facebook || ''}
-                    placeholder="https://facebook.com/maboutique"
-                    onChange={(e) => onChange({ ...config, socialLinks: { ...(config.socialLinks || {}), facebook: e.target.value } })}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-slate-400 block mb-0.5">Instagram (URL) :</label>
-                  <input
-                    type="text"
-                    value={config.socialLinks?.instagram || ''}
-                    placeholder="https://instagram.com/maboutique"
-                    onChange={(e) => onChange({ ...config, socialLinks: { ...(config.socialLinks || {}), instagram: e.target.value } })}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* 4. SYSTÈME DE LA BARRE MOBILE APP BASSE (iOS/Android 5 Onglets au Pouce) */}
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800 shadow-md">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">📱</span>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h4 className="text-xs font-black uppercase text-slate-200 tracking-wider">
-                    Barre Mobile App Basse
-                  </h4>
-                  <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400">
-                    5 Onglets
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Navigation ergonomique style application mobile (Accueil, Rayons, Live, Panier, WhatsApp)
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                onChange({
-                  ...config,
-                  showMobileBottomBar: config.showMobileBottomBar === false ? true : false
-                });
-              }}
-              className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer shrink-0 ${
-                config.showMobileBottomBar !== false ? 'bg-blue-600' : 'bg-slate-700'
-              }`}
-              title={config.showMobileBottomBar !== false ? 'Désactiver la barre mobile' : 'Activer la barre mobile'}
-            >
-              <span
-                className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-transform ${
-                  config.showMobileBottomBar !== false ? 'left-6' : 'left-1'
-                }`}
-              />
-            </button>
-          </div>
+        <div className="pt-2 pb-4">
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              setShowAddModal(true);
+            }}
+            className="w-full py-2.5 px-4 rounded-xl border border-dashed border-blue-500/50 bg-blue-950/20 hover:bg-blue-900/30 text-blue-300 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-98"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Ajouter un module sur cette page</span>
+          </button>
         </div>
       </div>
 
@@ -2120,6 +1575,903 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
         </button>
       </div>
 
+      {/* 5b. POPUP OUTILS UNIFIÉ (MOBILE-FIRST BOTTOM SHEET / MODALE CENTRÉE) */}
+      {activePopup && (
+        <div
+          className="fixed inset-0 z-[4000] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+          onClick={() => setActivePopup(null)}
+        >
+          <div
+            className="w-full sm:max-w-lg bg-slate-950 text-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-800 overflow-hidden flex flex-col max-h-[88vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* En-tête Popup Sticky */}
+            <div className="px-4 py-3.5 border-b border-slate-800 bg-slate-900/95 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-lg shrink-0">
+                  {activePopup === 'style' && '🎨'}
+                  {activePopup === 'header' && '👑'}
+                  {activePopup === 'footer' && '⚓'}
+                  {activePopup === 'marketing' && '🚀'}
+                  {activePopup === 'apps_currency' && '🧩'}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-white truncate">
+                    {activePopup === 'style' && 'Style, Palettes & Couleurs'}
+                    {activePopup === 'header' && 'En-Tête de la Boutique (Header)'}
+                    {activePopup === 'footer' && 'Pied de Page & Barre Mobile'}
+                    {activePopup === 'marketing' && 'Marketing, Pixels & Liens Pub'}
+                    {activePopup === 'apps_currency' && 'Extensions & Multi-Devises'}
+                  </h3>
+                  <p className="text-[10px] text-slate-400 truncate">
+                    {activePopup === 'header' && (HEADER_STYLES_LIST.find(h => h.id === (config.headerStyle || 'mega_hub_marketplace'))?.title || 'Personnalisation complète')}
+                    {activePopup === 'footer' && (FOOTER_STYLES_LIST.find(f => f.id === (config.footerStyle || 'bento_map_trust_footer'))?.title || 'Personnalisation complète')}
+                    {activePopup === 'style' && `Palette active : ${currentMood.presetId.replace('-', ' ')}`}
+                    {activePopup === 'marketing' && (pixelsAreActive ? '🟢 Pixels actifs' : 'Configurez vos pixels & liens directs')}
+                    {activePopup === 'apps_currency' && 'Convertisseur de devises & modules additionnels'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setActivePopup(null);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black flex items-center gap-1 cursor-pointer shrink-0 active:scale-95"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Terminer</span>
+              </button>
+            </div>
+
+            {/* Contenu Scrollable du Popup */}
+            <div className="p-4 overflow-y-auto space-y-4 flex-1">
+              {/* POPUP 1 : STYLE & PALETTES */}
+              {activePopup === 'style' && (
+                <div className="space-y-4">
+                  <div className="p-3 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                        <Palette className="w-3.5 h-3.5 text-blue-400" />
+                        Palettes Autonomes (Sans Noir)
+                      </span>
+                      <span className="text-[10px] font-black text-emerald-400 capitalize">
+                        {currentMood.presetId.replace('-', ' ')}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-5 gap-2">
+                      {[
+                        { id: 'nanasore-royal' as CustomThemeMoodPreset, name: 'Ivoire Royal & Cobalt', dot: '#2563EB', bg: '#F8FAFC', ring: 'ring-blue-500' },
+                        { id: 'pearl-emerald' as CustomThemeMoodPreset, name: 'Albâtre & Émeraude', dot: '#0D9488', bg: '#F4FBF9', ring: 'ring-teal-500' },
+                        { id: 'hermes-sand' as CustomThemeMoodPreset, name: 'Sable & Terracotta', dot: '#C25E00', bg: '#FAF6F0', ring: 'ring-amber-500' },
+                        { id: 'cashmere-violet' as CustomThemeMoodPreset, name: 'Cachemire & Lavande', dot: '#7C3AED', bg: '#F6F4FA', ring: 'ring-violet-500' },
+                        { id: 'rose-couture' as CustomThemeMoodPreset, name: 'Rose Poudré & Rubis', dot: '#E11D48', bg: '#FFF7F9', ring: 'ring-rose-500' },
+                        { id: 'sapphire-ocean' as CustomThemeMoodPreset, name: 'Saphir Océan & Azur', dot: '#0284C7', bg: '#0C192C', ring: 'ring-sky-400' },
+                        { id: 'imperial-plum' as CustomThemeMoodPreset, name: 'Pourpre Impérial', dot: '#9333EA', bg: '#1A102E', ring: 'ring-purple-400' },
+                        { id: 'emerald-botanic' as CustomThemeMoodPreset, name: 'Forêt Boréale', dot: '#10B981', bg: '#091E1A', ring: 'ring-emerald-400' },
+                        { id: 'spotify-obsidian' as CustomThemeMoodPreset, name: 'Ardoise & Émeraude', dot: '#10B981', bg: '#121824', ring: 'ring-emerald-500' },
+                        { id: 'cyber-neon' as CustomThemeMoodPreset, name: 'Indigo Céleste & Cyan', dot: '#06B6D4', bg: '#0F152A', ring: 'ring-cyan-500' }
+                      ].map((p) => {
+                        const isSelected = currentMood.presetId === p.id;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => handleSelectMoodPreset(p.id)}
+                            title={p.name}
+                            className={`h-9 rounded-xl border border-slate-700/80 flex items-center justify-center transition-all cursor-pointer ${
+                              isSelected ? `ring-2 ${p.ring} scale-105 shadow-lg` : 'hover:scale-105 opacity-85 hover:opacity-100'
+                            }`}
+                            style={{ background: `linear-gradient(135deg, ${p.bg} 45%, ${p.dot} 100%)` }}
+                          >
+                            {isSelected && <Check className="w-4 h-4 stroke-[3]" style={{ color: readableTextOn(p.dot) }} />}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-800 space-y-2">
+                      <span className="text-[11px] text-slate-300 font-bold block">Dégradés :</span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {GRADIENT_COMBINATIONS.map((grad) => {
+                          const isActiveGrad = (currentMood.gradientStyle || 'aurora_mesh') === grad.id;
+                          return (
+                            <button
+                              key={grad.id}
+                              type="button"
+                              onClick={() => {
+                                playTapBeep();
+                                onChange({
+                                  ...config,
+                                  gradientStyle: grad.id,
+                                  customMood: { ...currentMood, gradientStyle: grad.id }
+                                });
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                                isActiveGrad ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300 hover:text-white'
+                              }`}
+                              title={grad.description}
+                            >
+                              {grad.name.split(' ')[0]}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-4 text-xs">
+                      <label className="flex items-center gap-2 text-slate-300 font-bold">
+                        <span>Couleur Primaire :</span>
+                        <input
+                          type="color"
+                          value={currentMood.accentColor || '#2563EB'}
+                          onChange={(e) => {
+                            const accentVal = e.target.value;
+                            const adaptive = adaptTextColorsForBg(currentMood.bgColor, accentVal, accentVal);
+                            onChange({
+                              ...config,
+                              primaryAccentColor: accentVal,
+                              customMood: {
+                                ...currentMood,
+                                presetId: 'custom',
+                                accentColor: accentVal,
+                                textColor: adaptive.headingText,
+                                mutedTextColor: adaptive.mutedText
+                              }
+                            });
+                          }}
+                          className="w-7 h-7 rounded border border-slate-700 bg-transparent cursor-pointer p-0"
+                        />
+                      </label>
+                      <label className="flex items-center gap-2 text-slate-300 font-bold">
+                        <span>Fond :</span>
+                        <input
+                          type="color"
+                          value={currentMood.bgColor || '#F8FAFC'}
+                          onChange={(e) => {
+                            const bgVal = e.target.value;
+                            const adaptive = adaptTextColorsForBg(bgVal, currentMood.accentColor, currentMood.accentColor);
+                            onChange({
+                              ...config,
+                              customMood: {
+                                ...currentMood,
+                                presetId: 'custom',
+                                bgColor: bgVal,
+                                surfaceColor: adaptive.surface,
+                                textColor: adaptive.headingText,
+                                mutedTextColor: adaptive.mutedText
+                              }
+                            });
+                          }}
+                          className="w-7 h-7 rounded border border-slate-700 bg-transparent cursor-pointer p-0"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-800 space-y-2">
+                      <span className="text-[11px] text-slate-300 font-bold block">Arrondi des boutons :</span>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {[
+                          { id: 'none' as const, label: 'Carré' },
+                          { id: 'md' as const, label: 'Doux' },
+                          { id: 'xl' as const, label: 'Moderne' },
+                          { id: 'full' as const, label: 'Pilule' }
+                        ].map(r => (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => handleSelectButtonRadius(r.id)}
+                            className={`py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                              currentMood.buttonRadius === r.id ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 hover:text-white'
+                            }`}
+                          >
+                            {r.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* POPUP 2 : EN-TÊTE (HEADER) */}
+              {activePopup === 'header' && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-900 border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setHeaderPopupTab('style');
+                      }}
+                      className={`py-2 rounded-lg text-xs font-black transition cursor-pointer ${
+                        headerPopupTab === 'style' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      🎨 Style ({HEADER_STYLES_LIST.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setHeaderPopupTab('options');
+                      }}
+                      className={`py-2 rounded-lg text-xs font-black transition cursor-pointer ${
+                        headerPopupTab === 'options' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      ⚙️ Personnaliser l&apos;En-tête
+                    </button>
+                  </div>
+
+                  {headerPopupTab === 'style' ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {HEADER_STYLES_LIST.map((hs) => {
+                        const isActive = (config.headerStyle || 'mega_hub_marketplace') === hs.id;
+                        return (
+                          <button
+                            key={hs.id}
+                            type="button"
+                            onClick={() => {
+                              playValidationBeep();
+                              onChange({ ...config, headerStyle: hs.id });
+                            }}
+                            className={`p-3 rounded-xl border text-left transition flex flex-col justify-between cursor-pointer ${
+                              isActive
+                                ? 'bg-blue-600/30 border-blue-500 ring-1 ring-blue-400 text-white'
+                                : 'bg-slate-900 hover:bg-slate-800 border-slate-800 text-slate-300'
+                            }`}
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-1 w-full">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="text-base">{hs.icon}</span>
+                                  <span className="text-xs font-bold truncate">{hs.title}</span>
+                                </div>
+                                {isActive && (
+                                  <span className="w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px] shrink-0 font-bold">
+                                    ✓
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[9px] font-black uppercase tracking-wider text-blue-400 mt-1 block">
+                                {hs.badge}
+                              </span>
+                              <p className="text-[11px] text-slate-400 mt-1 leading-snug">{hs.desc}</p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="space-y-3 text-xs">
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                          🏪 Nom affiché dans l&apos;En-tête :
+                        </label>
+                        <input
+                          type="text"
+                          value={config.storeName || ''}
+                          onChange={(e) => onChange({ ...config, storeName: e.target.value })}
+                          placeholder="Nom de votre boutique"
+                          className="w-full py-2 px-3 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                          🖼️ URL du Logo (optionnel) :
+                        </label>
+                        <input
+                          type="url"
+                          value={config.logoUrl || ''}
+                          onChange={(e) => onChange({ ...config, logoUrl: e.target.value })}
+                          placeholder="https://.../logo.png"
+                          className="w-full py-2 px-3 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                          📢 Texte Barre d&apos;Annonce Supérieure :
+                        </label>
+                        <input
+                          type="text"
+                          value={config.headerSettings?.announcementText ?? config.announcementBarText ?? '✨ Livraison rapide sur toutes vos commandes • Paiement sécurisé'}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            onChange({
+                              ...config,
+                              announcementBarText: val,
+                              headerSettings: { ...(config.headerSettings || {}), announcementText: val }
+                            });
+                          }}
+                          className="w-full py-2 px-3 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                        <span className="text-xs font-bold text-slate-200">Afficher le Mega-Menu Déroulant</span>
+                        <input
+                          type="checkbox"
+                          checked={config.headerSettings?.showMegaMenu !== false}
+                          onChange={(e) => {
+                            playTapBeep();
+                            onChange({
+                              ...config,
+                              headerSettings: { ...(config.headerSettings || {}), showMegaMenu: e.target.checked }
+                            });
+                          }}
+                          className="w-4 h-4 rounded text-blue-600 cursor-pointer"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                          🎨 Couleur d&apos;Accent de l&apos;En-Tête :
+                        </span>
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          {[
+                            { id: '#2563EB', name: 'Bleu Royal', dot: '#2563EB', ring: 'ring-blue-400' },
+                            { id: '#FFFFFF', name: 'Blanc Pur', dot: '#FFFFFF', ring: 'ring-slate-300' },
+                            { id: '#0F172A', name: 'Anthracite Luxe', dot: '#0F172A', ring: 'ring-slate-500' },
+                            { id: '#10B981', name: 'Émeraude', dot: '#10B981', ring: 'ring-emerald-400' },
+                            { id: '#D97706', name: 'Or Prestige', dot: '#D97706', ring: 'ring-amber-400' }
+                          ].map((c) => {
+                            const isSelected = (config.headerSettings?.accentColor || '#2563EB') === c.id;
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => {
+                                  playTapBeep();
+                                  onChange({
+                                    ...config,
+                                    headerSettings: { ...(config.headerSettings || {}), accentColor: c.id }
+                                  });
+                                }}
+                                title={c.name}
+                                className={`w-7 h-7 rounded-full border border-slate-600 flex items-center justify-center transition-all cursor-pointer ${
+                                  isSelected ? `ring-2 ${c.ring} scale-110 shadow-md` : 'opacity-80 hover:opacity-100'
+                                }`}
+                                style={{ backgroundColor: c.dot }}
+                              >
+                                {isSelected && <Check className={`w-3.5 h-3.5 stroke-[3] ${c.id === '#FFFFFF' ? 'text-slate-900' : 'text-white'}`} />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {(config.headerStyle === 'stories_rings_viral' || !config.headerStyle) && (
+                        <div className="pt-2 border-t border-slate-800 space-y-2.5">
+                          <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider block">
+                            📱 Stories Rings Viral :
+                          </span>
+                          <input
+                            type="text"
+                            value={config.headerSettings?.storiesRailTitle ?? '🔥 Stories & Offres Flash'}
+                            onChange={(e) =>
+                              onChange({
+                                ...config,
+                                headerSettings: { ...(config.headerSettings || {}), storiesRailTitle: e.target.value }
+                              })
+                            }
+                            placeholder="Titre du rail Stories"
+                            className="w-full py-2 px-3 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            {[
+                              { id: 'all', label: 'Tout le Catalogue' },
+                              { id: 'promo_only', label: '🔥 Promos Seules' }
+                            ].map((f) => (
+                              <button
+                                key={f.id}
+                                type="button"
+                                onClick={() => {
+                                  playTapBeep();
+                                  onChange({
+                                    ...config,
+                                    headerSettings: { ...(config.headerSettings || {}), storiesFilter: f.id }
+                                  });
+                                }}
+                                className={`py-2 px-2 rounded-lg text-[11px] font-bold cursor-pointer ${
+                                  (config.headerSettings?.storiesFilter || 'all') === f.id
+                                    ? 'bg-blue-600 text-white'
+                                    : 'bg-slate-900 text-slate-400'
+                                }`}
+                              >
+                                {f.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {config.headerStyle === 'dynamic_island_glass' && (
+                        <div className="pt-2 border-t border-slate-800 flex items-center justify-between p-2.5 rounded-xl bg-slate-900">
+                          <span className="text-xs font-bold text-slate-200">🏝️ Micro-Notifications Live</span>
+                          <input
+                            type="checkbox"
+                            checked={config.headerSettings?.enableDynamicToasts !== false}
+                            onChange={(e) => {
+                              playTapBeep();
+                              onChange({
+                                ...config,
+                                headerSettings: { ...(config.headerSettings || {}), enableDynamicToasts: e.target.checked }
+                              });
+                            }}
+                            className="w-4 h-4 rounded text-blue-600 cursor-pointer"
+                          />
+                        </div>
+                      )}
+
+                      {config.headerStyle === 'live_radar_vocal' && (
+                        <div className="pt-2 border-t border-slate-800 space-y-2.5">
+                          <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider block">
+                            🎙️ Live Radar &amp; Vocal Concierge :
+                          </span>
+                          <textarea
+                            rows={2}
+                            value={config.headerSettings?.welcomeSpeechText ?? ''}
+                            placeholder={`Bienvenue sur ${config.storeName || 'notre boutique'} !`}
+                            onChange={(e) =>
+                              onChange({
+                                ...config,
+                                headerSettings: { ...(config.headerSettings || {}), welcomeSpeechText: e.target.value }
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white resize-none"
+                          />
+                          <input
+                            type="url"
+                            value={config.headerSettings?.welcomeAudioUrl ?? ''}
+                            placeholder="URL MP3 bienvenue (optionnel)"
+                            onChange={(e) =>
+                              onChange({
+                                ...config,
+                                headerSettings: { ...(config.headerSettings || {}), welcomeAudioUrl: e.target.value }
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                          />
+                          <input
+                            type="url"
+                            value={config.headerSettings?.liveStreamVideoUrl ?? ''}
+                            placeholder="Lien Vidéo Live (YouTube, HLS, MP4)"
+                            onChange={(e) =>
+                              onChange({
+                                ...config,
+                                headerSettings: { ...(config.headerSettings || {}), liveStreamVideoUrl: e.target.value }
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                          />
+                          <label className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer">
+                            <span className="text-xs font-bold text-slate-200">Session en Direct Active</span>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(config.headerSettings?.isLiveActive)}
+                              onChange={(e) => {
+                                playTapBeep();
+                                onChange({
+                                  ...config,
+                                  headerSettings: { ...(config.headerSettings || {}), isLiveActive: e.target.checked }
+                                });
+                              }}
+                              className="w-4 h-4 rounded text-blue-600"
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* POPUP 3 : PIED DE PAGE & BARRE MOBILE */}
+              {activePopup === 'footer' && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-900 border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setFooterPopupTab('style');
+                      }}
+                      className={`py-2 rounded-lg text-xs font-black transition cursor-pointer ${
+                        footerPopupTab === 'style' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      🎨 Style ({FOOTER_STYLES_LIST.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setFooterPopupTab('options');
+                      }}
+                      className={`py-2 rounded-lg text-xs font-black transition cursor-pointer ${
+                        footerPopupTab === 'options' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      ⚙️ Coordonnées &amp; Mobile
+                    </button>
+                  </div>
+
+                  {footerPopupTab === 'style' ? (
+                    <div className="grid grid-cols-1 gap-2.5">
+                      {FOOTER_STYLES_LIST.map((fs) => {
+                        const isActive = (config.footerStyle || 'bento_map_trust_footer') === fs.id;
+                        return (
+                          <button
+                            key={fs.id}
+                            type="button"
+                            onClick={() => {
+                              playValidationBeep();
+                              onChange({ ...config, footerStyle: fs.id });
+                              if (typeof window !== 'undefined') {
+                                window.dispatchEvent(new CustomEvent('nana_change_footer_style', { detail: { style: fs.id } }));
+                              }
+                            }}
+                            className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                              isActive
+                                ? 'bg-blue-600/30 border-blue-500 ring-1 ring-blue-400 text-white'
+                                : 'bg-slate-900 hover:bg-slate-800 border-slate-800 text-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-base">{fs.icon}</span>
+                                <span className="text-xs font-bold">{fs.title}</span>
+                              </div>
+                              {isActive && <span className="text-xs font-black text-blue-400">✓</span>}
+                            </div>
+                            <p className="text-[11px] text-slate-400 mt-1">{fs.desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="space-y-3 text-xs">
+                      <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-3">
+                        <div>
+                          <span className="font-black text-white block">📱 Barre Mobile App Basse (5 Onglets)</span>
+                          <span className="text-[10px] text-slate-400">Accueil, Rayons, Live, Panier, WhatsApp</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playTapBeep();
+                            onChange({
+                              ...config,
+                              showMobileBottomBar: config.showMobileBottomBar === false ? true : false
+                            });
+                          }}
+                          className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer shrink-0 ${
+                            config.showMobileBottomBar !== false ? 'bg-blue-600' : 'bg-slate-700'
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-transform ${
+                              config.showMobileBottomBar !== false ? 'left-6' : 'left-1'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <input
+                        type="text"
+                        value={config.footerMapCity || ''}
+                        placeholder="Ville & Pays (ex: Abidjan, Côte d'Ivoire)"
+                        onChange={(e) => onChange({ ...config, footerMapCity: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                      />
+                      <input
+                        type="text"
+                        value={config.footerAddress || ''}
+                        placeholder="Adresse physique"
+                        onChange={(e) => onChange({ ...config, footerAddress: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                      />
+                      <input
+                        type="text"
+                        value={config.footerMapCoordinates || ''}
+                        placeholder="GPS (ex: 5.3600, -4.0083)"
+                        onChange={(e) => onChange({ ...config, footerMapCoordinates: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                      />
+                      <input
+                        type="text"
+                        value={config.whatsappNumber || ''}
+                        placeholder="WhatsApp (ex: +225 07 00 00 00 00)"
+                        onChange={(e) => onChange({ ...config, whatsappNumber: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                      />
+                      <textarea
+                        rows={2}
+                        value={config.footerAboutText || ''}
+                        placeholder="Texte À Propos du Footer..."
+                        onChange={(e) => onChange({ ...config, footerAboutText: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white resize-none"
+                      />
+                      <div className="pt-2 border-t border-slate-800 space-y-2">
+                        <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider block">📧 Newsletter VIP</span>
+                        <input
+                          type="text"
+                          value={config.footerNewsletterTitle || ''}
+                          placeholder="Titre Newsletter (ex: Rejoignez le Cercle Privé VIP)"
+                          onChange={(e) => onChange({ ...config, footerNewsletterTitle: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                        <input
+                          type="text"
+                          value={config.footerNewsletterSubtitle || ''}
+                          placeholder="Promesse Newsletter (ex: -15% avec le code VIP15)"
+                          onChange={(e) => onChange({ ...config, footerNewsletterSubtitle: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                      </div>
+                      <div className="pt-2 border-t border-slate-800 space-y-2">
+                        <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider block">📱 Réseaux Sociaux</span>
+                        <input
+                          type="text"
+                          value={config.socialLinks?.tiktok || ''}
+                          placeholder="TikTok (https://tiktok.com/@...)"
+                          onChange={(e) => onChange({ ...config, socialLinks: { ...(config.socialLinks || {}), tiktok: e.target.value } })}
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                        <input
+                          type="text"
+                          value={config.socialLinks?.facebook || ''}
+                          placeholder="Facebook (https://facebook.com/...)"
+                          onChange={(e) => onChange({ ...config, socialLinks: { ...(config.socialLinks || {}), facebook: e.target.value } })}
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                        <input
+                          type="text"
+                          value={config.socialLinks?.instagram || ''}
+                          placeholder="Instagram (https://instagram.com/...)"
+                          onChange={(e) => onChange({ ...config, socialLinks: { ...(config.socialLinks || {}), instagram: e.target.value } })}
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* POPUP 4 : MARKETING & PIXELS */}
+              {activePopup === 'marketing' && (
+                <div className="space-y-4 text-xs">
+                  <div className={`p-3 rounded-xl border font-bold ${
+                    pixelsAreActive
+                      ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                      : 'bg-slate-900 border-slate-800 text-slate-300'
+                  }`}>
+                    {pixelsAreActive
+                      ? '🟢 Pixels actifs sur vos Grilles, Vues Larges, Tunnels & WhatsApp.'
+                      : '⚪ Renseignez vos IDs pour tracker Facebook Ads, TikTok Ads & GA4.'}
+                  </div>
+
+                  <div className="space-y-2.5 p-3 rounded-xl bg-slate-900 border border-slate-800">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-300 block mb-1">ID Pixel Facebook / Meta (fbq)</label>
+                      <input
+                        type="text"
+                        value={config.metaPixelId || ''}
+                        placeholder="Ex: 1234567890123456"
+                        onChange={(e) => onChange({ ...config, metaPixelId: e.target.value.trim() })}
+                        className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-300 block mb-1">ID Pixel TikTok (ttq)</label>
+                      <input
+                        type="text"
+                        value={config.tiktokPixelId || ''}
+                        placeholder="Ex: C9ABCDE1234567890"
+                        onChange={(e) => onChange({ ...config, tiktokPixelId: e.target.value.trim() })}
+                        className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-300 block mb-1">ID Google Tag / GA4 (gtag)</label>
+                      <input
+                        type="text"
+                        value={config.googleTagId || ''}
+                        placeholder="Ex: G-XXXXXXXXXX"
+                        onChange={(e) => onChange({ ...config, googleTagId: e.target.value.trim() })}
+                        className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-black uppercase text-slate-300 block">
+                      🔗 Liens Directs Publicités ({filteredMarketingProducts.length} produits)
+                    </span>
+                    <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+                      {filteredMarketingProducts.map((prod) => {
+                        const prodSlug = prod.slug || prod.productSlug || prod.id;
+                        const wideUrl = `https://nsore.shop/s/${storeSlug}?product=${encodeURIComponent(prodSlug)}`;
+                        const funnelUrl = `https://nsore.shop/s/${storeSlug}?funnel=${encodeURIComponent(prod.linkedFunnelId || prod.id)}`;
+                        return (
+                          <div key={prod.id} className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-white truncate">{prod.name}</span>
+                              <span className="text-blue-400 font-bold shrink-0">{prod.price?.toLocaleString('fr-FR')} F</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleCopyMarketingLink(wideUrl, `wide_${prod.id}`)}
+                                className="py-1.5 px-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[10px] cursor-pointer"
+                              >
+                                {copiedLinkInfo === `wide_${prod.id}` ? '✓ Copié' : '🔗 Vue Large'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyMarketingLink(funnelUrl, `funnel_${prod.id}`)}
+                                className="py-1.5 px-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[10px] cursor-pointer"
+                              >
+                                {copiedLinkInfo === `funnel_${prod.id}` ? '✓ Copié' : '⚡ Tunnel'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadProductQrCode(prod)}
+                                className="py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[10px] cursor-pointer"
+                              >
+                                📱 QR Code
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* POPUP 5 : APPS & MULTI-DEVISES */}
+              {activePopup === 'apps_currency' && (
+                <div className="space-y-4 text-xs">
+                  <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
+                    <label className="flex items-center justify-between cursor-pointer">
+                      <span className="font-black text-white">💱 Convertisseur Multi-Devises Vitrine</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(safeConfig.multiCurrency?.enabled)}
+                        onChange={(e) => {
+                          playTapBeep();
+                          onChange({
+                            ...config,
+                            multiCurrency: {
+                              ...(safeConfig.multiCurrency || {}),
+                              enabled: e.target.checked,
+                              defaultCurrency: safeConfig.multiCurrency?.defaultCurrency || 'FCFA',
+                            },
+                          });
+                        }}
+                        className="w-4 h-4 rounded text-blue-500"
+                      />
+                    </label>
+                    {safeConfig.multiCurrency?.enabled && (
+                      <select
+                        value={safeConfig.multiCurrency?.defaultCurrency || 'FCFA'}
+                        onChange={(e) =>
+                          onChange({
+                            ...config,
+                            multiCurrency: {
+                              ...(safeConfig.multiCurrency || {}),
+                              enabled: true,
+                              defaultCurrency: e.target.value as StoreCurrencyCode,
+                            },
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-bold"
+                      >
+                        <option value="FCFA">🇨🇮 FCFA (Franc CFA)</option>
+                        <option value="EUR">🇪🇺 EUR (€)</option>
+                        <option value="USD">🇺🇸 USD ($)</option>
+                        <option value="GHS">🇬🇭 GHS (GH₵)</option>
+                        <option value="NGN">🇳🇬 NGN (₦)</option>
+                      </select>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-black uppercase text-slate-300 block">
+                      ⚡ Extensions Boutique ({STORE_EXTENSIONS_CATALOG.length})
+                    </span>
+                    {STORE_EXTENSIONS_CATALOG.map((ext) => {
+                      const currentExt = safeConfig.installedExtensions?.[ext.id];
+                      const isEnabled = Boolean(currentExt?.enabled);
+                      const isPaidAddon = ext.pricingTier === 'paid_addon';
+                      const isUnlocked = ext.pricingTier === 'free' || Boolean(currentExt?.unlocked);
+                      const updateExt = (patch: { enabled?: boolean; unlocked?: boolean; settings?: Record<string, any> }) => {
+                        onChange({
+                          ...config,
+                          installedExtensions: {
+                            ...(safeConfig.installedExtensions || {}),
+                            [ext.id]: {
+                              enabled: currentExt?.enabled ?? false,
+                              unlocked: currentExt?.unlocked ?? false,
+                              settings: { ...ext.defaultSettings, ...(currentExt?.settings || {}) },
+                              ...patch,
+                            },
+                          },
+                        });
+                      };
+                      return (
+                        <div key={ext.id} className="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span>{ext.icon}</span>
+                                <span className="font-bold text-white">{ext.name}</span>
+                              </div>
+                              <p className="text-[10px] text-slate-400 mt-0.5">{ext.description}</p>
+                            </div>
+                            {isPaidAddon && !isUnlocked ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playTapBeep();
+                                  setCheckoutExt(ext);
+                                }}
+                                className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[10px] font-black cursor-pointer"
+                              >
+                                Payer
+                              </button>
+                            ) : (
+                              <input
+                                type="checkbox"
+                                checked={isEnabled}
+                                onChange={(e) => {
+                                  playTapBeep();
+                                  updateExt({ enabled: e.target.checked });
+                                }}
+                                className="w-4 h-4 rounded text-blue-500 cursor-pointer shrink-0 mt-0.5"
+                              />
+                            )}
+                          </div>
+                          {isEnabled && ext.settingFields && ext.settingFields.length > 0 && (
+                            <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                              {ext.settingFields.map((field) => (
+                                <input
+                                  key={field.key}
+                                  type={field.type || 'text'}
+                                  value={currentExt?.settings?.[field.key] ?? ext.defaultSettings[field.key] ?? ''}
+                                  onChange={(e) =>
+                                    updateExt({
+                                      settings: {
+                                        ...ext.defaultSettings,
+                                        ...(currentExt?.settings || {}),
+                                        [field.key]: e.target.value,
+                                      },
+                                    })
+                                  }
+                                  placeholder={field.placeholder}
+                                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-[11px] outline-none"
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 6. Modale Visuelle des 15 Modules (8 Fondamentaux + 7 Exclusivités Mondiales) */}
       {showAddModal && (
         <div className="fixed inset-0 z-[4000] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
@@ -2130,11 +2482,11 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
                 <h3 className="text-base font-black text-white flex items-center gap-2">
                   <span>Bibliothèque Nanasore Architect OS</span>
                   <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-600 text-white">
-                    15 Modules
+                    {ARCHITECT_MODULES.length} Modules
                   </span>
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Choisissez un module à insérer sur votre page en un clic
+                  Choisissez un En-tête, une Section ou un Pied de page à insérer en un clic
                 </p>
               </div>
 
@@ -2147,40 +2499,35 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
               </button>
             </div>
 
-            {/* Onglets des 2 Catégories */}
-            <div className="flex border-b border-slate-800 bg-slate-900/40 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setAddModalTab('fundamental')}
-                className={`flex-1 py-3 px-4 border-b-2 text-center transition flex items-center justify-center gap-2 cursor-pointer ${
-                  addModalTab === 'fundamental'
-                    ? 'border-blue-500 text-blue-400 bg-blue-950/20'
-                    : 'border-transparent text-slate-400 hover:text-white'
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-                <span>🧱 Modules Fondamentaux E-Commerce (8)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setAddModalTab('nanasore_original')}
-                className={`flex-1 py-3 px-4 border-b-2 text-center transition flex items-center justify-center gap-2 cursor-pointer ${
-                  addModalTab === 'nanasore_original'
-                    ? 'border-amber-500 text-amber-400 bg-amber-950/20'
-                    : 'border-transparent text-slate-400 hover:text-white'
-                }`}
-              >
-                <Sparkles className="w-4 h-4 text-amber-400" />
-                <span>🚀 Exclusivités Mondiales Nanasore (7)</span>
-              </button>
+            {/* Onglets des Catégories Unifiées */}
+            <div className="flex flex-wrap border-b border-slate-800 bg-slate-900/40 text-[11px] font-bold">
+              {[
+                { id: 'all', label: `✨ Tous (${ARCHITECT_MODULES.length})` },
+                { id: 'header', label: `👑 En-têtes (${ARCHITECT_MODULES.filter(m => m.category === 'header').length})` },
+                { id: 'fundamental', label: `🧱 Sections (${ARCHITECT_MODULES.filter(m => m.category === 'fundamental').length})` },
+                { id: 'nanasore_original', label: `🚀 Exclusivités (${ARCHITECT_MODULES.filter(m => m.category === 'nanasore_original').length})` },
+                { id: 'footer', label: `🗺️ Pieds de Page (${ARCHITECT_MODULES.filter(m => m.category === 'footer').length})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setAddModalTab(tab.id as any)}
+                  className={`py-2.5 px-3.5 border-b-2 text-center transition cursor-pointer ${
+                    addModalTab === tab.id
+                      ? 'border-amber-400 text-amber-300 bg-amber-950/20'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
             {/* Grille des Modules de la Catégorie Active */}
             <div className="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3.5 flex-1">
-              {ARCHITECT_MODULES.filter(m => m.category === addModalTab).map((mod) => (
+              {ARCHITECT_MODULES.filter(m => addModalTab === 'all' || m.category === addModalTab).map((mod) => (
                 <div
-                  key={mod.type}
+                  key={mod.id || mod.type}
                   onClick={() => handleAddModule(mod)}
                   className="p-4 rounded-2xl border border-slate-800 hover:border-blue-500 bg-slate-900/60 hover:bg-slate-900 hover:shadow-xl transition-all cursor-pointer group flex flex-col justify-between space-y-3"
                 >
@@ -2307,6 +2654,41 @@ export const CustomThemeArchitectSidebar: React.FC<CustomThemeArchitectSidebarPr
             });
           }}
           storeSlug={storeSlug}
+        />
+      )}
+
+      {/* Checkout Fintech Ultime pour débloquer les Extensions Payantes */}
+      {checkoutExt && (
+        <UltimateCheckout
+          isModal={true}
+          isOpen={true}
+          onClose={() => setCheckoutExt(null)}
+          onCancel={() => setCheckoutExt(null)}
+          amount={checkoutExt.priceFcfa || 5000}
+          currency="FCFA"
+          orderDescription={`Déblocage Extension Boutique : ${checkoutExt.name}`}
+          product={{
+            id: `addon_${checkoutExt.id}`,
+            name: `Extension ${checkoutExt.name}`,
+            price: checkoutExt.priceFcfa || 5000,
+          }}
+          storeName="Nanasore App Store"
+          onSuccess={() => {
+            playValidationBeep();
+            const prevExt = safeConfig.installedExtensions?.[checkoutExt.id];
+            onChange({
+              ...config,
+              installedExtensions: {
+                ...(config.installedExtensions || {}),
+                [checkoutExt.id]: {
+                  enabled: true,
+                  unlocked: true,
+                  settings: { ...checkoutExt.defaultSettings, ...(prevExt?.settings || {}) },
+                },
+              },
+            });
+            setCheckoutExt(null);
+          }}
         />
       )}
     </aside>

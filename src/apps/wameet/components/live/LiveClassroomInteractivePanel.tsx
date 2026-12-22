@@ -14,7 +14,6 @@ import {
   Upload,
   Trash2,
   Award,
-  Sparkles,
   Phone,
   User,
   AlertCircle,
@@ -26,7 +25,6 @@ import {
   Check,
   Users,
 } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
 import {
   LiveSession,
   LiveChatMessage,
@@ -39,6 +37,7 @@ import { StoreProductItem } from '../../../../components/storeBuilder/types';
 import {
   sendLiveChatMessage,
   subscribeLiveChatMessages,
+  subscribeLivePresence,
   pinLiveChatMessage,
   raiseHandInSession,
   lowerHandInSession,
@@ -165,36 +164,12 @@ export const LiveClassroomInteractivePanel: React.FC<LiveClassroomInteractivePan
     }
   }, [participantContact]);
 
-  // Suivi réel des participants connectés via Supabase Realtime Presence
+  // Suivi réel des participants connectés via Supabase Realtime Presence (multiplexé anti-crash)
   useEffect(() => {
     if (!session?.id) return;
-    const presenceKey = `p_${Math.random().toString(36).substring(2, 10)}`;
-    const presenceChannel = supabase.channel(`live_presence_${session.id}`, {
-      config: { presence: { key: presenceKey } },
+    return subscribeLivePresence(session.id, isHost, (count) => {
+      setOnlineCount(Math.max(1, count));
     });
-
-    presenceChannel
-      .on('presence', { event: 'sync' }, () => {
-        const state = presenceChannel.presenceState();
-        const count = Object.keys(state).length;
-        setOnlineCount(Math.max(1, count));
-      })
-      .subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') {
-          try {
-            await presenceChannel.track({
-              role: isHost ? 'host' : 'participant',
-              joinedAt: Date.now(),
-            });
-          } catch {
-            // ignore
-          }
-        }
-      });
-
-    return () => {
-      supabase.removeChannel(presenceChannel);
-    };
   }, [session?.id, isHost]);
 
   // Abonnement aux messages du chat
@@ -770,7 +745,7 @@ export const LiveClassroomInteractivePanel: React.FC<LiveClassroomInteractivePan
               <div className="bg-gradient-to-b from-blue-50/50 to-white p-4 rounded-2xl border border-blue-200 shadow-sm">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-extrabold tracking-wider uppercase">
-                    <Sparkles className="w-3 h-3" /> Quiz en Direct
+                    <Zap className="w-3 h-3" /> Quiz en Direct
                   </div>
                   {session.activeQuiz.totalVotes !== undefined && (
                     <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">

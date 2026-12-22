@@ -1,4 +1,5 @@
 import React from 'react';
+import { SHOPIFY_BANNER_PLACEHOLDER_LIGHT } from '../../../utils/shopifyPlaceholder';
 import { ArrowRight, ShoppingBag, Sparkles, ShieldCheck } from 'lucide-react';
 import { CustomThemeSection } from '../../../types';
 import { StoreProductItem } from '../../../components/storeBuilder/types';
@@ -37,7 +38,7 @@ export const HeroSplitBannerSection: React.FC<HeroSplitBannerSectionProps> = ({
   const description = cfg.description || "Des produits d'exception conçus pour vous offrir un rapport qualité-prix inégalé. Paiement sécurisé à la livraison partout en Côte d'Ivoire & Afrique de l'Ouest.";
   const priceHighlight = cfg.priceHighlight || "À partir de 12.500 FCFA";
   const ctaText = cfg.ctaText || "Commander maintenant";
-  const imageUrl = cfg.imageUrl || cfg.heroBannerImageUrl || "https://images.unsplash.com/photo-1542838132-92c53300491e?w=1200&auto=format&fit=crop&q=80";
+  const imageUrl = cfg.imageUrl || cfg.heroBannerImageUrl || SHOPIFY_BANNER_PLACEHOLDER_LIGHT;
   
   const linkedProduct = products.find(p => p.id === cfg.linkedProductId) || products[0];
 

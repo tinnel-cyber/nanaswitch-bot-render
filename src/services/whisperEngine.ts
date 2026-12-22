@@ -114,9 +114,10 @@ export async function initWhisperModel(
         }
       );
 
-      // Timeout de sécurité (8 secondes max) pour éviter de bloquer indéfiniment si le CDN est inaccessible
+      // Timeout de sécurité : court hors-ligne (échec rapide), long en ligne (premier téléchargement ~40 Mo)
+      const timeoutMs = typeof navigator !== 'undefined' && navigator.onLine ? 180000 : 8000;
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Délai dépassé (réseau distant indisponible)')), 8000)
+        setTimeout(() => reject(new Error('Délai dépassé (réseau distant indisponible)')), timeoutMs)
       );
 
       whisperPipeline = await Promise.race([loadPromise, timeoutPromise]);

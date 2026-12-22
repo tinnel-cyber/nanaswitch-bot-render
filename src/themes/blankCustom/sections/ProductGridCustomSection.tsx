@@ -208,7 +208,7 @@ export const ProductGridCustomSection: React.FC<ProductGridCustomSectionProps> =
               return (
                 <div
                   key={product.id || pIdx}
-                  className={`relative rounded-3xl p-4 transition-all duration-300 group flex flex-col justify-between ${mood.cardBg}`}
+                  className={`relative rounded-2xl p-0 overflow-hidden transition-all duration-300 group flex flex-col justify-between ${mood.cardBg}`}
                 >
                   {/* Admin Quick Bar (0ms survol vendeur) */}
                   <AdminProductQuickBar
@@ -221,10 +221,10 @@ export const ProductGridCustomSection: React.FC<ProductGridCustomSectionProps> =
                   />
 
                   <div>
-                    {/* Image Produit */}
+                    {/* Image Produit Plein Bord */}
                     <div 
                       onClick={() => handleProductClick(product)}
-                      className="relative w-full aspect-square rounded-2xl overflow-hidden bg-slate-100 cursor-pointer mb-3 group/pic"
+                      className="relative w-full aspect-square overflow-hidden bg-slate-100 cursor-pointer group/pic"
                     >
                       <img
                         src={product.image}
@@ -250,7 +250,7 @@ export const ProductGridCustomSection: React.FC<ProductGridCustomSectionProps> =
                     </div>
 
                     {/* Informations Titre & Catégorie */}
-                    <div className="space-y-1">
+                    <div className="px-3.5 pt-3 space-y-1">
                       <span className={`text-[10px] font-bold uppercase tracking-wider ${mood.textMuted}`}>
                         {product.category || 'Nouveauté'}
                       </span>
@@ -270,7 +270,7 @@ export const ProductGridCustomSection: React.FC<ProductGridCustomSectionProps> =
                   </div>
 
                   {/* Prix, Avis & Bouton Achat Direct */}
-                  <div className="pt-4 mt-3 border-t border-black/5 flex items-center justify-between gap-2">
+                  <div className="px-3.5 pb-3.5 pt-3 mt-2.5 border-t border-black/5 flex items-center justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-1.5">
                         <span className={`text-base sm:text-lg font-black ${mood.textPrimary}`}>

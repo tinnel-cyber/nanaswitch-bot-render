@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { StoreProductItem } from '../../components/storeBuilder/types';
 import { formatCFA, playTapBeep, playValidationBeep } from '../../utils/audio';
+import { resolveProductGalleryImages, resolveActiveVariant } from '../../utils/productGallery';
 import {
   BEAUTY_SPRAY_SAGE_SVG,
   BEAUTY_SPRAY_BLUE_SVG,
@@ -44,25 +45,24 @@ export const BeautyPDP: React.FC<BeautyPDPProps> = ({
   onBuyNow,
   onOpenFunnel
 }) => {
-  // Galerie multi-angles de flacons
-  const galleryImages = useMemo(() => {
-    const list: string[] = [];
-    if (product.image) list.push(product.image);
-
-    // Multi-angles de démo haute fidélité
-    list.push(
-      BEAUTY_SPRAY_BLUE_SVG,
-      BEAUTY_SPRAY_ROSE_SVG,
-      BEAUTY_SPRAY_PEACH_SVG,
-      BEAUTY_FLACON_SERUM_SVG
-    );
-    return Array.from(new Set(list)).slice(0, 4);
-  }, [product]);
+  // Galerie d'images réelles du produit (moteur unifié, zéro fausse image de démo)
+  const galleryImages = useMemo(
+    () => resolveProductGalleryImages(product, BEAUTY_FLACON_SERUM_SVG),
+    [product]
+  );
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState('50ml');
   const [selectedSwatchIndex, setSelectedSwatchIndex] = useState(0);
+  const [selectedVariantId, setSelectedVariantId] = useState<string>('');
+
+  const activeVariant = useMemo(
+    () => resolveActiveVariant(product, { variantId: selectedVariantId, size: selectedSize }),
+    [product, selectedVariantId, selectedSize]
+  );
+  const effectivePrice = activeVariant ? activeVariant.price : product.price;
+  const effectiveStock = activeVariant ? activeVariant.stock : (product.stock || 2);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isAddedToast, setIsAddedToast] = useState(false);
   const [activeTab, setActiveTab] = useState<'desc' | 'reviews' | 'shipping' | 'usage'>('desc');
@@ -305,7 +305,16 @@ export const BeautyPDP: React.FC<BeautyPDPProps> = ({
   // Clic Acheter Direct (Caisse Sebpay)
   const handleMainCta = (e: React.MouseEvent) => {
     playValidationBeep();
-    onBuyNow(product, quantity);
+    const orderProduct = activeVariant
+      ? {
+          ...product,
+          name: `${product.name} (${activeVariant.label})`,
+          price: effectivePrice,
+          stock: effectiveStock,
+          image: activeVariant.imageUrl || product.image
+        }
+      : product;
+    onBuyNow(orderProduct, quantity);
   };
 
   // Clic Voir Tunnel Dépliable
@@ -500,46 +509,48 @@ export const BeautyPDP: React.FC<BeautyPDPProps> = ({
                 </div>
               </div>
 
-              {/* Carrousel horizontal de 4 miniatures carrées */}
-              <div className="beauty-thumbnails-bar">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTapBeep();
-                    setActiveImageIndex(prev => (prev - 1 + galleryImages.length) % galleryImages.length);
-                  }}
-                  className="beauty-thumb-nav-btn"
-                  aria-label="Image précédente"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-
-                {galleryImages.map((img, idx) => (
+              {/* Carrousel horizontal de miniatures (affiché uniquement si plusieurs images réelles) */}
+              {galleryImages.length > 1 && (
+                <div className="beauty-thumbnails-bar">
                   <button
-                    key={idx}
                     type="button"
                     onClick={() => {
                       playTapBeep();
-                      setActiveImageIndex(idx);
+                      setActiveImageIndex(prev => (prev - 1 + galleryImages.length) % galleryImages.length);
                     }}
-                    className={`beauty-thumb-btn ${activeImageIndex === idx ? 'active' : ''}`}
+                    className="beauty-thumb-nav-btn"
+                    aria-label="Image précédente"
                   >
-                    <img src={img} alt={`Miniature ${idx + 1}`} />
+                    <ChevronLeft className="w-4 h-4" />
                   </button>
-                ))}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTapBeep();
-                    setActiveImageIndex(prev => (prev + 1) % galleryImages.length);
-                  }}
-                  className="beauty-thumb-nav-btn"
-                  aria-label="Image suivante"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+                  {galleryImages.map((img, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setActiveImageIndex(idx);
+                      }}
+                      className={`beauty-thumb-btn ${activeImageIndex === idx ? 'active' : ''}`}
+                    >
+                      <img src={img} alt={`Miniature ${idx + 1}`} />
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setActiveImageIndex(prev => (prev + 1) % galleryImages.length);
+                    }}
+                    className="beauty-thumb-nav-btn"
+                    aria-label="Image suivante"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
 
             </div>
 
@@ -566,9 +577,9 @@ export const BeautyPDP: React.FC<BeautyPDPProps> = ({
               {/* Prix géant en Outfit (26px, #0F4C3A) */}
               <div className="beauty-buy-price-row">
                 <span className="beauty-buy-price">
-                  {formatCFA(product.price)}
+                  {formatCFA(effectivePrice)}
                 </span>
-                {product.originalPrice && product.originalPrice > product.price && (
+                {product.originalPrice && product.originalPrice > effectivePrice && (
                   <span className="beauty-buy-old-price">
                     {formatCFA(product.originalPrice)}
                   </span>
@@ -623,13 +634,55 @@ export const BeautyPDP: React.FC<BeautyPDPProps> = ({
                 <div className="flex items-center gap-2 text-xs font-semibold font-['Outfit'] text-[#111C18]">
                   <Flame className="w-4 h-4 text-[#D9381E] animate-pulse" />
                   <span>
-                    Vite ! Plus que <strong className="text-[#D9381E] font-extrabold text-sm">{product.stock || 2}</strong> unités en stock !
+                    Vite ! Plus que <strong className="text-[#D9381E] font-extrabold text-sm">{effectiveStock}</strong> unités en stock !
                   </span>
                 </div>
                 <div className="beauty-stock-gauge-bar">
                   <div className="beauty-stock-gauge-fill" style={{ width: '25%' }} />
                 </div>
               </div>
+
+              {/* Sélecteur de Variantes Réelles (Prix, Stock & Photo dédiés) */}
+              {Array.isArray(product.variants) && product.variants.length > 0 && (
+                <div className="space-y-1.5 mt-2">
+                  <label className="font-['Outfit'] text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                    Variante : {activeVariant?.label || product.variants[0].label}
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {product.variants.map((v) => {
+                      const isSel = activeVariant?.id === v.id;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          disabled={v.stock <= 0}
+                          onClick={() => {
+                            playTapBeep();
+                            setSelectedVariantId(v.id);
+                            if (v.imageUrl) {
+                              const imgIdx = galleryImages.indexOf(v.imageUrl);
+                              if (imgIdx >= 0) setActiveImageIndex(imgIdx);
+                            }
+                          }}
+                          className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                            isSel
+                              ? 'border-[#0F4C3A] bg-[#0F4C3A] text-white shadow-sm'
+                              : v.stock <= 0
+                              ? 'border-slate-200 bg-slate-100 text-slate-400 line-through cursor-not-allowed'
+                              : 'border-slate-300 bg-white text-slate-800 hover:border-[#0F4C3A]'
+                          }`}
+                        >
+                          {v.imageUrl && (
+                            <img src={v.imageUrl} alt={v.label} className="w-5 h-5 rounded object-cover" />
+                          )}
+                          <span>{v.label}</span>
+                          <span className="opacity-80 text-[10px]">({formatCFA(v.price)})</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Sélecteurs de Variantes : Taille / Contenance (42px x 42px) */}
               {sizesToDisplay.length > 0 && (

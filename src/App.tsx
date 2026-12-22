@@ -42,6 +42,7 @@ import { DesktopPosRegister } from './components/DesktopPosRegister';
 import { QuickCustomerDebtRow } from './components/QuickCustomerDebtRow';
 import { FastSaleGrid } from './components/FastSaleGrid';
 import { BottomControls } from './components/BottomControls';
+import { PosColorTheme, getSavedPosColorTheme, savePosColorTheme } from './apps/pos/theme';
 import { CashPaymentModal } from './components/CashPaymentModal';
 import { CreditModal } from './components/CreditModal';
 import { SellerSwitchModal } from './components/SellerSwitchModal';
@@ -49,8 +50,8 @@ import { PosSearchBar } from './components/PosSearchBar';
 import { PinKeypadModal } from './components/PinKeypadModal';
 import { ManagerAuthModal } from './components/ManagerAuthModal';
 import { isCashierSession } from './utils/managerSecurityService';
-import { logoutUser, onSupabaseAuthStateChange } from './services/supabaseAuthService';
-import { auth } from './firebase';
+import { logoutUser, onSupabaseAuthStateChange, hasConfiguredMasterPinLocally } from './services/supabaseAuthService';
+import { auth } from './lib/supabaseBridge';
 import { GoogleFlowToast } from './components/GoogleFlowToast';
 import { ClassroomErrorBoundary } from './components/lms/ClassroomErrorBoundary';
 import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
@@ -90,6 +91,7 @@ const PublicWebinarLandingView = React.lazy(() => import('./components/PublicWeb
 const PublicLiveSessionPage = React.lazy(() => import('./pages/PublicLiveSessionPage').then(m => ({ default: m.PublicLiveSessionPage })));
 const CourseLandingPageView = React.lazy(() => import('./components/lms/CourseLandingPageView').then(m => ({ default: m.CourseLandingPageView })));
 const MarketplaceDiscoveryHub = React.lazy(() => import('./components/lms/marketplace/MarketplaceDiscoveryHub').then(m => ({ default: m.MarketplaceDiscoveryHub })));
+const AppStorePage = React.lazy(() => import('./pages/AppStorePage').then(m => ({ default: m.AppStorePage })));
 const CourseDetailPage = React.lazy(() => import('./components/lms/marketplace/CourseDetailPage').then(m => ({ default: m.CourseDetailPage })));
 const VirtualCampusView = React.lazy(() => import('./components/lms/VirtualCampusView').then(m => ({ default: m.default || m.VirtualCampusView })));
 const InstructorHubView = React.lazy(() => import('./components/lms/InstructorHubView').then(m => ({ default: m.InstructorHubView })));
@@ -98,11 +100,12 @@ const HighTechFunnelPage = React.lazy(() => import('./components/lms/promo/HighT
 const HubBuilderPage = React.lazy(() => import('./pages/admin/HubBuilder').then(m => ({ default: m.HubBuilderPage || m.default })));
 const UltimateFunnelBuilder = React.lazy(() => import('./components/storeBuilder/UltimateFunnelBuilder').then(m => ({ default: m.UltimateFunnelBuilder || m.default })));
 const PhysicalFunnelBuilder = React.lazy(() => import('./components/storeBuilder/PhysicalFunnelBuilder').then(m => ({ default: m.PhysicalFunnelBuilder || m.default })));
-const FunnelBuilder = React.lazy(() => import('./components/storeBuilder/FunnelBuilder').then(m => ({ default: m.FunnelBuilder || m.default })));
+const FunnelBuilder = React.lazy(() => import('./components/storeBuilder/UltimateFunnelBuilder').then(m => ({ default: m.UltimateFunnelBuilder || m.default })));
 const CreateWebinarModal = React.lazy(() => import('./components/CreateWebinarModal').then(m => ({ default: m.CreateWebinarModal })));
 const ExcelImporterModal = React.lazy(() => import('./components/inventory/ExcelImporterModal').then(m => ({ default: m.ExcelImporterModal })));
 const MerchantFlashAlert = React.lazy(() => import('./components/flashLive/MerchantFlashAlert').then(m => ({ default: m.MerchantFlashAlert })));
 const LiveIncomingCallAlert = React.lazy(() => import('./components/live/LiveIncomingCallAlert').then(m => ({ default: m.LiveIncomingCallAlert })));
+const MaintenanceStatusBanner = React.lazy(() => import('./components/common/MaintenanceStatusBanner').then(m => ({ default: m.MaintenanceStatusBanner })));
 const SmartCheckoutPage = React.lazy(() => import('./components/funnel/SmartCheckoutPage').then(m => ({ default: m.SmartCheckoutPage })));
 const PublicDealPageView = React.lazy(() => import('./components/funnel/PublicDealPageView').then(m => ({ default: m.PublicDealPageView })));
 const PublicPhysicalFunnelView = React.lazy(() => import('./components/funnel/PublicPhysicalFunnelView').then(m => ({ default: m.PublicPhysicalFunnelView || m.default })));
@@ -122,7 +125,7 @@ const MarketDirectory = lazyWithRetry(() => import('./components/directory/Marke
 const StoreStudioPage = lazyWithRetry(() => import('./pages/StoreStudioPage'));
 const PublicStorefrontPage = lazyWithRetry(() => import('./pages/PublicStorefrontPage'));
 const NaNaSwitchAppPage = React.lazy(() => import('./pages/nanaSwitch/NaNaSwitchAppPage').then(m => ({ default: m.NaNaSwitchAppPage || m.default })));
-const NaNaSwitchDocsPage = React.lazy(() => import('./pages/nanaSwitch/NaNaSwitchDocsPage').then(m => ({ default: m.NaNaSwitchDocsPage || m.default })));
+const NaNaSwitchDocsPage = React.lazy(() => import('./pages/nanaSwitch/NaNaSwitchDocsPage').then(m => ({ default: (m as any).NaNaSwitchDocsPage || m.default })));
 const NaNaSwitchLandingPage = React.lazy(() => import('./pages/nanaSwitch/NaNaSwitchLandingPage').then(m => ({ default: m.NaNaSwitchLandingPage || m.default })));
 const NanaSwitchApp = React.lazy(() => import('./components/nanaSwitch/NanaSwitchApp').then(m => ({ default: m.NanaSwitchApp || m.default })));
 const NewDashboardApp = React.lazy(() => import('./components/dashboard/NewDashboardApp').then(m => ({ default: m.NewDashboardApp || m.default })));
@@ -132,6 +135,7 @@ const SallesVipDiscoveryScreen = React.lazy(() => import('./components/vip/Salle
 const SalleVipRoomView = React.lazy(() => import('./components/vip/SalleVipRoomView').then(m => ({ default: m.SalleVipRoomView || m.default })));
 const WameetRoomView = React.lazy(() => import('./components/wameet/WameetRoomView').then(m => ({ default: m.WameetRoomView || m.default })));
 const CertificatePage = React.lazy(() => import('./pages/CertificatePage').then(m => ({ default: m.CertificatePage || m.default })));
+const PublicCertificateVerifyPage = React.lazy(() => import('./apps/cours-forge/pages/PublicCertificateVerifyPage').then(m => ({ default: m.PublicCertificateVerifyPage || m.default })));
 const StudentDashboardPage = React.lazy(() => import('./pages/StudentDashboardPage').then(m => ({ default: m.StudentDashboardPage || m.default })));
 const CashierConnectPage = React.lazy(() => import('./pages/CashierConnectPage').then(m => ({ default: m.CashierConnectPage || m.default })));
 const AcademicUploadView = React.lazy(() => import('./components/upload/AcademicUploadView').then(m => ({ default: m.AcademicUploadView || m.default })));
@@ -143,7 +147,9 @@ const AuthCallbackPage = React.lazy(() => import('./components/auth/AuthCallback
 const ResetPasswordPage = React.lazy(() => import('./components/auth/ResetPasswordPage').then(m => ({ default: m.ResetPasswordPage || m.default })));
 const TestSupabaseScreen = React.lazy(() => import('./components/TestSupabaseScreen'));
 const ProductsScreen = React.lazy(() => import('./components/ProductsScreen'));
+const BarcodeStudioView = React.lazy(() => import('./tools/scanner/BarcodeStudioView'));
 const TenantEmailingDashboardPage = React.lazy(() => import('../app/dashboard/marketing/emailing/page'));
+const AmbassadorLandingPage = React.lazy(() => import('./components/common/AmbassadorLandingPage').then(m => ({ default: m.AmbassadorLandingPage || m.default })));
 import { getMarketplaceCourseById } from './services/marketplaceService';
 import { AuthProvider } from './context/AuthContext';
 import { useTenant } from './context/TenantContext';
@@ -162,28 +168,28 @@ if (typeof window !== 'undefined') {
   captureSaasReferralFromUrl();
 }
 
-// 3. LoadingScreen ultra-léger et Cyber-Premium pour transition fluide en Code Splitting / Lazy Loading
-export const LoadingScreen: React.FC<{ message?: string; label?: string }> = ({ message, label }) => {
-  const displayLabel = message || label || 'Chargement de Nanasore...';
+// 3. LoadingScreen minimaliste et neutre (petit rond bleu qui tourne, sans logo Nanasore)
+export const LoadingScreen: React.FC<{ message?: string; label?: string }> = () => {
   return (
-    <div className="min-h-screen w-full bg-[#020B1E] flex flex-col items-center justify-center p-4 text-slate-100 font-sans select-none">
-      <div className="relative flex flex-col items-center justify-center mb-5">
-        <NanasoreLogo variant="full" size="lg" theme="dark" />
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-        <span className="text-xs font-black text-slate-200 tracking-wide">{displayLabel}</span>
-      </div>
+    <div
+      className="min-h-screen w-full bg-white/95 dark:bg-slate-950/95 flex items-center justify-center p-4 select-none"
+      role="status"
+      aria-label="Chargement"
+    >
+      <div className="w-9 h-9 rounded-full border-[3px] border-[#0056D2]/20 border-t-[#0056D2] animate-spin" />
     </div>
   );
 };
 
 const LazyModuleFallback = LoadingScreen;
 
-const LazyModalFallback: React.FC<{ label?: string }> = ({ label = 'Chargement...' }) => (
-  <div className="fixed inset-0 z-[9999] bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-slate-100">
-    <div className="w-10 h-10 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin mb-3" />
-    <span className="text-xs font-bold text-slate-300">{label}</span>
+const LazyModalFallback: React.FC<{ label?: string }> = () => (
+  <div
+    className="fixed inset-0 z-[9999] bg-black/25 backdrop-blur-[2px] flex items-center justify-center p-4"
+    role="status"
+    aria-label="Chargement"
+  >
+    <div className="w-9 h-9 rounded-full border-[3px] border-[#0056D2]/25 border-t-[#0056D2] animate-spin" />
   </div>
 );
 
@@ -215,7 +221,7 @@ import {
   subscribeToUserProfile,
   pruneStaleStorageCaches,
   updateSellerModeInFirestore,
-} from './utils/firestoreService';
+} from './utils/supabaseDataService';
 import { queuePosSaleBatch } from './services/offlineSyncService';
 import { runAutomatedStorageGC, safeSetItem, safeGetItem, safeRemoveItem } from './utils/storageManager';
 import { playTapBeep, playValidationBeep, playCashChime, playCancelSound, formatCFA } from './utils/audio';
@@ -285,6 +291,8 @@ export type AppView =
   | 'TARIFS' 
   | 'AI_LEGAL' 
   | 'AI_ADVISOR' 
+  | 'BARCODE_STUDIO'
+  | 'CERTIFICATE'
   | 'REPORTS' 
   | 'DEBT_BOOK' 
   | 'VOICE_TEST' 
@@ -412,6 +420,14 @@ export default function App() {
         pathname.startsWith('/pos') ||
         pathname === '/dashboard' ||
         pathname.startsWith('/dashboard') ||
+        pathname === '/wallet' ||
+        pathname.startsWith('/wallet') ||
+        pathname === '/nanawallet' ||
+        pathname.startsWith('/nanawallet') ||
+        pathname === '/nana-wallet' ||
+        pathname.startsWith('/nana-wallet') ||
+        pathname === '/app/wallet' ||
+        pathname === '/apps/wallet' ||
         pathname === '/auth/callback' ||
         pathname.startsWith('/auth/callback') ||
         pathname === '/auth/reset-password' ||
@@ -422,11 +438,29 @@ export default function App() {
         return { isBoutique: false, targetStoreId: null, targetProductId: null };
       }
       const params = urlParams;
-      const isCustomHost = !isNativeDomain(window.location.hostname);
+      const hostLower = window.location.hostname.toLowerCase();
+      const isCustomHost = !isNativeDomain(hostLower);
+      const isNsoreRoot = hostLower === 'nsore.shop' || hostLower === 'www.nsore.shop';
+      const nsoreSubdomain =
+        hostLower.endsWith('.nsore.shop') && !isNsoreRoot
+          ? hostLower.slice(0, -'.nsore.shop'.length)
+          : null;
+
+      // Les routes explicites du Marketplace Mouhoun ne doivent jamais être capturées par isBoutique
+      if (
+        pathname === '/market' ||
+        pathname === '/market-directory' ||
+        pathname === '/directory' ||
+        pathname === '/annuaire' ||
+        pathname.startsWith('/market/') ||
+        pathname.startsWith('/directory/') ||
+        pathname.startsWith('/annuaire/')
+      ) {
+        return { isBoutique: false, targetStoreId: null, targetProductId: null };
+      }
 
       let storeIdFromPath: string | null = null;
       let productIdFromPath: string | null = null;
-      const isShopDomain = window.location.hostname.includes('nsore.shop');
 
       // Détection des URL propres (préfixes de thèmes, /s/:store, /boutique/:store, fiches produits, etc.)
       const routeParams = extractPublicStoreRouteParams(pathname);
@@ -465,8 +499,16 @@ export default function App() {
         params.get('vitrine');
       const productId = productIdFromPath || params.get('produit') || params.get('product') || params.get('id');
 
-      const isBoutique = isShopDomain || isCustomHost || isBoutiquePath || isBoutiqueQuery || !!storeIdFromQuery || !!productId;
-      const targetStoreId = storeIdFromPath || storeIdFromQuery || null;
+      // Sur nsore.shop (racine "/"), on affiche le Marketplace Mouhoun ;
+      // sur un sous-domaine ({boutique}.nsore.shop) ou un chemin boutique, on ouvre la vitrine du marchand.
+      const isBoutique =
+        Boolean(nsoreSubdomain) ||
+        isCustomHost ||
+        isBoutiquePath ||
+        isBoutiqueQuery ||
+        !!storeIdFromQuery ||
+        !!productId;
+      const targetStoreId = storeIdFromPath || storeIdFromQuery || nsoreSubdomain || null;
 
       if (isBoutique) {
         return {
@@ -490,7 +532,9 @@ export default function App() {
         pathname === '/signup' ||
         pathname === '/auth' ||
         params.get('auth') === 'login' ||
-        params.get('auth') === 'register'
+        params.get('auth') === 'register' ||
+        params.get('auth') === 'pin_setup' ||
+        params.get('step') === 'pin_setup'
       ) {
         return 'AUTH';
       }
@@ -520,6 +564,22 @@ export default function App() {
         params.get('view') === 'emailing'
       ) {
         return 'EMAILING';
+      }
+      if (
+        pathname === '/wallet' ||
+        pathname === '/nanawallet' ||
+        pathname === '/nana-wallet' ||
+        pathname === '/app/wallet' ||
+        pathname === '/apps/wallet' ||
+        pathname.startsWith('/wallet') ||
+        pathname.startsWith('/nanawallet') ||
+        pathname.startsWith('/nana-wallet') ||
+        params.get('view') === 'wallet' ||
+        params.get('view') === 'nanawallet' ||
+        params.get('page') === 'wallet' ||
+        params.get('page') === 'nanawallet'
+      ) {
+        return 'WALLET';
       }
       const routeParamsForView = extractPublicStoreRouteParams(pathname);
       const isBoutiquePath =
@@ -600,7 +660,7 @@ export default function App() {
           if (subMod === 'vitrine-eshop' || subMod === 'vitrine' || subMod === 'eshop' || subMod === 'boutique') return 'STUDIO';
           if (subMod === 'nana-market' || subMod === 'market') return 'MARKET_DIRECTORY';
           if (subMod === 'modular-funnel' || subMod === 'modular-funnel-builder' || subMod === 'app-modular-funnel' || subMod === 'modular') return 'MODULAR_FUNNEL';
-          if (subMod === 'ultimate-funnel' || subMod === 'ultimate-funnel-builder' || subMod === 'app-ultimate-funnel' || subMod === 'funnel-builder' || subMod === 'funnel') return 'ULTIMATE_FUNNEL';
+          if (subMod === 'ultimate-funnel' || subMod === 'ultimate-funnel-builder' || subMod === 'app-ultimate-funnel' || subMod === 'appsforger' || subMod === 'app-appsforger' || subMod === 'funnel-builder' || subMod === 'funnel') return 'ULTIMATE_FUNNEL';
           if (subMod === 'deal-builder' || subMod === 'public-deal-builder' || subMod === 'app-deal-builder' || subMod === 'physical-funnel' || subMod === 'tunnels') return 'PHYSICAL_FUNNEL';
           if (subMod === 'inventory-stock' || subMod === 'inventaire' || subMod === 'stock' || subMod === 'excel-importer') return 'INVENTORY';
           if (subMod === 'orders-quotes' || subMod === 'commandes') return 'CUSTOMER_ORDERS';
@@ -608,6 +668,7 @@ export default function App() {
           if (subMod === 'debt-book' || subMod === 'dettes') return 'DEBT_BOOK';
           if (subMod === 'partners-affiliate' || subMod === 'partenaire') return 'PARTNER';
           if (subMod === 'ai-gemini' || subMod === 'gemini') return 'AI_ADVISOR';
+          if (subMod === 'barcode-studio') return 'BARCODE_STUDIO';
           if (subMod === 'cv-pro' || subMod === 'cv') return 'CV_CREATOR';
           if (subMod === 'lms-academy' || subMod === 'campus') return 'CAMPUS';
           if (subMod === 'lms-marketplace' || subMod === 'marketplace') return 'CATALOG';
@@ -797,7 +858,11 @@ export default function App() {
       ) {
         return 'COURSE_CREATE';
       }
+      const hostLowerForMarket = window.location.hostname.toLowerCase();
+      const isNsoreRootForMarket =
+        hostLowerForMarket === 'nsore.shop' || hostLowerForMarket === 'www.nsore.shop';
       if (
+        (isNsoreRootForMarket && (pathname === '/' || pathname === '')) ||
         pathname === '/market' ||
         pathname === '/market-directory' ||
         pathname === '/directory' ||
@@ -1008,6 +1073,24 @@ export default function App() {
       }
       const params = new URLSearchParams(window.location.search);
       return params.get('catalog') === 'true' || params.get('courses') === 'true' || params.get('marketplace') === 'true';
+    }
+    return false;
+  });
+
+  // Détection URL dédiée App Store FlexMarket Pro (/app-store, /appstore, /dashboard/app-store)
+  const [isAppStoreView, setIsAppStoreView] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const pathname = window.location.pathname;
+      if (
+        pathname === '/app-store' ||
+        pathname === '/appstore' ||
+        pathname === '/dashboard/app-store' ||
+        pathname.startsWith('/dashboard/app-store')
+      ) {
+        return true;
+      }
+      const params = new URLSearchParams(window.location.search);
+      return params.get('appstore') === 'true' || params.get('app_store') === 'true';
     }
     return false;
   });
@@ -1600,7 +1683,8 @@ export default function App() {
           if (subMod === 'vitrine-eshop' || subMod === 'vitrine' || subMod === 'eshop' || subMod === 'boutique') { setCurrentView('STUDIO'); return; }
           if (subMod === 'nana-market' || subMod === 'market') { setCurrentView('MARKET_DIRECTORY'); return; }
           if (subMod === 'modular-funnel' || subMod === 'modular-funnel-builder' || subMod === 'app-modular-funnel' || subMod === 'modular') { setCurrentView('MODULAR_FUNNEL'); return; }
-          if (subMod === 'ultimate-funnel' || subMod === 'ultimate-funnel-builder' || subMod === 'app-ultimate-funnel' || subMod === 'funnel-builder' || subMod === 'funnel') { setCurrentView('ULTIMATE_FUNNEL'); return; }
+          if (subMod === 'ultimate-funnel' || subMod === 'ultimate-funnel-builder' || subMod === 'app-ultimate-funnel' || subMod === 'appsforger' || subMod === 'app-appsforger' || subMod === 'funnel-builder' || subMod === 'funnel') { setCurrentView('ULTIMATE_FUNNEL'); return; }
+          if (subMod === 'appsmarket' || subMod === 'apps-market' || subMod === 'app-appsmarket' || subMod === 'app-store') { setIsAppStoreView(true); return; }
           if (subMod === 'deal-builder' || subMod === 'public-deal-builder' || subMod === 'app-deal-builder' || subMod === 'physical-funnel') { setCurrentView('PHYSICAL_FUNNEL'); return; }
           if (subMod === 'inventory-stock' || subMod === 'inventaire' || subMod === 'stock') { setCurrentView('INVENTORY'); return; }
           if (subMod === 'excel-importer') { setCurrentView('INVENTORY'); setIsGlobalExcelImporterOpen(true); return; }
@@ -1947,6 +2031,24 @@ export default function App() {
         setIsStudentDashboardView(false);
       }
 
+      if (
+        pathname === '/wallet' ||
+        pathname === '/nanawallet' ||
+        pathname === '/nana-wallet' ||
+        pathname === '/app/wallet' ||
+        pathname === '/apps/wallet' ||
+        pathname.startsWith('/wallet') ||
+        pathname.startsWith('/nanawallet') ||
+        pathname.startsWith('/nana-wallet') ||
+        params.get('view') === 'wallet' ||
+        params.get('view') === 'nanawallet'
+      ) {
+        setCurrentView('WALLET');
+        setShowWelcomeShowcase(false);
+        setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
+        return;
+      }
+
       // Boutique / Shop / Vitrine / Fiche Produit propre (/{themePrefix}/:store, /s/:store/p/:product ou raccourci)
       const { storeIdFromPath, productIdFromPath } = extractPublicStoreRouteParams(pathname);
 
@@ -2180,8 +2282,24 @@ export default function App() {
         setShowWelcomeShowcase(false);
       }
 
-      // Annuaire B2B2C NaNa Market
+      // Page publique Programme Ambassadeurs & Agences (/ambassadeur)
       if (
+        pathname === '/ambassadeur' ||
+        pathname === '/ambassador' ||
+        pathname.startsWith('/ambassadeur/') ||
+        pathname.startsWith('/ambassador/')
+      ) {
+        setCurrentView('AMBASSADOR');
+        setShowWelcomeShowcase(false);
+        setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
+        return;
+      }
+
+      // Annuaire B2B2C Mouhoun (nsore.shop ou /market)
+      const popHostLower = window.location.hostname.toLowerCase();
+      const isPopNsoreRoot = popHostLower === 'nsore.shop' || popHostLower === 'www.nsore.shop';
+      if (
+        (isPopNsoreRoot && (pathname === '/' || pathname === '')) ||
         pathname === '/market' ||
         pathname === '/market-directory' ||
         pathname === '/directory' ||
@@ -2196,6 +2314,7 @@ export default function App() {
         params.get('page') === 'market' ||
         params.get('page') === 'annuaire'
       ) {
+        setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
         setCurrentView('MARKET_DIRECTORY');
         setShowWelcomeShowcase(false);
       }
@@ -2320,6 +2439,11 @@ export default function App() {
           parsed.role = 'SUPER_ADMIN';
           parsed.isSuperAdmin = true;
           promoteSuperAdminLocally(parsed.id || 'pousbila04-superadmin');
+          return parsed;
+        }
+        const pendingPinUid = safeGetItem('nana_pin_setup_pending_uid');
+        if (parsed?.id && parsed.id !== 'usr-demo' && pendingPinUid === parsed.id) {
+          return null;
         }
         return parsed;
       } catch (e) {
@@ -2329,18 +2453,41 @@ export default function App() {
     return null;
   });
 
-  // Synchronisation de session Supabase Auth en temps réel
+  // Synchronisation de session Supabase Auth en temps réel (strictement bloquée tant que l'e-mail n'est pas confirmé ET que le Master PIN n'est pas configuré)
   useEffect(() => {
     const unsub = onSupabaseAuthStateChange((supaUser) => {
       if (supaUser) {
-        const isSuperAdminUser = supaUser.email && KNOWN_SUPERADMIN_EMAILS.includes(supaUser.email.toLowerCase());
+        // 1. Interdiction absolue d'ouvrir le tableau de bord si l'adresse e-mail n'est pas confirmée
+        if (!supaUser.emailVerified) {
+          return;
+        }
+
+        const isSuperAdminUser = Boolean(supaUser.email && KNOWN_SUPERADMIN_EMAILS.includes(supaUser.email.toLowerCase()));
         if (isSuperAdminUser) {
           promoteSuperAdminLocally(supaUser.id || 'pousbila04-superadmin');
         }
 
+        // 2. Ne JAMAIS court-circuiter WelcomeAuthScreen tant que le Master PIN n'a pas été configuré
+        let suppressAutoAuth = false;
+        let pendingPinUid: string | null = null;
+        if (typeof window !== 'undefined') {
+          try {
+            suppressAutoAuth = sessionStorage.getItem('nana_SuppressAutoDashboardAuth') === '1';
+            pendingPinUid = localStorage.getItem('nana_pin_setup_pending_uid');
+          } catch {}
+        }
+
+        const hasLocalPin = hasConfiguredMasterPinLocally(supaUser.id);
+        if (!isSuperAdminUser && (suppressAutoAuth || pendingPinUid === supaUser.id || !hasLocalPin)) {
+          return;
+        }
+
         setCurrentUser((prev) => {
           if (prev && prev.id === supaUser.id && prev.role === (isSuperAdminUser ? 'SUPER_ADMIN' : prev.role)) return prev;
-          const storeId = prev?.storeId || `store-${supaUser.id.slice(0, 8)}`;
+          const activeUniverseId = typeof window !== 'undefined' ? safeGetItem('nana_current_app_id') : null;
+          const storeId = (activeUniverseId && activeUniverseId !== 'store-nana-1')
+            ? activeUniverseId
+            : (prev?.storeId || `store-${supaUser.id.slice(0, 8)}`);
           return {
             ...prev,
             id: supaUser.id,
@@ -2368,10 +2515,49 @@ export default function App() {
     return unsub;
   }, []);
 
-  // Résout systématiquement l'identifiant strict de la boutique du compte connecté
+  // Boutique client gérée en mode Agence / Gestionnaire (déclenchée via bouton "Gérer")
+  const [managedClientStore, setManagedClientStore] = useState<{
+    tenantId: string;
+    storeName: string;
+    themeId?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onOpenManagedStore = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ tenantId?: string; storeName?: string; themeId?: string }>).detail;
+      if (!detail?.tenantId) return;
+      if (detail.themeId) {
+        try {
+          localStorage.setItem(`nana_tenant_${detail.tenantId}_active_theme`, detail.themeId);
+        } catch {}
+      }
+      setManagedClientStore({
+        tenantId: detail.tenantId,
+        storeName: detail.storeName || 'Boutique Client',
+        themeId: detail.themeId,
+      });
+      setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
+      setCurrentView('STUDIO');
+      try {
+        window.history.pushState({}, '', '/dashboard/vitrine-eshop');
+      } catch {}
+    };
+    window.addEventListener('nana:open-managed-store', onOpenManagedStore);
+    return () => window.removeEventListener('nana:open-managed-store', onOpenManagedStore);
+  }, []);
+
+  // Résout systématiquement l'identifiant strict de la boutique / univers actif du compte connecté
   const getCurrentStoreId = (): string => {
+    if (managedClientStore?.tenantId) {
+      return managedClientStore.tenantId;
+    }
     if (isCustomDomain && customTenant?.storeId) {
       return customTenant.storeId;
+    }
+    const activeUniverseId = typeof window !== 'undefined' ? safeGetItem('nana_current_app_id') : null;
+    if (activeUniverseId && activeUniverseId !== 'store-nana-1') {
+      return activeUniverseId;
     }
     if (currentUser?.storeId && currentUser.storeId !== 'store-nana-1') {
       return currentUser.storeId;
@@ -2544,6 +2730,8 @@ export default function App() {
         pathname === '/signup' ||
         params.get('auth') === 'register' ||
         params.get('step') === 'register' ||
+        params.get('auth') === 'pin_setup' ||
+        params.get('step') === 'pin_setup' ||
         params.get('plan') === 'free' ||
         pathname === '/partenaire' ||
         pathname.startsWith('/partenaire/') ||
@@ -2606,6 +2794,8 @@ export default function App() {
         pathname === '/signup' ||
         params.get('auth') === 'register' ||
         params.get('step') === 'register' ||
+        params.get('auth') === 'pin_setup' ||
+        params.get('step') === 'pin_setup' ||
         params.get('plan') !== null ||
         params.get('checkout') === 'true'
       ) {
@@ -2990,6 +3180,14 @@ export default function App() {
 
   // Modals
   const [isCashModalOpen, setIsCashModalOpen] = useState(false);
+  const [posColorTheme, setPosColorTheme] = useState<PosColorTheme>(() => getSavedPosColorTheme());
+  const handleTogglePosColorTheme = useCallback(() => {
+    setPosColorTheme((prev) => {
+      const next: PosColorTheme = prev === 'royal-white' ? 'dark-blue' : 'royal-white';
+      savePosColorTheme(next);
+      return next;
+    });
+  }, []);
   const [isCreditModalOpen, setIsCreditModalOpen] = useState(false);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [isSellerSwitchModalOpen, setIsSellerSwitchModalOpen] = useState(false);
@@ -3108,6 +3306,11 @@ export default function App() {
         setIsPosCameraScannerOpen(true);
         return;
       }
+      if (keyUpper === 'BARCODE_STUDIO' || modId === 'barcode-studio' || rawPath === '/dashboard/barcode-studio' || rawPath === '/barcode-studio') {
+        setCurrentView('BARCODE_STUDIO');
+        if (typeof window !== 'undefined') window.history.pushState({}, '', '/dashboard/barcode-studio');
+        return;
+      }
       if (keyUpper === 'KYC_VERIFICATION' || keyUpper === 'SETTINGS_KYC' || modId === 'kyc' || modId === 'kyc-chain' || rawPath === '/dashboard/kyc' || rawPath === '/kyc') {
         setIsKycModalOpen(true);
         return;
@@ -3139,7 +3342,14 @@ export default function App() {
         setCurrentView('AI_ADVISOR');
         return;
       }
-      if (keyUpper === 'ULTIMATE_FUNNEL' || modId === 'ultimate-funnel' || modId === 'funnel-builder' || modId === 'ultimate-funnel-builder') {
+      if (keyUpper === 'APPS_MARKET' || modId === 'apps-market' || modId === 'app-appsmarket' || modId === 'appsmarket') {
+        setIsAppStoreView(true);
+        if (typeof window !== 'undefined') {
+          window.history.pushState({}, '', '/app-store');
+        }
+        return;
+      }
+      if (keyUpper === 'ULTIMATE_FUNNEL' || modId === 'ultimate-funnel' || modId === 'funnel-builder' || modId === 'ultimate-funnel-builder' || modId === 'appsforger' || modId === 'app-appsforger') {
         setCurrentView('ULTIMATE_FUNNEL');
         return;
       }
@@ -3370,7 +3580,26 @@ export default function App() {
       return;
     }
 
-    // 2. Redirection obligatoire vers le Nouveau Tableau de Bord Général (/dashboard) — JAMAIS vers la Caisse Physique (POS) !
+    // 2. Parcours Express (Commerçant / Prestation / Digital) : ouverture directe du Studio Vitrine déjà configuré
+    try {
+      const rawExpressLaunch = typeof window !== 'undefined' ? localStorage.getItem('nana_express_onboarding_launch') : null;
+      if (rawExpressLaunch) {
+        const expressData = JSON.parse(rawExpressLaunch);
+        localStorage.removeItem('nana_express_onboarding_launch');
+        setIsInstructorView(false);
+        setCurrentView('STUDIO');
+        if (typeof window !== 'undefined') {
+          window.history.pushState({}, '', '/dashboard/vitrine/nsore');
+        }
+        setLastSaleToast(
+          `🚀 Bienvenue ${resolvedUser.name} ! Votre espace "${expressData?.storeName || resolvedUser.storeName}" est prêt — ajoutez votre 1ère offre maintenant !`
+        );
+        setTimeout(() => setLastSaleToast(null), 5000);
+        return;
+      }
+    } catch {}
+
+    // 3. Redirection obligatoire vers le Nouveau Tableau de Bord Général (/dashboard) pour les comptes Pro / Agence / existants
     setIsInstructorView(false);
     setCurrentView('NANA_SWITCH_APP');
     if (typeof window !== 'undefined') {
@@ -3929,13 +4158,8 @@ export default function App() {
         if (normalizedInventory.length > 0) {
           setInventory(normalizedInventory);
         } else {
-          // Si nouvelle boutique vide, initialiser avec le catalogue
-          const initialCatalog = INITIAL_INVENTORY.map((p) => ({
-            ...p,
-            storeId: currentStoreId,
-            stock: 15,
-          }));
-          setInventory(initialCatalog);
+          // Nouvel univers vierge : ne pas injecter de produits de démo d'un autre univers
+          setInventory([]);
         }
       }
     );
@@ -4043,14 +4267,23 @@ export default function App() {
     };
   }, [currentUser?.storeId, currentUser?.id]);
 
-  // Changement dynamique de boutique (Multi-tenant Switcher)
-  const handleSwitchStoreId = (newStoreId: string, newStoreName?: string) => {
+  // Changement dynamique de boutique / univers (Isolation stricte Multi-tenant Switcher)
+  const handleSwitchStoreId = useCallback((newStoreId: string, newStoreName?: string) => {
     if (!currentUser) return;
     setCart([]);
     setActiveReceiptData(null);
     setIsCashModalOpen(false);
     setIsCreditModalOpen(false);
     setActiveSeller(null);
+
+    // Purge immédiate de la mémoire vive pour garantir zéro mélange entre Univers A, B et C
+    setSalesHistory([]);
+    setInventory([]);
+    setCustomers([]);
+    setLosses([]);
+    setStockMovements([]);
+    setCustomerOrders([]);
+    setSellers([]);
 
     const resolvedName =
       newStoreName ||
@@ -4068,9 +4301,50 @@ export default function App() {
     setCurrentUser(updatedUser);
     safeSetItem('nana_store_auth_user', JSON.stringify(updatedUser));
 
-    setLastSaleToast(`Boutique active : "${resolvedName}" [ID: ${newStoreId}]`);
-    setTimeout(() => setLastSaleToast(null), 4000);
-  };
+    setLastSaleToast(`Univers actif : "${resolvedName}"`);
+    setTimeout(() => setLastSaleToast(null), 3500);
+  }, [currentUser]);
+
+  // Synchronisation automatique lorsque l'utilisateur change d'Univers depuis NewDashboardApp
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onUniverseChanged = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail || {};
+      const nextUniverseId: string | null = detail.universeId || null;
+      const nextUniverseName: string | undefined = detail.universeName || undefined;
+      if (!currentUser) return;
+
+      if (nextUniverseId) {
+        if (currentUser.storeId !== nextUniverseId) {
+          handleSwitchStoreId(nextUniverseId, nextUniverseName);
+        }
+      } else {
+        const fallbackStoreId = auth.currentUser?.uid
+          ? auth.currentUser.uid
+          : `store-${String(currentUser.id).slice(0, 8)}`;
+        if (currentUser.storeId !== fallbackStoreId) {
+          setCart([]);
+          setActiveReceiptData(null);
+          setActiveSeller(null);
+          setSalesHistory([]);
+          setInventory([]);
+          setCustomers([]);
+          setLosses([]);
+          setStockMovements([]);
+          setCustomerOrders([]);
+          setSellers([]);
+          const resetUser: StoreUser = {
+            ...currentUser,
+            storeId: fallbackStoreId,
+          };
+          setCurrentUser(resetUser);
+          safeSetItem('nana_store_auth_user', JSON.stringify(resetUser));
+        }
+      }
+    };
+    window.addEventListener('nana_active_universe_changed', onUniverseChanged);
+    return () => window.removeEventListener('nana_active_universe_changed', onUniverseChanged);
+  }, [currentUser, handleSwitchStoreId]);
 
   // Sync to local storage partitionné par storeId (isolation stricte, aucune clé globale polluante)
   useEffect(() => {
@@ -5865,6 +6139,28 @@ export default function App() {
     );
   }
 
+  // 0.0013b Page publique de vérification de certificat (/verify/:certId & /verify-cert/:certId)
+  const publicVerifyMatch =
+    typeof window !== 'undefined'
+      ? window.location.pathname.match(/^\/verify(?:-cert)?\/([^/]+)\/?$/i)
+      : null;
+  if (publicVerifyMatch && publicVerifyMatch[1]) {
+    return (
+      <ModuleErrorBoundary moduleName="Vérification Publique Certificat">
+        <React.Suspense fallback={<LazyModuleFallback label="Vérification du certificat..." />}>
+          <PublicCertificateVerifyPage
+            certId={decodeURIComponent(publicVerifyMatch[1])}
+            onBack={() => {
+              if (typeof window !== 'undefined') {
+                window.location.href = '/';
+              }
+            }}
+          />
+        </React.Suspense>
+      </ModuleErrorBoundary>
+    );
+  }
+
   // 0.0014 Vue Dédiée Certificat Officiel & Vérification QR Code (/certificat, /certificate, /diplome)
   if (isCertificateView || currentView === 'CERTIFICATE') {
     return (
@@ -5882,6 +6178,30 @@ export default function App() {
           />
         </React.Suspense>
       </ModuleErrorBoundary>
+    );
+  }
+
+  // 0.0014 Route dédiée App Store FlexMarket Pro (/app-store)
+  if (isAppStoreView) {
+    return (
+      <React.Suspense fallback={<LazyModuleFallback label="Chargement de FlexMarket Pro App Store..." />}>
+        <AppStorePage
+          onBackToDashboard={() => {
+            setIsAppStoreView(false);
+            setCurrentView('NANA_SWITCH_APP');
+            if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/dashboard');
+            }
+          }}
+          onOpenBuilder={() => {
+            setIsAppStoreView(false);
+            setCurrentView('ULTIMATE_FUNNEL');
+            if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/dashboard/funnel/ultimate');
+            }
+          }}
+        />
+      </React.Suspense>
     );
   }
 
@@ -5997,12 +6317,14 @@ export default function App() {
     );
   }
 
-  // 0.000 Callback Officiel Supabase Auth (/auth/callback ou ?token_hash=...) — 100% Multi-Appareils
+  // 0.000 Callback Officiel Supabase Auth (/auth/callback, ?token_hash=... ou #access_token=... sur Site URL) — 100% Multi-Appareils
   const isAuthCallbackRoute =
     typeof window !== 'undefined' &&
     (window.location.pathname === '/auth/callback' ||
       window.location.pathname.startsWith('/auth/callback/') ||
-      new URLSearchParams(window.location.search).has('token_hash'));
+      new URLSearchParams(window.location.search).has('token_hash') ||
+      ((window.location.hash.includes('access_token=') || window.location.hash.includes('error_code=otp_expired')) &&
+        !window.location.hash.includes('type=recovery')));
 
   if (isAuthCallbackRoute) {
     return (
@@ -6010,9 +6332,12 @@ export default function App() {
         <AuthCallbackPage
           onSuccess={(authUser) => {
             setCurrentUser(authUser as any);
-            setIsWelcomeShowcaseOpen(false);
+            setShowWelcomeShowcase(false);
             setIsEmailAuthScreenOpen(false);
-            setIsAuthLocked(false);
+            setCurrentView('NANA_SWITCH_APP');
+            if (typeof window !== 'undefined') {
+              window.history.replaceState({}, '', '/dashboard');
+            }
           }}
           onGoToLogin={() => {
             if (typeof window !== 'undefined') {
@@ -6151,10 +6476,44 @@ export default function App() {
     );
   }
 
-  // 0.053 NaNa Market : Annuaire B2B2C des Boutiques (/market, /directory, /annuaire)
-  if (currentView === 'MARKET_DIRECTORY' || currentView === 'market_directory') {
+  // 0.052 Page publique Programme Ambassadeurs & Agences (/ambassadeur)
+  if (
+    currentView === 'AMBASSADOR' ||
+    (typeof window !== 'undefined' &&
+      (window.location.pathname === '/ambassadeur' ||
+        window.location.pathname === '/ambassador' ||
+        window.location.pathname.startsWith('/ambassadeur/') ||
+        window.location.pathname.startsWith('/ambassador/')))
+  ) {
     return (
-      <React.Suspense fallback={<LazyModuleFallback label="Chargement de NaNa Market..." />}>
+      <React.Suspense fallback={<LazyModuleFallback label="Chargement de l'espace Ambassadeur..." />}>
+        <AmbassadorLandingPage
+          onStartAmbassadorSignup={() => {
+            if (typeof window !== 'undefined') {
+              window.history.pushState({ intent: 'partner' }, '', '/signup?intent=partner');
+            }
+            setShowWelcomeShowcase(false);
+            setIsEmailAuthScreenOpen(true);
+            setCurrentView('DASHBOARD');
+          }}
+          onBackToMarketplace={() => {
+            if (typeof window !== 'undefined') {
+              const h = window.location.hostname.toLowerCase();
+              const isNsore = h === 'nsore.shop' || h === 'www.nsore.shop';
+              window.history.pushState({}, '', isNsore ? '/' : '/market');
+            }
+            setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
+            setCurrentView('MARKET_DIRECTORY');
+          }}
+        />
+      </React.Suspense>
+    );
+  }
+
+  // 0.053 Mouhoun Marketplace : Annuaire B2B2C des Boutiques (https://nsore.shop, /market, /directory, /annuaire)
+  if ((currentView === 'MARKET_DIRECTORY' || currentView === 'market_directory') && !publicBoutiqueParams.isBoutique) {
+    return (
+      <React.Suspense fallback={<LazyModuleFallback label="Chargement de Mouhoun..." />}>
         <MarketDirectory
           onNavigateHome={() => {
             setCurrentView('NANA_SWITCH_APP');
@@ -6162,7 +6521,19 @@ export default function App() {
               window.history.pushState({}, '', '/dashboard');
             }
           }}
-          onOpenStore={(storeId) => {
+          onOpenMerchantSignup={() => {
+            if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/signup');
+            }
+            if (currentUser) {
+              setCurrentView('STUDIO');
+            } else {
+              setShowWelcomeShowcase(false);
+              setIsEmailAuthScreenOpen(true);
+              setCurrentView('DASHBOARD');
+            }
+          }}
+          onOpenStore={(storeId, productId) => {
             if (storeId.includes('masterclass') || storeId.includes('course') || storeId.includes('academy')) {
               setPublicClassroomId(storeId);
               if (typeof window !== 'undefined') {
@@ -6180,11 +6551,14 @@ export default function App() {
             setPublicBoutiqueParams({
               isBoutique: true,
               targetStoreId: storeId,
-              targetProductId: null,
+              targetProductId: productId || null,
             });
             setCurrentView('DASHBOARD');
             if (typeof window !== 'undefined') {
-              window.history.pushState({}, '', `/shop/${storeId}`);
+              const targetUrl = productId
+                ? `/shop/${encodeURIComponent(storeId)}?product=${encodeURIComponent(productId)}`
+                : `/shop/${encodeURIComponent(storeId)}`;
+              window.history.pushState({}, '', targetUrl);
             }
           }}
         />
@@ -6195,6 +6569,10 @@ export default function App() {
   // 0.1 Vue Publique Client : Vitrine Boutique & Fiche Produit Partagée (/s/[slug], /shop/[id], ?store=id, etc.)
   if (
     publicBoutiqueParams.isBoutique &&
+    currentView !== 'WALLET' &&
+    currentView !== 'wallet' &&
+    currentView !== 'NANA_WALLET' &&
+    currentView !== 'nanawallet' &&
     currentView !== 'NANA_SWITCH_APP' &&
     currentView !== 'nana_switch_app' &&
     currentView !== 'NANA_SWITCH' &&
@@ -6208,6 +6586,28 @@ export default function App() {
         <PublicStorefrontPage
           storeId={publicBoutiqueParams.targetStoreId}
           initialProductId={publicBoutiqueParams.targetProductId}
+          onNavigateToStoreProduct={(nextStoreId, nextProductId) => {
+            setPublicBoutiqueParams({
+              isBoutique: true,
+              targetStoreId: nextStoreId,
+              targetProductId: nextProductId || null,
+            });
+            if (typeof window !== 'undefined') {
+              const nextUrl = nextProductId
+                ? `/shop/${encodeURIComponent(nextStoreId)}?product=${encodeURIComponent(nextProductId)}`
+                : `/shop/${encodeURIComponent(nextStoreId)}`;
+              window.history.pushState({}, '', nextUrl);
+            }
+          }}
+          onOpenMarketplace={() => {
+            setPublicBoutiqueParams({ isBoutique: false, targetStoreId: null, targetProductId: null });
+            setCurrentView('MARKET_DIRECTORY');
+            if (typeof window !== 'undefined') {
+              const h = window.location.hostname.toLowerCase();
+              const isNsore = h === 'nsore.shop' || h === 'www.nsore.shop';
+              window.history.pushState({}, '', isNsore ? '/' : '/market');
+            }
+          }}
           onBack={() => {
             if (typeof window !== 'undefined') {
               window.history.pushState({}, '', '/dashboard');
@@ -6729,20 +7129,27 @@ export default function App() {
           {currentView === 'POS' && (
             /* Main POS Screen (Caisse Ultra-Rapide Adaptative Mobile / Desktop) */
             <ModuleErrorBoundary moduleName="POS - Encaissement & Ventes">
-              <div className="w-full flex-col flex flex-1 h-full min-h-0 relative">
+              <div
+                data-pos-theme={posColorTheme}
+                className={`w-full flex-col flex flex-1 h-full min-h-0 relative transition-colors duration-200 ${
+                  posColorTheme === 'royal-white'
+                    ? 'bg-[#F8F9FA] text-[#0F172A]'
+                    : 'bg-[#09142C] text-[#F8FAFC]'
+                }`}
+              >
               {/* Overlay Verrouillage si la Boutique est Fermée */}
               {!isStoreOpen && (
-                <div className="absolute inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-fade-in select-none">
-                  <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mb-4 shadow-xl shadow-amber-500/10">
-                    <Lock className="w-8 h-8 text-amber-400" />
+                <div className="absolute inset-0 z-50 bg-[#0F2147]/92 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-fade-in select-none">
+                  <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center mb-4 shadow-xl shadow-blue-950/30">
+                    <Lock className="w-8 h-8 text-amber-300" />
                   </div>
-                  <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30 mb-2">
+                  <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-500/20 text-amber-200 border border-amber-400/40 mb-2">
                     Boutique Fermée
                   </span>
                   <h3 className="text-xl md:text-2xl font-black text-white mb-2">
                     La Caisse POS est Verrouillée
                   </h3>
-                  <p className="text-sm text-slate-300 max-w-md mb-6 leading-relaxed">
+                  <p className="text-sm text-blue-100 max-w-md mb-6 leading-relaxed">
                     La boutique est actuellement configurée comme <strong>Fermée</strong> dans les paramètres. Les encaissements et opérations de vente sont temporairement bloqués. Réouvrez la boutique pour réactiver la caisse immédiatement.
                   </p>
                   <div className="flex flex-col sm:flex-row items-center gap-3 w-full max-w-sm">
@@ -6760,7 +7167,7 @@ export default function App() {
                         setCurrentView('NANA_SWITCH_APP');
                         if (typeof window !== 'undefined') window.history.pushState({}, '', '/dashboard');
                       }}
-                      className="w-full py-3 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-slate-700 transition-all cursor-pointer"
+                      className="w-full py-3 px-5 rounded-xl bg-[#19366E] hover:bg-[#21458A] text-blue-100 font-semibold text-sm border border-blue-400/40 transition-all cursor-pointer"
                     >
                       Retour au Tableau de Bord
                     </button>
@@ -6770,7 +7177,7 @@ export default function App() {
               {/* --- MODE MOBILE (< md) : Pile verticale fluide smartphone --- */}
               <div className="flex md:hidden flex-col w-full h-full overflow-y-auto overflow-x-hidden pb-20" style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
                 {/* Zone du Haut : Ticket en temps réel, Total en TRES GROS caractères, Bouton Paiement Cash + Raccourcis 1-Clic sous le ticket */}
-                <div className="shrink-0 flex flex-col border-b border-blue-900/30 relative z-30 w-full max-w-full">
+                <div className={`shrink-0 flex flex-col border-b relative z-30 w-full max-w-full ${posColorTheme === 'royal-white' ? 'border-[#E2E8F0]' : 'border-[#1E3A6E]'}`}>
                   <HeaderReceipt
                     onBackToHome={handleBackToHome}
                     onQuickCashCheckout={handleQuickCashCheckout}
@@ -6820,6 +7227,8 @@ export default function App() {
                     hideTicketOnDesktop={false}
                     isCashierMode={isCashierMode}
                     onRequireManagerAuth={requireManagerAuth}
+                    posColorTheme={posColorTheme}
+                    onTogglePosColorTheme={handleTogglePosColorTheme}
                   />
                   {/* Raccourcis 1-Clic lors d'une vente : rangée horizontale avec 4 clients réguliers (Mamadou, Fatou, Ibrahim, Oumar) */}
                   <QuickCustomerDebtRow
@@ -6827,6 +7236,7 @@ export default function App() {
                     cartTotal={total}
                     cartItemCount={itemCount}
                     onQuickAssignDebt={handleQuickAssignToCustomer}
+                    posColorTheme={posColorTheme}
                   />
 
                   {/* Barre de Recherche Instantanée & Bouton Scanner Selfie / Caméra */}
@@ -6835,6 +7245,7 @@ export default function App() {
                     onSelectProduct={handleSelectInventoryProduct}
                     onOpenSelfieScanner={() => setIsPosCameraScannerOpen(true)}
                     isSelfieScannerOpen={isPosCameraScannerOpen}
+                    posColorTheme={posColorTheme}
                   />
 
                   {/* Mini-Bandeau Proactif Conseils & Alertes directes en 1-clic */}
@@ -6852,17 +7263,25 @@ export default function App() {
                         requireManagerAuth(() => setCurrentView('AI_ADVISOR'), 'Conseils Vendeur', 'Conseils');
                       }
                     }}
-                    className="bg-gradient-to-r from-indigo-950/90 via-slate-900 to-indigo-950/90 hover:from-indigo-900 hover:to-indigo-900/90 border-t border-indigo-500/30 px-3 py-1 flex items-center justify-between text-[11px] text-indigo-200 cursor-pointer active:scale-[0.99] transition-all"
+                    className={`border-t px-3 py-1 flex items-center justify-between text-[11px] cursor-pointer active:scale-[0.99] transition-all ${
+                      posColorTheme === 'royal-white'
+                        ? 'bg-[#F8F9FA] border-[#E2E8F0] text-[#0F172A]'
+                        : 'bg-[#0D1B38] border-[#1E3A6E] text-slate-100'
+                    }`}
                     title="Ouvrir les conseils et alertes de stock"
                   >
                     <div className="flex items-center gap-1.5 truncate">
-                      <Bot className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                      <span className="font-extrabold text-amber-300 shrink-0">Conseils & Alertes :</span>
-                      <span className="truncate text-slate-300">
+                      <Bot className={`w-3.5 h-3.5 shrink-0 ${posColorTheme === 'royal-white' ? 'text-[#1D4ED8]' : 'text-amber-400'}`} />
+                      <span className={`font-extrabold shrink-0 ${posColorTheme === 'royal-white' ? 'text-[#1D4ED8]' : 'text-amber-400'}`}>Conseils & Alertes :</span>
+                      <span className={`truncate ${posColorTheme === 'royal-white' ? 'text-[#475569]' : 'text-slate-300'}`}>
                         Rupture Sucre dans 2j • Mamadou plafond dépassé (+15k F)
                       </span>
                     </div>
-                    <span className="text-[10px] font-bold text-indigo-300 bg-indigo-900/80 px-1.5 py-0.5 rounded shrink-0 border border-indigo-400/30 flex items-center gap-0.5">
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg shrink-0 border flex items-center gap-0.5 ${
+                      posColorTheme === 'royal-white'
+                        ? 'text-white bg-[#1D4ED8] border-[#1D4ED8]'
+                        : 'text-white bg-[#1D4ED8] border-blue-500'
+                    }`}>
                       Conseils &gt;
                       {isCashierMode && <Lock className="w-2.5 h-2.5 text-amber-300 shrink-0" />}
                     </span>
@@ -6870,9 +7289,10 @@ export default function App() {
                 </div>
 
                 {/* Coupures & Montants Rapides (1-clic direct) */}
-                <div className="shrink-0 bg-slate-900/50 border-b border-slate-800/60">
+                <div className={`shrink-0 border-b ${posColorTheme === 'royal-white' ? 'bg-white border-[#E2E8F0]' : 'bg-[#0D1B38] border-[#1E3A6E]'}`}>
                   <FastSaleGrid
                     onSelectPresetAmount={handleSelectPresetAmount}
+                    posColorTheme={posColorTheme}
                   />
                 </div>
 
@@ -6896,6 +7316,7 @@ export default function App() {
                     cartTotal={total}
                     cartItemCount={itemCount}
                     isCashierMode={isCashierMode}
+                    posColorTheme={posColorTheme}
                   />
                 </div>
               </div>
@@ -6956,6 +7377,8 @@ export default function App() {
                   hideTicketOnDesktop={true}
                   isCashierMode={isCashierMode}
                   onRequireManagerAuth={requireManagerAuth}
+                  posColorTheme={posColorTheme}
+                  onTogglePosColorTheme={handleTogglePosColorTheme}
                 />
 
                 {/* Composant Caisse Desktop SaaS : Volet Gauche (65%) Catalogue & Volet Droit (35%) Ticket Sticky */}
@@ -6995,6 +7418,7 @@ export default function App() {
                     onOpenSellerSwitch={() => setIsSellerSwitchModalOpen(true)}
                     onAddVoiceItems={handleAddVoiceItems}
                     onAddRecognizedItems={handleAddToCartFromVoice}
+                    posColorTheme={posColorTheme}
                   />
                 </div>
               </div>
@@ -7036,6 +7460,23 @@ export default function App() {
                   }}
                   onRecordLoss={handleRecordLoss}
                   onPrintSaleReceipt={handleOpenReceiptFromSale}
+                />
+              </React.Suspense>
+            </ModuleErrorBoundary>
+          )}
+
+          {currentView === 'BARCODE_STUDIO' && (
+            <ModuleErrorBoundary moduleName="Studio Codes-Barres & QR Pro">
+              <React.Suspense fallback={<LazyModuleFallback label="Chargement Studio Codes-Barres & QR..." />}>
+                <BarcodeStudioView
+                  inventory={inventory}
+                  storeName={currentUser?.storeName || currentUser?.name || 'Nanasore'}
+                  tenantId={currentUser?.storeId || currentUser?.id || ''}
+                  storeSlug={storeSlug}
+                  onBack={() => {
+                    setCurrentView('NANA_SWITCH_APP');
+                    if (typeof window !== 'undefined') window.history.pushState({}, '', '/dashboard');
+                  }}
                 />
               </React.Suspense>
             </ModuleErrorBoundary>
@@ -7210,11 +7651,15 @@ export default function App() {
             <ModuleErrorBoundary moduleName="Studio - Thèmes & Vitrine">
               <React.Suspense fallback={<LazyModuleFallback label="Chargement Nanasore Studio..." />}>
                 <StoreStudioPage
+                  key={managedClientStore?.tenantId || getCurrentStoreId()}
                   storeId={getCurrentStoreId()}
                   currentUser={currentUser}
                   subscription={subscription}
                   inventory={inventory}
-                  initialOpenThemes={true}
+                  initialOpenThemes={
+                    !managedClientStore &&
+                    !(typeof window !== 'undefined' && Boolean(localStorage.getItem('nana_express_onboarding_track')))
+                  }
                   onAddInventoryProduct={(newProd) => {
                     const currentStoreId = getCurrentStoreId();
                     const safeProduct: InventoryProduct = {
@@ -7230,6 +7675,11 @@ export default function App() {
                     });
                   }}
                   onBackToDashboard={() => {
+                    setManagedClientStore(null);
+                    try {
+                      localStorage.removeItem('nana_active_managed_store_id');
+                      localStorage.removeItem('nana_active_managed_store_name');
+                    } catch {}
                     setCurrentView('NANA_SWITCH_APP');
                     if (typeof window !== 'undefined') {
                       window.history.pushState({}, '', '/dashboard');
@@ -7648,7 +8098,14 @@ export default function App() {
                       }
                       return;
                     }
-                    if (v === 'ULTIMATE_FUNNEL' || v === 'ultimate_funnel') {
+                    if (v === 'APPS_MARKET' || v === 'apps_market' || v === 'APPSMARKET' || v === 'appsmarket') {
+                      setIsAppStoreView(true);
+                      if (typeof window !== 'undefined') {
+                        window.history.pushState({}, '', '/app-store');
+                      }
+                      return;
+                    }
+                    if (v === 'ULTIMATE_FUNNEL' || v === 'ultimate_funnel' || v === 'APPSFORGER' || v === 'appsforger') {
                       setCurrentView('ULTIMATE_FUNNEL');
                       if (typeof window !== 'undefined') {
                         window.history.pushState({}, '', '/dashboard/funnel/ultimate');
@@ -8242,6 +8699,11 @@ export default function App() {
               onDetected={(code) => {
                 handleScannedBarcode(code);
               }}
+              onOpenBarcodeStudio={() => {
+                setIsPosCameraScannerOpen(false);
+                setCurrentView('BARCODE_STUDIO');
+                if (typeof window !== 'undefined') window.history.pushState({}, '', '/dashboard/barcode-studio');
+              }}
             />
           </React.Suspense>
         )}
@@ -8378,6 +8840,7 @@ export default function App() {
               isOpen={isGlobalWebinarModalOpen}
               merchantId={getCurrentStoreId()}
               storeName={currentUser?.storeName || currentUser?.name || 'Mon Entreprise'}
+              currentUser={currentUser}
               onClose={() => setIsGlobalWebinarModalOpen(false)}
               onOpenNanaGenerator={() => {
                 setIsGlobalWebinarModalOpen(false);
@@ -8471,6 +8934,7 @@ export default function App() {
             merchantId={getCurrentStoreId()}
             storeName={currentUser?.storeName || currentUser?.name || 'Mon Entreprise'}
           />
+          <MaintenanceStatusBanner />
         </React.Suspense>
 
         {isSecretAdminModalOpen && (

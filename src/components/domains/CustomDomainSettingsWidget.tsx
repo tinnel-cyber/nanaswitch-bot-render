@@ -9,8 +9,10 @@ import {
   RefreshCw, 
   ExternalLink,
   ShieldCheck,
-  Server
+  Server,
+  Trash2
 } from 'lucide-react';
+import { fetchLiveApiWithFailover } from '../../config/liveStreamConfig';
 
 export interface DnsRecordInfo {
   type: string;
@@ -60,9 +62,19 @@ export const CustomDomainSettingsWidget: React.FC<CustomDomainSettingsWidgetProp
 
   const [isLoading, setIsLoading] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const cleanedCandidate = domainInput
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/.*$/, '');
+  const isApexCandidate =
+    Boolean(cleanedCandidate) &&
+    /^[a-z0-9-]+\.[a-z]{2,}$/i.test(cleanedCandidate);
 
   const copyToClipboard = (text: string, key: string) => {
     if (!text) return;
@@ -80,14 +92,18 @@ export const CustomDomainSettingsWidget: React.FC<CustomDomainSettingsWidgetProp
     setSuccessMessage(null);
 
     try {
-      const res = await fetch('/api/domains/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tenantId,
-          domain: domainInput.trim(),
-        }),
-      });
+      const res = await fetchLiveApiWithFailover(
+        '/api/domains/register',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tenantId,
+            domain: domainInput.trim(),
+          }),
+        },
+        { attachAuth: true }
+      );
 
       const data = await res.json();
 
@@ -133,9 +149,11 @@ export const CustomDomainSettingsWidget: React.FC<CustomDomainSettingsWidgetProp
     setErrorMessage(null);
 
     try {
-      const res = await fetch(`/api/domains/verify?tenantId=${encodeURIComponent(tenantId)}`, {
-        method: 'GET',
-      });
+      const res = await fetchLiveApiWithFailover(
+        `/api/domains/verify?tenantId=${encodeURIComponent(tenantId)}`,
+        { method: 'GET' },
+        { attachAuth: true }
+      );
 
       const data = await res.json();
 
@@ -159,6 +177,41 @@ export const CustomDomainSettingsWidget: React.FC<CustomDomainSettingsWidgetProp
       setErrorMessage(err.message || 'Erreur lors de la vérification DNS.');
     } finally {
       setIsVerifying(false);
+    }
+  };
+
+  const handleRemoveDomain = async () => {
+    if (!domain) return;
+    if (typeof window !== 'undefined' && !window.confirm(`Déconnecter le domaine ${domain} et libérer le certificat SSL ?`)) {
+      return;
+    }
+
+    setIsRemoving(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    try {
+      const res = await fetchLiveApiWithFailover(
+        '/api/domains/remove',
+        {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tenantId }),
+        },
+        { attachAuth: true }
+      );
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        throw new Error(data.error || 'Erreur lors de la déconnexion du domaine.');
+      }
+      setDomain('');
+      setDomainInput('');
+      setDomainStatus('pending');
+      setSuccessMessage('Domaine déconnecté et libéré avec succès.');
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Impossible de déconnecter le domaine.');
+    } finally {
+      setIsRemoving(false);
     }
   };
 
@@ -243,32 +296,58 @@ export const CustomDomainSettingsWidget: React.FC<CustomDomainSettingsWidgetProp
               {isLoading ? 'Connexion en cours...' : 'Connecter mon domaine'}
             </button>
           </div>
+          {isApexCandidate && (
+            <div className="mt-3 p-3 rounded-xl bg-amber-950/40 border border-amber-500/30 text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span>
+                Domaine racine (<code className="font-mono text-amber-300">{cleanedCandidate}</code>) détecté : certains registrars bloquent les CNAME sur <code className="font-mono">@</code>. Utilisez <code className="font-mono text-amber-300">www.{cleanedCandidate}</code> ou activez <strong>CNAME Flattening / ALIAS</strong>.
+              </span>
+              <button
+                type="button"
+                onClick={() => setDomainInput(`www.${cleanedCandidate}`)}
+                className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold text-[11px] shrink-0 transition-all"
+              >
+                Utiliser www.{cleanedCandidate}
+              </button>
+            </div>
+          )}
         </div>
       </form>
 
       {/* Tableau récapitulatif des enregistrements DNS (si statut !== 'active') */}
       {domain && domainStatus !== 'active' && (
         <div className="space-y-4 pt-4 border-t border-slate-800">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-black text-white flex items-center gap-2">
                 <Server className="w-4 h-4 text-indigo-400" />
                 <span>Configuration DNS requise chez votre registrar</span>
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Rendez-vous dans la zone DNS de votre hébergeur (Namecheap, GoDaddy, OVH, Hostinger) et ajoutez ces 3 enregistrements :
+                Rendez-vous dans la zone DNS de votre hébergeur (Namecheap, GoDaddy, OVH, Hostinger, Cloudflare) et ajoutez ces enregistrements :
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={handleVerifyDomain}
-              disabled={isVerifying}
-              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-md shadow-amber-950/40 disabled:opacity-50 shrink-0"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isVerifying ? 'animate-spin' : ''}`} />
-              <span>{isVerifying ? 'Vérification...' : 'Vérifier la configuration'}</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleVerifyDomain}
+                disabled={isVerifying || isRemoving}
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-md shadow-amber-950/40 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isVerifying ? 'animate-spin' : ''}`} />
+                <span>{isVerifying ? 'Vérification...' : 'Vérifier la configuration'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleRemoveDomain}
+                disabled={isRemoving || isVerifying}
+                title="Déconnecter et libérer ce domaine"
+                className="px-3 py-2 rounded-xl bg-red-950/60 hover:bg-red-900/70 border border-red-700/50 text-red-300 font-bold text-xs transition-all flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isRemoving ? 'Suppression...' : 'Déconnecter'}</span>
+              </button>
+            </div>
           </div>
 
           <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/60 shadow-inner">
@@ -405,15 +484,26 @@ export const CustomDomainSettingsWidget: React.FC<CustomDomainSettingsWidgetProp
               </p>
             </div>
           </div>
-          <a
-            href={`https://${domain}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider transition-all"
-          >
-            <span>Ouvrir https://{domain}</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href={`https://${domain}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider transition-all"
+            >
+              <span>Ouvrir https://{domain}</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+            <button
+              type="button"
+              onClick={handleRemoveDomain}
+              disabled={isRemoving}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-950/60 hover:bg-red-900/70 border border-red-700/50 text-red-300 font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-50"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{isRemoving ? 'Déconnexion...' : 'Déconnecter le domaine'}</span>
+            </button>
+          </div>
         </div>
       )}
     </div>

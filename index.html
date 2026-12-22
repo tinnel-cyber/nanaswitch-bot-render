@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Pacifico&display=swap" rel="stylesheet" />
 
     <!-- Anti-FOUC Theme Synchronizer (Exécution synchrone immédiate avant tout rendu) -->
     <script>
@@ -150,39 +153,73 @@
     <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Outfit:wght@300;400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
     
     <!-- Favicon Multi-Tailles Agrandies & Optimisées Moteurs de Recherche (Google Search Favicon Standard) -->
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png?v=nanasore_v4" />
-    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png?v=nanasore_v4" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=nanasore_v4" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=nanasore_v4" />
-    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=nanasore_v4" />
-    <link rel="shortcut icon" href="/favicon.ico?v=nanasore_v4" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=nanasore_v4" />
-    <link rel="apple-touch-icon-precomposed" sizes="180x180" href="/apple-touch-icon.png?v=nanasore_v4" />
-    <link rel="manifest" href="/manifest.json?v=nanasore_v4" />
-    <meta name="theme-color" content="#04122C" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png?v=nanasore_v6" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png?v=nanasore_v6" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=nanasore_v6" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=nanasore_v6" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=nanasore_v6" />
+    <link rel="shortcut icon" href="/favicon.ico?v=nanasore_v6" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=nanasore_v8" />
+    <link rel="apple-touch-icon-precomposed" sizes="180x180" href="/apple-touch-icon.png?v=nanasore_v8" />
+    <link rel="manifest" href="/manifest.json?v=nanasore_v8" />
+    <meta name="theme-color" content="#2563EB" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Nanasore" />
     <meta name="application-name" content="Nanasore" />
+    <script>
+      (function() {
+        try {
+          var p = (window.location.pathname || '/').toLowerCase();
+          var target = {
+            href: '/manifest.json?v=nanasore_v8',
+            title: 'Nanasore',
+            icon: '/apple-touch-icon.png?v=nanasore_v8',
+            theme: '#2563EB'
+          };
+          if (p === '/nana-wallet' || p.indexOf('/nana-wallet/') === 0) {
+            target = { href: '/manifest-wallet.json?v=wallet_v4', title: 'Nanawallet', icon: '/wallet-icon-192.png?v=wallet_v4', theme: '#2563EB' };
+          } else if (p === '/pos' || p.indexOf('/pos/') === 0) {
+            target = { href: '/manifest-pos.json?v=pos_v2', title: 'Caisse POS', icon: '/pos-icon-192.png?v=pos_v2', theme: '#1D4ED8' };
+          } else if (p === '/market' || p.indexOf('/market/') === 0) {
+            target = { href: '/manifest-market.json?v=market_v2', title: 'Mouhoun', icon: '/market-icon-192.png?v=market_v2', theme: '#2563EB' };
+          } else if (p === '/campus-etudiant' || p.indexOf('/campus-etudiant/') === 0) {
+            target = { href: '/manifest-campus.json?v=campus_v2', title: 'NanaCampus', icon: '/campus-icon-192.png?v=campus_v2', theme: '#1D4ED8' };
+          }
+          window.__nanaManifestHref = target.href;
+          var mLink = document.querySelector('link[rel="manifest"]');
+          if (mLink && mLink.getAttribute('href') !== target.href) {
+            mLink.setAttribute('href', target.href);
+          }
+          var aIcon = document.querySelector('link[rel="apple-touch-icon"]');
+          if (aIcon && aIcon.getAttribute('href') !== target.icon) {
+            aIcon.setAttribute('href', target.icon);
+          }
+          var aTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+          if (aTitle) aTitle.setAttribute('content', target.title);
+          var appName = document.querySelector('meta[name="application-name"]');
+          if (appName) appName.setAttribute('content', target.title);
+          var tMeta = document.querySelector('meta[name="theme-color"]');
+          if (tMeta) tMeta.setAttribute('content', target.theme);
+        } catch(e) {}
+      })();
+      window.addEventListener('beforeinstallprompt', function(e) {
+        e.preventDefault();
+        window.__nanaDeferredInstallPrompt = e;
+        var activeLink = document.querySelector('link[rel="manifest"]');
+        window.__nanaDeferredInstallPromptManifest = activeLink ? activeLink.getAttribute('href') : window.__nanaManifestHref;
+      });
+    </script>
     
   </head>
   <body class="bg-primary text-body antialiased selection:bg-blue-600/30 selection:text-white min-h-[100dvh]">
     <div id="root" class="min-h-[100dvh] bg-primary text-body">
-      <div id="nana-splash-loader" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;background:radial-gradient(circle at 50% 35%, #0A285E 0%, #051738 55%, #020B1E 100%);color:#f8fafc;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;user-select:none;-webkit-user-select:none;">
-        <img src="/apple-touch-icon.png?v=nanasore_v4" alt="Nanasore" style="width:108px;height:108px;margin-bottom:14px;border-radius:24px;box-shadow:0 14px 32px rgba(6,182,212,0.35);" />
-        <div style="font-size:28px;font-weight:900;letter-spacing:-0.6px;margin-bottom:4px;">
-          <span style="color:#ffffff;">Nana</span><span style="color:#22d3ee;">sore</span>
-        </div>
-        <div style="font-size:12px;color:#e2e8f0;margin-bottom:22px;letter-spacing:0.4px;font-weight:600;opacity:0.9;">Votre plateforme unifiée</div>
-        <div style="width:150px;height:4px;background:rgba(255,255,255,0.1);border-radius:9999px;overflow:hidden;position:relative;">
-          <div style="position:absolute;top:0;left:0;bottom:0;width:45%;background:linear-gradient(90deg,#2563eb,#22d3ee);border-radius:9999px;animation:nanaPulse 1.2s infinite ease-in-out;"></div>
-        </div>
+      <div id="nana-splash-loader" style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:#ffffff;user-select:none;-webkit-user-select:none;">
+        <div style="width:36px;height:36px;border-radius:9999px;border:3px solid rgba(0,86,210,0.16);border-top-color:#0056D2;animation:nanaSpin 0.75s linear infinite;"></div>
         <style>
-          @keyframes nanaPulse {
-            0% { left: -40%; width: 40%; }
-            50% { left: 35%; width: 60%; }
-            100% { left: 100%; width: 40%; }
+          @keyframes nanaSpin {
+            to { transform: rotate(360deg); }
           }
         </style>
       </div>

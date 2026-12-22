@@ -4,7 +4,7 @@ import {
   Mail, 
   Lock, 
   User, 
-  Sparkles, 
+  UserPlus, 
   CheckCircle2, 
   GraduationCap, 
   Store, 
@@ -21,6 +21,7 @@ import {
 import { playTapBeep, playValidationBeep, playCancelSound } from '../../utils/audio';
 import { loginWithEmail, registerWithEmail, signInWithGoogle } from '../../services/supabaseAuthService';
 import { supabase } from '../../lib/supabase';
+import { TurnstileWidget } from './TurnstileWidget';
 import { Logo } from '../common/Logo';
 import { SellerMode } from '../../types';
 import { resolveSellerMode, persistSellerModeLocally } from '../../utils/planFeatures';
@@ -62,6 +63,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const isTeacher = sellerMode === 'creator_trainer' || (role === 'teacher' && sellerMode !== 'merchant_ecommerce');
 
@@ -113,6 +116,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       return;
     }
 
+    if (!captchaToken) {
+      setErrorMessage("Veuillez valider la vérification de sécurité (Turnstile).");
+      playCancelSound();
+      return;
+    }
+
     setIsLoading(true);
     playTapBeep();
 
@@ -120,7 +129,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       let resolvedName = fullName.trim() || (isTeacher ? "Prof. Formateur Nanasore" : "Commerçant Nanasore");
 
       if (isSignUp) {
-        const userCred = await registerWithEmail(email.trim(), password, resolvedName, sellerMode);
+        const userCred = await registerWithEmail(email.trim(), password, resolvedName, sellerMode, captchaToken);
         if (userCred?.displayName) {
           resolvedName = userCred.displayName;
         }
@@ -175,7 +184,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           }
         }, 800);
       } else {
-        const userCred = await loginWithEmail(email.trim(), password);
+        const userCred = await loginWithEmail(email.trim(), password, captchaToken);
         if (userCred?.displayName) {
           resolvedName = userCred.displayName;
         }
@@ -205,6 +214,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
     } catch (err: any) {
       setIsLoading(false);
+      setCaptchaReset((n) => n + 1);
       playCancelSound();
       if (err?.code === 'auth/email-already-in-use' || String(err?.message || '').includes('existe déjà')) {
         setIsSignUp(false);
@@ -290,7 +300,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         <div className="relative z-10 space-y-8 my-auto py-12 max-w-xl">
           
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-bold uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+            {isTeacher ? <GraduationCap className="w-3.5 h-3.5 text-indigo-300" /> : <Store className="w-3.5 h-3.5 text-indigo-300" />}
             <span>{isTeacher ? "Espace Enseignement Supérieur & Formations" : "Espace Retail & Commerce Connecté"}</span>
           </div>
 
@@ -670,6 +680,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </div>
             </div>
 
+            <TurnstileWidget
+              action={isSignUp ? 'signup' : 'login'}
+              onToken={setCaptchaToken}
+              resetSignal={captchaReset}
+            />
+
             {/* 4. Bouton Principal de Validation (avec Spinner 1s) */}
             <button
               type="submit"
@@ -683,7 +699,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </>
               ) : (
                 <>
-                  {isSignUp ? <Sparkles className="w-4 h-4 text-amber-300" /> : <ArrowRight className="w-4 h-4 text-white" />}
+                  {isSignUp ? <UserPlus className="w-4 h-4 text-white" /> : <ArrowRight className="w-4 h-4 text-white" />}
                   <span>{ctaSubmitText}</span>
                 </>
               )}
@@ -756,7 +772,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
         {/* Pied de page du formulaire */}
         <div className="w-full text-center text-[11px] text-slate-400 pt-4">
-          <span>© 2026 Nanasore Technologies Inc. Tous droits réservés.</span>
+          <span>© 2026 Nanasore — Entreprise Konkobo Pousbila Telecom. Tous droits réservés.</span>
         </div>
 
       </div>

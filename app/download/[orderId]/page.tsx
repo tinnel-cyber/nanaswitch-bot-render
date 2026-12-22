@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSecureDownloadUrl } from "@/lib/r2";
+import { getSupabaseClient } from "@/lib/supabase";
 
 interface DownloadPageProps {
   params: Promise<{ orderId: string }>;
@@ -11,35 +12,43 @@ export const metadata = {
   description: "Lien signé temporaire pour votre produit numérique Nanasore.",
 };
 
-// Server Component asynchrone (Next.js App Router)
+const PAID_STATES = new Set(["paid", "completed", "approved", "success", "succeeded", "delivered"]);
+
+// Server Component asynchrone (Next.js App Router) — Vérification réelle Supabase + Signed URL 15 min
 export default async function DownloadPage({ params }: DownloadPageProps) {
-  const { orderId } = await params;
+  const { orderId: rawOrderId } = await params;
+  const orderId = decodeURIComponent(String(rawOrderId || "")).trim();
 
-  // 1. Simulation ou vérification en base de données de la commande
-  const mockDbOrders: Record<string, { id: string; isPaid: boolean; fileKey: string }> = {
-    "CMD-9841": {
-      id: "CMD-9841",
-      isPaid: true,
-      fileKey: "products/vendors/masterclass-nextjs-r2.pdf",
-    },
-    "CMD-7712": {
-      id: "CMD-7712",
-      isPaid: true,
-      fileKey: "products/vendors/templates-ui-ecommerce.zip",
-    },
-    "CMD-5540": {
-      id: "CMD-5540",
-      isPaid: true,
-      fileKey: "products/vendors/formation-video-whatsapp.mp4",
-    },
-    "CMD-UNPAID": {
-      id: "CMD-UNPAID",
-      isPaid: false,
-      fileKey: "products/vendors/unpaid.pdf",
-    },
-  };
+  let order: { id: string; isPaid: boolean; fileKey: string } | null = null;
+  const supabase = getSupabaseClient(true);
 
-  const order = mockDbOrders[orderId];
+  if (supabase && orderId) {
+    const { data: delivery } = await supabase
+      .from("digital_deliveries")
+      .select("order_id, file_key, payment_status, status")
+      .eq("order_id", orderId)
+      .maybeSingle();
+
+    if (delivery?.file_key) {
+      const st = String(delivery.payment_status || delivery.status || "paid").toLowerCase();
+      order = { id: delivery.order_id, isPaid: PAID_STATES.has(st), fileKey: delivery.file_key };
+    } else {
+      const { data: oRow } = await supabase
+        .from("orders")
+        .select("id, file_key, payment_status, status")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (oRow?.file_key) {
+        const st1 = String(oRow.payment_status || "").toLowerCase();
+        const st2 = String(oRow.status || "").toLowerCase();
+        order = {
+          id: oRow.id,
+          isPaid: PAID_STATES.has(st1) || PAID_STATES.has(st2),
+          fileKey: oRow.file_key,
+        };
+      }
+    }
+  }
 
   // 2. Gestion de la commande introuvable (404)
   if (!order) {

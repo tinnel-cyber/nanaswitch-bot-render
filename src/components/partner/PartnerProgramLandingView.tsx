@@ -384,7 +384,7 @@ export const PartnerProgramLandingView: React.FC<PartnerProgramLandingViewProps>
 
       {/* 6. Footer de la page partenaire */}
       <footer className="py-8 px-4 border-t border-slate-800 text-center text-xs text-slate-500">
-        <p>© 2026 Nanasore Technologies Inc. • Programme Partenaire & Affiliation Officiel</p>
+        <p>© 2026 Nanasore — Entreprise Konkobo Pousbila Telecom • Programme Partenaire & Affiliation Officiel</p>
       </footer>
     </div>
   );

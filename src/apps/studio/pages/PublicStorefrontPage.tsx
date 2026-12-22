@@ -4,7 +4,7 @@ import { triggerOpenFunnel } from '../../../themes/themeUtils';
 import { StoreConfig, StoreProductItem } from '../../../components/storeBuilder/types';
 import { ProductDetailModal } from '../../../components/storeBuilder/ProductDetailModal';
 import { UltimateCheckout, CheckoutProductSummary } from '../../../components/payment/UltimateCheckout';
-import { ShoppingBag, CreditCard } from 'lucide-react';
+import { ShoppingBag, CreditCard, Share2, Phone, X, Info } from 'lucide-react';
 import { formatCFA, playTapBeep } from '../../../utils/audio';
 import { supabase } from '@/lib/supabase';
 import { ensureMandatoryProductSlug } from '../../../utils/slugEngine';
@@ -14,12 +14,47 @@ import { initPixels } from '../../../utils/pixelTrackingEngine';
 import { resolveThemeFromPrefix, THEME_PREFIX_REGEX } from '../../../utils/themeRoutePrefix';
 import { fetchPublicStoreBySlugOrId } from '../../../utils/slugService';
 import { FALLBACK_STUDIO_PRODUCTS } from '../../../components/storeBuilder/themeStudioConstants';
+import { CrossStoreDiscoveryFeed } from '../../../components/directory/CrossStoreDiscoveryFeed';
+import { SocialShareModal, SocialSharePayload } from '../../../components/common/SocialShareModal';
+import { StoreInfoModal } from '../../../components/common/StoreInfoModal';
+import { StorefrontNeutralLoader } from '../../../components/common/StorefrontNeutralLoader';
+import { BuyerLiveCallButton } from '../../../components/live/BuyerLiveCallButton';
+import {
+  MarketplaceProductOffer,
+  buildMarketplaceProductUrl,
+} from '../../../services/marketDirectoryService';
+
+/**
+ * Empêche un ancien thème Architect OS ('theme-blank-custom') non configuré
+ * (sans aucune section personnalisée enregistrée) d'afficher le modèle générique
+ * "Mega-Hub" dans la Marketplace ou sur la vue produit large (PDP).
+ */
+const resolveSafePublicTheme = (
+  rawTheme: string | undefined,
+  themeCustomization: any,
+  explicitPreviewTheme?: string
+): string | undefined => {
+  if (explicitPreviewTheme) return explicitPreviewTheme;
+  if (!rawTheme) return undefined;
+  const clean = String(rawTheme).trim().toLowerCase();
+  if (clean === 'theme-blank-custom' || clean === 'blank-custom' || clean === 'blank' || clean === 'architect') {
+    const hasCustomSections =
+      (Array.isArray(themeCustomization?.customSections) && themeCustomization.customSections.length > 0) ||
+      (Array.isArray(themeCustomization?.pageTemplates?.home) && themeCustomization.pageTemplates.home.length > 0);
+    if (!hasCustomSections) {
+      return 'theme-minimal-royal';
+    }
+  }
+  return rawTheme;
+};
 
 interface PublicStorefrontPageProps {
   storeId?: string | null;
   initialProductId?: string | null;
   whiteLabelConfig?: any;
   onBack?: () => void;
+  onNavigateToStoreProduct?: (storeId: string, productId?: string | null) => void;
+  onOpenMarketplace?: () => void;
 }
 
 // Helpers Cache Rapide 0ms (Stale-While-Revalidate)
@@ -50,7 +85,9 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
   storeId: propStoreId,
   initialProductId,
   whiteLabelConfig,
-  onBack
+  onBack,
+  onNavigateToStoreProduct,
+  onOpenMarketplace
 }) => {
   // 1. Extraction et résolution des paramètres d'URL et thèmes (useMemo déclarés AVANT les états et effets)
   const resolvedStoreSlug = useMemo(() => {
@@ -121,13 +158,12 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     return false;
   }, [resolvedStoreSlug]);
 
-  // Récupération instantanée du brouillon actuel (draft) de l'administrateur
+  // Récupération instantanée du brouillon Sandbox UNIQUEMENT (isolation stricte : ne jamais lire les brouillons d'autres boutiques)
   const sandboxDraftConfig = useMemo(() => {
     if (!isSandboxMode || typeof window === 'undefined') return null;
     try {
       const candidates = [
         localStorage.getItem('nanasore_studio_draft_sandbox'),
-        localStorage.getItem('nanasore_studio_draft_latest'),
         localStorage.getItem('nanasore_auto_draft_sandbox')
       ];
       for (const raw of candidates) {
@@ -137,82 +173,42 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
           if (conf && typeof conf === 'object') return conf;
         }
       }
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && (key.startsWith('nanasore_auto_draft_') || key.startsWith('nanasore_studio_draft_'))) {
-          const raw = localStorage.getItem(key);
-          if (raw) {
-            try {
-              const parsed = JSON.parse(raw);
-              const conf = parsed.config || parsed;
-              if (conf && typeof conf === 'object' && (conf.heroTitle || conf.storeName || conf.customSections)) {
-                return conf;
-              }
-            } catch {}
-          }
-        }
-      }
     } catch {}
     return null;
   }, [isSandboxMode]);
 
   // 2. Déclaration ordonnée de tous les états React (useState)
-  const [actualStoreId, setActualStoreId] = useState<string>(targetStoreId);
+  // Association stricte { slug, storeId } pour empêcher l'ID d'une boutique précédente de contaminer la suivante
+  const [resolvedTenantForSlug, setResolvedTenantForSlug] = useState<{ slug: string; storeId: string } | null>(null);
+  const actualStoreId =
+    resolvedTenantForSlug && resolvedTenantForSlug.slug === resolvedStoreSlug
+      ? resolvedTenantForSlug.storeId
+      : targetStoreId;
 
   const [storeConfig, setStoreConfig] = useState<StoreConfig>(() => {
-    let localCustomConfig: any = undefined;
-    let localThemeId: string | undefined = undefined;
-    let localStoreName: string | undefined = undefined;
-    if (!isSandboxMode && typeof window !== 'undefined') {
-      try {
-        localThemeId = localStorage.getItem('nana_active_theme_id') || localStorage.getItem('nana_boutique_theme_id') || undefined;
-        const draftRaw = localStorage.getItem('nanasore_studio_draft_latest') || localStorage.getItem('nanasore_studio_draft_sandbox');
-        if (draftRaw) {
-          const parsedDraft = JSON.parse(draftRaw);
-          localCustomConfig = parsedDraft?.config || parsedDraft;
-          localStoreName = localCustomConfig?.storeName;
-        }
-        if (!localCustomConfig) {
-          for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (key && key.startsWith('nana_tenant_') && key.endsWith('_store_config')) {
-              const rawCfg = localStorage.getItem(key);
-              if (rawCfg) {
-                const parsedCfg = JSON.parse(rawCfg);
-                if (parsedCfg?.themeCustomization) {
-                  localCustomConfig = parsedCfg.themeCustomization;
-                  localStoreName = parsedCfg.storeName || localCustomConfig?.storeName;
-                  break;
-                }
-              }
-            }
-          }
-        }
-      } catch {}
-    }
-
-    const initialTheme = activeInitialTheme || localThemeId;
+    const initialTheme = activeInitialTheme || undefined;
     const base: StoreConfig = {
-      storeName: isSandboxMode ? (sandboxDraftConfig?.storeName || 'Sandbox Tech & Commerce') : (localStoreName || 'Boutique Officielle'),
-      whatsappPhone: isSandboxMode ? (sandboxDraftConfig?.whatsappNumber || '') : (localCustomConfig?.whatsappNumber || ''),
-      welcomeText: isSandboxMode ? (sandboxDraftConfig?.heroSubtitle || 'Mode Sandbox Super-Admin') : (localCustomConfig?.heroSubtitle || 'Bienvenue sur notre boutique en ligne'),
-      logoUrl: isSandboxMode ? (sandboxDraftConfig?.logoUrl || '') : (localCustomConfig?.logoUrl || ''),
-      bannerImage: isSandboxMode ? (sandboxDraftConfig?.heroBannerImageUrl || '') : (localCustomConfig?.heroBannerImageUrl || ''),
+      storeName: isSandboxMode ? (sandboxDraftConfig?.storeName || 'Sandbox Tech & Commerce') : 'Boutique Officielle',
+      whatsappPhone: isSandboxMode ? (sandboxDraftConfig?.whatsappNumber || '') : '',
+      welcomeText: isSandboxMode ? (sandboxDraftConfig?.heroSubtitle || 'Mode Sandbox Super-Admin') : 'Bienvenue sur notre boutique en ligne',
+      logoUrl: isSandboxMode ? (sandboxDraftConfig?.logoUrl || '') : '',
+      bannerImage: isSandboxMode ? (sandboxDraftConfig?.heroBannerImageUrl || '') : '',
       currency: 'CFA',
       slug: resolvedStoreSlug,
       active_theme_id: initialTheme,
       activeThemeId: initialTheme,
       theme: 'dark',
-      themeCustomization: isSandboxMode ? (sandboxDraftConfig || undefined) : localCustomConfig
+      themeCustomization: isSandboxMode ? (sandboxDraftConfig || undefined) : undefined
     };
     if (isSandboxMode) return base;
     const cached = readFastStoreCache(resolvedStoreSlug);
     if (cached?.storeConfig) {
+      const nonBlankInitial = activeInitialTheme && activeInitialTheme !== 'theme-blank-custom' ? activeInitialTheme : undefined;
       return {
         ...base,
         ...cached.storeConfig,
-        active_theme_id: activeInitialTheme || cached.storeConfig.active_theme_id || cached.storeConfig.activeThemeId || base.active_theme_id,
-        activeThemeId: activeInitialTheme || cached.storeConfig.activeThemeId || cached.storeConfig.active_theme_id || base.activeThemeId,
+        active_theme_id: urlPreviewTheme || nonBlankInitial || cached.storeConfig.active_theme_id || cached.storeConfig.activeThemeId || activeInitialTheme || base.active_theme_id,
+        activeThemeId: urlPreviewTheme || nonBlankInitial || cached.storeConfig.activeThemeId || cached.storeConfig.active_theme_id || activeInitialTheme || base.activeThemeId,
         themeCustomization: (cached.storeConfig as any).themeCustomization || base.themeCustomization
       };
     }
@@ -243,6 +239,54 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
   const [checkoutDirectItem, setCheckoutDirectItem] = useState<{ product: StoreProductItem; quantity: number } | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('Tous les produits');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
+  const [isCallMenuOpen, setIsCallMenuOpen] = useState<boolean>(false);
+  const [isStoreInfoOpen, setIsStoreInfoOpen] = useState<boolean>(false);
+
+  const currentSharePayload = useMemo<SocialSharePayload>(() => {
+    const baseHref =
+      typeof window !== 'undefined'
+        ? window.location.href
+        : `https://nsore.shop/shop/${encodeURIComponent(resolvedStoreSlug)}`;
+
+    if (selectedProduct) {
+      let productUrl = baseHref;
+      try {
+        const u = new URL(baseHref);
+        const pSlug = selectedProduct.slug || selectedProduct.productSlug || selectedProduct.id;
+        u.searchParams.set('product', pSlug);
+        productUrl = u.toString();
+      } catch {}
+
+      return {
+        url: productUrl,
+        title: selectedProduct.name,
+        description: selectedProduct.shortDescription || selectedProduct.description || storeConfig.welcomeText,
+        imageUrl: selectedProduct.photoUrl || (selectedProduct as any).image || storeConfig.bannerImage || storeConfig.logoUrl,
+        price: Number(selectedProduct.sellingPrice ?? selectedProduct.price ?? 0),
+        storeName: storeConfig.storeName,
+        isProduct: true,
+      };
+    }
+
+    let storeUrl = baseHref;
+    try {
+      const u = new URL(baseHref);
+      u.searchParams.delete('product');
+      u.searchParams.delete('produit');
+      u.searchParams.delete('p');
+      storeUrl = u.toString();
+    } catch {}
+
+    return {
+      url: storeUrl,
+      title: storeConfig.storeName || 'Boutique Officielle',
+      description: storeConfig.welcomeText || `Découvrez la boutique ${storeConfig.storeName} sur Mouhoun.`,
+      imageUrl: storeConfig.bannerImage || storeConfig.logoUrl,
+      storeName: storeConfig.storeName,
+      isProduct: false,
+    };
+  }, [selectedProduct, storeConfig, resolvedStoreSlug]);
 
   // 3. Déclaration ordonnée des effets (useEffect)
   useEffect(() => {
@@ -251,24 +295,59 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     }
   }, [resolvedStoreSlug]);
 
+  // Point 17 : Isolation stricte du thème visuel lors de la transition Boutique A -> Boutique B (zéro contamination de thème/couleurs/produits)
+  useEffect(() => {
+    if (isSandboxMode) return;
+    const cached = readFastStoreCache(resolvedStoreSlug);
+    const freshBase: StoreConfig = {
+      storeName: 'Boutique Officielle',
+      whatsappPhone: '',
+      welcomeText: 'Bienvenue sur notre boutique en ligne',
+      logoUrl: '',
+      bannerImage: '',
+      currency: 'CFA',
+      slug: resolvedStoreSlug,
+      active_theme_id: activeInitialTheme,
+      activeThemeId: activeInitialTheme,
+      theme: 'dark',
+      themeCustomization: undefined,
+    };
+    if (cached?.storeConfig) {
+      const nonBlankInitial = activeInitialTheme && activeInitialTheme !== 'theme-blank-custom' ? activeInitialTheme : undefined;
+      setStoreConfig({
+        ...freshBase,
+        ...cached.storeConfig,
+        slug: resolvedStoreSlug,
+        active_theme_id: urlPreviewTheme || nonBlankInitial || cached.storeConfig.active_theme_id || cached.storeConfig.activeThemeId || activeInitialTheme,
+        activeThemeId: urlPreviewTheme || nonBlankInitial || cached.storeConfig.activeThemeId || cached.storeConfig.active_theme_id || activeInitialTheme,
+      });
+    } else {
+      setStoreConfig(freshBase);
+    }
+    setProducts(cached?.products && Array.isArray(cached.products) ? cached.products : []);
+    setSelectedCategory('Tous les produits');
+    setSearchQuery('');
+    setSelectedProduct(null);
+  }, [resolvedStoreSlug, isSandboxMode]);
+
   useEffect(() => {
     if (isSandboxMode) return; // Mode Sandbox : pas de requête tenant distante
     let isMounted = true;
     fetchPublicStoreBySlugOrId(resolvedStoreSlug).then((found) => {
       if (isMounted && found && found.id) {
-        setActualStoreId(found.id);
+        setResolvedTenantForSlug({ slug: resolvedStoreSlug, storeId: found.id });
         setStoreConfig((prev) => ({
           ...prev,
           ...found,
           storeName: found.storeName || prev.storeName,
-          slug: found.storeSlug || found.slug || prev.slug,
-          activeThemeId: activeInitialTheme || found.activeThemeId || found.active_theme_id || prev.activeThemeId,
-          active_theme_id: activeInitialTheme || found.activeThemeId || found.active_theme_id || prev.active_theme_id
+          slug: found.storeSlug || found.slug || resolvedStoreSlug,
+          activeThemeId: urlPreviewTheme || found.activeThemeId || found.active_theme_id || activeInitialTheme || prev.activeThemeId,
+          active_theme_id: urlPreviewTheme || found.activeThemeId || found.active_theme_id || activeInitialTheme || prev.active_theme_id
         }));
       }
     }).catch(console.warn);
     return () => { isMounted = false; };
-  }, [resolvedStoreSlug, activeInitialTheme]);
+  }, [resolvedStoreSlug, activeInitialTheme, urlPreviewTheme, isSandboxMode]);
 
   // Initialisation des Pixels Publicitaires (Meta, TikTok, Google)
   useEffect(() => {
@@ -284,10 +363,14 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     if (isSandboxMode) return; // Mode Sandbox : les données proviennent du brouillon admin local
     const storeIdToUse = actualStoreId || targetStoreId;
     if (!storeIdToUse) return;
+    const bareClientSlug = resolvedStoreSlug.replace(/^client-/, '');
     const storeLookupIds = Array.from(new Set([
       storeIdToUse,
+      storeIdToUse.replace(/^store-/, ''),
       resolvedStoreSlug,
       `store-${resolvedStoreSlug}`,
+      `client-${bareClientSlug}`,
+      `store-client-${bareClientSlug}`,
       targetStoreId,
       actualStoreId
     ].filter(Boolean) as string[]));
@@ -305,19 +388,31 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         if (!isCancelled && appRegData?.config_json) {
           const cfg = appRegData.config_json as any;
           setStoreConfig(prev => {
+            const c = cfg.customConfig || {};
+            const cloudTheme = cfg.activeThemeId || cfg.active_theme_id || (appRegData as any).theme_key;
+            const resolvedTheme = urlPreviewTheme || cloudTheme || activeInitialTheme || prev.active_theme_id;
             const nextConfig = {
               ...prev,
-              storeName: cfg.customConfig?.storeName || prev.storeName,
+              storeName: c.storeName || prev.storeName,
               slug: cfg.storeSlug || prev.slug,
-              active_theme_id: activeInitialTheme || cfg.activeThemeId || cfg.active_theme_id || prev.active_theme_id,
-              activeThemeId: activeInitialTheme || cfg.activeThemeId || cfg.active_theme_id || prev.activeThemeId,
+              whatsappPhone: c.whatsappNumber || prev.whatsappPhone,
+              wPhone: c.whatsappNumber || prev.wPhone,
+              logoUrl: c.logoUrl || prev.logoUrl,
+              bannerImage: c.heroBannerImageUrl || prev.bannerImage,
+              primaryColor: c.primaryAccentColor || prev.primaryColor,
+              codOnly: typeof c.codOnly === 'boolean' ? c.codOnly : (prev as any).codOnly,
+              orangeMerchantCode: c.orangeMerchantCode || c.siteSettings?.orangeMerchantCode || (prev as any).orangeMerchantCode,
+              wavePaymentLink: c.wavePaymentLink || c.siteSettings?.wavePaymentLink || (prev as any).wavePaymentLink,
+              merchantCountry: c.merchantCountry || c.siteSettings?.merchantCountry || (prev as any).merchantCountry,
+              active_theme_id: resolvedTheme,
+              activeThemeId: resolvedTheme,
               themeCustomization: cfg.customConfig || (prev as any).themeCustomization
             };
             writeFastStoreCache(resolvedStoreSlug, { storeConfig: nextConfig });
             return nextConfig;
           });
         }
-      }).catch(() => {});
+      }, () => {});
 
     // Écouteur Supabase Realtime sur app_registry (Synchronisation instantanée du thème)
     const themeChannelName = `public_theme_${storeIdToUse}_${Math.random().toString(36).substring(7)}`;
@@ -335,12 +430,20 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
           if (payload.new && (payload.new as any).module_key === 'theme_config') {
             const cfg = (payload.new as any).config_json;
             const newTheme = cfg?.activeThemeId || cfg?.active_theme_id;
-            if (newTheme) {
+            if (newTheme || cfg?.customConfig) {
               setStoreConfig(prev => {
+                const c = cfg?.customConfig || {};
                 const nextConfig = {
                   ...prev,
-                  active_theme_id: urlPreviewTheme || newTheme,
-                  activeThemeId: urlPreviewTheme || newTheme,
+                  storeName: c.storeName || prev.storeName,
+                  whatsappPhone: c.whatsappNumber || prev.whatsappPhone,
+                  wPhone: c.whatsappNumber || prev.wPhone,
+                  logoUrl: c.logoUrl || prev.logoUrl,
+                  bannerImage: c.heroBannerImageUrl || prev.bannerImage,
+                  primaryColor: c.primaryAccentColor || prev.primaryColor,
+                  codOnly: typeof c.codOnly === 'boolean' ? c.codOnly : (prev as any).codOnly,
+                  active_theme_id: urlPreviewTheme || newTheme || prev.active_theme_id,
+                  activeThemeId: urlPreviewTheme || newTheme || prev.activeThemeId,
                   themeCustomization: cfg?.customConfig || (prev as any).themeCustomization
                 };
                 writeFastStoreCache(resolvedStoreSlug, { storeConfig: nextConfig });
@@ -401,32 +504,26 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
           routineVideoUrls: item.routineVideoUrls,
           bundleProductIds: item.bundleProductIds,
           bundleDiscountPercent: item.bundleDiscountPercent,
-          liveLotBadge: item.liveLotBadge
+          liveLotBadge: item.liveLotBadge,
+          mediaSlides: item.mediaSlides,
+          images: item.images,
+          gallery: item.gallery,
+          secondaryImage: item.secondaryImage,
+          catalogThumbShape: item.catalogThumbShape,
+          hasLiveDemo: Boolean(item.hasLiveDemo ?? item.has_live_demo ?? item.metadata?.hasLiveDemo ?? false),
         };
         productMap.set(id, productItem);
       });
     };
 
-    // 1. Initialiser avec le cache local immédiat du tenant s'il existe
-    try {
-      const customKey = `nana_tenant_${storeIdToUse}_custom_store_products`;
-      const invKey = `nana_tenant_${storeIdToUse}_inventory`;
-      const rawCustom = typeof window !== 'undefined' ? localStorage.getItem(customKey) : null;
-      const rawInv = typeof window !== 'undefined' ? localStorage.getItem(invKey) : null;
-      if (rawCustom) mergeProductsFromData(JSON.parse(rawCustom));
-      if (rawInv) mergeProductsFromData(JSON.parse(rawInv));
-      if (productMap.size > 0) {
-        setProducts(Array.from(productMap.values()));
-      }
-    } catch {}
-
-    // 2. Requête prioritaire Supabase app_registry (produits synchronisés cloud)
+    // 1. Requête prioritaire Supabase app_registry (produits synchronisés cloud — strictement isolés par tenant)
     supabase
       .from('app_registry')
       .select('config_json')
       .in('tenant_id', storeLookupIds)
       .eq('module_key', 'products')
       .then(({ data: regDataList }) => {
+        if (isCancelled) return;
         if (Array.isArray(regDataList) && regDataList.length > 0) {
           regDataList.forEach(regData => {
             if (regData?.config_json?.products && Array.isArray(regData.config_json.products)) {
@@ -439,10 +536,9 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
             writeFastStoreCache(resolvedStoreSlug, { products: loaded });
           }
         }
-      })
-      .catch(() => {});
+      }, () => {});
 
-    // 3. Requête Supabase SQL table public.products (Sécurisée contre erreur 22P02 UUID)
+    // 2. Requête Supabase SQL table public.products (Sécurisée contre erreur 22P02 UUID)
     const validUuids = storeLookupIds.filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
     let prodQuery = supabase.from('products').select('*');
     if (validUuids.length > 0) {
@@ -453,6 +549,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     prodQuery
       .limit(60)
       .then(({ data: supaProds }) => {
+        if (isCancelled) return;
         if (supaProds && supaProds.length > 0) {
           mergeProductsFromData(supaProds);
           if (productMap.size > 0) {
@@ -461,25 +558,53 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
             writeFastStoreCache(resolvedStoreSlug, { products: loaded });
           }
         }
-      })
-      .catch(() => {});
+      }, () => {});
 
     return () => {
       isCancelled = true;
       supabase.removeChannel(themeChannel);
     };
-  }, [actualStoreId, targetStoreId, resolvedStoreSlug, urlPreviewTheme]);
+  }, [actualStoreId, targetStoreId, resolvedStoreSlug, urlPreviewTheme, isSandboxMode]);
 
   const effectiveAllProducts = useMemo(() => {
     return products.length > 0 ? products : FALLBACK_STUDIO_PRODUCTS;
   }, [products]);
+
+  // Réinitialisation stricte lors d'une transition vers une autre boutique (zéro mélange de produits ou de thèmes entre boutiques)
+  useEffect(() => {
+    if (isSandboxMode) return;
+    setSelectedProduct(null);
+    setSelectedCategory('Tous les produits');
+    setSearchQuery('');
+    const cached = readFastStoreCache(resolvedStoreSlug);
+    setProducts(cached?.products && Array.isArray(cached.products) ? cached.products : []);
+    setStoreConfig({
+      storeName: cached?.storeConfig?.storeName || 'Boutique Officielle',
+      whatsappPhone: cached?.storeConfig?.whatsappPhone || '',
+      welcomeText: cached?.storeConfig?.welcomeText || 'Bienvenue sur notre boutique en ligne',
+      logoUrl: cached?.storeConfig?.logoUrl || '',
+      bannerImage: cached?.storeConfig?.bannerImage || '',
+      currency: cached?.storeConfig?.currency || 'CFA',
+      slug: resolvedStoreSlug,
+      active_theme_id: urlPreviewTheme || cached?.storeConfig?.active_theme_id || cached?.storeConfig?.activeThemeId || activeInitialTheme,
+      activeThemeId: urlPreviewTheme || cached?.storeConfig?.activeThemeId || cached?.storeConfig?.active_theme_id || activeInitialTheme,
+      theme: 'dark',
+      themeCustomization: (cached?.storeConfig as any)?.themeCustomization
+    });
+  }, [resolvedStoreSlug, isSandboxMode, urlPreviewTheme, activeInitialTheme]);
 
   // Résolution 0ms immédiate du produit cible (via prop ou Deep-Link URL ?product= / ?produit= / #product-)
   useEffect(() => {
     if (effectiveAllProducts.length === 0) return;
     let foundTarget: StoreProductItem | undefined = undefined;
     if (initialProductId) {
-      foundTarget = effectiveAllProducts.find(p => p.id === initialProductId || p.slug === initialProductId);
+      const targetLower = initialProductId.toLowerCase();
+      foundTarget = effectiveAllProducts.find(
+        (p) =>
+          p.id === initialProductId ||
+          (p.slug && p.slug.toLowerCase() === targetLower) ||
+          (p.productSlug && p.productSlug.toLowerCase() === targetLower)
+      );
     }
     if (!foundTarget && typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -627,8 +752,9 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         imageUrl: p.image || '',
         description: p.shortDescription || p.description || '',
         quantity: q,
+        codOnly: Boolean((p as any).codOnly),
         items: [{ id: p.id, name: p.name, price: p.price, quantity: q, imageUrl: p.image }]
-      };
+      } as any;
     }
     if (cart.length > 0) {
       const total = cart.reduce((sum, i) => sum + (i.product.price * i.quantity), 0);
@@ -640,8 +766,9 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         description: `${cart.length} article(s) dans le panier`,
         imageUrl: cart[0]?.product?.image || '',
         quantity: cart.reduce((sum, i) => sum + i.quantity, 0),
+        codOnly: cart.every((i) => Boolean((i.product as any).codOnly)),
         items: cart.map(i => ({ id: i.product.id, name: i.product.name, price: i.product.price, quantity: i.quantity, imageUrl: i.product.image }))
-      };
+      } as any;
     }
     return undefined;
   }, [checkoutDirectItem, cart, storeConfig.storeName]);
@@ -658,6 +785,48 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
     const text = encodeURIComponent(`Bonjour, je souhaite commander : ${product.name} (${formatCFA(product.price)}) sur votre boutique.`);
     return `https://wa.me/${phone}?text=${text}`;
   }, [storeConfig.whatsappPhone]);
+
+  // Empêche le flash de la page d'accueil boutique pendant la résolution d'un produit cliqué depuis la Marketplace (?product=...)
+  const requestedProductSlug = useMemo(() => {
+    if (initialProductId && initialProductId.trim()) return initialProductId.trim();
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      return p.get('product') || p.get('produit') || p.get('p') || null;
+    }
+    return null;
+  }, [initialProductId, resolvedStoreSlug]);
+
+  const [initialProductWaitExpired, setInitialProductWaitExpired] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!requestedProductSlug || selectedProduct) {
+      setInitialProductWaitExpired(false);
+      return;
+    }
+    setInitialProductWaitExpired(false);
+    const timer = window.setTimeout(() => {
+      setInitialProductWaitExpired(true);
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [requestedProductSlug, selectedProduct, resolvedStoreSlug]);
+
+  const isWaitingForInitialProduct = Boolean(
+    !isSandboxMode && requestedProductSlug && !selectedProduct && !initialProductWaitExpired
+  );
+
+  const effectiveThemeCustomization = isSandboxMode && sandboxDraftConfig
+    ? sandboxDraftConfig
+    : (storeConfig as any).themeCustomization;
+
+  const safeForcedThemeId = resolveSafePublicTheme(
+    urlPreviewTheme || storeConfig.active_theme_id || storeConfig.activeThemeId || activeInitialTheme,
+    effectiveThemeCustomization,
+    urlPreviewTheme
+  );
+
+  if (isWaitingForInitialProduct) {
+    return <StorefrontNeutralLoader label="Chargement de la fiche produit..." />;
+  }
 
   return (
     <div className="min-h-screen w-full bg-white text-slate-900 font-sans select-none flex flex-col relative overflow-x-hidden">
@@ -691,8 +860,8 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
       {/* 1. Rendu Authoritaire du Thème Client Résolu (Isolation 100% sans aucun composant Dashboard) */}
       <ThemeWrapper
         storeConfig={storeConfig}
-        forcedThemeId={urlPreviewTheme || activeInitialTheme || storeConfig.active_theme_id || storeConfig.activeThemeId}
-        customConfig={isSandboxMode && sandboxDraftConfig ? sandboxDraftConfig : (storeConfig as any).themeCustomization}
+        forcedThemeId={safeForcedThemeId}
+        customConfig={effectiveThemeCustomization}
         storeTheme="light"
         whiteLabelConfig={whiteLabelConfig}
         allProducts={effectiveAllProducts}
@@ -718,7 +887,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         canDelete={isSandboxMode}
         displayBanners={[
           {
-            image: (isSandboxMode && sandboxDraftConfig?.heroBannerImageUrl) || storeConfig.bannerImage || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&auto=format&fit=crop&q=80",
+            image: (isSandboxMode && sandboxDraftConfig?.heroBannerImageUrl) || storeConfig.bannerImage || "",
             badge: (isSandboxMode && sandboxDraftConfig?.heroSubtitle) || "OFFRE SPÉCIALE",
             title: (isSandboxMode && sandboxDraftConfig?.heroTitle) || storeConfig.storeName,
             subtitle: (isSandboxMode && sandboxDraftConfig?.heroDescription) || storeConfig.welcomeText
@@ -727,6 +896,188 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         bannerIndex={0}
         bannerScrollRef={{ current: null }}
         onScrollBanner={() => {}}
+      />
+
+      {/* 1-bis. Boucle de Découverte Inter-Boutiques Mouhoun (effet Amazon à l'infini) */}
+      {!isSandboxMode && (
+        <CrossStoreDiscoveryFeed
+          currentStoreId={actualStoreId || targetStoreId}
+          currentStoreSlug={resolvedStoreSlug}
+          preferredCategory={
+            selectedProduct?.category ||
+            (selectedCategory !== 'Tous les produits' ? selectedCategory : undefined)
+          }
+          onSelectOffer={(offer: MarketplaceProductOffer) => {
+            const nextStore = offer.slug || offer.storeId;
+            const nextProduct = offer.productSlug || offer.id;
+            if (onNavigateToStoreProduct) {
+              onNavigateToStoreProduct(nextStore, nextProduct);
+              if (typeof window !== 'undefined') {
+                window.scrollTo({ top: 0, behavior: 'auto' });
+              }
+              return;
+            }
+            if (typeof window !== 'undefined') {
+              window.location.href = buildMarketplaceProductUrl(offer);
+            }
+          }}
+          onOpenMarketplace={onOpenMarketplace}
+        />
+      )}
+
+      {/* 1-ter. Boutons Flottants : Icône Appel (Appel simple + Voir en direct si activé) & Partager */}
+      {!isSandboxMode && (() => {
+        const rawPhone = String(
+          storeConfig.whatsappPhone || (storeConfig as any).phone || (storeConfig as any).supportPhone || ''
+        ).trim();
+        const cleanTel = rawPhone.replace(/[^0-9+]/g, '');
+        const cleanWa = rawPhone.replace(/[^0-9]/g, '');
+        const activeThemeLower = String(
+          storeConfig.activeThemeId || storeConfig.active_theme_id || ''
+        ).toLowerCase();
+        const isLiveExcludedTheme =
+          activeThemeLower.includes('digital') ||
+          activeThemeLower.includes('academy') ||
+          activeThemeLower.includes('cinema');
+        const isStoreLiveViewEnabled = !isLiveExcludedTheme && Boolean(
+          (storeConfig as any)?.hasLiveDemo ||
+            (storeConfig as any)?.enableLiveView ||
+            (storeConfig as any)?.liveCallEnabled ||
+            selectedProduct?.hasLiveDemo ||
+            products.some((p: any) => Boolean(p?.hasLiveDemo))
+        );
+        const featuredProd = selectedProduct || products[0];
+
+        return (
+          <div
+            className={`fixed right-4 z-50 flex flex-col items-end gap-2 ${
+              cartCount > 0 ? 'bottom-24' : 'bottom-5'
+            }`}
+          >
+            {/* Menu contextuel d'appel : 1 bouton (Appel simple) ou 2 boutons (+ Voir en direct si activé par le vendeur) */}
+            {isCallMenuOpen && (
+              <div className="w-60 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-2xl p-3 space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+                <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+                  <span className="text-[11px] font-black text-slate-800 uppercase tracking-wider">
+                    Contacter la boutique
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsCallMenuOpen(false)}
+                    className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    aria-label="Fermer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* 1. Bouton Appel Simple */}
+                {cleanTel ? (
+                  <a
+                    href={`tel:${cleanTel}`}
+                    onClick={() => {
+                      playTapBeep();
+                      setIsCallMenuOpen(false);
+                    }}
+                    className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center justify-center gap-2 shadow-sm transition"
+                  >
+                    <Phone className="w-3.5 h-3.5 shrink-0" />
+                    <span>Appel simple</span>
+                  </a>
+                ) : (
+                  <div className="text-[11px] text-slate-500 text-center py-1">
+                    Numéro d&apos;appel non renseigné
+                  </div>
+                )}
+
+                {/* 2. Bouton Voir en Direct (affiché UNIQUEMENT si le vendeur l'a activé sur la boutique) */}
+                {isStoreLiveViewEnabled && (
+                  <BuyerLiveCallButton
+                    productId={featuredProd?.id || 'store-live'}
+                    productName={featuredProd?.name || storeConfig.storeName}
+                    productPrice={featuredProd?.price || 0}
+                    productImage={featuredProd?.image || storeConfig.logoUrl}
+                    storeName={storeConfig.storeName}
+                    whatsappPhone={cleanWa || rawPhone}
+                    sellerId={actualStoreId || targetStoreId}
+                    buttonText="🔴 Voir en direct"
+                    className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-xs font-black flex items-center justify-center gap-2 shadow-sm transition"
+                  />
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              {/* Petit bouton Infos Boutique (nom, date création, WhatsApp, pays, ville, carte GPS) */}
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setIsCallMenuOpen(false);
+                  setIsStoreInfoOpen(true);
+                }}
+                aria-label="Informations sur la boutique"
+                title="Infos & localisation de la boutique"
+                className="flex items-center justify-center w-10 h-10 rounded-full bg-white hover:bg-blue-50 text-[#0056D2] shadow-xl border border-blue-200 transition active:scale-95 cursor-pointer"
+              >
+                <Info className="w-4 h-4" />
+              </button>
+
+              {/* Icône Appel flottante sur chaque boutique (icône uniquement) */}
+              {(cleanTel || isStoreLiveViewEnabled) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setIsCallMenuOpen((prev) => !prev);
+                  }}
+                  aria-label="Appeler la boutique"
+                  title={isStoreLiveViewEnabled ? 'Appel simple ou Voir en direct' : 'Appeler la boutique'}
+                  className="relative flex items-center justify-center w-10 h-10 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-xl border border-emerald-400/50 transition active:scale-95 cursor-pointer"
+                >
+                  {isStoreLiveViewEnabled && (
+                    <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-85" />
+                      <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500 border border-white" />
+                    </span>
+                  )}
+                  <Phone className="w-4 h-4" />
+                </button>
+              )}
+
+              {/* Bouton Partager */}
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setIsCallMenuOpen(false);
+                  setIsShareModalOpen(true);
+                }}
+                aria-label={selectedProduct ? `Partager ${selectedProduct.name}` : `Partager ${storeConfig.storeName}`}
+                title={selectedProduct ? 'Partager ce produit sur Facebook, WhatsApp, Telegram...' : 'Partager cette boutique'}
+                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-slate-900/95 hover:bg-blue-600 text-white text-xs font-black shadow-xl border border-white/15 backdrop-blur-md transition active:scale-95 cursor-pointer"
+              >
+                <Share2 className="w-4 h-4 text-blue-300" />
+                <span>{selectedProduct ? 'Partager le produit' : 'Partager'}</span>
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
+      <SocialShareModal
+        isOpen={isShareModalOpen}
+        onClose={() => setIsShareModalOpen(false)}
+        payload={currentSharePayload}
+      />
+
+      <StoreInfoModal
+        isOpen={isStoreInfoOpen}
+        onClose={() => setIsStoreInfoOpen(false)}
+        storeId={actualStoreId || targetStoreId}
+        storeSlug={resolvedStoreSlug}
+        storeConfig={storeConfig}
+        customConfig={isSandboxMode && sandboxDraftConfig ? sandboxDraftConfig : (storeConfig as any).themeCustomization}
       />
 
       {/* 2. Barre Flottante Panier pour le Client */}
@@ -789,24 +1140,11 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
           rawTheme.includes('digital') ||
           rawTheme.includes('electro-tech') ||
           rawTheme.includes('livestream-pro') ||
-          rawTheme.includes('livestream');
-        if (hasNativeLargePDP) return null;
-        return (
-          <ProductDetailModal
-            product={selectedProduct}
-            storeName={storeConfig.storeName}
-            whatsappPhone={storeConfig.whatsappPhone}
-            merchantId={targetStoreId}
-            onClose={() => handleSelectProduct(null)}
-            onAddToCart={handleAddToCart}
-            onDirectCheckout={(prod, qty) => {
-              handleSelectProduct(null);
-              handleBuyNow(prod, qty);
-            }}
-            onOpenTunnel={handleOpenTunnel}
-            isPublicView={true}
-          />
-        );
+          rawTheme.includes('livestream') ||
+          rawTheme.includes('service-portfolio') ||
+          rawTheme.includes('service');
+        if (hasNativeLargePDP || true) return null;
+        return null;
       })()}
 
       {/* 4. Caisse Checkout Principale Sebpay Pop-in */}

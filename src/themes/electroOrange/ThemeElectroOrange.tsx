@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../utils/shopifyPlaceholder';
 import { 
   Search, ShoppingBag, Heart, RefreshCw, MapPin, Truck, 
   ChevronDown, ChevronRight, Menu, X, User, ArrowRight,
@@ -216,8 +217,9 @@ export const ThemeElectroOrange: React.FC<StoreThemeProps> = (props) => {
   const displayProducts = useMemo(() => {
     if (filteredProducts && filteredProducts.length > 0) return filteredProducts;
     if (allProducts && allProducts.length > 0) return allProducts;
+    if (isPublicView) return [];
     return ELECTRO_SHOWCASE_PRODUCTS;
-  }, [filteredProducts, allProducts]);
+  }, [filteredProducts, allProducts, isPublicView]);
 
   // Ouverture d'une fiche produit (PDP)
   const handleOpenPDP = (product: StoreProductItem) => {
@@ -340,14 +342,18 @@ export const ThemeElectroOrange: React.FC<StoreThemeProps> = (props) => {
 
   // Colonnes gauche (2 produits) et droite (2 produits) du bloc vedette central
   const centerLeftProducts = useMemo(() => {
-    const list = displayProducts.length >= 4 ? displayProducts : [...displayProducts, ...ELECTRO_SHOWCASE_PRODUCTS];
+    const list = isPublicView
+      ? displayProducts
+      : (displayProducts.length >= 4 ? displayProducts : [...displayProducts, ...ELECTRO_SHOWCASE_PRODUCTS]);
     return list.slice(0, 2);
-  }, [displayProducts]);
+  }, [displayProducts, isPublicView]);
 
   const centerRightProducts = useMemo(() => {
-    const list = displayProducts.length >= 4 ? displayProducts : [...displayProducts, ...ELECTRO_SHOWCASE_PRODUCTS, ...ELECTRO_ADDITIONAL_PRODUCTS];
+    const list = isPublicView
+      ? displayProducts
+      : (displayProducts.length >= 4 ? displayProducts : [...displayProducts, ...ELECTRO_SHOWCASE_PRODUCTS, ...ELECTRO_ADDITIONAL_PRODUCTS]);
     return list.slice(2, 4);
-  }, [displayProducts]);
+  }, [displayProducts, isPublicView]);
 
   const currentHero = useMemo(() => {
     if (customConfig?.heroTitle || customConfig?.heroBannerImageUrl) {
@@ -470,6 +476,9 @@ export const ThemeElectroOrange: React.FC<StoreThemeProps> = (props) => {
           onAddToWishlist={handleAddToWishlist}
           onAddToCompare={handleAddToCompare}
           onSelectProduct={handleOpenPDP}
+          whatsappPhone={customConfig?.whatsappNumber || (storeConfig as any)?.whatsappPhone || (storeConfig as any)?.whatsappNumber || (storeConfig as any)?.wPhone || ''}
+          storeName={customConfig?.storeName || storeConfig?.storeName || ''}
+          storeId={(storeConfig as any)?.id || (storeConfig as any)?.storeId || storeConfig?.slug || ''}
         />
       )}
 
@@ -1453,7 +1462,7 @@ export const ThemeElectroOrange: React.FC<StoreThemeProps> = (props) => {
                       </span>
                     )}
                     <img
-                      src={product.image || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400'}
+                      src={product.image || SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT}
                       alt={product.name}
                       className="w-full h-full object-contain group-hover:scale-105 transition-transform"
                     />

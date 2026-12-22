@@ -2,18 +2,28 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { 
   Bold, Italic, Underline, Heading2, Heading3, 
   List, ListOrdered, Palette, Highlighter, Tag, 
-  Sparkles, Eye, Edit3, Wand2, Check, RotateCcw,
+  Bot, Eye, Edit3, Wand2, Check, RotateCcw,
   AlignLeft, AlignCenter, AlignRight, Image as ImageIcon,
-  Link2, Video, Share2, ExternalLink, Table2, Shapes, Upload
+  Link2, Video, Share2, ExternalLink, Table2, Shapes, Upload, Layers, Loader2
 } from 'lucide-react';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 import { sanitizeRichHtml } from '../../../../utils/security';
+import { generateAIMedia } from '../../../../services/aiStudioService';
+import { uploadProductImageToCloud } from '../../../../utils/cloudImageUpload';
+import { parseCatalogMediaUrl } from '../../../../utils/socialVideoEmbed';
 
 interface RichTextEditorProps {
   value: string;
   onChange: (htmlValue: string) => void;
   placeholder?: string;
   minHeight?: string;
+  productContext?: {
+    name?: string;
+    category?: string;
+    price?: number | string;
+    offerType?: string;
+    storeId?: string;
+  };
 }
 
 // Couleurs e-commerce préréglées selon les instructions
@@ -103,7 +113,7 @@ const TABLE_HEADER_COLORS = [
 ];
 
 // Modèle de description riche professionnel
-const TEMPLATE_EXAMPLE = `<h2>✨ Points Forts & Avantages</h2>
+const TEMPLATE_EXAMPLE = `<h2>Points Forts & Avantages</h2>
 <p><span style="display:inline-block; padding:2px 9px; border-radius:9999px; font-size:10.5px; font-weight:800; color:#10b981; background-color:rgba(16, 185, 129, 0.18); border:1px solid rgba(16, 185, 129, 0.4); margin-right:4px;">🌿 100% Naturel</span> <span style="display:inline-block; padding:2px 9px; border-radius:9999px; font-size:10.5px; font-weight:800; color:#6366f1; background-color:rgba(99, 102, 241, 0.18); border:1px solid rgba(99, 102, 241, 0.4); margin-right:4px;">📍 Origine Locale</span></p>
 <p>Sélection de première qualité choisie avec soin pour vous apporter fraîcheur et authenticité au quotidien.</p>
 <h3>📦 Caractéristiques</h3>
@@ -118,7 +128,8 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   value,
   onChange,
   placeholder = "Rédigez ici la description détaillée du produit...",
-  minHeight = "160px"
+  minHeight = "160px",
+  productContext
 }) => {
   const editorRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<'edit' | 'preview'>('edit');
@@ -128,14 +139,27 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const [showLinkMenu, setShowLinkMenu] = useState(false);
   const [showImageMenu, setShowImageMenu] = useState(false);
   const [showVideoMenu, setShowVideoMenu] = useState(false);
+  const [showSlideMenu, setShowSlideMenu] = useState(false);
   const [showSocialMenu, setShowSocialMenu] = useState(false);
   const [showTableMenu, setShowTableMenu] = useState(false);
   const [showIconsMenu, setShowIconsMenu] = useState(false);
+
+  // Assistant IA intégré au Rich Text (Description sur-mesure Gemini + Image IA)
+  const [showAiPanel, setShowAiPanel] = useState(false);
+  const [aiBrief, setAiBrief] = useState('');
+  const [aiTone, setAiTone] = useState<'persuasif' | 'luxe' | 'court' | 'service' | 'digital'>('persuasif');
+  const [isAiGenerating, setIsAiGenerating] = useState(false);
+  const [isAiImageGenerating, setIsAiImageGenerating] = useState(false);
+  const [aiFeedback, setAiFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [linkUrlInput, setLinkUrlInput] = useState('');
   const [linkTextInput, setLinkTextInput] = useState('');
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [videoUrlInput, setVideoUrlInput] = useState('');
+  const [slideTitleInput, setSlideTitleInput] = useState('');
+  const [slideUrlsInput, setSlideUrlsInput] = useState('');
+  const [slideUploadedUrls, setSlideUploadedUrls] = useState<string[]>([]);
+  const slideFileInputRef = useRef<HTMLInputElement>(null);
   const [selectedSocialId, setSelectedSocialId] = useState('whatsapp');
   const [socialUrlInput, setSocialUrlInput] = useState('');
 
@@ -155,6 +179,92 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const [selectedColor, setSelectedColor] = useState('#10b981');
   const [isUpdatingFromProps, setIsUpdatingFromProps] = useState(false);
 
+  const handleAiGenerateDescription = async (mode: 'generate' | 'improve') => {
+    playTapBeep();
+    setAiFeedback(null);
+    const currentHtml = editorRef.current?.innerHTML || value || '';
+    const subjectName = productContext?.name?.trim() || aiBrief.trim();
+    if (!subjectName && !currentHtml.trim()) {
+      setAiFeedback({ type: 'error', text: 'Saisissez un nom de produit ou un petit brief pour lancer la rédaction IA.' });
+      return;
+    }
+
+    setIsAiGenerating(true);
+    try {
+      const res = await fetch('/api/ai/product-description', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productName: productContext?.name || '',
+          category: productContext?.category || '',
+          price: productContext?.price || 0,
+          offerType: productContext?.offerType || (aiTone === 'service' ? 'service' : aiTone === 'digital' ? 'digital' : 'ecommerce'),
+          tone: aiTone,
+          userPrompt: aiBrief.trim(),
+          existingDescription: mode === 'improve' ? currentHtml : '',
+          mode,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.html) {
+        throw new Error(data?.error || 'Impossible de générer la description pour le moment.');
+      }
+      if (editorRef.current) {
+        editorRef.current.innerHTML = data.html;
+      }
+      onChange(data.html);
+      setActiveTab('edit');
+      playValidationBeep();
+      setAiFeedback({
+        type: 'success',
+        text: data.source === 'gemini'
+          ? 'Description unique générée par Gemini IA !'
+          : 'Description structurée générée à partir de vos arguments.',
+      });
+    } catch (err: any) {
+      setAiFeedback({ type: 'error', text: err?.message || 'Erreur lors de la génération IA.' });
+    } finally {
+      setIsAiGenerating(false);
+    }
+  };
+
+  const handleAiInsertImage = async () => {
+    playTapBeep();
+    setAiFeedback(null);
+    const promptSubject = aiBrief.trim() || productContext?.name?.trim();
+    if (!promptSubject) {
+      setAiFeedback({ type: 'error', text: 'Décrivez l’image souhaitée dans le champ brief ci-dessus.' });
+      return;
+    }
+    setIsAiImageGenerating(true);
+    try {
+      const result = await generateAIMedia({
+        type: 'image',
+        prompt: `Photographie commerciale haute définition 4K de ${promptSubject}, éclairage studio élégant, rendu professionnel e-commerce`,
+        options: { storeId: productContext?.storeId },
+      });
+      if (!result?.mediaUrl) {
+        throw new Error("Aucune image retournée par le moteur IA.");
+      }
+      const figureHtml = `<figure style="margin:12px 0; text-align:center;"><img src="${result.mediaUrl}" alt="${promptSubject.replace(/"/g, '&quot;')}" style="max-width:100%; border-radius:14px; display:inline-block; object-fit:cover;" /></figure><p><br/></p>`;
+      if (editorRef.current) {
+        editorRef.current.innerHTML = `${editorRef.current.innerHTML}${figureHtml}`;
+        onChange(editorRef.current.innerHTML);
+      } else {
+        onChange(`${value || ''}${figureHtml}`);
+      }
+      playValidationBeep();
+      setAiFeedback({ type: 'success', text: '🎨 Image IA insérée dans votre description !' });
+    } catch (err: any) {
+      setAiFeedback({
+        type: 'error',
+        text: `Image IA indisponible (${err?.message || 'vérifiez la connexion serveur'}). Utilisez le bouton Image pour importer votre photo.`,
+      });
+    } finally {
+      setIsAiImageGenerating(false);
+    }
+  };
+
   const closeAllMenus = () => {
     setShowColorPalette(false);
     setShowHighlightPalette(false);
@@ -162,6 +272,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     setShowLinkMenu(false);
     setShowImageMenu(false);
     setShowVideoMenu(false);
+    setShowSlideMenu(false);
     setShowSocialMenu(false);
     setShowTableMenu(false);
     setShowIconsMenu(false);
@@ -188,8 +299,9 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   // Synchronisation initiale du contenu
   useEffect(() => {
     if (editorRef.current && !isUpdatingFromProps) {
-      if (editorRef.current.innerHTML !== value) {
-        editorRef.current.innerHTML = value || '';
+      const safeHtml = sanitizeRichHtml(value || '');
+      if (editorRef.current.innerHTML !== safeHtml) {
+        editorRef.current.innerHTML = safeHtml;
       }
     }
   }, [value, isUpdatingFromProps]);
@@ -223,6 +335,53 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     const badgeHtml = `&nbsp;<span style="display:inline-block; padding:2px 9px; border-radius:9999px; font-size:10.5px; font-weight:800; color:${badge.color}; background-color:${badge.bg}; border:1px solid ${badge.border}; margin-right:4px;">${badge.label}</span>&nbsp;`;
     document.execCommand('insertHTML', false, badgeHtml);
     setShowBadgesMenu(false);
+    handleInput();
+  };
+
+  // Upload multiple photos compressées WebP Haute Fidélité + Direct S3 pour le Slide / Carrousel
+  const handleSlidePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).slice(0, 8);
+    e.target.value = '';
+    if (files.length === 0) return;
+    for (const file of files) {
+      try {
+        const { url } = await uploadProductImageToCloud(file, 1400, { folder: 'richtext-slides' });
+        if (url) setSlideUploadedUrls((prev) => [...prev, url]);
+      } catch (err) {
+        console.warn('[RichTextEditor] Erreur upload slide S3:', err);
+      }
+    }
+  };
+
+  // Insertion d'un bloc Slide / Carrousel horizontal (Prestations, Avant/Après, Galerie)
+  const handleInsertSlideConfirm = () => {
+    const pastedUrls = slideUrlsInput
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter((s) => /^https?:\/\//i.test(s) || /^data:image\//i.test(s));
+    const allSlides = [...slideUploadedUrls, ...pastedUrls];
+    if (allSlides.length === 0) return;
+
+    playValidationBeep();
+    restoreSelection();
+
+    const safeTitle = slideTitleInput.trim().replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const titleHtml = safeTitle
+      ? `<p style="font-weight:800; font-size:13px; margin:8px 0 6px 0;">🎞️ ${safeTitle}</p>`
+      : '';
+    const imgsHtml = allSlides
+      .map(
+        (src, i) =>
+          `<img src="${src.replace(/"/g, '&quot;')}" alt="${safeTitle || 'Slide'} ${i + 1}" style="width:240px; height:170px; object-fit:cover; border-radius:12px; flex:0 0 auto; scroll-snap-align:start; margin:0;" />`
+      )
+      .join('');
+    const slideBlockHtml = `${titleHtml}<div data-nana-slide="true" style="display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; padding:10px; border-radius:14px; background-color:rgba(15,23,42,0.06); border:1px solid rgba(148,163,184,0.28); margin:10px 0;">${imgsHtml}</div><p><br/></p>`;
+
+    document.execCommand('insertHTML', false, slideBlockHtml);
+    setSlideTitleInput('');
+    setSlideUrlsInput('');
+    setSlideUploadedUrls([]);
+    setShowSlideMenu(false);
     handleInput();
   };
 
@@ -385,26 +544,70 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     const rawUrl = videoUrlInput.trim();
     if (!rawUrl) return;
     playValidationBeep();
-    restoreSelection();
 
+    const parsed = parseCatalogMediaUrl(rawUrl, 'video');
     let embedHtml = '';
-    const ytMatch = rawUrl.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-    const vimeoMatch = rawUrl.match(/vimeo\.com\/(\d+)/);
 
-    if (ytMatch?.[1]) {
-      embedHtml = `<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:14px;margin:10px 0;"><iframe src="https://www.youtube.com/embed/${ytMatch[1]}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allowfullscreen></iframe></div><p><br></p>`;
-    } else if (vimeoMatch?.[1]) {
-      embedHtml = `<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:14px;margin:10px 0;"><iframe src="https://player.vimeo.com/video/${vimeoMatch[1]}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allowfullscreen></iframe></div><p><br></p>`;
-    } else if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(rawUrl)) {
-      embedHtml = `<p><video src="${rawUrl}" controls style="width:100%;max-height:380px;border-radius:14px;margin:10px 0;background:#000;"></video></p><p><br></p>`;
+    if (parsed.isDirectVideo) {
+      embedHtml = `<p><video src="${parsed.url}" controls playsinline controlsList="nodownload" style="width:100%;max-height:70vh;object-fit:contain;border-radius:14px;margin:10px auto;display:block;background:#000;"></video></p><p><br></p>`;
+    } else if (parsed.embedUrl) {
+      const lowerUrl = rawUrl.toLowerCase();
+      const isVertical = parsed.platform === 'tiktok' || lowerUrl.includes('instagram.com/reel') || lowerUrl.includes('youtube.com/shorts/');
+      const isSquarePost = lowerUrl.includes('instagram.com/p/');
+      const containerStyle = isVertical
+        ? 'position:relative;width:100%;max-width:340px;aspect-ratio:9/16;margin:12px auto;overflow:hidden;border-radius:14px;background:#000;'
+        : isSquarePost
+          ? 'position:relative;width:100%;max-width:420px;aspect-ratio:4/5;margin:12px auto;overflow:hidden;border-radius:14px;background:#000;'
+          : 'position:relative;width:100%;aspect-ratio:16/9;margin:12px 0;overflow:hidden;border-radius:14px;background:#000;';
+      const stealthSrc =
+        parsed.platform === 'youtube'
+          ? `${parsed.embedUrl}&autoplay=1&mute=1&loop=1`
+          : parsed.embedUrl;
+      const iframeStyle =
+        parsed.platform === 'youtube'
+          ? 'position:absolute;top:50%;left:0;transform:translateY(-50%);width:100%;height:150%;border:0;pointer-events:none;'
+          : 'position:absolute;top:50%;left:0;transform:translateY(-50%);width:100%;height:136%;border:0;pointer-events:none;';
+      embedHtml = `<div style="${containerStyle}"><iframe src="${stealthSrc}" title="Vidéo produit" style="${iframeStyle}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe></div><p><br></p>`;
     } else {
-      embedHtml = `<p><a href="${rawUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:12px;background:#dc2626;color:#ffffff;font-weight:800;font-size:13px;text-decoration:none;">▶️ Regarder la vidéo</a></p><p><br></p>`;
+      embedHtml = `<p><video src="${parsed.url}" controls playsinline controlsList="nodownload" style="width:100%;max-height:70vh;object-fit:contain;border-radius:14px;margin:10px auto;display:block;background:#000;"></video></p><p><br></p>`;
     }
 
-    document.execCommand('insertHTML', false, embedHtml);
+    const editor = editorRef.current;
+    if (editor) {
+      editor.focus();
+      try {
+        const range = savedRangeRef.current;
+        if (range && editor.contains(range.commonAncestorContainer)) {
+          const sel = window.getSelection();
+          if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          range.deleteContents();
+          const frag = range.createContextualFragment(embedHtml);
+          const lastNode = frag.lastChild;
+          range.insertNode(frag);
+          if (lastNode && sel) {
+            const nextRange = document.createRange();
+            nextRange.setStartAfter(lastNode);
+            nextRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(nextRange);
+          }
+        } else {
+          const frag = document.createRange().createContextualFragment(embedHtml);
+          editor.appendChild(frag);
+        }
+      } catch {
+        editor.insertAdjacentHTML('beforeend', embedHtml);
+      }
+      handleInput();
+    } else {
+      onChange(`${value || ''}${embedHtml}`);
+    }
+
     setVideoUrlInput('');
     setShowVideoMenu(false);
-    handleInput();
   };
 
   const handleInsertSocialConfirm = () => {
@@ -703,26 +906,124 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             </button>
 
             {showVideoMenu && (
-              <div className="absolute top-full mt-1.5 left-0 z-40 bg-slate-950 border border-slate-700 rounded-2xl p-3 shadow-2xl w-72 space-y-2.5 animate-in fade-in-50 zoom-in-95">
+              <div className="absolute top-full mt-1.5 left-0 z-40 bg-slate-950 border border-slate-700 rounded-2xl p-3 shadow-2xl w-72 max-w-[calc(100vw-2rem)] space-y-2.5 animate-in fade-in-50 zoom-in-95">
                 <div className="text-[11px] font-black text-rose-300 uppercase tracking-wider">
-                  🎬 Coller le lien d'une vidéo
+                  🎬 Coller le lien d&apos;une vidéo
                 </div>
                 <p className="text-[10px] text-slate-400">
-                  Compatible YouTube, Vimeo ou lien direct `.mp4` / `.webm`.
+                  Compatible YouTube / Shorts, TikTok, Instagram Reels, Vimeo ou lien direct `.mp4` / `.webm`.
                 </p>
                 <input
                   type="url"
                   value={videoUrlInput}
                   onChange={(e) => setVideoUrlInput(e.target.value)}
-                  placeholder="https://youtube.com/watch?v=... ou .mp4"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleInsertVideoConfirm();
+                    }
+                  }}
+                  placeholder="https://youtu.be/... ou TikTok / Instagram / .mp4"
                   className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono focus:border-rose-500 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleInsertVideoConfirm}
-                  className="w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-black cursor-pointer"
+                  disabled={!videoUrlInput.trim()}
+                  className="w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-45 text-white text-xs font-black cursor-pointer"
                 >
                   Intégrer la vidéo
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 3-bis. Insérer un Slide / Carrousel Photos (Prestations, Avant-Après, Galerie) */}
+          <div className="relative">
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                saveSelection();
+              }}
+              onClick={() => {
+                playTapBeep();
+                const next = !showSlideMenu;
+                closeAllMenus();
+                setShowSlideMenu(next);
+              }}
+              className="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-950/80 hover:bg-slate-950 text-cyan-400 border border-slate-800 text-xs font-bold transition cursor-pointer shadow-xs active:scale-95"
+              title="Insérer un Slide / Carrousel de photos (Prestations, Réalisations, Avant/Après)"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline text-[10px]">Slide</span>
+            </button>
+
+            {showSlideMenu && (
+              <div className="absolute top-full mt-1.5 left-0 z-40 bg-slate-950 border border-slate-700 rounded-2xl p-3 shadow-2xl w-80 space-y-2.5 animate-in fade-in-50 zoom-in-95">
+                <div className="text-[11px] font-black text-cyan-300 uppercase tracking-wider">
+                  🎞️ Insérer un Slide / Carrousel Photos
+                </div>
+                <p className="text-[10px] text-slate-400">
+                  Idéal pour les prestations de service, réalisations avant/après ou galeries produits.
+                </p>
+                <input
+                  type="text"
+                  value={slideTitleInput}
+                  onChange={(e) => setSlideTitleInput(e.target.value)}
+                  placeholder="Titre du slide (ex: Nos réalisations)"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:border-cyan-500 focus:outline-none"
+                />
+
+                <input
+                  ref={slideFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleSlidePhotoUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => slideFileInputRef.current?.click()}
+                  className="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-dashed border-cyan-500/50 text-cyan-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Ajouter des photos depuis le téléphone</span>
+                </button>
+
+                {slideUploadedUrls.length > 0 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {slideUploadedUrls.map((src, idx) => (
+                      <div key={idx} className="relative w-12 h-12 rounded-lg overflow-hidden shrink-0 border border-slate-700">
+                        <img src={src} alt={`Slide ${idx + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setSlideUploadedUrls((prev) => prev.filter((_, i) => i !== idx))}
+                          className="absolute top-0 right-0 bg-black/70 text-white text-[9px] px-1 cursor-pointer"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <textarea
+                  rows={2}
+                  value={slideUrlsInput}
+                  onChange={(e) => setSlideUrlsInput(e.target.value)}
+                  placeholder="Ou collez des liens d'images (1 par ligne)..."
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-white font-mono focus:border-cyan-500 focus:outline-none"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleInsertSlideConfirm}
+                  disabled={slideUploadedUrls.length === 0 && !slideUrlsInput.trim()}
+                  className="w-full py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white text-xs font-black cursor-pointer"
+                >
+                  Intégrer le Slide ({slideUploadedUrls.length + slideUrlsInput.split(/[\n,]+/).filter((s) => /^https?:\/\//i.test(s.trim())).length} photo(s))
                 </button>
               </div>
             )}
@@ -870,7 +1171,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                     style={{ backgroundColor: hl.bg, color: hl.text, border: `1px solid ${hl.border}` }}
                   >
                     <span>{hl.name}</span>
-                    <Sparkles className="w-3 h-3" />
+                    <Highlighter className="w-3 h-3" />
                   </button>
                 ))}
               </div>
@@ -1143,6 +1444,25 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             )}
           </div>
 
+          {/* Assistant IA Rédaction & Image sur-mesure (Gemini) */}
+          <button
+            type="button"
+            onClick={() => {
+              playTapBeep();
+              closeAllMenus();
+              setShowAiPanel((prev) => !prev);
+            }}
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-black transition cursor-pointer ${
+              showAiPanel
+                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-indigo-400 shadow-sm'
+                : 'bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border-indigo-400/40'
+            }`}
+            title="Générer une description unique ou une image grâce à l'IA"
+          >
+            <Bot className="w-3.5 h-3.5 text-amber-300" />
+            <span className="text-[10.5px]">IA Rédaction</span>
+          </button>
+
           {/* Modèle de Description Complète */}
           <button
             type="button"
@@ -1151,7 +1471,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             title="Insérer une structure e-commerce complète prête à l'emploi"
           >
             <Wand2 className="w-3.5 h-3.5 text-amber-400" />
-            <span className="hidden sm:inline text-[10px]">Modèle Pro</span>
+            <span className="hidden sm:inline text-[10px]">Modèle</span>
           </button>
         </div>
 
@@ -1183,6 +1503,105 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           </button>
         </div>
       </div>
+
+      {/* -------------------------------------------------------------------
+          PANNEAU ASSISTANT IA INTÉGRÉ (DESCRIPTION UNIQUE GEMINI + IMAGE IA)
+         ------------------------------------------------------------------- */}
+      {showAiPanel && (
+        <div className="p-3 bg-gradient-to-br from-slate-900 via-indigo-950/60 to-slate-900 border-b border-indigo-500/30 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-black text-indigo-200">
+              <Bot className="w-3.5 h-3.5 text-amber-400" />
+              <span>Assistant IA Rédaction & Visuel sur-mesure</span>
+            </div>
+            {productContext?.name && (
+              <span className="text-[10px] font-bold text-slate-400 truncate max-w-[180px]">
+                Offre : {productContext.name}
+              </span>
+            )}
+          </div>
+
+          <textarea
+            rows={2}
+            value={aiBrief}
+            onChange={(e) => setAiBrief(e.target.value)}
+            placeholder="Décrivez en 1 phrase vos points clés (ex: montre étanche acier inox, garantie 1 an, livraison 24h, promo -20%...)"
+            className="w-full rounded-xl bg-slate-950/90 border border-indigo-500/30 focus:border-indigo-400 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 outline-none resize-none"
+          />
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'persuasif', label: '🔥 Persuasif' },
+                { id: 'luxe', label: '💎 Luxe' },
+                { id: 'court', label: '⚡ Court' },
+                { id: 'service', label: '🛠️ Prestation' },
+                { id: 'digital', label: '💻 Digital' },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setAiTone(t.id);
+                }}
+                className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                  aiTone === t.id
+                    ? 'bg-indigo-600 text-white border-indigo-400'
+                    : 'bg-slate-900/80 text-slate-300 border-slate-700 hover:border-indigo-400/50'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              disabled={isAiGenerating || isAiImageGenerating}
+              onClick={() => handleAiGenerateDescription('generate')}
+              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-50 text-white text-[11px] font-black flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+            >
+              {isAiGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5 text-amber-300" />}
+              <span>{isAiGenerating ? 'Rédaction IA...' : 'Générer la description'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isAiGenerating || isAiImageGenerating}
+              onClick={() => handleAiGenerateDescription('improve')}
+              className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 border border-slate-700 text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Wand2 className="w-3.5 h-3.5 text-amber-400" />
+              <span>Améliorer mon texte</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isAiGenerating || isAiImageGenerating}
+              onClick={handleAiInsertImage}
+              className="px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 disabled:opacity-50 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              {isAiImageGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageIcon className="w-3.5 h-3.5" />}
+              <span>{isAiImageGenerating ? 'Création image...' : 'Insérer image IA'}</span>
+            </button>
+          </div>
+
+          {aiFeedback && (
+            <div
+              className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border ${
+                aiFeedback.type === 'success'
+                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                  : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+              }`}
+            >
+              {aiFeedback.text}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* -------------------------------------------------------------------
           ZONE D'ÉDITION & APERÇU EN DIRECT SYNCHRONISÉ
@@ -1250,11 +1669,18 @@ export const ProductRichDescription: React.FC<ProductRichDescriptionProps> = ({
   content,
   storeName = "notre boutique",
   className = "",
-  theme = 'dark'
+  theme = 'light'
 }) => {
+  const isDark = theme === 'dark';
+  const baseTextClass = isDark ? 'text-slate-100' : 'text-slate-800';
+  const mutedTextClass = isDark ? 'text-slate-300' : 'text-slate-600';
+  const headingClass = isDark
+    ? '[&_h2]:text-blue-300 [&_h3]:text-sky-300 [&_strong]:text-white [&_b]:text-white [&_li]:text-slate-100 [&_p]:text-slate-100 [&_th]:bg-slate-800 [&_th]:text-white [&_th]:border-slate-700 [&_td]:border-slate-700 [&_td]:text-slate-200'
+    : '[&_h2]:text-blue-700 [&_h3]:text-slate-900 [&_strong]:text-slate-950 [&_b]:text-slate-950 [&_li]:text-slate-800 [&_p]:text-slate-800 [&_th]:bg-blue-50 [&_th]:text-blue-950 [&_th]:border-blue-100 [&_td]:border-slate-200 [&_td]:text-slate-800';
+
   if (!content || !content.trim()) {
     return (
-      <p className={`leading-relaxed text-xs text-muted ${className}`}>
+      <p className={`leading-relaxed text-sm ${mutedTextClass} ${className}`}>
         Produit de qualité supérieure sélectionné par {storeName}. Idéal pour votre consommation quotidienne, emballé soigneusement et prêt à être livré en express.
       </p>
     );
@@ -1266,7 +1692,7 @@ export const ProductRichDescription: React.FC<ProductRichDescriptionProps> = ({
   if (isHtml) {
     return (
       <div 
-        className={`rich-description-render text-xs leading-relaxed space-y-1.5 text-body [&_li]:text-body [&_strong]:text-body [&_strong]:font-black [&_b]:text-body [&_b]:font-black [&_h2]:text-sm [&_h2]:font-black [&_h2]:text-indigo-500 [&_h2]:mt-3 [&_h2]:mb-1 [&_h3]:text-xs [&_h3]:font-black [&_h3]:text-amber-500 [&_h3]:mt-2 [&_h3]:mb-0.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_p]:mb-1.5 [&_img]:max-w-full [&_img]:rounded-xl [&_img]:my-2 ${className}`}
+        className={`rich-description-render text-sm leading-relaxed space-y-2 ${baseTextClass} ${headingClass} [&_strong]:font-bold [&_b]:font-bold [&_h2]:text-base [&_h2]:font-black [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h3]:text-sm [&_h3]:font-bold [&_h3]:mt-3 [&_h3]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1.5 [&_p]:mb-2 [&_table]:w-full [&_table]:border-collapse [&_th]:p-2 [&_th]:border [&_td]:p-2 [&_td]:border [&_img]:max-w-full [&_img]:rounded-xl [&_img]:my-3 ${className}`}
         dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(content) }}
       />
     );
@@ -1274,7 +1700,7 @@ export const ProductRichDescription: React.FC<ProductRichDescriptionProps> = ({
 
   // Sinon affichage texte avec conservation des retours à la ligne
   return (
-    <p className={`leading-relaxed text-xs whitespace-pre-line text-body ${className}`}>
+    <p className={`leading-relaxed text-sm whitespace-pre-line ${baseTextClass} ${className}`}>
       {content}
     </p>
   );

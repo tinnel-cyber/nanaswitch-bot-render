@@ -22,10 +22,10 @@ export const MegaStoreFooter: React.FC<MegaStoreFooterProps> = ({
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
-  const effectiveStoreName = customConfig?.storeName || storeName || 'You&Me Shop';
-  const effectivePhone = customConfig?.customization?.footer?.contactPhone || customConfig?.whatsappNumber || customConfig?.supportPhone || whatsappPhone || '+221 77 000 00 00';
-  const effectiveAddress = customConfig?.customization?.footer?.address || customConfig?.footerAddress || "Zone Commerciale Express • Livraison partout en Afrique de l'Ouest";
-  const effectiveEmail = customConfig?.customization?.footer?.email || customConfig?.footerEmail || 'support@nanasore.com';
+  const effectiveStoreName = customConfig?.storeName || storeName || 'Boutique Officielle';
+  const effectivePhone = customConfig?.customization?.footer?.contactPhone || customConfig?.whatsappNumber || customConfig?.supportPhone || whatsappPhone || '';
+  const effectiveAddress = customConfig?.customization?.footer?.address || customConfig?.footerAddress || "Boutique en ligne officielle • Livraison rapide";
+  const effectiveEmail = customConfig?.customization?.footer?.email || customConfig?.footerEmail || '';
   const effectiveAbout = customConfig?.customization?.footer?.aboutText || customConfig?.footerAboutText;
   const showPayments = customConfig?.paymentIconsVisible !== false;
   const copyrightText = customConfig?.customization?.footer?.copyright || customConfig?.copyrightText || `© ${new Date().getFullYear()} ${effectiveStoreName}. Tous droits réservés. Propulsé par Nanasore Cloud.`;

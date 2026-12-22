@@ -53,7 +53,7 @@ export function getOrCreateTabCasierSession(
             parsed.sellerRole = activeCashier.role;
             sessionStorage.setItem(tabStorageKey, JSON.stringify(parsed));
             // Sync async Firestore
-            syncCasierSessionTostorage(parsed).catch(console.warn);
+            syncCasierSessionToFirestore(parsed).catch(console.warn);
           }
           return parsed;
         }

@@ -10,6 +10,11 @@ interface LiveDropSectionProps {
   products: LiveProductItem[];
   onOpenTunnel: (product: LiveProductItem) => void;
   onAddToCart?: (product: LiveProductItem) => void;
+  onBuyNow?: (product: LiveProductItem) => void;
+  onWhatsAppOrder?: (product: LiveProductItem) => void;
+  whatsappPhone?: string;
+  enableWhatsappOrder?: boolean;
+  enableDirectBuy?: boolean;
   isPublicView?: boolean;
   isAdminPreview?: boolean;
   storeSlug?: string;
@@ -22,6 +27,11 @@ export const LiveDropSection: React.FC<LiveDropSectionProps> = ({
   products,
   onOpenTunnel,
   onAddToCart,
+  onBuyNow,
+  onWhatsAppOrder,
+  whatsappPhone,
+  enableWhatsappOrder,
+  enableDirectBuy,
   isPublicView,
   isAdminPreview,
   storeSlug,
@@ -69,6 +79,11 @@ export const LiveDropSection: React.FC<LiveDropSectionProps> = ({
               lotIndex={idx}
               onOpenTunnel={onOpenTunnel}
               onAddToCart={onAddToCart}
+              onBuyNow={onBuyNow}
+              onWhatsAppOrder={onWhatsAppOrder}
+              whatsappPhone={whatsappPhone}
+              enableWhatsappOrder={enableWhatsappOrder}
+              enableDirectBuy={enableDirectBuy}
               isPublicView={isPublicView}
               isAdminPreview={isAdminPreview}
               storeSlug={storeSlug}

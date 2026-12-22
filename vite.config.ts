@@ -6,8 +6,8 @@ import { defineConfig } from 'vite';
 export default defineConfig(() => {
   return {
     define: {
-      'process.env.LAMBDA_URL': JSON.stringify(process.env.LAMBDA_URL || process.env.AWS_LAMBDA_URL || process.env.VITE_AWS_LAMBDA_URL || ''),
-      'process.env.AWS_LAMBDA_URL': JSON.stringify(process.env.AWS_LAMBDA_URL || process.env.LAMBDA_URL || process.env.VITE_AWS_LAMBDA_URL || ''),
+      'process.env.LAMBDA_URL': JSON.stringify('/aws-lambda'),
+      'process.env.AWS_LAMBDA_URL': JSON.stringify('/aws-lambda'),
       'process.env.VITE_API_URL': JSON.stringify(process.env.VITE_API_URL || 'https://p02--nanaswitch-bot--p8yx28yyjhbx.code.run'),
       'process.env.VITE_PAYMENT_API_URL': JSON.stringify(process.env.VITE_PAYMENT_API_URL || process.env.VITE_API_URL || 'https://p02--nanaswitch-bot--p8yx28yyjhbx.code.run'),
       'process.env.VITE_LIVE_WHIP_URL': JSON.stringify(process.env.VITE_LIVE_WHIP_URL || 'https://p01--nanasore-live--p8yx28yyjhbx.code.run'),
@@ -20,13 +20,6 @@ export default defineConfig(() => {
       dedupe: ['react', 'react-dom'],
       alias: {
         '@': path.resolve(__dirname, '.'),
-        'firebase/firestore': path.resolve(__dirname, 'src/lib/supabaseBridge.ts'),
-        'firebase/app': path.resolve(__dirname, 'src/lib/supabaseBridge.ts'),
-        'firebase/auth': path.resolve(__dirname, 'src/lib/supabaseBridge.ts'),
-        'firebase/storage': path.resolve(__dirname, 'src/lib/supabaseBridge.ts'),
-        'firebase/database': path.resolve(__dirname, 'src/lib/supabaseBridge.ts'),
-        'firebase/functions': path.resolve(__dirname, 'src/lib/supabaseBridge.ts'),
-        'firebase': path.resolve(__dirname, 'src/lib/supabaseBridge.ts'),
         '@daily-co/daily-js': path.resolve(__dirname, 'src/lib/supabaseBridge.ts'),
       },
     },
@@ -66,7 +59,8 @@ export default defineConfig(() => {
       },
     },
     build: {
-      target: 'esnext',
+      target: 'es2020', // Compatible smartphones Android d'entrée de gamme + WebView
+      cssCodeSplit: true, // Réduit le CSS critique au chargement initial 3G (< 3s)
       sourcemap: false, // 🔒 Désactive la génération des Source Maps en production
       minify: 'esbuild', // 🔒 Minification native ultra-rapide et stable à 100%
       chunkSizeWarningLimit: 1200,
@@ -81,6 +75,33 @@ export default defineConfig(() => {
             }
             if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
               return 'react-core';
+            }
+            if (id.includes('node_modules/@supabase/')) {
+              return 'supabase-vendor';
+            }
+            if (id.includes('node_modules/lucide-react/')) {
+              return 'icons-vendor';
+            }
+            if (id.includes('node_modules/motion/') || id.includes('node_modules/framer-motion/')) {
+              return 'motion-vendor';
+            }
+            if (id.includes('node_modules/bwip-js/')) {
+              return 'bwip-barcode';
+            }
+            if (id.includes('node_modules/@xyflow/')) {
+              return 'xyflow-vendor';
+            }
+            if (id.includes('node_modules/jspdf/') || id.includes('node_modules/pdfjs-dist/')) {
+              return 'pdf-vendor';
+            }
+            if (id.includes('node_modules/hls.js/') || id.includes('node_modules/plyr')) {
+              return 'video-player-vendor';
+            }
+            if (id.includes('node_modules/leaflet/') || id.includes('node_modules/react-leaflet/')) {
+              return 'maps-vendor';
+            }
+            if (id.includes('node_modules/@dnd-kit/')) {
+              return 'dnd-vendor';
             }
           },
         },

@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { Express, Request, Response } from 'express';
 import { createClient } from '@supabase/supabase-js';
 
@@ -60,23 +62,87 @@ function verifyUnsubscribeToken(token: string): { tenantId: string; email: strin
   }
 }
 
-async function resolveAuthenticatedTenant(req: Request): Promise<{ authorized: boolean; userId: string | null }> {
+async function resolveAuthenticatedTenant(req: Request): Promise<{
+  authorized: boolean;
+  authUid: string | null;
+  userId: string | null;
+}> {
   const adminSecret = process.env.ADMIN_API_KEY || process.env.INTERNAL_API_SECRET || '';
   const providedSecret = String(req.headers['x-admin-api-key'] || req.headers['x-internal-secret'] || '');
   const authHeader = String(req.headers.authorization || '');
   const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 
   if (adminSecret && providedSecret && providedSecret === adminSecret) {
-    return { authorized: true, userId: null };
+    return { authorized: true, authUid: null, userId: null };
   }
   if (bearerToken && supabaseAdmin) {
     const { data, error } = await supabaseAdmin.auth.getUser(bearerToken);
     if (!error && data?.user) {
       const tid = String(data.user.user_metadata?.tenant_id || data.user.user_metadata?.store_id || data.user.id);
-      return { authorized: true, userId: tid };
+      return { authorized: true, authUid: data.user.id, userId: tid };
     }
   }
-  return { authorized: false, userId: null };
+  return { authorized: false, authUid: null, userId: null };
+}
+
+/**
+ * Résout et vérifie l'appartenance d'un tenantId / universeId demandé à l'utilisateur authentifié.
+ * Empêche tout accès ou mélange entre l'Univers A, B et C ou entre comptes différents.
+ */
+async function resolveAuthorizedUniverseTenantId(
+  auth: { authorized: boolean; authUid: string | null; userId: string | null },
+  requestedTenantId?: unknown
+): Promise<string | null> {
+  const cleanRequested = String(requestedTenantId || '').trim();
+  const isGeneric = !cleanRequested || cleanRequested === 'default' || cleanRequested === 'undefined' || cleanRequested === 'null';
+
+  if (isGeneric) {
+    return auth.userId || auth.authUid || 'nanasore_central_hub';
+  }
+
+  // Appel interne admin autorisé
+  if (!auth.authUid) {
+    return cleanRequested;
+  }
+
+  // Correspondance directe avec l'UID utilisateur ou son store par défaut
+  if (
+    cleanRequested === auth.authUid ||
+    cleanRequested === auth.userId ||
+    cleanRequested === `store-${auth.authUid.slice(0, 8)}`
+  ) {
+    return cleanRequested;
+  }
+
+  // Vérification stricte de propriété de l'Univers dans Supabase (`merchants` puis `universes`)
+  if (supabaseAdmin) {
+    try {
+      const { data: merchantRow } = await supabaseAdmin
+        .from('merchants')
+        .select('id, owner_id')
+        .eq('id', cleanRequested)
+        .maybeSingle();
+      if (merchantRow && String(merchantRow.owner_id) === auth.authUid) {
+        return cleanRequested;
+      }
+    } catch {}
+
+    try {
+      const { data: universeRow } = await supabaseAdmin
+        .from('universes')
+        .select('id, owner_id, user_id')
+        .eq('id', cleanRequested)
+        .maybeSingle();
+      if (
+        universeRow &&
+        (String(universeRow.owner_id || '') === auth.authUid || String(universeRow.user_id || '') === auth.authUid)
+      ) {
+        return cleanRequested;
+      }
+    } catch {}
+  }
+
+  return null;
 }
 
 /**
@@ -264,7 +330,11 @@ export function attachCampaignsRoutes(app: Express): void {
         scheduledAt,
       } = body;
 
-      const tenantId = auth.userId || (rawTenantId && rawTenantId !== 'default' ? String(rawTenantId) : 'nanasore_central_hub');
+      const tenantId = await resolveAuthorizedUniverseTenantId(auth, rawTenantId);
+      if (!tenantId) {
+        res.status(403).json({ error: 'Accès refusé : vous n\'êtes pas propriétaire de cet univers.' });
+        return;
+      }
       const brevoApiKey = process.env.BREVO_API_KEY || process.env.BREVO_SMTP_KEY || '';
 
       if (!brevoApiKey || brevoApiKey.length < 10) {
@@ -593,8 +663,12 @@ export function attachCampaignsRoutes(app: Express): void {
         res.status(401).json({ error: 'Authentification requise.' });
         return;
       }
-      const tenantId = auth.userId || String(req.query.tenantId || '');
-      if (!supabaseAdmin || !tenantId) {
+      const tenantId = await resolveAuthorizedUniverseTenantId(auth, req.query.tenantId);
+      if (!tenantId) {
+        res.status(403).json({ error: 'Accès refusé à cet univers.' });
+        return;
+      }
+      if (!supabaseAdmin) {
         res.json({ success: true, campaigns: [], suppressedCount: 0, suppressedList: [] });
         return;
       }
@@ -635,8 +709,12 @@ export function attachCampaignsRoutes(app: Express): void {
         res.status(401).json({ error: 'Authentification requise.' });
         return;
       }
-      const tenantId = auth.userId || String(req.query.tenantId || '');
-      if (!supabaseAdmin || !tenantId) {
+      const tenantId = await resolveAuthorizedUniverseTenantId(auth, req.query.tenantId);
+      if (!tenantId) {
+        res.status(403).json({ error: 'Accès refusé à cet univers.' });
+        return;
+      }
+      if (!supabaseAdmin) {
         res.json({ success: true, domains: [] });
         return;
       }
@@ -658,7 +736,11 @@ export function attachCampaignsRoutes(app: Express): void {
         res.status(401).json({ error: 'Authentification requise.' });
         return;
       }
-      const tenantId = auth.userId || String(req.body?.tenantId || '');
+      const tenantId = await resolveAuthorizedUniverseTenantId(auth, req.body?.tenantId);
+      if (!tenantId) {
+        res.status(403).json({ error: 'Accès refusé à cet univers.' });
+        return;
+      }
       const cleanDomain = String(req.body?.domain || '')
         .trim()
         .toLowerCase()
@@ -818,4 +900,508 @@ export function attachCampaignsRoutes(app: Express): void {
       }
     }, 60_000).unref();
   }
+
+  // =========================================================================
+  // 7. RECHARGE SÉCURISÉE DES CRÉDITS E-MAIL PAR UNIVERS (CÔTÉ SERVEUR)
+  // =========================================================================
+  app.post('/api/campaigns/credits/recharge', async (req: Request, res: Response): Promise<void> => {
+    try {
+      const auth = await resolveAuthenticatedTenant(req);
+      if (!auth.authorized) {
+        res.status(401).json({ error: 'Authentification requise.' });
+        return;
+      }
+
+      const tenantId = await resolveAuthorizedUniverseTenantId(auth, req.body?.tenantId);
+      if (!tenantId) {
+        res.status(403).json({ error: 'Accès refusé à cet univers.' });
+        return;
+      }
+
+      const creditsToAdd = Math.floor(Number(req.body?.creditsToAdd || 0));
+      const transactionId = String(req.body?.transactionId || '').trim();
+      const packName = String(req.body?.packName || 'Pack Crédits E-mail').trim();
+      const paymentMethod = String(req.body?.paymentMethod || 'ultimate_checkout').trim();
+      const amountPaid = Number(req.body?.amountPaid || 0) || 0;
+
+      if (!Number.isFinite(creditsToAdd) || creditsToAdd <= 0 || creditsToAdd > 500000) {
+        res.status(400).json({ error: 'Nombre de crédits invalide.' });
+        return;
+      }
+      if (!transactionId || transactionId.length < 4) {
+        res.status(400).json({ error: 'Référence de paiement (transactionId) requise.' });
+        return;
+      }
+      if (!supabaseAdmin) {
+        res.status(503).json({ error: 'Base de données Supabase indisponible.' });
+        return;
+      }
+
+      // Anti-replay : vérifier si cette transaction a déjà crédité des e-mails
+      try {
+        const { data: existingLog } = await supabaseAdmin
+          .from('payment_logs')
+          .select('id, status, metadata')
+          .eq('transaction_id', transactionId)
+          .maybeSingle();
+        if (existingLog?.metadata?.emailCreditsCredited) {
+          res.status(409).json({ error: 'Cette transaction a déjà été créditée.' });
+          return;
+        }
+      } catch {}
+
+      const { data: tenantRow } = await supabaseAdmin
+        .from('tenants')
+        .select('id, email_credits')
+        .eq('id', tenantId)
+        .maybeSingle();
+
+      const currentCredits = Number(tenantRow?.email_credits ?? 0);
+      const nextCredits = currentCredits + creditsToAdd;
+
+      if (tenantRow) {
+        const { error: updErr } = await supabaseAdmin
+          .from('tenants')
+          .update({ email_credits: nextCredits })
+          .eq('id', tenantId);
+        if (updErr) {
+          res.status(500).json({ error: updErr.message });
+          return;
+        }
+      } else {
+        const { error: insErr } = await supabaseAdmin
+          .from('tenants')
+          .insert({ id: tenantId, email_credits: nextCredits });
+        if (insErr) {
+          res.status(500).json({ error: insErr.message });
+          return;
+        }
+      }
+
+      // Journaliser l'attribution pour anti-replay
+      try {
+        await supabaseAdmin.from('payment_logs').insert({
+          transaction_id: transactionId,
+          tenant_id: tenantId,
+          amount: amountPaid,
+          currency: 'XOF',
+          provider: paymentMethod,
+          status: 'SUCCESS',
+          metadata: {
+            type: 'email_credits_recharge',
+            packName,
+            creditsToAdd,
+            emailCreditsCredited: true,
+          },
+        });
+      } catch {}
+
+      res.json({
+        success: true,
+        tenantId,
+        creditsAdded: creditsToAdd,
+        remainingCredits: nextCredits,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || 'Erreur serveur lors de la recharge.' });
+    }
+  });
+
+  // =========================================================================
+  // SÉQUENCES D'AUTOMATISATION E-MAIL (WORKFLOWS PANIER ABANDONNÉ, ONBOARDING, DETTE)
+  // =========================================================================
+  const AUTOMATIONS_FILE = path.resolve(
+    process.env.DATA_DIR || path.join(process.cwd(), 'data'),
+    'email_automations.json'
+  );
+
+  const readAutomationsStore = (): Record<string, any[]> => {
+    try {
+      if (fs.existsSync(AUTOMATIONS_FILE)) {
+        const raw = fs.readFileSync(AUTOMATIONS_FILE, 'utf8');
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {}
+    return {};
+  };
+
+  const writeAutomationsStore = (store: Record<string, any[]>) => {
+    try {
+      fs.mkdirSync(path.dirname(AUTOMATIONS_FILE), { recursive: true });
+      fs.writeFileSync(AUTOMATIONS_FILE, JSON.stringify(store, null, 2), 'utf8');
+    } catch (err) {
+      console.warn('[EMAIL AUTOMATIONS SAVE WARN]', err);
+    }
+  };
+
+  app.get('/api/email/automations', async (req: Request, res: Response) => {
+    const auth = await resolveAuthenticatedTenant(req);
+    if (!auth.authorized) {
+      res.status(401).json({ success: false, error: 'Authentification requise.' });
+      return;
+    }
+    const tenantKey = String(req.query.tenantId || auth.userId || 'default').trim();
+    const store = readAutomationsStore();
+    res.json({ success: true, tenantId: tenantKey, automations: store[tenantKey] || [] });
+  });
+
+  app.post('/api/email/automations', async (req: Request, res: Response) => {
+    const auth = await resolveAuthenticatedTenant(req);
+    if (!auth.authorized) {
+      res.status(401).json({ success: false, error: 'Authentification requise.' });
+      return;
+    }
+    const { tenantId, automations } = req.body || {};
+    const tenantKey = String(tenantId || auth.userId || 'default').trim();
+    if (!Array.isArray(automations)) {
+      res.status(400).json({ success: false, error: 'Tableau automations requis.' });
+      return;
+    }
+    const sanitized = automations.slice(0, 25).map((seq: any) => ({
+      id: String(seq.id || `seq_${Date.now()}`),
+      name: String(seq.name || 'Séquence Automatique').slice(0, 120),
+      trigger: String(seq.trigger || 'ABANDONED_CART'),
+      active: Boolean(seq.active),
+      sentCount: Number(seq.sentCount || 0),
+      updatedAt: new Date().toISOString(),
+      steps: Array.isArray(seq.steps)
+        ? seq.steps.slice(0, 10).map((st: any, idx: number) => ({
+            id: String(st.id || `st_${idx}`),
+            delayHours: Math.max(0, Math.min(720, Number(st.delayHours) || 0)),
+            subject: String(st.subject || 'Suivi de votre commande').slice(0, 180),
+            htmlBody: String(st.htmlBody || '').slice(0, 50_000),
+          }))
+        : [],
+    }));
+    const store = readAutomationsStore();
+    store[tenantKey] = sanitized;
+    writeAutomationsStore(store);
+    res.json({ success: true, tenantId: tenantKey, automations: sanitized });
+  });
+
+  app.post('/api/email/automations/trigger', async (req: Request, res: Response) => {
+    const auth = await resolveAuthenticatedTenant(req);
+    if (!auth.authorized) {
+      res.status(401).json({ success: false, error: 'Authentification requise.' });
+      return;
+    }
+    const { tenantId, trigger, recipientEmail, recipientName = 'Client', variables = {} } = req.body || {};
+    const cleanEmail = String(recipientEmail || '').trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      res.status(400).json({ success: false, error: 'recipientEmail valide requis.' });
+      return;
+    }
+
+    const tenantKey = String(tenantId || auth.userId || 'default').trim();
+    const store = readAutomationsStore();
+    const list = store[tenantKey] || [];
+    const matching = list.filter((s: any) => s.active && s.trigger === String(trigger || ''));
+    if (matching.length === 0) {
+      res.json({ success: true, triggered: 0, message: 'Aucune séquence active pour ce déclencheur.' });
+      return;
+    }
+
+    const brevoApiKey = process.env.BREVO_API_KEY || process.env.BREVO_SMTP_KEY || '';
+    const applyVars = (raw: string) =>
+      String(raw || '')
+        .replace(/\{\{\s*first_name\s*\}\}/gi, String(variables.first_name || recipientName || 'Client'))
+        .replace(/\{\{\s*last_name\s*\}\}/gi, String(variables.last_name || ''))
+        .replace(/\{\{\s*full_name\s*\}\}/gi, String(variables.full_name || recipientName || 'Client'))
+        .replace(/\{\{\s*client_email\s*\}\}/gi, String(cleanEmail))
+        .replace(/\{\{\s*client_phone\s*\}\}/gi, String(variables.client_phone || ''))
+        .replace(/\{\{\s*vip_tier\s*\}\}/gi, String(variables.vip_tier || 'Client VIP'))
+        .replace(/\{\{\s*store_name\s*\}\}/gi, String(variables.store_name || 'NaNa Store'))
+        .replace(/\{\{\s*order_id\s*\}\}/gi, String(variables.order_id || 'CMD-001'))
+        .replace(/\{\{\s*order_total\s*\}\}/gi, String(variables.order_total || '15 000 FCFA'))
+        .replace(/\{\{\s*debt_balance\s*\}\}/gi, String(variables.debt_balance || '0 FCFA'))
+        .replace(/\{\{\s*product_name\s*\}\}/gi, String(variables.product_name || 'Produit Boutique'))
+        .replace(/\{\{\s*promo_code\s*\}\}/gi, String(variables.promo_code || 'FLASH10'))
+        .replace(/\{\{\s*discount_pct\s*\}\}/gi, String(variables.discount_pct || '-10%'))
+        .replace(/\{\{\s*loyalty_points\s*\}\}/gi, String(variables.loyalty_points || '100 pts'))
+        .replace(/\{\{\s*cart_url\s*\}\}/gi, String(variables.cart_url || 'https://nanasore.com'))
+        .replace(/\{\{\s*payment_url\s*\}\}/gi, String(variables.payment_url || 'https://nanasore.com'));
+
+    let scheduledCount = 0;
+    for (const seq of matching) {
+      for (const step of seq.steps || []) {
+        scheduledCount += 1;
+        const delayMs = Math.min(24 * 3600 * 1000, Math.max(0, Number(step.delayHours || 0) * 3600 * 1000));
+        const dispatchStep = async () => {
+          if (!brevoApiKey) return;
+          try {
+            await fetch('https://api.brevo.com/v3/smtp/email', {
+              method: 'POST',
+              headers: {
+                accept: 'application/json',
+                'content-type': 'application/json',
+                'api-key': brevoApiKey,
+              },
+              body: JSON.stringify({
+                sender: { name: String(variables.store_name || 'Nanasore Team'), email: 'contact@nanasore.com' },
+                to: [{ email: cleanEmail, name: recipientName }],
+                subject: applyVars(step.subject),
+                htmlContent: applyVars(step.htmlBody),
+              }),
+            });
+          } catch (e) {
+            console.warn('[EMAIL AUTOMATION STEP ERR]', e);
+          }
+        };
+        if (delayMs === 0) {
+          void dispatchStep();
+        } else {
+          setTimeout(() => void dispatchStep(), delayMs);
+        }
+      }
+      seq.sentCount = Number(seq.sentCount || 0) + 1;
+    }
+    writeAutomationsStore(store);
+
+    res.json({
+      success: true,
+      triggered: matching.length,
+      scheduledSteps: scheduledCount,
+      brevoConfigured: Boolean(brevoApiKey),
+    });
+  });
+
+  // =========================================================================
+  // A/B TESTING & HEATMAP DE CLICS E-MAIL
+  // =========================================================================
+  const AB_HEATMAP_FILE = path.resolve(
+    process.env.DATA_DIR || path.join(process.cwd(), 'data'),
+    'email_ab_heatmaps.json'
+  );
+
+  const readAbStore = (): Record<string, any[]> => {
+    try {
+      if (fs.existsSync(AB_HEATMAP_FILE)) {
+        const parsed = JSON.parse(fs.readFileSync(AB_HEATMAP_FILE, 'utf8'));
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {}
+    return {};
+  };
+
+  const writeAbStore = (store: Record<string, any[]>) => {
+    try {
+      fs.mkdirSync(path.dirname(AB_HEATMAP_FILE), { recursive: true });
+      fs.writeFileSync(AB_HEATMAP_FILE, JSON.stringify(store, null, 2), 'utf8');
+    } catch (err) {
+      console.warn('[EMAIL AB STORE WARN]', err);
+    }
+  };
+
+  const TRANSPARENT_GIF = Buffer.from(
+    'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+    'base64'
+  );
+
+  function instrumentEmailForAbAndHeatmap(
+    rawHtml: string,
+    campaignId: string,
+    variant: 'A' | 'B'
+  ): { html: string; links: { id: string; url: string; label: string }[] } {
+    const links: { id: string; url: string; label: string }[] = [];
+    let linkCounter = 0;
+
+    const rewritten = String(rawHtml || '').replace(
+      /<a\b([^>]*?)href=["']([^"']+)["']([^>]*)>([\s\S]*?)<\/a>/gi,
+      (full, pre, href, post, inner) => {
+        const cleanHref = String(href || '').trim();
+        if (!cleanHref || cleanHref.startsWith('#') || cleanHref.startsWith('mailto:') || cleanHref.startsWith('{{')) {
+          return full;
+        }
+        if (!/^https?:\/\//i.test(cleanHref)) return full;
+
+        linkCounter += 1;
+        const lid = `L${linkCounter}`;
+        const plainLabel = String(inner || '').replace(/<[^>]+>/g, '').trim() || `Lien #${linkCounter}`;
+        links.push({ id: lid, url: cleanHref, label: plainLabel.slice(0, 60) });
+        const trackUrl = `${PUBLIC_API_BASE}/api/email/track/click?cid=${encodeURIComponent(campaignId)}&v=${variant}&lid=${encodeURIComponent(lid)}&url=${encodeURIComponent(cleanHref)}`;
+        return `<a${pre}href="${trackUrl}"${post}>${inner}</a>`;
+      }
+    );
+
+    const openPixel = `<img src="${PUBLIC_API_BASE}/api/email/track/open?cid=${encodeURIComponent(campaignId)}&v=${variant}" width="1" height="1" alt="" style="display:none;border:0;" />`;
+    const htmlWithPixel = rewritten.includes('</body>')
+      ? rewritten.replace('</body>', `${openPixel}</body>`)
+      : `${rewritten}\n${openPixel}`;
+
+    return { html: htmlWithPixel, links };
+  }
+
+  app.get('/api/email/ab-heatmap', async (req: Request, res: Response) => {
+    const auth = await resolveAuthenticatedTenant(req);
+    if (!auth.authorized) {
+      res.status(401).json({ success: false, error: 'Authentification requise.' });
+      return;
+    }
+    const tenantKey = String(req.query.tenantId || auth.userId || 'default').trim();
+    const store = readAbStore();
+    res.json({ success: true, campaigns: store[tenantKey] || [] });
+  });
+
+  app.post('/api/email/ab-send', async (req: Request, res: Response) => {
+    const auth = await resolveAuthenticatedTenant(req);
+    if (!auth.authorized) {
+      res.status(401).json({ success: false, error: 'Authentification requise.' });
+      return;
+    }
+    const {
+      tenantId,
+      name = 'Campagne A/B',
+      recipients = [],
+      splitRatio = 50,
+      winningMetric = 'CLICK',
+      subjectA,
+      htmlA,
+      subjectB,
+      htmlB,
+      senderName = 'Nanasore Team',
+      senderEmail = 'contact@nanasore.com',
+    } = req.body || {};
+
+    if (!Array.isArray(recipients) || recipients.length === 0 || !subjectA || !subjectB || !htmlA) {
+      res.status(400).json({ success: false, error: 'Destinataires, Sujet A, Sujet B et contenu A requis.' });
+      return;
+    }
+
+    const tenantKey = String(tenantId || auth.userId || 'default').trim();
+    const campaignId = `ab_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`;
+    const ratio = Math.min(90, Math.max(10, Number(splitRatio) || 50)) / 100;
+
+    const cleanRecipients = recipients
+      .map((r: any) => (typeof r === 'string' ? { email: r.trim(), name: r.trim().split('@')[0] } : r))
+      .filter((r: any) => r?.email && String(r.email).includes('@'));
+
+    if (cleanRecipients.length === 0) {
+      res.status(400).json({ success: false, error: 'Aucune adresse e-mail valide.' });
+      return;
+    }
+
+    const splitIdx = Math.max(1, Math.round(cleanRecipients.length * ratio));
+    const groupA = cleanRecipients.slice(0, splitIdx);
+    const groupB = cleanRecipients.slice(splitIdx).length > 0 ? cleanRecipients.slice(splitIdx) : [];
+
+    const instA = instrumentEmailForAbAndHeatmap(htmlA, campaignId, 'A');
+    const instB = instrumentEmailForAbAndHeatmap(htmlB || htmlA, campaignId, 'B');
+
+    const brevoApiKey = process.env.BREVO_API_KEY || process.env.BREVO_SMTP_KEY || '';
+    const sendGroup = async (list: any[], subj: string, html: string) => {
+      if (!brevoApiKey || list.length === 0) return;
+      for (let i = 0; i < list.length; i += BATCH_SIZE) {
+        const batch = list.slice(i, i + BATCH_SIZE);
+        await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            accept: 'application/json',
+            'content-type': 'application/json',
+            'api-key': brevoApiKey,
+          },
+          body: JSON.stringify({
+            sender: { name: senderName, email: senderEmail },
+            to: batch,
+            subject: subj,
+            htmlContent: html,
+          }),
+        }).catch(() => {});
+      }
+    };
+
+    await Promise.all([
+      sendGroup(groupA, subjectA, instA.html),
+      sendGroup(groupB, subjectB, instB.html),
+    ]);
+
+    const linkMap: Record<string, { id: string; url: string; label: string; clicksA: number; clicksB: number }> = {};
+    for (const l of instA.links) {
+      linkMap[l.id] = { ...l, clicksA: 0, clicksB: 0 };
+    }
+    for (const l of instB.links) {
+      if (!linkMap[l.id]) linkMap[l.id] = { ...l, clicksA: 0, clicksB: 0 };
+    }
+
+    const record = {
+      id: campaignId,
+      tenantId: tenantKey,
+      name: String(name).slice(0, 120),
+      createdAt: new Date().toISOString(),
+      winningMetric: winningMetric === 'OPEN' ? 'OPEN' : 'CLICK',
+      splitRatio: Math.round(ratio * 100),
+      subjectA,
+      subjectB,
+      sentA: groupA.length,
+      sentB: groupB.length,
+      opensA: 0,
+      opensB: 0,
+      clicksA: 0,
+      clicksB: 0,
+      links: Object.values(linkMap),
+    };
+
+    const store = readAbStore();
+    store[tenantKey] = [record, ...(store[tenantKey] || [])].slice(0, 25);
+    writeAbStore(store);
+
+    res.json({
+      success: true,
+      campaign: record,
+      brevoConfigured: Boolean(brevoApiKey),
+    });
+  });
+
+  app.get('/api/email/track/open', (req: Request, res: Response) => {
+    const cid = String(req.query.cid || '').trim();
+    const variant = String(req.query.v || 'A').toUpperCase() === 'B' ? 'B' : 'A';
+    if (cid) {
+      const store = readAbStore();
+      let updated = false;
+      for (const list of Object.values(store)) {
+        const item = list.find((c: any) => c.id === cid);
+        if (item) {
+          if (variant === 'B') item.opensB = Number(item.opensB || 0) + 1;
+          else item.opensA = Number(item.opensA || 0) + 1;
+          updated = true;
+          break;
+        }
+      }
+      if (updated) writeAbStore(store);
+    }
+    res.setHeader('Content-Type', 'image/gif');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.send(TRANSPARENT_GIF);
+  });
+
+  app.get('/api/email/track/click', (req: Request, res: Response) => {
+    const cid = String(req.query.cid || '').trim();
+    const variant = String(req.query.v || 'A').toUpperCase() === 'B' ? 'B' : 'A';
+    const lid = String(req.query.lid || '').trim();
+    const rawTarget = String(req.query.url || 'https://nanasore.com').trim();
+    const safeTarget = /^https?:\/\//i.test(rawTarget) ? rawTarget : 'https://nanasore.com';
+
+    if (cid) {
+      const store = readAbStore();
+      let updated = false;
+      for (const list of Object.values(store)) {
+        const item = list.find((c: any) => c.id === cid);
+        if (item) {
+          if (variant === 'B') item.clicksB = Number(item.clicksB || 0) + 1;
+          else item.clicksA = Number(item.clicksA || 0) + 1;
+          if (lid && Array.isArray(item.links)) {
+            const linkObj = item.links.find((l: any) => l.id === lid);
+            if (linkObj) {
+              if (variant === 'B') linkObj.clicksB = Number(linkObj.clicksB || 0) + 1;
+              else linkObj.clicksA = Number(linkObj.clicksA || 0) + 1;
+            }
+          }
+          updated = true;
+          break;
+        }
+      }
+      if (updated) writeAbStore(store);
+    }
+    res.redirect(302, safeTarget);
+  });
 }

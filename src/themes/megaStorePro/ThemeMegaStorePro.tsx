@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT } from '../../utils/shopifyPlaceholder';
 import { 
   Search, ShoppingCart, Phone, MapPin, ChevronDown, ChevronRight, 
   Menu, X, Store, Baby, Sparkles, Cpu, Home as HomeIcon, Utensils, 
@@ -252,11 +253,11 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
     return () => clearInterval(socialInterval);
   }, []);
 
-  // Synchronisation des produits réels de la vitrine
+  // Synchronisation des produits réels de la vitrine (ZÉRO MOCK)
   const displayProducts = useMemo(() => {
     if (filteredProducts && filteredProducts.length > 0) return filteredProducts;
     if (allProducts && allProducts.length > 0) return allProducts;
-    return DEMO_FLASH_SALE_PRODUCTS;
+    return [];
   }, [filteredProducts, allProducts]);
 
   // Détection du prix maximal et des marques disponibles pour les filtres
@@ -429,57 +430,23 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
             )}
           </div>
 
-          {/* Liens Rapides à droite (Connexion, Devise, Aide, Blog) */}
+          {/* Liens Rapides réels à droite */}
           <div className="flex items-center gap-4 sm:gap-6 uppercase tracking-wider text-[10.5px] shrink-0">
-            <button 
-              type="button" 
-              onClick={() => {
-                playTapBeep();
-                alert("Espace Client : Connectez-vous avec votre numéro WhatsApp ou email pour suivre vos commandes.");
-              }}
-              className="hover:text-white transition flex items-center gap-1 cursor-pointer"
-            >
-              <span>CONNEXION</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
-            </button>
-
-            <button 
-              type="button" 
-              onClick={() => {
-                playTapBeep();
-                alert("Création de compte express Nanasore.");
-              }}
-              className="hidden sm:inline hover:text-white transition cursor-pointer"
-            >
-              INSCRIPTION
-            </button>
-
             <div className="flex items-center gap-1 text-slate-300">
               <span className="text-amber-400 font-bold">XOF CFA</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
             </div>
 
-            <button 
-              type="button" 
-              onClick={() => {
-                playTapBeep();
-                alert("Assistance Nanasore disponible 7j/7 via WhatsApp.");
-              }}
-              className="hover:text-white transition cursor-pointer"
-            >
-              AIDE
-            </button>
-
-            <button 
-              type="button" 
-              onClick={() => {
-                playTapBeep();
-                alert("Blog Nanasore : Conseils E-commerce et nouveautés high-tech.");
-              }}
-              className="hidden md:inline hover:text-white transition cursor-pointer"
-            >
-              BLOG
-            </button>
+            {safeWhatsApp && (
+              <a
+                href={`https://wa.me/${safeWhatsApp.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Bonjour ${displayStoreName || ''}, j'ai besoin d'aide concernant vos produits.`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => playTapBeep()}
+                className="hover:text-white transition cursor-pointer"
+              >
+                AIDE WHATSAPP
+              </a>
+            )}
           </div>
         </div>
       </div>
@@ -595,18 +562,25 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
               </div>
             </div>
 
-            {/* Service Client WhatsApp */}
-            <div className="hidden lg:flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-blue-50 text-[#0056D2] flex items-center justify-center">
-                <Phone className="w-4 h-4" />
-              </div>
-              <div className="text-left leading-tight text-xs">
-                <span className="text-[10px] text-slate-500 font-medium block">Service Client</span>
-                <strong className="text-slate-900 font-black block">
-                  {customConfig?.whatsappNumber || customConfig?.supportPhone || safeWhatsApp || '+221 77 000 00 00'}
-                </strong>
-              </div>
-            </div>
+            {/* Service Client WhatsApp (affiché uniquement si configuré par le vendeur) */}
+            {(customConfig?.whatsappNumber || customConfig?.supportPhone || safeWhatsApp) && (
+              <a
+                href={`https://wa.me/${String(customConfig?.whatsappNumber || customConfig?.supportPhone || safeWhatsApp).replace(/[^0-9]/g, '')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden lg:flex items-center gap-2 hover:opacity-80 transition"
+              >
+                <div className="w-8 h-8 rounded-full bg-blue-50 text-[#0056D2] flex items-center justify-center">
+                  <Phone className="w-4 h-4" />
+                </div>
+                <div className="text-left leading-tight text-xs">
+                  <span className="text-[10px] text-slate-500 font-medium block">Service Client</span>
+                  <strong className="text-slate-900 font-black block">
+                    {customConfig?.whatsappNumber || customConfig?.supportPhone || safeWhatsApp}
+                  </strong>
+                </div>
+              </a>
+            )}
 
             {/* Panier d'achat avec montant */}
             <button 
@@ -667,53 +641,36 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
               type="button"
               onClick={() => {
                 playTapBeep();
-                alert("Rayons & Modes : Affichage modulable haute densité activé.");
+                setViewMode('catalog');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               className="hover:text-[#0056D2] flex items-center gap-1 cursor-pointer transition shrink-0"
             >
-              <span>RAYONS & MODES</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              <span>OFFRES & PROMOS</span>
             </button>
 
             <button
               type="button"
               onClick={() => {
                 playTapBeep();
-                alert("Engagements : Découvrir nos politiques de livraison, CGV et garanties.");
+                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
               }}
               className="hidden md:flex items-center gap-1 hover:text-[#0056D2] cursor-pointer transition shrink-0"
             >
               <span>ENGAGEMENTS</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                alert("Guides Pro : Derniers conseils d'achat et comparatifs tests.");
-              }}
-              className="hidden lg:flex items-center gap-1 hover:text-[#0056D2] cursor-pointer transition shrink-0"
-            >
-              <span>GUIDES PRO</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                playTapBeep();
-                if (safeWhatsApp) {
-                  window.open(`https://wa.me/${safeWhatsApp.replace(/[^0-9]/g, '')}`, '_blank');
-                } else {
-                  alert("Contactez le service client via le bouton WhatsApp.");
-                }
-              }}
-              className="hover:text-[#0056D2] flex items-center gap-1 cursor-pointer transition shrink-0"
-            >
-              <span>CONTACTEZ-NOUS</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-            </button>
+            {safeWhatsApp && (
+              <a
+                href={`https://wa.me/${safeWhatsApp.replace(/[^0-9]/g, '')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => playTapBeep()}
+                className="hover:text-[#0056D2] flex items-center gap-1 cursor-pointer transition shrink-0"
+              >
+                <span>CONTACTEZ-NOUS</span>
+              </a>
+            )}
           </nav>
 
           {/* Raccourci Galerie de Thèmes à droite */}
@@ -763,6 +720,8 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           whatsappPhone={safeWhatsApp}
+          storeName={customConfig?.storeName || storeConfig?.storeName || ''}
+          storeId={(storeConfig as any)?.id || (storeConfig as any)?.storeId || storeConfig?.slug || ''}
         />
       ) : (
         <>
@@ -1406,9 +1365,9 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
                 </span>
               </div>
 
-              {/* Carrousel Horizontal Fluide */}
+              {/* Carrousel Horizontal Fluide (produits réels uniquement) */}
               <div className="flex gap-3.5 overflow-x-auto pb-3 pt-1 px-0.5 scrollbar-thin scrollbar-thumb-blue-400/30 scrollbar-track-transparent">
-                {DEMO_FLASH_SALE_PRODUCTS.map((prod) => (
+                {displayProducts.slice(0, 8).map((prod) => (
                   <div key={prod.id} className="min-w-[215px] sm:min-w-[235px] max-w-[235px] shrink-0">
                     <MegaStoreProductCard
                       product={prod}
@@ -1697,7 +1656,7 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
                             <span className="mega-badge-discount">-{product.discountPercent}%</span>
                           )}
                           <img
-                            src={product.image || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400'}
+                            src={product.image || SHOPIFY_PRODUCT_PLACEHOLDER_LIGHT}
                             alt={product.name}
                             className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                           />
@@ -1843,39 +1802,42 @@ export const ThemeMegaStorePro: React.FC<StoreThemeProps> = (props) => {
       )}
 
       {/* =========================================================================
-          7. POPUP DE PREUVE SOCIALE FLOTTANTE (NOTIFICATION HAUTE CONVERSION)
+          7. POPUP DE PREUVE SOCIALE (UNIQUEMENT SUR VRAIS PRODUITS DE LA BOUTIQUE)
          ========================================================================= */}
-      {showSocialProof && customConfig?.enableLiveSalesPopup !== false && DEMO_FLASH_SALE_PRODUCTS[socialProofIndex] && (
-        <div className="mega-social-popup">
-          <div className="w-12 h-12 rounded bg-slate-50 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center p-1">
-            <img 
-              src={DEMO_FLASH_SALE_PRODUCTS[socialProofIndex].image} 
-              alt={DEMO_FLASH_SALE_PRODUCTS[socialProofIndex].name}
-              className="w-full h-full object-contain"
-            />
-          </div>
-          <div className="flex-1 min-w-0 pr-1">
-            <div className="flex items-center gap-1.5 text-[9.5px] font-bold text-slate-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Consulté à l'instant ({['Dakar', 'Abidjan', 'Lomé', 'Cotonou'][socialProofIndex % 4]})</span>
+      {showSocialProof && customConfig?.enableLiveSalesPopup !== false && displayProducts.length > 0 && displayProducts[socialProofIndex % displayProducts.length] && (() => {
+        const popupProd = displayProducts[socialProofIndex % displayProducts.length];
+        return (
+          <div className="mega-social-popup">
+            <div className="w-12 h-12 rounded bg-slate-50 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center p-1">
+              <img
+                src={popupProd.image}
+                alt={popupProd.name}
+                className="w-full h-full object-contain"
+              />
             </div>
-            <h5 className="text-[11px] font-extrabold text-slate-900 truncate">
-              {DEMO_FLASH_SALE_PRODUCTS[socialProofIndex].name}
-            </h5>
-            <div className="text-[11px] font-black text-[#0056D2]">
-              {formatCFA(DEMO_FLASH_SALE_PRODUCTS[socialProofIndex].price)}
+            <div className="flex-1 min-w-0 pr-1">
+              <div className="flex items-center gap-1.5 text-[9.5px] font-bold text-slate-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Offre populaire</span>
+              </div>
+              <h5 className="text-[11px] font-extrabold text-slate-900 truncate">
+                {popupProd.name}
+              </h5>
+              <div className="text-[11px] font-black text-[#0056D2]">
+                {formatCFA(popupProd.price)}
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowSocialProof(false)}
+              className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              title="Fermer la notification"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowSocialProof(false)}
-            className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-            title="Fermer la notification"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+        );
+      })()}
 
       {/* =========================================================================
           8. GRAND FOOTER RETAIL HAUTE CONVERSION OU ADAPTATIF

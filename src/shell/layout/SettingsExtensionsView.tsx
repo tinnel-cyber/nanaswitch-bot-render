@@ -62,7 +62,7 @@ import { PaymentRoutingSettings } from '../../components/PaymentRoutingSettings'
 import { PushNotificationTester } from '../../components/PushNotificationTester';
 import { isFreePlan } from '../../utils/planFeatures';
 import { sendTransactionalSms } from '../../services/smsSenderService';
-import { addUserCredits } from '../../utils/firestoreService';
+import { addUserCredits } from '../../utils/supabaseDataService';
 import { SPaymentGateway, PaymentSuccessDetails } from '../../components/payment/SPaymentGateway';
 import {
   EmailCampaign,
@@ -97,9 +97,15 @@ export const SettingsExtensionsView: React.FC<SettingsExtensionsViewProps> = ({
   const [activeTab, setActiveTab] = useState<'WOOCOMMERCE' | 'SMS_GATEWAY' | 'BREVO_EMAIL' | 'PUSH_NOTIFICATIONS' | 'CATALOGUE' | 'LOGS' | 'PAYMENT_ROUTING'>('WOOCOMMERCE');
   const { isOnline } = useNetworkStatus();
 
-  // WooCommerce Configuration State
+  const extScope =
+    (typeof window !== 'undefined' && localStorage.getItem('nana_current_app_id')) ||
+    currentUser?.storeId ||
+    currentUser?.id ||
+    'default';
+
+  // WooCommerce Configuration State (cloisonné par univers)
   const [wooConfig, setWooConfig] = useState<WooCommerceConfig>(() => {
-    const saved = localStorage.getItem('nana_woocommerce_config');
+    const saved = localStorage.getItem(`nana_woocommerce_config_${extScope}`);
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -411,10 +417,10 @@ export const SettingsExtensionsView: React.FC<SettingsExtensionsViewProps> = ({
     setSyncLogs(prev => [newLog, ...prev]);
   };
 
-  // Save to localStorage when configs change
+  // Save to localStorage when configs change (cloisonné par univers)
   useEffect(() => {
-    localStorage.setItem('nana_woocommerce_config', JSON.stringify(wooConfig));
-  }, [wooConfig]);
+    localStorage.setItem(`nana_woocommerce_config_${extScope}`, JSON.stringify(wooConfig));
+  }, [wooConfig, extScope]);
 
   useEffect(() => {
     localStorage.setItem('nana_sms_gateway_config', JSON.stringify(smsConfig));

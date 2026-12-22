@@ -46,6 +46,7 @@
     "@xenova/transformers": "^2.17.2",
     "@xyflow/react": "^12.11.6",
     "archiver": "^8.0.0",
+    "bwip-js": "^4.11.4",
     "canvas-confetti": "^1.9.4",
     "colord": "^2.14.0",
     "dotenv": "^17.2.3",
@@ -58,6 +59,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^0.546.0",
     "mediabunny": "^1.61.6",
+    "modern-screenshot": "^4.7.0",
     "motion": "^12.23.24",
     "next": "^15.5.29",
     "pdfjs-dist": "^5.4.624",
@@ -67,10 +69,11 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-leaflet": "^5.0.0",
+    "read-excel-file": "^9.3.20",
     "replicate": "^1.4.0",
     "undici": "^6.21.1",
     "web-push": "^4.0.0",
-    "xlsx": "^0.18.5"
+    "write-excel-file": "^4.1.1"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",

@@ -13,11 +13,23 @@ import {
   Clock, 
   Percent, 
   Check, 
-  Layers 
+  Layers,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react';
-import { CustomSectionInstance, CustomSectionType } from '../../../../types';
+import { CustomSectionInstance, CustomSectionType, SectionChildBlock, SectionChildBlockType } from '../../../../types';
 import { StoreProductItem } from './types';
 import { ARCHITECT_MODULES } from './CustomThemeArchitectSidebar';
+import {
+  DEFAULT_PDP_CHILD_BLOCKS,
+  AVAILABLE_PDP_CHILD_BLOCKS,
+  DEFAULT_HERO_CHILD_BLOCKS,
+  AVAILABLE_HERO_CHILD_BLOCKS,
+  DEFAULT_CART_CHILD_BLOCKS,
+  AVAILABLE_CART_CHILD_BLOCKS,
+  DEFAULT_GENERIC_CHILD_BLOCKS,
+  AVAILABLE_GENERIC_CHILD_BLOCKS,
+} from '../../../../themes/blankCustom/architectModules';
 import { playTapBeep, playValidationBeep } from '../../../../utils/audio';
 
 export interface CustomSectionInspectorProps {
@@ -1287,6 +1299,390 @@ export const CustomSectionInspector: React.FC<CustomSectionInspectorProps> = ({
               </div>
             </div>
           )}
+
+          {/* L. VISIBILITÉ ÉCRAN (MOBILE / DESKTOP / TOUS) */}
+          <div className="pt-4 border-t border-slate-800 flex items-center justify-between gap-2">
+            <label className="text-[11px] font-bold text-slate-300">📱💻 Visibilité Écran</label>
+            <select
+              value={section.visibility || 'all'}
+              onChange={(e) =>
+                onUpdateSection({
+                  ...section,
+                  visibility: e.target.value as 'all' | 'mobile' | 'desktop',
+                })
+              }
+              className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-[11px] font-semibold outline-none"
+            >
+              <option value="all">Tous écrans</option>
+              <option value="desktop">Desktop uniquement</option>
+              <option value="mobile">Mobile uniquement</option>
+            </select>
+          </div>
+
+          {/* M. DESIGN ENCADRÉ (PIXELISATION ANTI-CASSE) */}
+          <div className="pt-4 border-t border-slate-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-black text-slate-200 uppercase tracking-wider">
+                🎨 Design Encadré
+              </span>
+              {section.styleSettings && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    onUpdateSection({ ...section, styleSettings: undefined });
+                  }}
+                  className="text-[10px] font-bold text-slate-400 hover:text-rose-400 cursor-pointer"
+                >
+                  ↺ Réinitialiser
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <div className="flex justify-between text-[10px] font-bold text-slate-400 mb-0.5">
+                  <span>Marge Haut</span>
+                  <span>{section.styleSettings?.paddingTopPx ?? 0}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={80}
+                  step={4}
+                  value={section.styleSettings?.paddingTopPx ?? 0}
+                  onChange={(e) =>
+                    onUpdateSection({
+                      ...section,
+                      styleSettings: { ...(section.styleSettings || {}), paddingTopPx: Number(e.target.value) },
+                    })
+                  }
+                  className="w-full accent-blue-500 cursor-pointer"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[10px] font-bold text-slate-400 mb-0.5">
+                  <span>Marge Bas</span>
+                  <span>{section.styleSettings?.paddingBottomPx ?? 0}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={80}
+                  step={4}
+                  value={section.styleSettings?.paddingBottomPx ?? 0}
+                  onChange={(e) =>
+                    onUpdateSection({
+                      ...section,
+                      styleSettings: { ...(section.styleSettings || {}), paddingBottomPx: Number(e.target.value) },
+                    })
+                  }
+                  className="w-full accent-blue-500 cursor-pointer"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[10px] font-bold text-slate-400 mb-0.5">
+                <span>Arrondi Conteneur</span>
+                <span>{section.styleSettings?.borderRadiusPx ?? 0}px</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={32}
+                step={2}
+                value={section.styleSettings?.borderRadiusPx ?? 0}
+                onChange={(e) =>
+                  onUpdateSection({
+                    ...section,
+                    styleSettings: { ...(section.styleSettings || {}), borderRadiusPx: Number(e.target.value) },
+                  })
+                }
+                className="w-full accent-blue-500 cursor-pointer"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              <select
+                value={section.styleSettings?.maxWidth || 'full'}
+                onChange={(e) =>
+                  onUpdateSection({
+                    ...section,
+                    styleSettings: {
+                      ...(section.styleSettings || {}),
+                      maxWidth: e.target.value as 'full' | 'wide' | 'standard' | 'compact',
+                    },
+                  })
+                }
+                className="px-1.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-[10.5px] font-semibold outline-none"
+              >
+                <option value="full">100% Large</option>
+                <option value="wide">1440px</option>
+                <option value="standard">1280px</option>
+                <option value="compact">768px</option>
+              </select>
+
+              <select
+                value={section.styleSettings?.shadow || 'none'}
+                onChange={(e) =>
+                  onUpdateSection({
+                    ...section,
+                    styleSettings: {
+                      ...(section.styleSettings || {}),
+                      shadow: e.target.value as 'none' | 'soft' | 'strong',
+                    },
+                  })
+                }
+                className="px-1.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-[10.5px] font-semibold outline-none"
+              >
+                <option value="none">Sans ombre</option>
+                <option value="soft">Ombre douce</option>
+                <option value="strong">Ombre forte</option>
+              </select>
+
+              <select
+                value={section.styleSettings?.textAlign || 'inherit'}
+                onChange={(e) =>
+                  onUpdateSection({
+                    ...section,
+                    styleSettings: {
+                      ...(section.styleSettings || {}),
+                      textAlign: e.target.value as 'inherit' | 'left' | 'center' | 'right',
+                    },
+                  })
+                }
+                className="px-1.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-[10.5px] font-semibold outline-none"
+              >
+                <option value="inherit">Align. auto</option>
+                <option value="left">Gauche</option>
+                <option value="center">Centré</option>
+                <option value="right">Droite</option>
+              </select>
+            </div>
+          </div>
+
+          {/* N. SOUS-BLOCS ENFANTS RÉORGANISABLES (TOUS MODULES ARCHITECT OS) */}
+          {(() => {
+            const isPdpSec = section.type === 'pdp_main_showcase';
+            const isHeroSec = section.type === 'bento_hero' || section.type === 'hero_split_banner';
+            const isCartSec = section.type === 'cart_main_showcase';
+
+            const defaultChildBlocks = isPdpSec
+              ? DEFAULT_PDP_CHILD_BLOCKS
+              : isHeroSec
+                ? DEFAULT_HERO_CHILD_BLOCKS
+                : isCartSec
+                  ? DEFAULT_CART_CHILD_BLOCKS
+                  : DEFAULT_GENERIC_CHILD_BLOCKS;
+
+            const availableChildBlocks = isPdpSec
+              ? AVAILABLE_PDP_CHILD_BLOCKS
+              : isHeroSec
+                ? AVAILABLE_HERO_CHILD_BLOCKS
+                : isCartSec
+                  ? AVAILABLE_CART_CHILD_BLOCKS
+                  : AVAILABLE_GENERIC_CHILD_BLOCKS;
+
+            const childBlocks: SectionChildBlock[] =
+              section.blocks && section.blocks.length > 0 ? section.blocks : defaultChildBlocks;
+
+            const updateBlocks = (nextBlocks: SectionChildBlock[]) => {
+              onUpdateSection({ ...section, blocks: nextBlocks });
+            };
+
+            return (
+              <div className="pt-4 border-t border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black text-blue-400 uppercase tracking-wider">
+                    🧩 Sous-Blocs Enfants ({childBlocks.length})
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  {childBlocks.map((blk, bIdx) => (
+                    <div
+                      key={blk.id}
+                      className={`p-2 rounded-xl border transition space-y-1.5 ${
+                        blk.visible === false
+                          ? 'bg-slate-950/60 border-slate-800 opacity-60'
+                          : 'bg-slate-900 border-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[11px] font-bold text-slate-100 truncate">
+                          {blk.title}
+                        </span>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={bIdx === 0}
+                            onClick={() => {
+                              if (bIdx === 0) return;
+                              playTapBeep();
+                              const next = [...childBlocks];
+                              const [m] = next.splice(bIdx, 1);
+                              next.splice(bIdx - 1, 0, m);
+                              updateBlocks(next);
+                            }}
+                            className="p-1 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-25 cursor-pointer"
+                            title="Monter"
+                          >
+                            <ArrowUp className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={bIdx === childBlocks.length - 1}
+                            onClick={() => {
+                              if (bIdx === childBlocks.length - 1) return;
+                              playTapBeep();
+                              const next = [...childBlocks];
+                              const [m] = next.splice(bIdx, 1);
+                              next.splice(bIdx + 1, 0, m);
+                              updateBlocks(next);
+                            }}
+                            className="p-1 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-25 cursor-pointer"
+                            title="Descendre"
+                          >
+                            <ArrowDown className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playTapBeep();
+                              updateBlocks(
+                                childBlocks.map((it, i) => (i === bIdx ? { ...it, visible: it.visible === false } : it))
+                              );
+                            }}
+                            className="p-1 rounded hover:bg-slate-800 text-slate-300 cursor-pointer"
+                            title={blk.visible === false ? 'Afficher' : 'Masquer'}
+                          >
+                            {blk.visible === false ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playTapBeep();
+                              updateBlocks(childBlocks.filter((_, i) => i !== bIdx));
+                            }}
+                            className="p-1 rounded hover:bg-rose-950/60 text-rose-400 cursor-pointer"
+                            title="Supprimer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <select
+                          value={blk.visibility || 'all'}
+                          onChange={(e) =>
+                            updateBlocks(
+                              childBlocks.map((it, i) =>
+                                i === bIdx ? { ...it, visibility: e.target.value as 'all' | 'mobile' | 'desktop' } : it
+                              )
+                            )
+                          }
+                          className="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-[10px] font-semibold text-slate-300 outline-none"
+                        >
+                          <option value="all">📱💻 Tous</option>
+                          <option value="desktop">💻 Desktop</option>
+                          <option value="mobile">📱 Mobile</option>
+                        </select>
+
+                        {(blk.type === 'custom_text' ||
+                          blk.type === 'cart_promo_note' ||
+                          blk.type === 'hero_badge' ||
+                          blk.type === 'hero_heading' ||
+                          blk.type === 'hero_subheading' ||
+                          blk.type === 'section_badge' ||
+                          blk.type === 'section_heading' ||
+                          blk.type === 'section_subheading') && (
+                          <input
+                            type="text"
+                            value={blk.settings?.text || ''}
+                            onChange={(e) =>
+                              updateBlocks(
+                                childBlocks.map((it, i) =>
+                                  i === bIdx ? { ...it, settings: { ...(it.settings || {}), text: e.target.value } } : it
+                                )
+                              )
+                            }
+                            placeholder="Texte personnalisé..."
+                            className="flex-1 min-w-[110px] px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                          />
+                        )}
+
+                        {(blk.type === 'pdp_buy_buttons' ||
+                          blk.type === 'cart_checkout_cta' ||
+                          blk.type === 'hero_cta' ||
+                          blk.type === 'custom_cta') && (
+                          <input
+                            type="text"
+                            value={blk.settings?.ctaLabel || ''}
+                            onChange={(e) =>
+                              updateBlocks(
+                                childBlocks.map((it, i) =>
+                                  i === bIdx ? { ...it, settings: { ...(it.settings || {}), ctaLabel: e.target.value } } : it
+                                )
+                              )
+                            }
+                            placeholder="Libellé bouton..."
+                            className="flex-1 min-w-[110px] px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                          />
+                        )}
+
+                        {(blk.type === 'pdp_vendor_audio' || blk.type === 'custom_audio_note') && (
+                          <input
+                            type="url"
+                            value={blk.settings?.audioUrl || ''}
+                            onChange={(e) =>
+                              updateBlocks(
+                                childBlocks.map((it, i) =>
+                                  i === bIdx ? { ...it, settings: { ...(it.settings || {}), audioUrl: e.target.value } } : it
+                                )
+                              )
+                            }
+                            placeholder="URL audio (.mp3/.ogg)"
+                            className="flex-1 min-w-[120px] px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-white text-[10.5px] outline-none"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <select
+                  defaultValue=""
+                  onChange={(e) => {
+                    const chosenType = e.target.value as SectionChildBlockType;
+                    if (!chosenType) return;
+                    const meta = availableChildBlocks.find((b) => b.type === chosenType);
+                    if (!meta) return;
+                    playValidationBeep();
+                    const newBlk: SectionChildBlock = {
+                      id: `blk_${chosenType}_${Date.now()}`,
+                      type: chosenType,
+                      title: meta.title,
+                      visible: true,
+                      visibility: 'all',
+                      settings: { ...(meta.defaultSettings || {}) },
+                    };
+                    updateBlocks([...childBlocks, newBlk]);
+                    e.target.value = '';
+                  }}
+                  className="w-full px-2.5 py-2 rounded-xl border border-dashed border-blue-500/60 bg-blue-950/30 text-blue-300 font-bold text-[11px] cursor-pointer outline-none"
+                >
+                  <option value="">+ Ajouter un sous-bloc enfant...</option>
+                  {availableChildBlocks.map((b) => (
+                    <option key={b.type} value={b.type} className="bg-slate-900 text-white">
+                      {b.icon} {b.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>

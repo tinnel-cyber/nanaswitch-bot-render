@@ -24,12 +24,13 @@ import {
   ChevronDown, PhoneCall, Code2, Globe2, Server, Crown,
   TrendingUp, Activity, DollarSign, Zap, Maximize2, Info, Loader2,
   LayoutGrid, Blocks, MessageSquare, LifeBuoy, CheckCheck, Globe, Building, FlaskConical,
-  Boxes, FileSpreadsheet, Tag, Palette, GraduationCap, QrCode, BookMarked, Award, UploadCloud, Store, Bot, Power, Rocket, Trash2, Menu, X
+  Boxes, FileSpreadsheet, Tag, Palette, GraduationCap, QrCode, BookMarked, Award, UploadCloud, Store, Bot, Power, Rocket, Trash2, Menu, X, Sparkles, Hand
 } from 'lucide-react';
 import { DeveloperTab } from './DeveloperTab';
 import { KycVolumeLimitCard } from './KycVolumeLimitCard';
 import { CentralHubOmnibar } from '../CentralHubOmnibar';
 import UltimateCheckout from '../payment/UltimateCheckout';
+import { CommissionSubscriptionModal, CommissionAccountRecord } from './CommissionSubscriptionModal';
 import { APPS_REGISTRY, AppRegistryItem } from '../../data/appsRegistry';
 import {
   CANONICAL_APP_REGISTRY,
@@ -45,13 +46,14 @@ import {
   MODULE_TOGGLED_EVENT 
 } from '../../services/moduleActivationService';
 import { ProFeaturesModal, ProFeatureTab } from '../../shell/modals/ProFeaturesModal';
-import { db, auth } from '../../firebase';
+import { db, auth } from '../../lib/supabaseBridge';
 import { supabase } from '../../lib/supabase';
 import { logoutUser } from '../../services/supabaseAuthService';
 import { submitKycSubmission, fileToDataUrl } from '../../utils/kycService';
 import { KycSubmission } from '../../types';
 import { saveLocalUserLicense, getLocalUserLicense } from '../../services/contextualLicensingService';
 import { EcosystemDocPortalApp } from '../docs/EcosystemDocPortalApp';
+import { StoreDelegationModal } from './StoreDelegationModal';
 import { 
   collection, 
   doc, 
@@ -64,9 +66,9 @@ import {
   orderBy, 
   limit, 
   serverTimestamp 
-} from 'firebase/firestore';
+} from '../../lib/supabaseBridge';
 
-const FunnelBuilder = React.lazy(() => import('../storeBuilder/FunnelBuilder'));
+const FunnelBuilder = React.lazy(() => import('../storeBuilder/UltimateFunnelBuilder'));
 const UltimateFunnelBuilder = React.lazy(() => import('../storeBuilder/UltimateFunnelBuilder'));
 const PhysicalFunnelBuilder = React.lazy(() => import('../storeBuilder/PhysicalFunnelBuilder'));
 
@@ -362,6 +364,10 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
   const [isDocsOpen, setIsDocsOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isDelegationModalOpen, setIsDelegationModalOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).has('invite_store_token');
+  });
   const [currentUser, setCurrentUser] = useState<any>(() => {
     if (propCurrentUser) return propCurrentUser;
     if (typeof window !== 'undefined') {
@@ -490,15 +496,25 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
   const { activeModules: activeOmnibarModules, isModuleActive, toggleModule } = useActiveOmnibarApps();
   const hasNavigatedBackRef = useRef<boolean>(false);
 
+  const broadcastActiveUniverse = useCallback((universeId: string | null, universeName?: string | null) => {
+    if (typeof window === 'undefined') return;
+    try {
+      if (universeId) {
+        localStorage.setItem('nana_current_app_id', universeId);
+      } else {
+        localStorage.removeItem('nana_current_app_id');
+      }
+      window.dispatchEvent(new CustomEvent('nana_active_universe_changed', {
+        detail: { universeId, universeName: universeName || null }
+      }));
+    } catch {}
+  }, []);
+
   const handleBackToUniverses = useCallback(() => {
     hasNavigatedBackRef.current = true;
     setSelectedApp(null);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.removeItem('nana_current_app_id');
-      } catch {}
-    }
-  }, []);
+    broadcastActiveUniverse(null);
+  }, [broadcastActiveUniverse]);
 
   const showToast = useCallback((message: string, type: 'success' | 'warning' | 'error' = 'success') => {
     setToast({ message, type });
@@ -678,6 +694,61 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
     return () => window.removeEventListener('nana_show_toast', onShowToast);
   }, [showToast]);
 
+  // Notification Toast obligatoire à chaque nouvelle commande (active sur TOUS les onglets du Dashboard, filtrée par Univers)
+  useEffect(() => {
+    if (!supabase) return;
+    const activeScopeId =
+      selectedApp?.id ||
+      (typeof window !== 'undefined' ? localStorage.getItem('nana_current_app_id') : null) ||
+      currentUser?.storeId ||
+      '';
+    const seenOrderIds = new Set<string>();
+
+    const notifyOrder = (id: string, customerName: string, amount: number) => {
+      if (id && seenOrderIds.has(id)) return;
+      if (id) seenOrderIds.add(id);
+      const amtStr = amount > 0 ? ` (${amount.toLocaleString('fr-FR')} F CFA)` : '';
+      showToast(`🔔 Nouvelle commande de ${customerName}${amtStr} !`, 'success');
+    };
+
+    const ordersChannel = supabase
+      .channel(`dash_global_orders_${activeScopeId || 'all'}_${Math.random().toString(36).slice(2, 7)}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, (payload: any) => {
+        const row = payload?.new;
+        if (!row) return;
+        const rowStore = String(row.store_id || row.tenant_id || '').trim();
+        if (activeScopeId && rowStore && rowStore !== activeScopeId) return;
+        const amt = Number(row.total ?? row.total_amount ?? 0) || 0;
+        notifyOrder(String(row.id || ''), row.customer_name || 'Client', amt);
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'sales' }, (payload: any) => {
+        const row = payload?.new;
+        if (!row) return;
+        const rowStore = String(row.store_id || row.tenant_id || '').trim();
+        if (activeScopeId && rowStore && rowStore !== activeScopeId) return;
+        const amt = Number(row.total_amount ?? row.total_price ?? 0) || 0;
+        notifyOrder(String(row.id || ''), row.customer_name || 'Client', amt);
+      })
+      .subscribe();
+
+    const onLocalOrder = (e: any) => {
+      const ord = e?.detail;
+      if (!ord) return;
+      if (activeScopeId && ord.storeId && ord.storeId !== activeScopeId) return;
+      notifyOrder(String(ord.id || ''), ord.customerName || 'Client', Number(ord.totalAmount ?? ord.total ?? 0) || 0);
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('newCustomerOrderAlert', onLocalOrder);
+    }
+
+    return () => {
+      supabase.removeChannel(ordersChannel);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('newCustomerOrderAlert', onLocalOrder);
+      }
+    };
+  }, [selectedApp?.id, currentUser?.storeId, showToast]);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onOpenCreateUniverse = (e: any) => {
@@ -771,11 +842,31 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
     }
 
     if (
+      viewUpper === 'APPS_MARKET' ||
+      official?.id === 'apps-market' ||
+      keyLower === 'apps-market' ||
+      keyLower === 'app-appsmarket' ||
+      keyLower === 'appsmarket' ||
+      rawTitleLower.includes('appsmarket') ||
+      rawRouteLower.includes('/app-store')
+    ) {
+      if (typeof window !== 'undefined') {
+        window.location.href = '/app-store';
+      }
+      return;
+    }
+
+    if (
       viewUpper === 'ULTIMATE_FUNNEL' ||
       official?.id === 'ultimate-funnel' ||
+      official?.id === 'appsforger' ||
       keyLower === 'ultimate-funnel' ||
       keyLower === 'ultimate-funnel-builder' ||
+      keyLower === 'appsforger' ||
+      keyLower === 'app-appsforger' ||
       rawTitleLower.includes('ultimate funnel') ||
+      rawTitleLower.includes('appsforger') ||
+      rawTitleLower.includes('apps & sites & funnels') ||
       rawRouteLower.includes('/funnel/ultimate')
     ) {
       setActiveBuilderModal('ULTIMATE_FUNNEL');
@@ -1323,9 +1414,10 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
       const match = apps.find(a => a.id === target);
       if (match) {
         setSelectedApp(match);
+        broadcastActiveUniverse(match.id, match.name);
       }
     }
-  }, [appId, initialAppId, apps]);
+  }, [appId, initialAppId, apps, broadcastActiveUniverse]);
 
   // Écoute directe Supabase Realtime & événements de validation du Super Admin
   useEffect(() => {
@@ -1543,9 +1635,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
 
     if (targetUid) {
       persistUniversesToLocalCache(targetUid, updatedApps);
-      try {
-        localStorage.setItem('nana_current_app_id', newApp.id);
-      } catch {}
+      broadcastActiveUniverse(newApp.id, newApp.name);
     }
     setIsKycModalOpen(false);
     showToast(
@@ -1745,7 +1835,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
       
       {/* GLOBAL TOAST NOTIFICATION */}
       {toast && (
-        <div className="fixed top-5 right-5 z-50 flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-top-4">
+        <div className="fixed top-5 right-5 z-[200] flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-top-4">
           {toast.type === 'success' ? (
             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
           ) : toast.type === 'warning' ? (
@@ -1756,6 +1846,29 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
           <span className="text-xs font-semibold">{toast.message}</span>
         </div>
       )}
+
+      {/* MODALE GLOBALE : CRÉER & GÉRER DES BOUTIQUES POUR DES CLIENTS / ÉQUIPE / AMBASSADEUR */}
+      <StoreDelegationModal
+        isOpen={isDelegationModalOpen}
+        onClose={() => setIsDelegationModalOpen(false)}
+        currentUserId={String(currentUser?.id || currentUser?.uid || '')}
+        currentTenantId={String(selectedApp?.id || currentUser?.storeId || '')}
+        currentStoreName={String(selectedApp?.name || 'Ma Boutique')}
+        initialTab="create"
+        onSwitchManagedStore={(tenantId, storeName, themeId) => {
+          try {
+            localStorage.setItem('nana_active_managed_store_id', tenantId);
+            localStorage.setItem('nana_active_managed_store_name', storeName);
+            if (themeId) localStorage.setItem(`nana_tenant_${tenantId}_active_theme`, themeId);
+          } catch {}
+          showToast(`Espace client "${storeName}" chargé en mode Gestionnaire.`, 'success');
+          window.dispatchEvent(
+            new CustomEvent('nana:open-managed-store', {
+              detail: { tenantId, storeName, themeId },
+            })
+          );
+        }}
+      />
 
       {/* TOP NAVBAR (Bleu Royal #1E40AF / #2563EB & Blanc Cassé) */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
@@ -1768,12 +1881,12 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
               onClick={handleBackToUniverses}
               title="Revenir à la sélection des Univers"
             >
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-[#1E40AF] to-[#2563EB] flex items-center justify-center text-white shadow-lg shadow-blue-600/20 font-black text-lg sm:text-xl transition group-hover:scale-105 shrink-0">
-                N
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-white border border-slate-200 flex items-center justify-center shadow-sm transition group-hover:scale-105 shrink-0 p-0.5">
+                <img src="/nanasore-icon.svg?v=nanasore_v6" alt="Nanasore" className="w-full h-full object-contain" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-extrabold text-slate-900 tracking-tight text-base sm:text-lg whitespace-nowrap">Dashboard page</span>
+                  <span className="font-extrabold text-slate-900 tracking-tight text-base sm:text-lg whitespace-nowrap">Dashboard</span>
                 </div>
                 <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider leading-tight">NANASORE</p>
               </div>
@@ -1877,16 +1990,28 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
 
           {/* Right Actions */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Bouton Agence / Ambassadeur : icône compacte sur mobile pour ne pas masquer "Dashboard", libellé complet sur desktop */}
+            <button
+              type="button"
+              onClick={() => setIsDelegationModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:h-auto sm:px-3.5 sm:py-2 rounded-xl text-xs font-extrabold bg-[#0056D2] hover:bg-blue-700 text-white shadow-sm transition cursor-pointer active:scale-95 whitespace-nowrap shrink-0"
+              title="Espace Agence / Ambassadeur — Créer pour un client"
+              aria-label="Espace Agence / Ambassadeur — Créer pour un client"
+            >
+              <Users className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Créer pour un client</span>
+            </button>
+
             {/* Mobile Universe Sidebar Drawer Toggle (only when inside a Universe) */}
             {selectedApp && (
               <button
                 type="button"
                 onClick={() => setIsMobileSidebarOpen(true)}
-                className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-[#1E40AF] text-white text-xs font-bold shadow-sm cursor-pointer"
+                className="lg:hidden inline-flex items-center justify-center p-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm cursor-pointer"
                 title="Ouvrir le menu de l'univers"
+                aria-label="Menu"
               >
                 <Menu className="w-4 h-4" />
-                <span>Menu</span>
               </button>
             )}
 
@@ -1904,17 +2029,6 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
               <Search className="w-4 h-4" />
             </button>
             
-            {/* Back button if embedded */}
-            {onBack && !selectedApp && (
-              <button 
-                onClick={onBack}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span className="hidden sm:inline">Retour</span>
-              </button>
-            )}
-
             {/* Bouton Catalogue AppRegistry & Omnibar Direct */}
             <button
               type="button"
@@ -1924,7 +2038,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
                 }
               }}
               className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition shadow-xs cursor-pointer"
-              title="Ouvrir le Catalogue AppRegistry des 27 Modules (Ctrl+K)"
+              title="Ouvrir le Catalogue AppRegistry des 37+ Modules (Ctrl+K)"
             >
               <Layers className="w-4 h-4 text-indigo-600" />
               <span className="hidden sm:inline">Modules ({activeOmnibarModules.length}/{CANONICAL_APP_REGISTRY.length})</span>
@@ -2124,14 +2238,6 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
               >
                 <Wallet className="w-3.5 h-3.5" />
                 <span>Wallet</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsMobileSidebarOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-[#1E40AF] border border-blue-200 text-xs font-bold shrink-0 cursor-pointer"
-              >
-                <Menu className="w-3.5 h-3.5" />
-                <span>Navigation</span>
               </button>
             </div>
           </div>
@@ -2447,7 +2553,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
             {activeTab === 'links' && <TabPaymentLinks app={selectedApp} showToast={showToast} />}
             {activeTab === 'checkout' && <TabServicesAndApps app={selectedApp} showToast={showToast} setActiveTab={setActiveTab} onOpenModule={handleOpenRegistryModule} />}
             {activeTab === 'customers' && <TabCustomers app={selectedApp} />}
-            {activeTab === 'analytics' && <TabAnalytics app={selectedApp} />}
+            {activeTab === 'analytics' && <TabAnalytics app={selectedApp} showToast={showToast} />}
             {activeTab === 'payouts' && <TabPayouts app={selectedApp} showToast={showToast} />}
             {activeTab === 'developer' && <DeveloperTab app={selectedApp} copyToClipboard={copyToClipboard} showToast={showToast} onUpdateApp={handleUpdateApp} />}
             {activeTab === 'webhooks' && <TabWebhooks app={selectedApp} copyToClipboard={copyToClipboard} showToast={showToast} onUpdateApp={handleUpdateApp} />}
@@ -2468,10 +2574,15 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
             <div className="relative z-10 max-w-2xl">
               <div className="inline-flex items-center gap-2 bg-blue-50 text-[#1E40AF] px-3.5 py-1.5 rounded-full text-xs font-bold mb-4 border border-blue-200">
                 <Layers className="w-4 h-4 text-blue-600" />
-                <span>Dashboard page</span>
+                <span>Dashboard</span>
               </div>
-              <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight mb-3">
-                Bonjour {merchantDisplayName || 'Marchand'}, bienvenue sur votre Dashboard 👋
+              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight mb-3">
+                <span className="dashboard-title-gradient">
+                  Bonjour {merchantDisplayName || 'Marchand'}, bienvenue sur votre Dashboard
+                </span>{' '}
+                <span className="dashboard-welcome-hand align-middle ml-1 text-[#1D4ED8]" aria-hidden="true">
+                  <Hand className="w-6 h-6 sm:w-8 sm:h-8 stroke-[2.2]" />
+                </span>
               </h1>
               <p className="text-slate-600 text-sm sm:text-base leading-relaxed mb-6">
                 Votre hub de paiements et commerce unifié. Sélectionnez un univers existant ou créez un nouvel univers selon votre appellation commerciale pour démarrer vos encaissements.
@@ -2548,9 +2659,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
                     onClick={() => {
                       hasNavigatedBackRef.current = false;
                       setSelectedApp(app);
-                      try {
-                        localStorage.setItem('nana_current_app_id', app.id);
-                      } catch {}
+                      broadcastActiveUniverse(app.id, app.name);
                       if (isVerified) {
                         showToast(`Bienvenue dans votre univers ${app.name} !`, 'success');
                       } else {
@@ -2680,6 +2789,7 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
             }
           >
             <FunnelBuilder
+              key={`modular-${selectedApp?.id || 'no-universe'}`}
               isOpen={true}
               product={{
                 id: selectedApp?.id ? `prod-${selectedApp.id}` : 'prod-funnel-modular',
@@ -2701,9 +2811,10 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
               onSave={(savedPayload: any) => {
                 if (savedPayload && typeof window !== 'undefined') {
                   try {
+                    const universeScope = selectedApp?.id || 'global';
                     const slug = savedPayload.slug || savedPayload.subdomain || 'mon-tunnel';
-                    localStorage.setItem(`nana_modular_funnel_${slug}`, JSON.stringify(savedPayload));
-                    localStorage.setItem('nana_modular_funnel_latest', JSON.stringify(savedPayload));
+                    localStorage.setItem(`nana_modular_funnel_${universeScope}_${slug}`, JSON.stringify(savedPayload));
+                    localStorage.setItem(`nana_modular_funnel_latest_${universeScope}`, JSON.stringify(savedPayload));
                   } catch {}
                 }
                 showToast('Tunnel modulaire sauvegardé avec succès !', 'success');
@@ -2719,11 +2830,12 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
             fallback={
               <div className="flex flex-col items-center justify-center h-full bg-[#070b14] text-white gap-3">
                 <Loader2 className="w-8 h-8 animate-spin text-orange-400" />
-                <p className="text-sm font-bold">Chargement d'Ultimate Funnel Builder...</p>
+                <p className="text-sm font-bold">Chargement de Appsforger (Apps &amp; Sites &amp; Funnels Builder Pro)...</p>
               </div>
             }
           >
             <UltimateFunnelBuilder
+              key={`ultimate-${selectedApp?.id || 'no-universe'}`}
               isOpen={true}
               initialData={{
                 id: 'funnel-store-' + Date.now(),
@@ -2749,11 +2861,12 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
               onSave={(savedPayload: any) => {
                 if (savedPayload && typeof window !== 'undefined') {
                   try {
+                    const universeScope = selectedApp?.id || 'global';
                     const slug = savedPayload.slug || savedPayload.subdomain || 'mon-funnel';
-                    localStorage.setItem(`nana_ultimate_funnel_${slug}`, JSON.stringify(savedPayload));
+                    localStorage.setItem(`nana_ultimate_funnel_${universeScope}_${slug}`, JSON.stringify(savedPayload));
                   } catch {}
                 }
-                showToast('Tunnel Ultimate Funnel sauvegardé avec succès !', 'success');
+                showToast('Projet Appsforger sauvegardé avec succès !', 'success');
               }}
             />
           </React.Suspense>
@@ -2771,6 +2884,9 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
             }
           >
             <PhysicalFunnelBuilder
+              key={`physical-${selectedApp?.id || 'no-universe'}`}
+              storeId={selectedApp?.id}
+              universeName={selectedApp?.name}
               className="h-full"
               onClose={() => {
                 setActiveBuilderModal(null);
@@ -2783,8 +2899,9 @@ export const NewDashboardApp: React.FC<NewDashboardAppProps> = ({
               onSave={(savedPayload: any) => {
                 if (savedPayload && typeof window !== 'undefined') {
                   try {
+                    const universeScope = selectedApp?.id || 'global';
                     const slug = savedPayload.slug || savedPayload.subdomain || 'mon-deal';
-                    localStorage.setItem(`nana_physical_deal_${slug}`, JSON.stringify(savedPayload));
+                    localStorage.setItem(`nana_physical_deal_${universeScope}_${slug}`, JSON.stringify(savedPayload));
                   } catch {}
                 }
                 showToast('Page de Deal Public sauvegardée avec succès !', 'success');
@@ -4597,7 +4714,7 @@ const OFFICIAL_PRODUCTION_MODULES: ServiceModuleDefinition[] = [
   },
   {
     id: 'nanamarket',
-    name: 'NaNa Market • Annuaire B2B2C',
+    name: 'Mouhoun • Marketplace B2B2C',
     category: 'Place de Marché',
     description: 'Référencement au sein de la place de marché nationale et annuaire des marchands vérifiés Nanasore.',
     route: '/dashboard/market',
@@ -4757,14 +4874,38 @@ const OFFICIAL_PRODUCTION_MODULES: ServiceModuleDefinition[] = [
   },
   {
     id: 'ultimate-funnel',
-    name: 'Ultimate Funnel Builder',
+    name: 'Apps & Sites & Funnels Builder Pro',
     category: 'Tunnels de Vente',
-    description: 'Constructeur de tunnels haute conversion avec upsells 1-clic, downsells et order bumps intégrés.',
+    description: 'Constructeur d\'apps, sites web et tunnels haute conversion avec upsells 1-clic, downsells et order bumps intégrés.',
     route: '/dashboard/funnel/ultimate',
     pricingType: 'SUBSCRIPTION',
     pricingBadge: 'Souscription de Plan requise',
     icon: TrendingUp,
     gradient: 'from-orange-500 to-red-600',
+    isAi: false
+  },
+  {
+    id: 'appsforger',
+    name: 'Appsforger',
+    category: 'Tunnels de Vente',
+    description: 'Studio visuel Appsforger (même route que le Builder) : FlexContainer 1–6 cols, Bento, AppState & Code TSX.',
+    route: '/dashboard/funnel/ultimate',
+    pricingType: 'SUBSCRIPTION',
+    pricingBadge: 'Souscription de Plan requise',
+    icon: Sparkles,
+    gradient: 'from-amber-500 to-orange-600',
+    isAi: false
+  },
+  {
+    id: 'apps-market',
+    name: 'AppsMarket',
+    category: 'App Store & Templates',
+    description: 'Marketplace officiel FlexMarket Pro : clonez des Apps SaaS, Funnels, Sites Web et Thèmes Bento en 1 clic.',
+    route: '/app-store',
+    pricingType: 'FREE',
+    pricingBadge: 'Accès App Store',
+    icon: Store,
+    gradient: 'from-blue-600 to-indigo-700',
     isAi: false
   },
   {
@@ -5342,12 +5483,38 @@ function TabCustomers({ app }: { app?: NanaMerchantApp }) {
 }
 
 /* 7. TAB: ANALYTICS (AUTHENTIC CLOUD REVENUE & SALES CURVE — STRICT MULTI-TENANT) */
-function TabAnalytics({ app }: { app: NanaMerchantApp | null }) {
+function TabAnalytics({ app, showToast }: { app: NanaMerchantApp | null; showToast?: (m: string, t?: any) => void }) {
   const [timeframe, setTimeframe] = useState<'24H' | '7J' | '30J' | '90J' | '1A' | 'TOUT'>('30J');
   const [rawSales, setRawSales] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(null);
   const [svgCoords, setSvgCoords] = useState<{ x: number; y: number } | null>(null);
+  const [commissionAccount, setCommissionAccount] = useState<CommissionAccountRecord | null>(null);
+  const [commissionTransactions, setCommissionTransactions] = useState<any[]>([]);
+
+  const loadCommissionAnalytics = useCallback(async () => {
+    const tenantId = app?.id;
+    if (!tenantId) return;
+    try {
+      const localCached = localStorage.getItem(`nanasore_commission_plan_${tenantId}`);
+      if (localCached) {
+        const parsed = JSON.parse(localCached);
+        if (parsed?.account) setCommissionAccount(parsed.account);
+      }
+    } catch {}
+    try {
+      const res = await fetch(`/api/merchant/commission/status?universeId=${encodeURIComponent(tenantId)}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.account) setCommissionAccount(json.account);
+        if (Array.isArray(json?.transactions)) setCommissionTransactions(json.transactions);
+      }
+    } catch {}
+  }, [app?.id]);
+
+  useEffect(() => {
+    loadCommissionAnalytics();
+  }, [loadCommissionAnalytics]);
 
   // Charger les données de ventes Cloud en direct (100% réel, zéro mock, strictement filtré par tenant)
   const loadSalesData = useCallback(async () => {
@@ -6041,6 +6208,158 @@ function TabAnalytics({ app }: { app: NanaMerchantApp | null }) {
           </div>
         </div>
       </div>
+
+      {/* SECTION ANALYTIQUE DÉDIÉE AU PLAN COMMISSION */}
+      {(() => {
+        const rate = Number(commissionAccount?.commission_rate_percent || 14);
+        const hasPersistedTx = commissionTransactions.length > 0;
+        const computedFromRaw = rawSales.reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+        const totalGross = hasPersistedTx
+          ? Number(commissionAccount?.total_sales_xof || commissionTransactions.reduce((a, t) => a + Number(t.gross_amount_xof || 0), 0))
+          : commissionAccount?.status === 'ACTIVE'
+            ? Math.max(Number(commissionAccount?.total_sales_xof || 0), computedFromRaw)
+            : Number(commissionAccount?.total_sales_xof || 0);
+        const totalCommission = hasPersistedTx
+          ? Number(commissionAccount?.total_commission_xof || commissionTransactions.reduce((a, t) => a + Number(t.commission_amount_xof || 0), 0))
+          : Math.round((totalGross * rate) / 100);
+        const totalNet = hasPersistedTx
+          ? Number(commissionAccount?.total_net_merchant_xof || commissionTransactions.reduce((a, t) => a + Number(t.net_merchant_xof || 0), 0))
+          : Math.max(0, totalGross - totalCommission);
+        const txCount = hasPersistedTx
+          ? commissionTransactions.length
+          : commissionAccount?.status === 'ACTIVE'
+            ? Math.max(Number(commissionAccount?.transactions_count || 0), rawSales.length)
+            : Number(commissionAccount?.transactions_count || 0);
+
+        const displayRows = hasPersistedTx
+          ? commissionTransactions
+          : commissionAccount?.status === 'ACTIVE'
+            ? rawSales.slice().reverse().slice(0, 20).map((s: any) => {
+                const gross = Number(s.amount) || 0;
+                const comm = Math.round((gross * rate) / 100);
+                return {
+                  id: s.id,
+                  order_ref: s.id,
+                  created_at: s.created_at,
+                  channel: s.source || 'DIGITAL_SALE',
+                  gross_amount_xof: gross,
+                  commission_rate_percent: rate,
+                  commission_amount_xof: comm,
+                  net_merchant_xof: Math.max(0, gross - comm),
+                };
+              })
+            : [];
+
+        return (
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Percent className="w-5 h-5 text-amber-600" />
+                  <h3 className="text-base sm:text-lg font-black text-slate-900">
+                    Analytique Plan Commission &amp; Reversements
+                  </h3>
+                  {commissionAccount?.status === 'ACTIVE' ? (
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
+                      Actif ({rate}%)
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-black uppercase">
+                      Non souscrit
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  {commissionAccount?.contract_number
+                    ? `Contrat ${commissionAccount.contract_number} • Titulaire : ${commissionAccount.full_name || commissionAccount.store_name || app?.name} • Reversement sur : ${commissionAccount.payment_number_1 || '—'}${commissionAccount.payment_number_2 ? ` / ${commissionAccount.payment_number_2}` : ''}`
+                    : 'Souscrivez au Plan Commission dans Tarification & Marges pour activer le suivi contractuel des commissions.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadCommissionAnalytics}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Actualiser</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="text-[11px] font-bold text-slate-500 uppercase">Ventes Brutes (Commission)</div>
+                <div className="text-xl font-black text-slate-900 mt-1">
+                  {totalGross.toLocaleString('fr-FR')} <span className="text-xs font-bold text-slate-500">F CFA</span>
+                </div>
+              </div>
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+                <div className="text-[11px] font-bold text-amber-800 uppercase">Commission NaNaSore ({rate}%)</div>
+                <div className="text-xl font-black text-amber-700 mt-1">
+                  {totalCommission.toLocaleString('fr-FR')} <span className="text-xs font-bold text-amber-600">F CFA</span>
+                </div>
+              </div>
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <div className="text-[11px] font-bold text-emerald-800 uppercase">Revenu Net Marchand ({100 - rate}%)</div>
+                <div className="text-xl font-black text-emerald-700 mt-1">
+                  {totalNet.toLocaleString('fr-FR')} <span className="text-xs font-bold text-emerald-600">F CFA</span>
+                </div>
+              </div>
+              <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200">
+                <div className="text-[11px] font-bold text-indigo-800 uppercase">Ventes Commissionnées</div>
+                <div className="text-xl font-black text-indigo-700 mt-1">
+                  {txCount} <span className="text-xs font-bold text-indigo-500">transactions</span>
+                </div>
+              </div>
+            </div>
+
+            {displayRows.length > 0 ? (
+              <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 text-slate-500 font-black uppercase text-[10px] border-b border-slate-200">
+                      <th className="py-3 px-4">Date</th>
+                      <th className="py-3 px-4">Réf. Commande</th>
+                      <th className="py-3 px-4">Canal</th>
+                      <th className="py-3 px-4 text-right">Montant Brut</th>
+                      <th className="py-3 px-4 text-right">Taux</th>
+                      <th className="py-3 px-4 text-right">Commission</th>
+                      <th className="py-3 px-4 text-right">Net Marchand</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {displayRows.map((tx: any) => (
+                      <tr key={tx.id} className="hover:bg-slate-50/70">
+                        <td className="py-2.5 px-4 text-slate-600 font-medium">
+                          {new Date(tx.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
+                        </td>
+                        <td className="py-2.5 px-4 font-mono font-bold text-slate-900">{tx.order_ref}</td>
+                        <td className="py-2.5 px-4 text-slate-600">{tx.channel || 'DIGITAL_SALE'}</td>
+                        <td className="py-2.5 px-4 text-right font-bold text-slate-900">
+                          {Number(tx.gross_amount_xof || 0).toLocaleString('fr-FR')} F
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-bold text-amber-700">
+                          {Number(tx.commission_rate_percent || rate)}%
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-black text-amber-700">
+                          -{Number(tx.commission_amount_xof || 0).toLocaleString('fr-FR')} F
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-black text-emerald-700">
+                          {Number(tx.net_merchant_xof || 0).toLocaleString('fr-FR')} F
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="p-5 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">
+                Aucune vente enregistrée sous Plan Commission pour le moment. Dès qu'une vente est encaissée, le détail
+                Brut / Commission ({rate}%) / Net ({100 - rate}%) s'affichera automatiquement ici.
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }
@@ -6648,6 +6967,39 @@ export function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchant
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('orange_money');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [selectedPlanForModal, setSelectedPlanForModal] = useState<any | null>(null);
+  const [isCommissionModalOpen, setIsCommissionModalOpen] = useState<boolean>(false);
+  const [commissionAccount, setCommissionAccount] = useState<CommissionAccountRecord | null>(null);
+
+  useEffect(() => {
+    const uid = app?.id;
+    if (!uid) return;
+    try {
+      const cached = localStorage.getItem(`nanasore_commission_plan_${uid}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.account) setCommissionAccount(parsed.account);
+      }
+    } catch {}
+    fetch(`/api/merchant/commission/status?universeId=${encodeURIComponent(uid)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.account) {
+          setCommissionAccount(json.account);
+          try {
+            localStorage.setItem(
+              `nanasore_commission_plan_${uid}`,
+              JSON.stringify({
+                active: json.account.status === 'ACTIVE',
+                contractNumber: json.account.contract_number,
+                rate: json.account.commission_rate_percent,
+                account: json.account,
+              })
+            );
+          } catch {}
+        }
+      })
+      .catch(() => {});
+  }, [app?.id]);
   const [pendingCheckout, setPendingCheckout] = useState<{
     kind: 'PLAN' | 'RECHARGE';
     orderId: string;
@@ -6687,11 +7039,12 @@ export function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchant
     return total;
   }, [selectedModularParts]);
 
-  // Prix calculé selon la partition de durée choisie (Mensuel ou Annuel -20%)
+  // Prix calculé selon la partition de durée choisie (Mensuel ou Annuel : 150 000 F pour Pack Tout-en-Un, -20% pour 1 ou 2 briques)
   const modularCurrentPrice = useMemo(() => {
     if (billingPartition === 'MONTHLY') return modularMonthlyBase;
-    return Math.round(modularMonthlyBase * 12 * 0.8); // Annuel : -20% (soit 2.4 mois offerts)
-  }, [modularMonthlyBase, billingPartition]);
+    if (isAllModularSelected) return 150000;
+    return Math.round(modularMonthlyBase * 12 * 0.8); // Annuel : -20% pour 1 ou 2 briques
+  }, [modularMonthlyBase, billingPartition, isAllModularSelected]);
 
   const modularMonthlyEquivalent = useMemo(() => {
     if (billingPartition === 'ANNUAL') return Math.round(modularCurrentPrice / 12);
@@ -6719,7 +7072,7 @@ export function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchant
       subtitle: activeNames.join(' • '),
       badge: isAllModularSelected ? 'Pack Tout-en-Un • Économie 5 000 F/m' : 'Partition Modulaire',
       monthlyPrice: modularMonthlyBase,
-      annualPrice: Math.round(modularMonthlyBase * 12 * 0.8),
+      annualPrice: isAllModularSelected ? 150000 : Math.round(modularMonthlyBase * 12 * 0.8),
       features: activeNames,
       ctaText: 'Valider mon abonnement à la carte'
     };
@@ -7029,7 +7382,7 @@ export function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchant
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-bold uppercase tracking-wider">
               <GraduationCap className="w-4 h-4 text-amber-300" />
-              <span>Modèle 2 : Formule Créateurs, Formateurs & Produits Numériques</span>
+              <span>Modèle 2 : Créateurs, Formateurs, Prestataires de Services &amp; Produits Numériques</span>
             </div>
             <div className="px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-extrabold text-xs">
               ✓ 0 F AU DÉPART • AUCUN FRAIS FIXE
@@ -7039,18 +7392,18 @@ export function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchant
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-7 space-y-4">
               <h3 className="text-xl sm:text-2xl font-black tracking-tight leading-snug">
-                Commission fixe à <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400">14% pour tous</span> sur chaque produit non physique.
+                Commission fixe à <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400">14% pour tous</span> sur chaque produit non physique &amp; prestation de service.
               </h3>
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Idéal pour formateurs, coachs, conférenciers et créateurs : hébergez vos cours vidéo, documents PDF, masterclasses et accès réservés sans abonnement fixe mensuel. 
-                Une commission unique de <strong className="text-amber-300">14%</strong> est prélevée uniquement lors d'une vente encaissée sous protection séquestre Escrow automatique. Vous conservez 86% net de vos revenus.
+                Idéal pour formateurs, coachs, conférenciers, créateurs et <strong>prestataires de services</strong> : hébergez vos prestations, cours vidéo, documents PDF, masterclasses et accès réservés sans abonnement fixe mensuel. 
+                Une commission unique de <strong className="text-amber-300">14%</strong> est prélevée uniquement lors d'une vente ou prestation encaissée sous protection séquestre Escrow automatique. Vous conservez 86% net de vos revenus.
               </p>
 
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
                   <div className="text-amber-300 font-black text-xl">14% Fixe</div>
-                  <div className="text-xs font-bold text-white mt-0.5">Produits Non Physiques</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">Formations, cours, PDF, masterclasses</div>
+                  <div className="text-xs font-bold text-white mt-0.5">Non Physiques &amp; Services</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">Prestations de services, formations, PDF, masterclasses</div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
                   <div className="text-emerald-400 font-black text-xl">0% Commission</div>
@@ -7080,18 +7433,44 @@ export function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchant
                 </li>
               </ul>
 
+              {commissionAccount?.status === 'ACTIVE' && (
+                <div className="p-3 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-black">✓ Plan Commission Actif ({commissionAccount.commission_rate_percent || 14}%)</div>
+                    <div className="text-[10px] text-emerald-100/90">
+                      Contrat {commissionAccount.contract_number || 'SIGNÉ'} • {commissionAccount.full_name || app?.name}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <button
                 type="button"
-                onClick={() => notify("Formule Commission 14% sélectionnée ! Vous pouvez publier vos cours et produits digitaux dès maintenant.", "success")}
+                onClick={() => setIsCommissionModalOpen(true)}
                 className="w-full py-3.5 px-4 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Rocket className="w-4 h-4 text-slate-950" />
-                <span>Activer le Plan Commission 14% (0 F CFA au départ)</span>
+                <span>
+                  {commissionAccount?.status === 'ACTIVE'
+                    ? 'Contrat Commission Signé • Mettre à jour'
+                    : 'Souscrire au plan'}
+                </span>
               </button>
             </div>
           </div>
         </div>
       </div>
+
+      <CommissionSubscriptionModal
+        isOpen={isCommissionModalOpen}
+        onClose={() => setIsCommissionModalOpen(false)}
+        universeId={app?.id || 'default'}
+        storeName={app?.name || 'Ma Boutique NaNaSore'}
+        commissionRatePercent={14}
+        existingAccount={commissionAccount}
+        onEnrolled={(account) => setCommissionAccount(account)}
+        showToast={notify}
+      />
 
       {/* MODÈLE 3 : PLAN D'ABONNEMENT SOUVERAIN (PARTITIONS MODULAIRES À LA CARTE & PACKS ENTREPRISE) */}
       <div className="space-y-6">
@@ -7328,7 +7707,7 @@ export function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchant
                   <span className="text-[10px] text-slate-500 line-through">20 000 F</span>
                 </div>
                 <p className="text-[10px] text-amber-300 font-semibold mt-0.5">
-                  {billingPartition === 'ANNUAL' ? 'Soit 12 000 F/m (-20% / 2 mois offerts)' : 'Économie immédiate de 5 000 F CFA'}
+                  {billingPartition === 'ANNUAL' ? 'Soit 12 500 F/m (2 mois offerts)' : 'Économie immédiate de 5 000 F CFA'}
                 </p>
               </div>
             </div>
@@ -7556,33 +7935,10 @@ export function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchant
               </div>
             </div>
 
-            {/* Choix du moyen de paiement */}
-            <div className="space-y-2">
-              <label className="text-[11px] font-extrabold uppercase text-slate-500">Moyen de paiement :</label>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                {[
-                  { id: 'orange_money', label: 'Orange Money' },
-                  { id: 'wave', label: 'Wave Direct' },
-                  { id: 'mtn_momo', label: 'MTN Mobile Money' },
-                  { id: 'moov_money', label: 'Moov Money' },
-                  { id: 'card', label: 'Carte Visa / Mastercard' },
-                  { id: 'bank_transfer', label: 'Virement Bancaire' },
-                ].map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setSelectedPaymentMethod(m.id)}
-                    className={`p-2.5 rounded-xl border font-bold text-left transition flex items-center justify-between cursor-pointer ${
-                      selectedPaymentMethod === m.id
-                        ? 'border-[#1E40AF] bg-blue-50/50 text-[#1E40AF]'
-                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span>{m.label}</span>
-                    {selectedPaymentMethod === m.id && <Check className="w-3.5 h-3.5" />}
-                  </button>
-                ))}
-              </div>
+            {/* Notice Paiement 100% digital */}
+            <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 flex items-center gap-2.5 text-xs text-blue-900 font-semibold">
+              <ShieldCheck className="w-4 h-4 text-[#1E40AF] shrink-0" />
+              <span>Paiement 100% digital à l'étape suivante (Mobile Money / Carte)</span>
             </div>
 
             <button
@@ -7628,7 +7984,11 @@ export function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchant
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-500">Partition choisie :</span>
                 <span className="font-extrabold text-slate-900 uppercase">
-                  {billingPartition === 'MONTHLY' ? 'Mensuelle' : billingPartition === 'QUARTERLY' ? 'Trimestrielle (-10%)' : 'Annuelle (-20% / 2 mois offerts)'}
+                  {billingPartition === 'MONTHLY'
+                    ? 'Mensuelle'
+                    : selectedPlanForModal.id === 'custom_modular' && !isAllModularSelected
+                    ? 'Annuelle (-20%)'
+                    : 'Annuelle (2 mois offerts)'}
                 </span>
               </div>
               <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200/60">
@@ -7636,41 +7996,16 @@ export function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchant
                 <span className="text-base font-black text-[#1E40AF]">
                   {(billingPartition === 'MONTHLY'
                     ? selectedPlanForModal.monthlyPrice
-                    : billingPartition === 'QUARTERLY'
-                    ? selectedPlanForModal.quarterlyPrice
                     : selectedPlanForModal.annualPrice
                   ).toLocaleString('fr-FR')} F CFA
                 </span>
               </div>
             </div>
 
-            {/* Choix du moyen de paiement */}
-            <div className="space-y-2">
-              <label className="text-[11px] font-extrabold uppercase text-slate-500">Moyen de règlement sécurisé :</label>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                {[
-                  { id: 'orange_money', label: 'Orange Money' },
-                  { id: 'wave', label: 'Wave Direct' },
-                  { id: 'mtn_momo', label: 'MTN Mobile Money' },
-                  { id: 'moov_money', label: 'Moov Money' },
-                  { id: 'card', label: 'Carte Visa / Mastercard' },
-                  { id: 'bank_transfer', label: 'Virement Bancaire' },
-                ].map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setSelectedPaymentMethod(m.id)}
-                    className={`p-2.5 rounded-xl border font-bold text-left transition flex items-center justify-between cursor-pointer ${
-                      selectedPaymentMethod === m.id
-                        ? 'border-[#1E40AF] bg-blue-50/50 text-[#1E40AF]'
-                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span>{m.label}</span>
-                    {selectedPaymentMethod === m.id && <Check className="w-3.5 h-3.5" />}
-                  </button>
-                ))}
-              </div>
+            {/* Notice Paiement 100% digital */}
+            <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 flex items-center gap-2.5 text-xs text-blue-900 font-semibold">
+              <ShieldCheck className="w-4 h-4 text-[#1E40AF] shrink-0" />
+              <span>Paiement 100% digital à l'étape suivante (Mobile Money / Carte)</span>
             </div>
 
             <button
@@ -7708,7 +8043,10 @@ export function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchant
             id: pendingCheckout.planId || 'pay_as_you_go_recharge',
             name: pendingCheckout.title,
             price: pendingCheckout.amount,
-            description: pendingCheckout.kind === 'PLAN' ? 'Abonnement SaaS NaNaSwitch Cloud' : 'Recharge crédit Pay-as-you-go',
+            description: pendingCheckout.kind === 'PLAN'
+              ? `Abonnement SaaS NaNaSwitch Cloud (${pendingCheckout.billingCycle === 'ANNUAL' ? 'Annuel' : 'Mensuel'})`
+              : 'Recharge crédit Pay-as-you-go • Sans expiration',
+            itemType: pendingCheckout.kind === 'PLAN' ? 'subscription' : 'recharge',
           }}
           onSuccess={async (details) => {
             const current = pendingCheckout;

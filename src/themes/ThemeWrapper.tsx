@@ -13,6 +13,11 @@
  */
 
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import {
+  SHOPIFY_BANNER_PLACEHOLDER_LIGHT,
+  stripLegacyMockImageUrls,
+  purgeLegacyMockImagesFromLocalStorageOnce,
+} from '../utils/shopifyPlaceholder';
 import { StoreThemeProps } from '../types/theme';
 import { StoreProductItem } from '../components/storeBuilder/types';
 import { getThemeDefinition, isValidTheme, normalizeThemeId } from './themeRegistry';
@@ -101,6 +106,70 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
   // Mémoire du dernier tunnel fermé (pastille de rappel flottante)
   const [lastClosedFunnel, setLastClosedFunnel] = useState<ClosedFunnelState | null>(null);
 
+  // Moteur universel d'animations au scroll 60fps (tous les thèmes Nanasore)
+  const themeRootRef = React.useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const root = themeRootRef.current;
+    if (!root || typeof window === 'undefined') return;
+
+    const observeNodes = () => {
+      const explicitReveals = Array.from(root.querySelectorAll<HTMLElement>('.nana-reveal:not(.nana-visible)'));
+      const articles = Array.from(root.querySelectorAll<HTMLElement>('article:not(.nana-reveal):not([data-nana-auto-reveal])'));
+      articles.forEach((el, idx) => {
+        el.setAttribute('data-nana-auto-reveal', '1');
+        if (!el.style.transitionDelay) {
+          el.style.transitionDelay = `${Math.min(idx, 6) * 45}ms`;
+        }
+      });
+      const autoReveals = Array.from(root.querySelectorAll<HTMLElement>('[data-nana-auto-reveal]:not(.nana-visible)'));
+      const targets = [...explicitReveals, ...autoReveals];
+      if (targets.length === 0) return null;
+
+      if (typeof IntersectionObserver === 'undefined') {
+        targets.forEach((el) => el.classList.add('nana-visible'));
+        return null;
+      }
+
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('nana-visible');
+              io.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.05, rootMargin: '0px 0px -24px 0px' }
+      );
+
+      targets.forEach((el) => io.observe(el));
+      return io;
+    };
+
+    let io = observeNodes();
+    // Filet de sécurité : garantit qu'aucun bloc ne reste masqué si le navigateur ne déclenche pas IO
+    const safetyTimer = window.setTimeout(() => {
+      root.querySelectorAll<HTMLElement>('.nana-reveal:not(.nana-visible), [data-nana-auto-reveal]:not(.nana-visible)').forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight + 120) {
+          el.classList.add('nana-visible');
+        }
+      });
+    }, 450);
+
+    const mo = new MutationObserver(() => {
+      if (io) io.disconnect();
+      io = observeNodes();
+    });
+    mo.observe(root, { childList: true, subtree: true });
+
+    return () => {
+      window.clearTimeout(safetyTimer);
+      mo.disconnect();
+      if (io) io.disconnect();
+    };
+  }, [resolvedThemeId, props.allProducts?.length, props.filteredProducts?.length]);
+
   // Résolution Supabase autoritaire du Thème et des Métadonnées Storefront
   useEffect(() => {
     let isCancelled = false;
@@ -123,21 +192,39 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
           setStoreData(storeDoc);
           if (!directForcedTheme) {
             const docTheme = storeDoc.activeThemeId || storeDoc.active_theme_id || props.storeConfig?.active_theme_id || props.storeConfig?.activeThemeId;
-            const finalTheme = (docTheme && isValidTheme(docTheme)) ? normalizeThemeId(docTheme) : 'theme-blank-custom';
+            let finalTheme = (docTheme && isValidTheme(docTheme)) ? normalizeThemeId(docTheme) : 'theme-minimal-royal';
+            if (finalTheme === 'theme-blank-custom' && !props.isAdminPreview) {
+              const cust = storeDoc.themeCustomization || props.customConfig;
+              const hasCustomSections =
+                (Array.isArray(cust?.customSections) && cust.customSections.length > 0) ||
+                (Array.isArray(cust?.pageTemplates?.home) && cust.pageTemplates.home.length > 0);
+              if (!hasCustomSections) {
+                finalTheme = 'theme-minimal-royal';
+              }
+            }
             setResolvedThemeId(finalTheme);
           }
         } else {
           if (!directForcedTheme) {
-            const fallback = props.storeConfig?.active_theme_id || props.storeConfig?.activeThemeId || 'theme-blank-custom';
-            const finalTheme = (fallback && isValidTheme(fallback)) ? normalizeThemeId(fallback) : 'theme-blank-custom';
+            const fallback = props.storeConfig?.active_theme_id || props.storeConfig?.activeThemeId || 'theme-minimal-royal';
+            let finalTheme = (fallback && isValidTheme(fallback)) ? normalizeThemeId(fallback) : 'theme-minimal-royal';
+            if (finalTheme === 'theme-blank-custom' && !props.isAdminPreview) {
+              const cust = props.customConfig;
+              const hasCustomSections =
+                (Array.isArray(cust?.customSections) && cust.customSections.length > 0) ||
+                (Array.isArray(cust?.pageTemplates?.home) && cust.pageTemplates.home.length > 0);
+              if (!hasCustomSections) {
+                finalTheme = 'theme-minimal-royal';
+              }
+            }
             setResolvedThemeId(finalTheme);
           }
         }
       } catch (err) {
         console.error("Erreur résolution boutique/thème storage :", err);
         if (!isCancelled && !directForcedTheme) {
-          const fallback = props.storeConfig?.active_theme_id || 'theme-blank-custom';
-          setResolvedThemeId((fallback && isValidTheme(fallback)) ? normalizeThemeId(fallback) : 'theme-blank-custom');
+          const fallback = props.storeConfig?.active_theme_id || 'theme-minimal-royal';
+          setResolvedThemeId((fallback && isValidTheme(fallback)) ? normalizeThemeId(fallback) : 'theme-minimal-royal');
         }
       } finally {
         if (!isCancelled) {
@@ -340,8 +427,14 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
     return merged;
   }, [props.customConfig, storeData]);
 
+  useEffect(() => {
+    purgeLegacyMockImagesFromLocalStorageOnce();
+  }, []);
+
   const effectiveCustomConfig = useMemo(() => {
-    return normalizeModularCustomization(rawCustomConfig, props.storeConfig || storeData);
+    return stripLegacyMockImageUrls(
+      normalizeModularCustomization(rawCustomConfig, props.storeConfig || storeData)
+    );
   }, [rawCustomConfig, props.storeConfig, storeData]);
 
   // Fusion transparente des données Supabase & CustomConfig dans storeConfig (Exécuté inconditionnellement avant tout return)
@@ -372,7 +465,7 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
         bannerImage: effectiveCustomConfig.heroBannerImageUrl || storeData?.bannerImage || props.storeConfig?.bannerImage,
         primaryColor: effectiveCustomConfig.primaryAccentColor || props.storeConfig?.primaryColor
       } : {}),
-      active_theme_id: resolvedThemeId || directForcedTheme || props.storeConfig?.active_theme_id || 'theme-blank-custom'
+      active_theme_id: resolvedThemeId || directForcedTheme || props.storeConfig?.active_theme_id || 'theme-minimal-royal'
     };
   }, [props.storeConfig, storeData, effectiveCustomConfig, resolvedThemeId, directForcedTheme]);
 
@@ -393,13 +486,13 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
       }
       return props.displayBanners;
     }
-    if (effectiveCustomConfig) {
+    if (effectiveCustomConfig?.heroBannerImageUrl) {
       return [
         {
-          image: effectiveCustomConfig.heroBannerImageUrl || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&auto=format&fit=crop&q=80",
+          image: effectiveCustomConfig.heroBannerImageUrl,
           title: effectiveCustomConfig.heroTitle || effectiveStoreConfig.storeName,
-          subtitle: effectiveCustomConfig.heroDescription || "Découvrez notre collection d'exception",
-          badge: effectiveCustomConfig.heroSubtitle || "OFFRE EXCLUSIVE"
+          subtitle: effectiveCustomConfig.heroDescription || "Découvrez notre collection",
+          badge: effectiveCustomConfig.heroSubtitle || "NOUVEAUTÉ"
         }
       ];
     }
@@ -538,8 +631,25 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
       .storefront-theme-container[data-theme-id="theme-livestream-pro"] [class*="text-indigo-400"] {
         color: ${accentOnDark} !important;
       }
+
+      ${effectiveCustomConfig?.accentColor ? `
+      /* Prestation de Service & Portfolio : Couleur d'accentuation personnalisée (sans altérer les couleurs par défaut) */
+      .storefront-theme-container[data-theme-id="theme-service-portfolio"] [class*="bg-amber-400"],
+      .storefront-theme-container[data-theme-id="theme-service-portfolio"] [class*="bg-amber-500"] {
+        background-color: ${dynamicAccentColor} !important;
+        color: ${onAccentColor} !important;
+      }
+      .storefront-theme-container[data-theme-id="theme-service-portfolio"] [class*="text-amber-400"],
+      .storefront-theme-container[data-theme-id="theme-service-portfolio"] [class*="text-amber-300"] {
+        color: ${accentOnDark} !important;
+      }
+      .storefront-theme-container[data-theme-id="theme-service-portfolio"] [class*="border-amber-500"],
+      .storefront-theme-container[data-theme-id="theme-service-portfolio"] [class*="border-amber-400"] {
+        border-color: ${dynamicAccentColor} !important;
+      }
+      ` : ''}
     `;
-  }, [dynamicAccentColor, resolvedThemeId, effectiveCustomConfig?.gradientStyle, effectiveCustomConfig?.headerBgColor]);
+  }, [dynamicAccentColor, resolvedThemeId, effectiveCustomConfig?.gradientStyle, effectiveCustomConfig?.headerBgColor, effectiveCustomConfig?.accentColor]);
 
   // =========================================================================
   // 1.9 PARAMÈTRES SITE PRO (SEO, FAVICON, PIXELS, ANNONCE, COLLECTE EMAILING)
@@ -680,15 +790,26 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
         <style dangerouslySetInnerHTML={{ __html: dynamicThemeStyles }} />
       )}
 
-      {/* Barre d'annonce globale configurable dans Paramètres du Site */}
-      {siteSettings?.announcementEnabled && siteSettings?.announcementText && (
-        <div
-          className="w-full px-4 py-2 text-center text-xs sm:text-sm font-bold text-white"
-          style={{ backgroundColor: dynamicAccentColor }}
-        >
-          {siteSettings.announcementText}
-        </div>
-      )}
+      {/* Barre d'annonce globale configurable dans Paramètres du Site ou Studio */}
+      {(() => {
+        const showAnnouncement = Boolean(
+          (siteSettings?.announcementEnabled && siteSettings?.announcementText) ||
+          (effectiveCustomConfig?.announcementBarEnabled && effectiveCustomConfig?.announcementBarText)
+        );
+        const announcementMsg =
+          (siteSettings?.announcementEnabled && siteSettings?.announcementText) ||
+          effectiveCustomConfig?.announcementBarText ||
+          '';
+        if (!showAnnouncement || !announcementMsg) return null;
+        return (
+          <div
+            className="w-full px-4 py-2 text-center text-xs sm:text-sm font-bold text-white"
+            style={{ backgroundColor: dynamicAccentColor }}
+          >
+            {announcementMsg}
+          </div>
+        );
+      })()}
 
       {/* Popup Collecte Emailing / Newsletter */}
       {showEmailCapturePopup && !props.isAdminPreview && (
@@ -778,26 +899,32 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
 
       {/* Rendu exclusif du layout complet du thème résolu isolé dans son ThemeErrorBoundary dédié */}
       <ThemeErrorBoundary
-        themeId={resolvedThemeId || 'theme-blank-custom'}
+        themeId={resolvedThemeId || 'theme-minimal-royal'}
         themeName={themeDefinition.name}
         onSwitchTheme={(fallbackId) => {
           setResolvedThemeId(fallbackId);
         }}
       >
-        <SelectedThemeComponent
-          {...props}
-          isAdminPreview={Boolean(props.isAdminPreview)}
-          isPublicView={props.isPublicView ?? false}
-          storeSlug={storeSlug}
-          storeConfig={effectiveStoreConfig}
-          customConfig={effectiveCustomConfig}
-          displayBanners={effectiveDisplayBanners}
-          onOpenTunnel={handleOpenTunnel}
-          onOpenFunnel={handleOpenFunnel}
-          onEditProduct={handleEditProduct}
-          onOpenEditProduct={handleOpenEditProduct}
-          onSelectProduct={handleSelectProduct}
-        />
+        <div
+          ref={themeRootRef}
+          className="nana-theme-root"
+          data-nana-theme={resolvedThemeId || 'theme-minimal-royal'}
+        >
+          <SelectedThemeComponent
+            {...props}
+            isAdminPreview={Boolean(props.isAdminPreview)}
+            isPublicView={props.isPublicView ?? false}
+            storeSlug={storeSlug}
+            storeConfig={effectiveStoreConfig}
+            customConfig={effectiveCustomConfig}
+            displayBanners={effectiveDisplayBanners}
+            onOpenTunnel={handleOpenTunnel}
+            onOpenFunnel={handleOpenFunnel}
+            onEditProduct={handleEditProduct}
+            onOpenEditProduct={handleOpenEditProduct}
+            onSelectProduct={handleSelectProduct}
+          />
+        </div>
       </ThemeErrorBoundary>
 
       {/* Le Tiroir Dépliable Universel (SlideOutFunnelDrawer) */}

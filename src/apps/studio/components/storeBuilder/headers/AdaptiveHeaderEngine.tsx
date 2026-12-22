@@ -201,6 +201,111 @@ export const AdaptiveHeaderEngine: React.FC<AdaptiveHeaderEngineProps> = ({
       case 'smart_reward_bar':
         return <SmartRewardHeader {...commonProps} />;
 
+      case 'aurora_luxury_concierge':
+        return (
+          <header className="w-full bg-gradient-to-r from-slate-950 via-zinc-900 to-slate-950 text-white border-b border-amber-500/30 shadow-xl">
+            <div className="w-full px-4 sm:px-6 py-1.5 bg-amber-500/10 border-b border-amber-500/20 flex items-center justify-between text-[11px] font-bold text-amber-300">
+              <span>👑 SERVICE CONCIERGERIE VIP • LIVRAISON PRIORITAIRE</span>
+              <span className="hidden sm:inline">✨ Paiement Sécurisé &amp; Garantie Authenticité</span>
+            </div>
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={onResetToHome}
+                className="flex items-center gap-2.5 text-left cursor-pointer"
+              >
+                <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 font-black flex items-center justify-center shadow-lg">
+                  👑
+                </span>
+                <span className="text-base font-black tracking-tight text-amber-100">
+                  {commonProps.storeName || config?.storeName || 'MAISON PRESTIGE'}
+                </span>
+              </button>
+              <nav className="hidden md:flex items-center gap-6 text-xs font-bold text-slate-300">
+                <button type="button" onClick={onResetToHome} className="hover:text-amber-300 transition cursor-pointer">Accueil</button>
+                {categories.slice(0, 4).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => commonProps.onSelectCategory?.(cat)}
+                    className="hover:text-amber-300 transition cursor-pointer"
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </nav>
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1.5 rounded-full bg-amber-500 text-slate-950 text-[11px] font-black shadow-md">
+                  Concierge WhatsApp
+                </span>
+              </div>
+            </div>
+          </header>
+        );
+
+      case 'cyber_command_omni':
+        return (
+          <header className="w-full bg-slate-950/95 backdrop-blur-xl text-white border-b border-indigo-500/30 shadow-2xl">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={onResetToHome}
+                className="flex items-center gap-2 font-black text-sm tracking-tight text-white cursor-pointer"
+              >
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span>{commonProps.storeName || config?.storeName || 'STUDIO OMNI'}</span>
+              </button>
+              <div className="hidden sm:flex items-center gap-2 px-4 py-1.5 rounded-xl bg-slate-900 border border-slate-700/80 text-xs text-slate-400 min-w-[260px] justify-between">
+                <span>⚡ Rechercher un produit ou offre...</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-indigo-300">⌘K</kbd>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">
+                  ● Stock Live
+                </span>
+                <span className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-black">
+                  Catalogue ({products.length})
+                </span>
+              </div>
+            </div>
+          </header>
+        );
+
+      case 'neo_african_prestige':
+        return (
+          <header className="w-full bg-gradient-to-r from-emerald-950 via-slate-900 to-amber-950 text-white border-b border-emerald-500/30 shadow-xl">
+            <div className="w-full px-4 sm:px-6 py-1.5 bg-emerald-500/15 border-b border-emerald-500/20 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-emerald-200">
+              <span>🌍 Paiement Direct : Wave • Orange Money • MTN MoMo • Livraison Express 24h</span>
+              <span className="text-amber-300 font-black">FCFA / EUR / USD</span>
+            </div>
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={onResetToHome}
+                className="text-base font-black tracking-tight text-white flex items-center gap-2 cursor-pointer"
+              >
+                <span className="px-2 py-0.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-black">PRO</span>
+                <span>{commonProps.storeName || config?.storeName || 'BOUTIQUE AFRIQUE'}</span>
+              </button>
+              <nav className="hidden md:flex items-center gap-5 text-xs font-bold text-slate-200">
+                {categories.slice(0, 4).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => commonProps.onSelectCategory?.(cat)}
+                    className="hover:text-emerald-300 transition cursor-pointer"
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </nav>
+              <span className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-amber-500 text-slate-950 text-xs font-black">
+                Commander 1-Clic
+              </span>
+            </div>
+          </header>
+        );
+
       default:
         return <MegaHubMarketplaceHeader {...commonProps} />;
     }

@@ -399,6 +399,8 @@ export interface StoreUser {
   uid?: string;
   avatar?: string;
   subscription?: StoreSubscription | null;
+  subscriptionStatus?: string;
+  isSuperAdmin?: boolean;
   plan?: string;
   credits?: number; // Portefeuille de crédits Studio IA (15 crédits offerts par défaut)
   wallet_balance?: number; // Solde réel du portefeuille Nanasore (XOF / FCFA)
@@ -1006,6 +1008,23 @@ export interface EscrowProject {
   resolutionNotes?: string;
   resolvedAt?: number;
   resolvedByAdminUid?: string;
+  // Signatures & Preuve de Contrat PDF (Prestataire -> Client -> Super Admin)
+  providerSignatureDataUrl?: string;
+  providerStampDataUrl?: string;
+  providerSignedAt?: number;
+  clientSignatureDataUrl?: string;
+  clientSignedAt?: number;
+  contractProofHash?: string;
+  contractProofSubmittedAt?: number;
+  // Déblocage progressif en jalon / montant saisi pour l'activité du projet
+  releasedAmount?: number;
+  partialReleases?: Array<{
+    id: string;
+    amount: number;
+    note?: string;
+    releasedAt: number;
+    releasedBy: 'CLIENT' | 'ADMIN';
+  }>;
 }
 
 // -------------------------------------------------------------
@@ -1392,12 +1411,50 @@ export interface LearningPathItem {
   completed: boolean;
 }
 
+export interface CourseContentBlock {
+  id: string;
+  type: 'rich' | 'callout' | 'code' | 'html' | string;
+  html: string;
+}
+
+export interface CourseVideoChapter {
+  id: string;
+  time: string;
+  title: string;
+}
+
+export interface CourseBuilderV2Metadata {
+  slug?: string;
+  bannerUrl?: string;
+  introVideoUrl?: string;
+  descriptionHtml?: string;
+  category?: string;
+  difficultyLevel?: string;
+  pricingType?: 'one_time' | 'subscription' | 'free';
+  priceXof?: number;
+  enableQa?: boolean;
+  enableNotebook?: boolean;
+  enableGamification?: boolean;
+  xpPerLesson?: number;
+  xpPerQuiz?: number;
+  certificateConfig?: {
+    enabled?: boolean;
+    minCompletion?: number;
+    signatureName?: string;
+    organizationName?: string;
+    accentColor?: string;
+  };
+}
+
 export interface CourseLesson {
   id: string;
   moduleId: string;
   title: string;
+  description?: string;
+  summary?: string;
   durationMinutes: number;
   videoUrl?: string;
+  videoProvider?: 'youtube' | 's3_cloudfront' | 'vimeo' | 'direct' | string;
   youtubeUrl?: string;
   hideBranding?: boolean;
   isFreePreview?: boolean;
@@ -1407,6 +1464,10 @@ export interface CourseLesson {
   dripSettings?: DripSettings;
   resources?: LessonResource[];
   attachments?: LessonResource[];
+  contentBlocks?: CourseContentBlock[];
+  videoChapters?: CourseVideoChapter[];
+  liveBlockData?: import('./apps/cours-forge/components/lms/blocks/live-landing-builder/types').LiveBlockData;
+  assignmentBlockData?: import('./apps/cours-forge/components/lms/blocks/assignment-block-builder/types').AssignmentBlockData;
   assignment?: LessonAssignment;
   quiz?: LessonQuiz;
   liveSessionConfig?: LiveSessionConfig;
@@ -1420,10 +1481,14 @@ export interface CourseModule {
   id: string;
   title: string;
   description?: string;
+  sectionTitle?: string;
   order: number;
   hideBranding?: boolean;
   dripSettings?: DripSettings;
   strictLinearProgression?: boolean;
+  prerequisiteType?: 'none' | 'quiz' | 'lesson' | 'module';
+  prerequisiteId?: string;
+  prerequisiteMinScore?: number;
   lessons: CourseLesson[];
 }
 
@@ -1958,10 +2023,10 @@ export const DEFAULT_LANDING_PAGE_CONFIG: LandingPageConfig = {
     legalLinks: [
       { label: "Mentions Légales & CGV" },
       { label: "Politique de Confidentialité" },
-      { label: "Sécurité des Données Firestore" },
+      { label: "Hébergement & Sécurité Cloudflare" },
       { label: "Multi-Tenant Partitionné" }
     ],
-    copyrightText: "© 2026 Nanasore Technologies Inc. Tous droits réservés.",
+    copyrightText: "© 2026 Nanasore — Entreprise Konkobo Pousbila Telecom (RCCM BF-OUA-2023-A10-16250). Tous droits réservés.",
     versionText: "SaaS Multi-Tenant Nanasore v2.4 • 0% Commission"
   }
 };
@@ -2047,6 +2112,21 @@ export interface ThemeCustomizationConfig {
   catalogTitle?: string;
   testimonialsSubtitle?: string;
   testimonialsTitle?: string;
+  beautyTestimonials?: {
+    id: string;
+    name: string;
+    location: string;
+    rating: number;
+    productName: string;
+    productImage: string;
+    image: string;
+    videoUrl?: string;
+    avatar: string;
+    quote: string;
+    tag: string;
+    badgeIcon?: string;
+    verified: boolean;
+  }[];
   reassurance1Title?: string;
   reassurance1Desc?: string;
   reassurance2Title?: string;
@@ -2066,6 +2146,7 @@ export interface ThemeCustomizationConfig {
   footerEmail?: string;
   copyrightText?: string;
   paymentIconsVisible?: boolean;
+  codOnly?: boolean;
   footerColumns?: { title: string; links: { label: string; href: string }[] }[];
   socialLinks?: {
     facebook?: string;
@@ -2077,6 +2158,9 @@ export interface ThemeCustomizationConfig {
 
   // 5. Architecture Nanasore Architect OS (Partie 5A : Arborescence Drag & Drop & Design Tokens)
   customSections?: CustomSectionInstance[];
+  pageTemplates?: Partial<Record<StoreTemplateKey, CustomSectionInstance[]>>;
+  customProductTemplates?: CustomProductTemplate[];
+  customPages?: CustomStorePage[];
   customMood?: CustomThemeMood;
   customButtonStyle?: 'none' | 'md' | 'xl' | 'full' | 'rounded-xl' | 'rounded-full' | 'rounded-none';
   customFont?: 'modern-sans' | 'luxury-serif' | 'tech-mono' | 'sans' | 'display' | 'serif';
@@ -2105,8 +2189,26 @@ export interface ThemeCustomizationConfig {
   // 10. Barre de Navigation Basse Mobile (iOS / Android 5 Onglets au Pouce)
   showMobileBottomBar?: boolean;
 
-  // 11. Paramètres Complets du Site Pro (SEO, Collecte Emailing, Tracking, Légal, Contact)
+  // 11. Multi-Devises Vitrine
+  multiCurrency?: {
+    enabled?: boolean;
+    defaultCurrency?: StoreCurrencyCode;
+    availableCurrencies?: StoreCurrencyCode[];
+  };
+
+  // 12. Marketplace d'Extensions Vitrine Activables
+  installedExtensions?: Record<string, StoreExtensionConfig>;
+
+  // 13. Paramètres Complets du Site Pro (SEO, Collecte Emailing, Tracking, Légal, Contact)
   siteSettings?: ThemeSiteSettings;
+}
+
+export type StoreExtensionPricingTier = 'free' | 'pro' | 'paid_addon';
+
+export interface StoreExtensionConfig {
+  enabled: boolean;
+  unlocked?: boolean;
+  settings?: Record<string, any>;
 }
 
 export interface ThemeSiteSettings {
@@ -2184,7 +2286,10 @@ export type HeaderStyleType =
   | 'stories_rings_viral'    // En-tête 3 : Anneaux de Stories TikTok/Insta
   | 'dynamic_island_glass'   // En-tête 4 : Dynamic Island Apple / Linear
   | 'live_radar_vocal'       // En-tête 5 : Radar Live & Note Vocale
-  | 'smart_reward_bar';      // En-tête 6 : Jauge de Cadeau & Conversion Pure
+  | 'smart_reward_bar'       // En-tête 6 : Jauge de Cadeau & Conversion Pure
+  | 'aurora_luxury_concierge' // En-tête 7 : Aurora Luxury Concierge (Noir/Or VIP)
+  | 'cyber_command_omni'     // En-tête 8 : Cyber Command Omnibar (Linear/Stripe ⌘K)
+  | 'neo_african_prestige';  // En-tête 9 : Neo-African Prestige (Mobile Money & Express)
 
 export type FooterStyleType = 
   | 'bento_map_trust_footer'      // Footer 1 : Bento Grid Apple + Mini-Map Zoom
@@ -2217,6 +2322,66 @@ export interface CustomThemeMood {
   gradientStyle?: string;
 }
 
+export type StoreTemplateKey = 'home' | 'product' | 'collection' | 'cart';
+
+export interface CustomProductTemplate {
+  id: string;
+  name: string;
+  assignedProductIds: string[];
+  sections: CustomSectionInstance[];
+}
+
+export type StoreCurrencyCode = 'FCFA' | 'EUR' | 'USD' | 'GHS' | 'NGN';
+
+export interface CustomStorePage {
+  id: string;
+  slug: string;
+  title: string;
+  published: boolean;
+  seoTitle?: string;
+  seoDescription?: string;
+  ogImage?: string;
+  sections: CustomSectionInstance[];
+}
+
+export type SectionChildBlockType =
+  | 'pdp_rating'
+  | 'pdp_title'
+  | 'pdp_price'
+  | 'pdp_short_desc'
+  | 'pdp_variants'
+  | 'pdp_stock_urgency'
+  | 'pdp_buy_buttons'
+  | 'pdp_vendor_audio'
+  | 'pdp_trust_badges'
+  | 'pdp_rich_description'
+  | 'hero_badge'
+  | 'hero_heading'
+  | 'hero_subheading'
+  | 'hero_cta'
+  | 'hero_price_pill'
+  | 'cart_items_list'
+  | 'cart_promo_note'
+  | 'cart_checkout_cta'
+  | 'cart_trust_badges'
+  | 'section_badge'
+  | 'section_heading'
+  | 'section_subheading'
+  | 'module_interactive_body'
+  | 'custom_cta'
+  | 'custom_audio_note'
+  | 'custom_text'
+  | 'custom_divider';
+
+export interface SectionChildBlock {
+  id: string;
+  type: SectionChildBlockType;
+  title: string;
+  visible: boolean;
+  visibility?: 'all' | 'mobile' | 'desktop';
+  settings?: Record<string, any>;
+}
+
 export type CustomSectionType =
   // Les 8 Fondamentaux Réinventés (Partie 5B)
   | 'bento_hero'
@@ -2227,7 +2392,10 @@ export type CustomSectionType =
   | 'parallax_brand_story'
   | 'interactive_trust_bar'
   | 'smart_faq_concierge'
-  // Modules Dédiés Thématiques Shopify (Cosmétique, Beauté & Santé)
+  // Modules Page Produit & Panier Modulaires (à sous-blocs réorganisables)
+  | 'pdp_main_showcase'
+  | 'cart_main_showcase'
+  // Modules Dédiés Thématiques (Cosmétique, Beauté & Santé)
   | 'glowing_cosmetics_grid'
   // Modules Dédiés Produits Numériques, Formations & Webinaires (1080x1080)
   | 'digital_square_grid'
@@ -2251,7 +2419,19 @@ export type CustomSectionType =
   | 'video_story_reel'
   | 'trust_badges_strip'
   | 'rich_story_banner'
-  | 'faq_accordion_section';
+  | 'faq_accordion_section'
+  // En-têtes & Pieds de Page intégrés directement comme blocs Architect OS
+  | 'header_block'
+  | 'footer_block';
+
+export interface SectionStyleSettings {
+  paddingTopPx?: number; // Borné 0..80 px
+  paddingBottomPx?: number; // Borné 0..80 px
+  maxWidth?: 'full' | 'wide' | 'standard' | 'compact';
+  borderRadiusPx?: number; // Borné 0..32 px
+  shadow?: 'none' | 'soft' | 'strong';
+  textAlign?: 'inherit' | 'left' | 'center' | 'right';
+}
 
 export interface CustomSectionInstance {
   id: string; // ex: 'sec_1712345'
@@ -2259,10 +2439,13 @@ export interface CustomSectionInstance {
   title: string;
   subtitle?: string;
   visible: boolean;
+  visibility?: 'all' | 'mobile' | 'desktop'; // Visibilité conditionnelle par appareil
   spacingTop?: 'none' | 'sm' | 'md' | 'lg';
   spacingBottom?: 'none' | 'sm' | 'md' | 'lg';
   backgroundStyle?: 'default' | 'surface' | 'accent_gradient' | 'dark_glass';
+  styleSettings?: SectionStyleSettings; // Réglages visuels encadrés anti-casse
   settings?: Record<string, any>; // Paramètres propres à chaque module
+  blocks?: SectionChildBlock[]; // Sous-blocs enfants réorganisables (ex: PDP, Hero, Panier)
   // Compatibilité ascendante
   enabled?: boolean;
   config?: Record<string, any>;

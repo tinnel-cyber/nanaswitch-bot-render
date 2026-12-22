@@ -1140,7 +1140,7 @@ const NavigationHub: React.FC<NavigationHubProps> = ({ onNavigate, isFree = fals
       key: 'VIDEO_PUB_GOOGLE_FLOW',
       title: 'Création Vidéo Pub (Google Flow)',
       desc: 'Studio d’animation IA pour concevoir des spots publicitaires viraux.',
-      icon: Sparkles,
+      icon: BookOpen,
       color: 'from-pink-600 to-rose-600',
       badge: isFree ? 'Pro 👑' : 'Studio Pub',
       isProOnly: true
@@ -1299,21 +1299,28 @@ export const InstructorDashboardView: React.FC<InstructorDashboardViewProps> = (
   const isUnlimited = isUnlimitedCourses(resolvedPlanId);
   const isFree = resolvedPlanId === 'free';
 
+  const activeUniverseScope =
+    (typeof window !== 'undefined' && localStorage.getItem('nana_current_app_id')) ||
+    activeUser?.storeId ||
+    activeUser?.id ||
+    'default';
+  const coursesCacheKey = `nana_published_courses_cache_${activeUniverseScope}`;
+
   const [coursesCount, setCoursesCount] = useState<number>(() => {
     try {
-      const cached = typeof window !== 'undefined' ? localStorage.getItem('nana_published_courses_cache') : null;
+      const cached = typeof window !== 'undefined' ? localStorage.getItem(coursesCacheKey) : null;
       if (cached) {
         const list = JSON.parse(cached);
-        return Array.isArray(list) ? list.length : 1;
+        return Array.isArray(list) ? list.length : 0;
       }
     } catch {}
-    return 1;
+    return 0;
   });
 
   useEffect(() => {
     const updateCourseCount = () => {
       try {
-        const cached = localStorage.getItem('nana_published_courses_cache');
+        const cached = localStorage.getItem(coursesCacheKey);
         if (cached) {
           const list = JSON.parse(cached);
           if (Array.isArray(list)) setCoursesCount(list.length);
@@ -1323,17 +1330,17 @@ export const InstructorDashboardView: React.FC<InstructorDashboardViewProps> = (
     updateCourseCount();
     window.addEventListener('storage', updateCourseCount);
     return () => window.removeEventListener('storage', updateCourseCount);
-  }, []);
+  }, [coursesCacheKey]);
 
   // Nettoyage proactif automatique des anciens caches de transactions fictives
   useEffect(() => {
     try {
-      const cached = localStorage.getItem('nana_enrollments_cache');
+      const cached = localStorage.getItem(`nana_enrollments_cache_${activeUniverseScope}`);
       if (cached && (cached.includes('tx_wave_1789751200053') || cached.includes('125000'))) {
         clearInstructorLocalCaches();
       }
     } catch {}
-  }, []);
+  }, [activeUniverseScope]);
 
   // Onglet actif : vue d'ensemble du tableau de bord, atelier Course Forge, corrections, supervision realtime, tunnels viraux ou intégrations
   const [activeTab, setActiveTab] = useState<'DASHBOARD' | 'PROFILE_KYC' | 'COURSE_CREATE' | 'CORRECTIONS' | 'COHORT_REALTIME' | 'VIRAL_FUNNELS' | 'INTEGRATIONS'>(initialTab || 'DASHBOARD');
@@ -1346,29 +1353,34 @@ export const InstructorDashboardView: React.FC<InstructorDashboardViewProps> = (
     setIsLoadingCourses(true);
 
     import('../../../../lib/supabase').then(({ supabase }) => {
-      supabase
+      let query = supabase
         .from('courses')
         .select('*')
-        .order('created_at', { ascending: false })
-        .then(({ data, error }) => {
-          if (!isMounted) return;
-          setIsLoadingCourses(false);
-          if (!error && Array.isArray(data) && data.length > 0) {
-            setInstructorCourses(data);
-            setCoursesCount(data.length);
-          } else {
-            const cached = localStorage.getItem('nana_published_courses_cache');
-            if (cached) {
-              try {
-                const list = JSON.parse(cached);
-                if (Array.isArray(list)) {
-                  setInstructorCourses(list);
-                  setCoursesCount(list.length);
-                }
-              } catch {}
-            }
+        .order('created_at', { ascending: false });
+
+      if (activeUniverseScope && activeUniverseScope !== 'default') {
+        query = query.or(`tenant_id.eq.${activeUniverseScope},instructor_id.eq.${activeUniverseScope}`);
+      }
+
+      query.then(({ data, error }) => {
+        if (!isMounted) return;
+        setIsLoadingCourses(false);
+        if (!error && Array.isArray(data)) {
+          setInstructorCourses(data);
+          setCoursesCount(data.length);
+        } else {
+          const cached = localStorage.getItem(coursesCacheKey);
+          if (cached) {
+            try {
+              const list = JSON.parse(cached);
+              if (Array.isArray(list)) {
+                setInstructorCourses(list);
+                setCoursesCount(list.length);
+              }
+            } catch {}
           }
-        });
+        }
+      });
     }).catch(() => {
       if (isMounted) setIsLoadingCourses(false);
     });
@@ -2465,12 +2477,22 @@ export const InstructorDashboardView: React.FC<InstructorDashboardViewProps> = (
           </div>
 
           <React.Suspense fallback={
-            <div className="w-full h-[600px] rounded-3xl bg-slate-900/80 border border-slate-800 flex flex-col items-center justify-center gap-3">
-              <div className="w-9 h-9 border-3 border-emerald-500/30 border-t-emerald-400 rounded-full animate-spin" />
-              <span className="text-xs font-bold text-slate-400">Ouverture de l'atelier visuel Course Forge...</span>
+            <div className="w-full h-[600px] rounded-3xl bg-white border border-[#E2E8F0] flex flex-col items-center justify-center gap-3">
+              <div className="w-9 h-9 border-3 border-blue-200 border-t-[#1D4ED8] rounded-full animate-spin" />
+              <span className="text-xs font-bold text-slate-600">Ouverture de l'atelier visuel Course Forge...</span>
             </div>
           }>
-            <CourseForgeCanvas currentUser={activeUser} subscription={subscription} />
+            <CourseForgeCanvas
+              currentUser={activeUser}
+              subscription={subscription}
+              onBack={() => {
+                playTapBeep();
+                setActiveTab('DASHBOARD');
+                if (typeof window !== 'undefined') {
+                  window.history.pushState({}, '', '/instructor');
+                }
+              }}
+            />
           </React.Suspense>
         </div>
       ) : activeTab === 'CORRECTIONS' ? (
@@ -2900,8 +2922,9 @@ export const InstructorDashboardView: React.FC<InstructorDashboardViewProps> = (
       {isWebinarModalOpen && (
         <CreateWebinarModal
           isOpen={isWebinarModalOpen}
-          merchantId={activeUser?.id || 'instructor-default'}
+          merchantId={(typeof window !== 'undefined' && localStorage.getItem('nana_current_app_id')) || activeUser?.storeId || activeUser?.id || 'instructor-default'}
           storeName={profile.fullName}
+          currentUser={activeUser}
           onClose={() => setIsWebinarModalOpen(false)}
           isPublicView={false}
         />

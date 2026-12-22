@@ -22,13 +22,14 @@ import {
   X,
   ExternalLink,
   Share2,
-  Sparkles,
-  Store
+  Store,
+  Package
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { playTapBeep, playValidationBeep, playCashChime } from '../../utils/audio';
 import { UltimateCheckout } from '../../services/nana-switch/payment/UltimateCheckout';
+import { subscribeToStoreProjects } from '../../services/escrowService';
 
 export interface NanaWalletHomeProps {
   onBackToHub?: () => void;
@@ -77,7 +78,17 @@ interface UniverseOption {
   balanceXof: number;
 }
 
-type WalletTab = 'HOME' | 'PAYG' | 'LINKS' | 'WITHDRAW' | 'SECURITY';
+interface WalletProductItem {
+  id: string;
+  name: string;
+  price: number;
+  stock: number;
+  category?: string;
+  image?: string;
+  isDigital?: boolean;
+}
+
+type WalletTab = 'HOME' | 'PRODUCTS' | 'PAYG' | 'LINKS' | 'WITHDRAW' | 'SECURITY';
 
 const QUICK_RECHARGE_AMOUNTS = [2000, 5000, 10000, 25000, 50000];
 
@@ -98,12 +109,17 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
   const [balanceXof, setBalanceXof] = useState<number>(0);
   const [paymentsCount, setPaymentsCount] = useState<number>(0);
   const [totalSalesNetXof, setTotalSalesNetXof] = useState<number>(0);
+  const [escrowLockedXof, setEscrowLockedXof] = useState<number>(0);
+  const [escrowReleasedXof, setEscrowReleasedXof] = useState<number>(0);
   const [transactions, setTransactions] = useState<WalletTxItem[]>([]);
   const [paygCatalog, setPaygCatalog] = useState<PaygModuleItem[]>([]);
   const [entitlements, setEntitlements] = useState<Record<string, { credits: number; totalSpentXof: number; lastUnlockedAt: string }>>({});
   const [hasMasterPin, setHasMasterPin] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isBalanceHidden, setIsBalanceHidden] = useState<boolean>(false);
+  const [isBalanceHidden, setIsBalanceHidden] = useState<boolean>(true);
+  const [isUnmaskPinModalOpen, setIsUnmaskPinModalOpen] = useState<boolean>(false);
+  const [unmaskPinInput, setUnmaskPinInput] = useState<string>('');
+  const [isVerifyingUnmaskPin, setIsVerifyingUnmaskPin] = useState<boolean>(false);
   const [activityFilter, setActivityFilter] = useState<'ALL' | 'CREDIT' | 'DEBIT'>('ALL');
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' | 'info' } | null>(null);
 
@@ -140,7 +156,7 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
   const [confirmPinInput, setConfirmPinInput] = useState<string>('');
   const [isSavingPin, setIsSavingPin] = useState<boolean>(false);
 
-  // PWA Install Prompt (/manifest-wallet.json)
+  // PWA Install Prompt (/manifest-wallet.json?v=wallet_v3)
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isPwaInstalled, setIsPwaInstalled] = useState<boolean>(false);
   const [showIosInstallHint, setShowIosInstallHint] = useState<boolean>(false);
@@ -152,32 +168,42 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
     }, 4500);
   }, []);
 
-  // 1. Injection dynamique du Manifest PWA dédié (/manifest-wallet.json) + capture beforeinstallprompt
+  // 1. Injection dynamique du Manifest PWA dédié (/manifest-wallet.json?v=wallet_v4) + capture beforeinstallprompt
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const existingManifest = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
-    const previousHref = existingManifest?.getAttribute('href') || '/manifest.json';
+    const previousHref = existingManifest?.getAttribute('href') || '/manifest.json?v=nanasore_v8';
 
     if (existingManifest) {
-      existingManifest.setAttribute('href', '/manifest-wallet.json');
+      existingManifest.setAttribute('href', '/manifest-wallet.json?v=wallet_v4');
     } else {
       const link = document.createElement('link');
       link.rel = 'manifest';
-      link.href = '/manifest-wallet.json';
+      link.href = '/manifest-wallet.json?v=wallet_v4';
       document.head.appendChild(link);
     }
 
     const isStandalone = window.matchMedia?.('(display-mode: standalone)')?.matches || (window.navigator as any)?.standalone === true;
     if (isStandalone) setIsPwaInstalled(true);
 
+    const globalPrompt = (window as any).__nanaDeferredInstallPrompt;
+    const globalPromptManifest = (window as any).__nanaDeferredInstallPromptManifest as string | undefined;
+    if (globalPrompt && (!globalPromptManifest || globalPromptManifest.includes('manifest-wallet'))) {
+      setDeferredPrompt(globalPrompt);
+    }
+
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
+      (window as any).__nanaDeferredInstallPrompt = e;
+      (window as any).__nanaDeferredInstallPromptManifest = '/manifest-wallet.json?v=wallet_v4';
       setDeferredPrompt(e);
     };
     const handleAppInstalled = () => {
       setIsPwaInstalled(true);
       setDeferredPrompt(null);
-      showToast('NaNa Wallet Marchand installé sur votre écran d\'accueil !', 'success');
+      (window as any).__nanaDeferredInstallPrompt = null;
+      (window as any).__nanaDeferredInstallPromptManifest = null;
+      showToast('Nanawallet installé sur votre écran d\'accueil !', 'success');
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
@@ -194,15 +220,27 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
 
   const handleInstallPwa = async () => {
     playTapBeep();
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice.catch(() => null);
-      if (choice?.outcome === 'accepted') {
-        setIsPwaInstalled(true);
+    if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/nana-wallet')) {
+      window.location.href = '/nana-wallet?install=1';
+      return;
+    }
+    const promptEvent = deferredPrompt || (window as any).__nanaDeferredInstallPrompt;
+    if (promptEvent) {
+      try {
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice.catch(() => null);
+        if (choice?.outcome === 'accepted') {
+          setIsPwaInstalled(true);
+        }
+      } catch {
+        setShowIosInstallHint(true);
+        showToast('Ouvrez le menu du navigateur (⋮ ou Partager) → « Ajouter à l\'écran d\'accueil ».', 'info');
       }
       setDeferredPrompt(null);
+      (window as any).__nanaDeferredInstallPrompt = null;
     } else {
-      setShowIosInstallHint(prev => !prev);
+      setShowIosInstallHint(true);
+      showToast('Ouvrez le menu du navigateur (⋮ sur Chrome ou Partager sur Safari) → « Ajouter à l\'écran d\'accueil ».', 'info');
     }
   };
 
@@ -324,6 +362,28 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
     };
   }, [selectedUniverseId, resolvedUserId, fetchWalletSummary]);
 
+  // Écoute Temps Réel des soldes Escrow / Séquestre (Bloqué vs Débloqué)
+  useEffect(() => {
+    const storeKey = selectedUniverseId || resolvedUserId;
+    if (!storeKey) return;
+    const unsub = subscribeToStoreProjects(storeKey, (projectsList) => {
+      let locked = 0;
+      let released = 0;
+      for (const p of projectsList) {
+        const rel = Math.max(0, Math.round(Number(p.releasedAmount) || 0));
+        if (p.status === 'funds_locked' || p.status === 'work_in_progress' || p.status === 'delivered') {
+          locked += Math.max(0, Math.round(p.totalAmount) - rel);
+          released += rel;
+        } else if (p.status === 'completed_released') {
+          released += Math.round(p.totalAmount);
+        }
+      }
+      setEscrowLockedXof(locked);
+      setEscrowReleasedXof(released);
+    });
+    return () => unsub();
+  }, [selectedUniverseId, resolvedUserId]);
+
   const broadcastWalletBalanceUpdate = useCallback((nextBalanceXof: number) => {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('nanasore_wallet_updated', {
@@ -364,11 +424,70 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
     }
   }, [selectedUniverseId]);
 
+  const [walletProducts, setWalletProducts] = useState<WalletProductItem[]>([]);
+  const [isLoadingProducts, setIsLoadingProducts] = useState<boolean>(false);
+  const [productSearchQuery, setProductSearchQuery] = useState<string>('');
+
+  const fetchWalletProducts = useCallback(async () => {
+    if (!selectedUniverseId && !resolvedUserId) {
+      setWalletProducts([]);
+      return;
+    }
+    setIsLoadingProducts(true);
+    try {
+      let rows: any[] = [];
+      if (selectedUniverseId) {
+        const { data } = await supabase
+          .from('products')
+          .select('id, name, title, price, selling_price, stock, category, image, photo_url, file_key, digital_file_url')
+          .eq('store_id', selectedUniverseId)
+          .order('created_at', { ascending: false })
+          .limit(100);
+        if (Array.isArray(data)) rows = data;
+      }
+      // Compléter avec les produits uploadés par vendor_id (ex: Upload Académique)
+      if (resolvedUserId) {
+        const { data: vendorRows } = await supabase
+          .from('products')
+          .select('id, name, title, price, selling_price, stock, category, image, photo_url, file_key, digital_file_url')
+          .eq('vendor_id', resolvedUserId)
+          .order('created_at', { ascending: false })
+          .limit(100);
+        if (Array.isArray(vendorRows)) {
+          const seen = new Set(rows.map((r) => String(r.id)));
+          for (const vr of vendorRows) {
+            if (!seen.has(String(vr.id))) {
+              seen.add(String(vr.id));
+              rows.push(vr);
+            }
+          }
+        }
+      }
+      setWalletProducts(
+        rows.map((r) => ({
+          id: String(r.id),
+          name: String(r.name || r.title || 'Produit sans nom'),
+          price: Number(r.price ?? r.selling_price ?? 0) || 0,
+          stock: Number(r.stock ?? 0) || 0,
+          category: r.category ? String(r.category) : undefined,
+          image: r.image || r.photo_url || undefined,
+          isDigital: Boolean(r.file_key || r.digital_file_url || String(r.category || '').toLowerCase().includes('digital')),
+        }))
+      );
+    } catch (err) {
+      console.warn('[WALLET] Erreur chargement produits:', err);
+    } finally {
+      setIsLoadingProducts(false);
+    }
+  }, [selectedUniverseId, resolvedUserId]);
+
   useEffect(() => {
     if (activeTab === 'LINKS') {
       fetchPaymentLinks();
+    } else if (activeTab === 'PRODUCTS') {
+      fetchWalletProducts();
     }
-  }, [activeTab, fetchPaymentLinks]);
+  }, [activeTab, fetchPaymentLinks, fetchWalletProducts]);
 
   const handleCreatePaymentLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -419,6 +538,16 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
     }
   };
 
+  const getWalletAuthHeaders = useCallback(async (): Promise<Record<string, string>> => {
+    const base: Record<string, string> = { 'Content-Type': 'application/json' };
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (token) base.Authorization = `Bearer ${token}`;
+    } catch {}
+    return base;
+  }, []);
+
   // 5. Lancement du VRAI UltimateCheckout pour la Recharge (Intention créée côté serveur)
   const handleLaunchUltimateCheckout = async () => {
     if (rechargeAmount < 100) {
@@ -427,9 +556,10 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
     }
     playTapBeep();
     try {
+      const headers = await getWalletAuthHeaders();
       const intentRes = await fetch('/api/merchant/wallet/recharge/intent', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           universeId: selectedUniverseId,
           userId: resolvedUserId,
@@ -451,9 +581,10 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
   const handleUltimateCheckoutSuccess = async (details: any) => {
     setIsUltimateCheckoutOpen(false);
     try {
+      const headers = await getWalletAuthHeaders();
       const res = await fetch('/api/merchant/wallet/recharge/confirm', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           universeId: selectedUniverseId,
           userId: resolvedUserId,
@@ -509,9 +640,10 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
 
     setIsPayingPayg(true);
     try {
+      const headers = await getWalletAuthHeaders();
       const res = await fetch('/api/merchant/wallet/pay-as-you-go', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           universeId: selectedUniverseId,
           userId: resolvedUserId,
@@ -565,10 +697,11 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
 
     setIsSubmittingWithdraw(true);
     try {
+      const headers = await getWalletAuthHeaders();
       if (hasMasterPin) {
         const pinRes = await fetch('/api/merchant/wallet/pin/verify', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             universeId: selectedUniverseId,
             userId: resolvedUserId,
@@ -589,7 +722,7 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
       };
       const res = await fetch('/api/payouts/request', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           universeId: selectedUniverseId,
           userId: resolvedUserId || null,
@@ -640,9 +773,10 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
     }
     setIsSavingPin(true);
     try {
+      const headers = await getWalletAuthHeaders();
       const res = await fetch('/api/merchant/wallet/pin/set', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           universeId: selectedUniverseId,
           userId: resolvedUserId,
@@ -668,6 +802,56 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
     }
   };
 
+  // 9. Démasquage des chiffres du Nanawallet protégé par Master PIN
+  const handleToggleBalanceVisibility = () => {
+    playTapBeep();
+    if (!isBalanceHidden) {
+      setIsBalanceHidden(true);
+      return;
+    }
+    if (!hasMasterPin) {
+      showToast('Veuillez d\'abord configurer votre Master PIN pour démasquer les chiffres du Nanawallet.', 'info');
+      setActiveTab('SECURITY');
+      return;
+    }
+    setUnmaskPinInput('');
+    setIsUnmaskPinModalOpen(true);
+  };
+
+  const handleVerifyUnmaskPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4,6}$/.test(unmaskPinInput.trim())) {
+      showToast('Le Master PIN doit contenir entre 4 et 6 chiffres.', 'error');
+      return;
+    }
+    setIsVerifyingUnmaskPin(true);
+    try {
+      const headers = await getWalletAuthHeaders();
+      const res = await fetch('/api/merchant/wallet/pin/verify', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          universeId: selectedUniverseId,
+          userId: resolvedUserId,
+          pin: unmaskPinInput.trim()
+        })
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.verified) {
+        throw new Error(json?.error || 'Master PIN incorrect.');
+      }
+      playValidationBeep();
+      setIsBalanceHidden(false);
+      setIsUnmaskPinModalOpen(false);
+      setUnmaskPinInput('');
+      showToast('Chiffres du Nanawallet démasqués.', 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Master PIN incorrect.', 'error');
+    } finally {
+      setIsVerifyingUnmaskPin(false);
+    }
+  };
+
   const filteredTransactions = useMemo(() => {
     if (activityFilter === 'ALL') return transactions;
     return transactions.filter(t => t.type === activityFilter);
@@ -676,6 +860,49 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
   const activeUniverse = useMemo(
     () => universes.find(u => u.id === selectedUniverseId) || null,
     [universes, selectedUniverseId]
+  );
+
+  const renderUniverseIdField = (label: string = "ID de l'univers") => (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-[11px] font-bold text-slate-300 flex items-center gap-1.5">
+          <Store className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+          <span>{label}</span>
+        </label>
+        {selectedUniverseId && (
+          <span className="text-[10px] font-mono text-blue-300 bg-blue-500/10 border border-blue-500/25 px-2 py-0.5 rounded-md truncate max-w-[170px]">
+            {selectedUniverseId}
+          </span>
+        )}
+      </div>
+      {universes.length > 0 ? (
+        <select
+          value={selectedUniverseId}
+          onChange={(e) => {
+            setSelectedUniverseId(e.target.value);
+            setIsBalanceHidden(true);
+          }}
+          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white focus:outline-none focus:border-blue-500 cursor-pointer"
+          required
+        >
+          {!selectedUniverseId && <option value="">-- Sélectionner un univers --</option>}
+          {universes.map(u => (
+            <option key={u.id} value={u.id}>
+              {u.name} — {u.id}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          type="text"
+          value={selectedUniverseId}
+          onChange={(e) => setSelectedUniverseId(e.target.value)}
+          placeholder="Saisissez l'ID de l'univers (ex: univ_...)"
+          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-blue-500"
+          required
+        />
+      )}
+    </div>
   );
 
   return (
@@ -701,12 +928,12 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
       <header className="sticky top-0 z-30 bg-slate-950/95 backdrop-blur-md border-b border-slate-800/90 px-4 py-3">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#1E3A8A] to-blue-600 text-white flex items-center justify-center font-black shadow-lg shrink-0">
-              <Wallet className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-2xl bg-white border border-blue-200/40 flex items-center justify-center shadow-lg shrink-0 p-1.5">
+              <img src="/wallet-icon.svg?v=wallet_v2" alt="Nanawallet" className="w-full h-full object-contain" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="text-sm font-black text-white truncate">NaNa Wallet Marchand</h1>
+                <h1 className="text-sm font-black text-white truncate">Nanawallet</h1>
                 <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[9px] font-black uppercase">
                   Unifié
                 </span>
@@ -723,10 +950,10 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
                 type="button"
                 onClick={handleInstallPwa}
                 className="px-2.5 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
-                title="Installer NaNa Wallet sur votre téléphone"
+                title="Installer Nanawallet sur votre téléphone"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span className="hidden xs:inline">Installer</span>
+                <span>Installer</span>
               </button>
             )}
             <button
@@ -760,7 +987,10 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
             <Store className="w-3.5 h-3.5 text-blue-400 shrink-0" />
             <select
               value={selectedUniverseId}
-              onChange={(e) => setSelectedUniverseId(e.target.value)}
+              onChange={(e) => {
+                setSelectedUniverseId(e.target.value);
+                setIsBalanceHidden(true);
+              }}
               className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-blue-500"
             >
               {universes.map(u => (
@@ -778,7 +1008,7 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
         <div className="max-w-3xl mx-auto w-full px-4 pt-3">
           <div className="p-3 rounded-2xl bg-indigo-950/70 border border-indigo-500/40 text-xs text-indigo-200 flex items-start justify-between gap-2">
             <span>
-              📲 Pour installer <strong>NaNa Wallet Marchand</strong> : ouvrez le menu de votre navigateur (Partager sur Safari iOS ou ⋮ sur Chrome Android) puis choisissez <strong>« Ajouter à l'écran d'accueil »</strong>.
+              📲 Pour installer <strong>Nanawallet</strong> : ouvrez le menu de votre navigateur (Partager sur Safari iOS ou ⋮ sur Chrome Android) puis choisissez <strong>« Ajouter à l'écran d'accueil »</strong>.
             </span>
             <button type="button" onClick={() => setShowIosInstallHint(false)} className="text-indigo-300 hover:text-white shrink-0">
               <X className="w-4 h-4" />
@@ -801,21 +1031,29 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
                 </span>
                 <button
                   type="button"
-                  onClick={() => setIsBalanceHidden(prev => !prev)}
-                  className="text-blue-200 hover:text-white cursor-pointer"
+                  onClick={handleToggleBalanceVisibility}
+                  title={isBalanceHidden ? 'Démasquer avec le Master PIN' : 'Masquer les chiffres'}
+                  className="text-blue-200 hover:text-white cursor-pointer flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 transition"
                 >
                   {isBalanceHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  {isBalanceHidden && <Lock className="w-2.5 h-2.5 text-amber-300" />}
                 </button>
               </div>
               <div className="text-3xl sm:text-4xl font-black text-white mt-1 font-mono tracking-tight">
                 {isBalanceHidden ? '••••••••' : formatCFA(balanceXof)}
               </div>
-              <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-blue-100/90 font-bold">
+              <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-blue-100/90 font-bold">
                 <span className="px-2.5 py-1 rounded-xl bg-white/10 border border-white/15">
-                  Paiements reçus : <strong className="text-amber-300">{paymentsCount}</strong>
+                  Paiements reçus : <strong className="text-amber-300">{isBalanceHidden ? '••' : paymentsCount}</strong>
                 </span>
                 <span className="px-2.5 py-1 rounded-xl bg-white/10 border border-white/15">
                   Total encaissé : <strong className="text-emerald-300">{isBalanceHidden ? '••••••' : formatCFA(totalSalesNetXof)}</strong>
+                </span>
+                <span className="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30">
+                  Escrow bloqué : <strong className="text-amber-200">{isBalanceHidden ? '••••••' : formatCFA(escrowLockedXof)}</strong>
+                </span>
+                <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/30">
+                  Escrow débloqué : <strong className="text-emerald-200">{isBalanceHidden ? '••••••' : formatCFA(escrowReleasedXof)}</strong>
                 </span>
               </div>
             </div>
@@ -876,7 +1114,7 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-black uppercase tracking-wider text-slate-400">
-                Historique Réel ({filteredTransactions.length})
+                Historique Réel ({isBalanceHidden ? '••' : filteredTransactions.length})
               </h2>
               <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 text-[10px] font-bold">
                 {(['ALL', 'CREDIT', 'DEBIT'] as const).map(f => (
@@ -932,7 +1170,7 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
                       </div>
                       <div className="text-right shrink-0">
                         <p className={`text-xs font-black font-mono ${isCredit ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {isCredit ? '+' : '-'}{formatCFA(tx.amount)}
+                          {isBalanceHidden ? '••••••' : `${isCredit ? '+' : '-'}${formatCFA(tx.amount)}`}
                         </p>
                         <span className="text-[9px] uppercase font-bold text-slate-400">{tx.status}</span>
                       </div>
@@ -944,17 +1182,156 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
           </section>
         )}
 
+        {/* ONGLET PRODUITS : CATALOGUE SUPABASE EN DIRECT + LIEN DE PAIEMENT 1-CLIC */}
+        {activeTab === 'PRODUCTS' && (() => {
+          const q = productSearchQuery.trim().toLowerCase();
+          const filteredWalletProducts = q
+            ? walletProducts.filter(
+                (p) =>
+                  p.name.toLowerCase().includes(q) ||
+                  String(p.category || '').toLowerCase().includes(q)
+              )
+            : walletProducts;
+          const totalUnits = walletProducts.reduce((sum, p) => sum + (Number(p.stock) || 0), 0);
+          const totalStockValue = walletProducts.reduce(
+            (sum, p) => sum + (Number(p.price) || 0) * Math.max(0, Number(p.stock) || 0),
+            0
+          );
+
+          return (
+            <section className="space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Mes Produits ({walletProducts.length})</span>
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    fetchWalletProducts();
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isLoadingProducts ? 'animate-spin' : ''}`} />
+                  <span>Actualiser</span>
+                </button>
+              </div>
+
+              {/* KPIs Stock & Valeur */}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Articles</div>
+                  <div className="text-base font-black text-white mt-0.5">{walletProducts.length}</div>
+                </div>
+                <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">En stock</div>
+                  <div className="text-base font-black text-emerald-400 mt-0.5">{totalUnits}</div>
+                </div>
+                <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Valeur stock</div>
+                  <div className="text-xs sm:text-sm font-black text-amber-300 mt-1 truncate">
+                    {isBalanceHidden ? '••••••' : formatCFA(totalStockValue)}
+                  </div>
+                </div>
+              </div>
+
+              {/* Recherche rapide */}
+              <input
+                type="text"
+                value={productSearchQuery}
+                onChange={(e) => setProductSearchQuery(e.target.value)}
+                placeholder="Rechercher un produit ou une catégorie..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+              />
+
+              {/* Liste des produits */}
+              {isLoadingProducts ? (
+                <div className="p-8 rounded-2xl bg-slate-900/60 border border-slate-800 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-blue-400" />
+                  <span>Chargement de vos produits Supabase...</span>
+                </div>
+              ) : filteredWalletProducts.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-slate-900/60 border border-slate-800 text-center space-y-1.5">
+                  <Package className="w-7 h-7 text-slate-600 mx-auto" />
+                  <p className="text-xs font-bold text-slate-300">Aucun produit trouvé pour cet univers</p>
+                  <p className="text-[11px] text-slate-500">
+                    Ajoutez un produit dans votre boutique ou votre caisse pour le voir apparaître ici en temps réel.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {filteredWalletProducts.map((prod) => (
+                    <div
+                      key={prod.id}
+                      className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 shrink-0 flex items-center justify-center">
+                          {prod.image ? (
+                            <img src={prod.image} alt={prod.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <Package className="w-5 h-5 text-slate-500" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-xs font-black text-white truncate">{prod.name}</p>
+                            {prod.isDigital && (
+                              <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[9px] font-black uppercase shrink-0">
+                                Digital
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 mt-0.5 text-[11px]">
+                            <span className="font-mono font-black text-emerald-400">
+                              {formatCFA(prod.price)}
+                            </span>
+                            <span className="text-slate-500">•</span>
+                            <span className={prod.stock > 0 ? 'text-slate-300' : 'text-rose-400 font-bold'}>
+                              Stock : {prod.stock}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playValidationBeep();
+                          setLinkTitle(prod.name);
+                          setLinkAmount(String(prod.price > 0 ? prod.price : ''));
+                          setActiveTab('LINKS');
+                          showToast(`Lien de paiement pré-rempli pour "${prod.name}"`, 'success');
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/30 text-blue-300 text-[10px] font-black flex items-center gap-1 cursor-pointer shrink-0 transition"
+                        title="Créer un lien de paiement pour ce produit"
+                      >
+                        <Link2 className="w-3 h-3" />
+                        <span>Lien Pay</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })()}
+
         {/* ONGLET 2 : MODULES SOUMIS AU PAY-AS-YOU-GO (SÉLECTION MULTIPLE + DÉCRÉMENTATION PARTOUT + CLOUD) */}
         {activeTab === 'PAYG' && (
           <section className="space-y-4">
-            <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-1">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400" />
-                <h2 className="text-sm font-black text-white">Modules soumis au Pay-As-You-Go</h2>
+            <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-amber-400" />
+                  <h2 className="text-sm font-black text-white">Modules soumis au Pay-As-You-Go</h2>
+                </div>
+                <p className="text-xs text-slate-400">
+                  Sélectionnez un ou plusieurs modules à activer. Chaque paiement décrémente immédiatement votre solde partout et exécute l'activation dans le Cloud pour chaque module concerné.
+                </p>
               </div>
-              <p className="text-xs text-slate-400">
-                Sélectionnez un ou plusieurs modules à activer. Chaque paiement décrémente immédiatement votre solde partout et exécute l'activation dans le Cloud pour chaque module concerné.
-              </p>
+              {renderUniverseIdField("ID de l'univers à activer")}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1014,6 +1391,8 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
                     Total : {formatCFA(selectedPaygTotal)}
                   </span>
                 </div>
+
+                {renderUniverseIdField("ID de l'univers pour le paiement")}
 
                 {hasMasterPin && (
                   <div className="space-y-1">
@@ -1081,6 +1460,8 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
               <p className="text-[11px] text-slate-400">
                 Identique aux liens générés depuis votre Dashboard Principal — tout paiement reçu crédite directement ce Wallet et apparaît partout.
               </p>
+
+              {renderUniverseIdField("ID de l'univers pour ce lien de paiement")}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input
@@ -1285,7 +1666,7 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
               </div>
 
               <p className="text-xs text-slate-400 leading-relaxed">
-                Votre Master PIN (4 à 6 chiffres) est chiffré côté serveur et protège tous vos paiements Pay-As-You-Go ainsi que vos retraits Mobile Money.
+                Votre Master PIN (4 à 6 chiffres) est chiffré côté serveur et protège le démasquage des chiffres de votre Nanawallet, tous vos paiements Pay-As-You-Go ainsi que vos retraits Mobile Money.
               </p>
 
               {hasMasterPin && (
@@ -1348,8 +1729,8 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
                 <h3 className="text-xs font-black text-white">Application Installable (PWA)</h3>
                 <p className="text-[11px] text-slate-400 mt-0.5">
                   {isPwaInstalled
-                    ? 'NaNa Wallet Marchand est installé sur votre appareil.'
-                    : 'Installez NaNa Wallet directement sur votre écran d\'accueil mobile.'}
+                    ? 'Nanawallet est installé sur votre appareil.'
+                    : 'Installez Nanawallet directement sur votre écran d\'accueil mobile.'}
                 </p>
               </div>
               {!isPwaInstalled && (
@@ -1369,9 +1750,10 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
 
       {/* BARRE DE NAVIGATION INFÉRIEURE FIXE (MOBILE-FIRST) */}
       <nav className="fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-2 py-2 safe-area-pb">
-        <div className="max-w-3xl mx-auto grid grid-cols-5 gap-1">
+        <div className="max-w-3xl mx-auto grid grid-cols-6 gap-1">
           {[
             { id: 'HOME' as WalletTab, label: 'Accueil', icon: Wallet },
+            { id: 'PRODUCTS' as WalletTab, label: 'Produits', icon: Package },
             { id: 'PAYG' as WalletTab, label: 'Pay-As-Go', icon: Layers },
             { id: 'LINKS' as WalletTab, label: 'Liens', icon: Link2 },
             { id: 'WITHDRAW' as WalletTab, label: 'Retrait', icon: Send },
@@ -1405,7 +1787,7 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
           <div className="w-full sm:max-w-md bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div>
-                <h3 className="text-sm font-black text-white">Recharger NaNa Wallet</h3>
+                <h3 className="text-sm font-black text-white">Recharger Nanawallet</h3>
                 <p className="text-[11px] text-slate-400">Paiement sécurisé via UltimateCheckout</p>
               </div>
               <button
@@ -1416,6 +1798,8 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {renderUniverseIdField("ID de l'univers à recharger")}
 
             <div className="grid grid-cols-3 gap-2">
               {QUICK_RECHARGE_AMOUNTS.map(amt => (
@@ -1462,19 +1846,95 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
         <UltimateCheckout
           isModal={true}
           isOpen={isUltimateCheckoutOpen}
+          enablePhysicalPosToken={false}
           onClose={() => setIsUltimateCheckoutOpen(false)}
           onCancel={() => setIsUltimateCheckoutOpen(false)}
+          product={{
+            id: 'nana_wallet_recharge',
+            name: `Recharge Nanawallet (${formatCFA(rechargeAmount)})`,
+            price: rechargeAmount,
+            description: `Crédit instantané sur le portefeuille ${activeUniverse?.name || 'Nanawallet'} • Sans expiration`,
+            itemType: 'recharge',
+          }}
           amount={rechargeAmount}
           currency="FCFA"
           orderId={activeRechargeOrderId}
-          orderDescription={`Recharge NaNa Wallet Marchand (${activeUniverse?.name || resolvedUserName})`}
-          storeName={activeUniverse?.name || 'NaNa Wallet Marchand'}
+          orderDescription={`Recharge Nanawallet (${activeUniverse?.name || resolvedUserName})`}
+          storeName={activeUniverse?.name || 'Nanawallet'}
           merchantId={selectedUniverseId || resolvedUserId || 'nana-wallet'}
           defaultCustomerName={resolvedUserName}
           defaultEmail={resolvedUserEmail}
           defaultPhone={resolvedUserPhone}
           onSuccess={handleUltimateCheckoutSuccess}
         />
+      )}
+
+      {/* MODALE MASTER PIN POUR DÉMASQUER LES CHIFFRES DU NANAWALLET */}
+      {isUnmaskPinModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form
+            onSubmit={handleVerifyUnmaskPin}
+            className="w-full sm:max-w-sm bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
+                  <Lock className="w-4 h-4 text-amber-300" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-white">Démasquer les chiffres</h3>
+                  <p className="text-[11px] text-slate-400">Saisissez votre Master PIN Nanawallet</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsUnmaskPinModalOpen(false);
+                  setUnmaskPinInput('');
+                }}
+                className="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-300">Master PIN (4 à 6 chiffres)</label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                autoFocus
+                value={unmaskPinInput}
+                onChange={(e) => setUnmaskPinInput(e.target.value.replace(/\D/g, ''))}
+                placeholder="••••"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-center text-lg text-white font-mono tracking-[0.4em] focus:outline-none focus:border-blue-500"
+                required
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsUnmaskPinModalOpen(false);
+                  setUnmaskPinInput('');
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer transition"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={isVerifyingUnmaskPin}
+                className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
+              >
+                {isVerifyingUnmaskPin ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
+                <span>Démasquer</span>
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

@@ -5,9 +5,14 @@ import {
   subscribeToPublicProject,
   recordClientEscrowPayment, 
   confirmProjectDelivery,
+  releasePartialEscrowAmount,
+  updateEscrowStatus,
   getPublicProjectUrl
 } from '../../../services/escrowService';
+import { supabase } from '../../../lib/supabase';
 import { EscrowTripartiteChat } from './EscrowTripartiteChat';
+import { SignatureStampModal } from '../../../components/quotes/SignatureStampModal';
+import { generateSignedQuotePdf, saveContractProofToAdmin } from '../../../services/contractProofService';
 import UltimateCheckout, { PaymentSuccessDetails } from '../../../components/payment/UltimateCheckout';
 import { formatCFA, playTapBeep, playValidationBeep, playCashChime } from '../../../utils/audio';
 import { 
@@ -20,6 +25,7 @@ import {
   User, 
   Phone, 
   Printer, 
+  Download,
   Share2, 
   MessageSquare, 
   Copy, 
@@ -29,7 +35,8 @@ import {
   ExternalLink,
   Sparkles,
   Zap,
-  FolderKanban
+  FolderKanban,
+  X
 } from 'lucide-react';
 
 interface PublicEscrowProjectViewProps {
@@ -52,10 +59,19 @@ export const PublicEscrowProjectView: React.FC<PublicEscrowProjectViewProps> = (
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
 
-  // Validation de livraison
+  // Validation de livraison & Déblocage progressif par jalon / montant saisi
   const [isValidatingDelivery, setIsValidatingDelivery] = useState(false);
   const [deliveryConfirmed, setDeliveryConfirmed] = useState(false);
   const [isCopiedLink, setIsCopiedLink] = useState(false);
+  const [showClientSignModal, setShowClientSignModal] = useState(false);
+  const [contractProofSent, setContractProofSent] = useState(false);
+  const [partialReleaseInput, setPartialReleaseInput] = useState('');
+  const [showDisputeModal, setShowDisputeModal] = useState(false);
+  const [clientDisputeReason, setClientDisputeReason] = useState('');
+  const [isSubmittingDispute, setIsSubmittingDispute] = useState(false);
+  const [partialReleaseNote, setPartialReleaseNote] = useState('');
+  const [isReleasingPartial, setIsReleasingPartial] = useState(false);
+  const [partialReleaseMsg, setPartialReleaseMsg] = useState<string | null>(null);
 
   // Chargement et écoute en temps réel du projet
   useEffect(() => {
@@ -213,7 +229,24 @@ export const PublicEscrowProjectView: React.FC<PublicEscrowProjectViewProps> = (
               </p>
             </div>
 
-            <div className="flex items-center gap-2 self-start sm:self-center">
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  if (!project.clientSignatureDataUrl) {
+                    setShowClientSignModal(true);
+                  } else {
+                    generateSignedQuotePdf(project, { autoSave: true });
+                  }
+                }}
+                className="py-2 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-lg shadow-emerald-950/30 transition cursor-pointer"
+                title="Signer en ligne et télécharger le contrat PDF"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{project.clientSignatureDataUrl ? 'Télécharger Contrat PDF' : 'Signer & Télécharger PDF'}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -233,6 +266,21 @@ export const PublicEscrowProjectView: React.FC<PublicEscrowProjectViewProps> = (
                 {isCopiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{isCopiedLink ? 'Copié !' : 'Partager'}</span>
               </button>
+
+              {(isFundsLocked || isDelivered) && !isDisputed && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapBeep();
+                    setShowDisputeModal(true);
+                  }}
+                  className="py-2 px-3 rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-rose-300 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                  title="Ouvrir un litige officiel (gel conservatoire & arbitrage Super Admin)"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
+                  <span>Signaler un litige</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -379,6 +427,139 @@ export const PublicEscrowProjectView: React.FC<PublicEscrowProjectViewProps> = (
           )}
         </section>
 
+        {/* DÉBLOCAGE PROGRESSIF EN JALON (BOUTONS + CHAMP DE SAISIE MONTANT) */}
+        {(project.status === 'funds_locked' || project.status === 'work_in_progress' || project.status === 'delivered') && !isDisputed && !isRefunded && (() => {
+          const releasedAmt = Math.max(0, Math.round(Number(project.releasedAmount) || 0));
+          const remainingAmt = Math.max(0, Math.round(project.totalAmount) - releasedAmt);
+          const progressPct = project.totalAmount > 0 ? Math.min(100, Math.round((releasedAmt / project.totalAmount) * 100)) : 0;
+
+          const handlePartialRelease = async (amtToRelease: number, noteLabel?: string) => {
+            if (amtToRelease <= 0 || amtToRelease > remainingAmt) return;
+            setIsReleasingPartial(true);
+            setPartialReleaseMsg(null);
+            try {
+              const updated = await releasePartialEscrowAmount(project, amtToRelease, noteLabel || partialReleaseNote);
+              setProject(updated);
+              setPartialReleaseInput('');
+              setPartialReleaseNote('');
+              playCashChime();
+              setPartialReleaseMsg(`✓ ${formatCFA(amtToRelease)} débloqués avec succès pour le prestataire.`);
+            } catch (err: any) {
+              setPartialReleaseMsg(`⚠️ ${err?.message || 'Erreur lors du déblocage partiel.'}`);
+            } finally {
+              setIsReleasingPartial(false);
+            }
+          };
+
+          return (
+            <section className="bg-slate-900 border border-emerald-500/35 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
+                    <Unlock className="w-4 h-4 text-emerald-400" />
+                    <span>Déblocage Progressif des Fonds (Jalons & Activité)</span>
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Débloquez un montant précis selon l'avancement du projet sur les fonds consignés.
+                  </p>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Reste sous séquestre</span>
+                  <span className="text-base font-black text-amber-300 font-mono">{formatCFA(remainingAmt)}</span>
+                </div>
+              </div>
+
+              {/* Barre de progression */}
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-[11px] font-bold">
+                  <span className="text-emerald-400">Débloqué : {formatCFA(releasedAmt)} ({progressPct}%)</span>
+                  <span className="text-slate-400">Total : {formatCFA(project.totalAmount)}</span>
+                </div>
+                <div className="w-full h-2.5 rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              </div>
+
+              {remainingAmt > 0 && (
+                <>
+                  {/* Boutons rapides par jalon */}
+                  <div className="flex flex-wrap gap-2">
+                    {project.milestones.map((m, idx) => {
+                      const canClick = m.amount > 0 && m.amount <= remainingAmt;
+                      return (
+                        <button
+                          key={m.id || idx}
+                          type="button"
+                          disabled={!canClick || isReleasingPartial}
+                          onClick={() => handlePartialRelease(m.amount, `Jalon ${idx + 1} : ${m.title}`)}
+                          className="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-emerald-950/60 border border-emerald-500/30 disabled:opacity-40 text-emerald-300 text-xs font-bold transition cursor-pointer"
+                        >
+                          Débloquer Jalon {idx + 1} ({formatCFA(m.amount)})
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Champ de saisie de montant libre + bouton valider */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                    <input
+                      type="number"
+                      min={100}
+                      max={remainingAmt}
+                      value={partialReleaseInput}
+                      onChange={(e) => setPartialReleaseInput(e.target.value)}
+                      placeholder={`Montant à débloquer (max ${remainingAmt})`}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white focus:border-emerald-500 focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={partialReleaseNote}
+                      onChange={(e) => setPartialReleaseNote(e.target.value)}
+                      placeholder="Motif / étape (ex: Achat matériel, Phase 1)"
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={isReleasingPartial || !partialReleaseInput || Number(partialReleaseInput) <= 0 || Number(partialReleaseInput) > remainingAmt}
+                      onClick={() => handlePartialRelease(Number(partialReleaseInput), partialReleaseNote)}
+                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-lg transition cursor-pointer"
+                    >
+                      <Unlock className="w-3.5 h-3.5" />
+                      <span>{isReleasingPartial ? 'Déblocage...' : 'Débloquer ce montant'}</span>
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {partialReleaseMsg && (
+                <p className="text-xs font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2">
+                  {partialReleaseMsg}
+                </p>
+              )}
+
+              {Array.isArray(project.partialReleases) && project.partialReleases.length > 0 && (
+                <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                    Historique des déblocages ({project.partialReleases.length})
+                  </span>
+                  {project.partialReleases.slice(0, 5).map((rel) => (
+                    <div key={rel.id} className="flex items-center justify-between text-xs bg-slate-950/70 px-3 py-2 rounded-xl border border-slate-800/80">
+                      <span className="text-slate-300 truncate">{rel.note || 'Déblocage'}</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-black text-emerald-400 font-mono">+{formatCFA(rel.amount)}</span>
+                        <span className="text-[10px] text-slate-500">{new Date(rel.releasedAt).toLocaleDateString('fr-FR')}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })()}
+
         {/* ZONE D'ACTION PRINCIPALE (PAIEMENT OU VALIDATION DE LIVRAISON) */}
         {isPendingPayment && (
           <section className="bg-slate-900 border border-indigo-500/40 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
@@ -520,12 +701,159 @@ export const PublicEscrowProjectView: React.FC<PublicEscrowProjectViewProps> = (
           </div>
         </section>
 
+        {contractProofSent && (
+          <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold text-center">
+            ✓ Contrat signé et téléchargé — Une copie certifiée a été archivée auprès du Super Admin comme preuve de contrat.
+          </div>
+        )}
+
         {/* Footer */}
         <footer className="text-center py-4 text-xs text-slate-500 space-y-1">
           <p>© Nanasore Guarantee • Système de Tiers de Confiance et Séquestre Financier</p>
           <p className="text-[10px]">Toutes les transactions sont chiffrées et protégées.</p>
         </footer>
       </div>
+
+      {/* Modale de Signature en ligne Client avant téléchargement */}
+      <SignatureStampModal
+        isOpen={showClientSignModal}
+        mode="CLIENT"
+        title="Signature en ligne du Client"
+        defaultCompanyName={project.merchantName || project.storeName}
+        contractSummary={{
+          providerName: project.merchantName || project.storeName,
+          clientName: project.clientName,
+          projectTitle: project.projectTitle,
+          totalAmount: project.totalAmount,
+          milestonesCount: project.milestones?.length || 1,
+        }}
+        onClose={() => setShowClientSignModal(false)}
+        onConfirm={async ({ signatureDataUrl }) => {
+          const signedAt = Date.now();
+          const signedProject = {
+            ...project,
+            clientSignatureDataUrl: signatureDataUrl,
+            clientSignedAt: signedAt,
+            updatedAt: signedAt,
+          };
+          setProject(signedProject);
+          setShowClientSignModal(false);
+
+          const pdfResult = generateSignedQuotePdf(signedProject, { autoSave: false });
+          const proof = await saveContractProofToAdmin(signedProject, pdfResult.dataUrl);
+          const certifiedProject = {
+            ...signedProject,
+            contractProofHash: proof.contractProofHash,
+            contractProofSubmittedAt: proof.createdAt,
+          };
+          setProject(certifiedProject);
+          generateSignedQuotePdf(certifiedProject, { autoSave: true });
+          playValidationBeep();
+          setContractProofSent(true);
+        }}
+      />
+
+      {/* Modale Ouverture de Litige Client -> Super Admin & Tableau de Bord Litiges */}
+      {showDisputeModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-slate-900 border border-rose-500/40 rounded-3xl p-5 sm:p-6 shadow-2xl text-slate-100 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-rose-400">
+                <AlertTriangle className="w-5 h-5" />
+                <h3 className="text-sm font-black text-white">Signaler un Litige Officiel</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDisputeModal(false)}
+                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Votre litige sera transmis immédiatement au <strong>Super Admin</strong> et au <strong>Tableau de Bord Litiges</strong>. Les fonds ({formatCFA(project.totalAmount)}) seront gelés à titre conservatoire pendant l'arbitrage.
+            </p>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!clientDisputeReason.trim()) return;
+                setIsSubmittingDispute(true);
+                try {
+                  const reason = `[Client] ${clientDisputeReason.trim()}`;
+                  await updateEscrowStatus(project.id, project.storeId, 'disputed_paused', {
+                    disputeReason: reason,
+                    disputedAt: Date.now(),
+                  });
+                  await fetch('/api/escrow/projects/dispute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      projectId: project.id,
+                      storeId: project.storeId,
+                      customerName: project.clientName,
+                      amount: project.totalAmount,
+                      reason,
+                    }),
+                  }).catch(() => {});
+                  await fetch('/api/merchant/disputes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      tenantId: project.storeId,
+                      orderId: project.id,
+                      customerName: project.clientName,
+                      amount: project.totalAmount,
+                      reason,
+                    }),
+                  }).catch(() => {});
+                  await supabase.from('merchant_disputes').insert({
+                    id: `DSP-${Date.now().toString(36).toUpperCase()}`,
+                    tenant_id: project.storeId,
+                    order_id: project.id,
+                    customer_name: project.clientName,
+                    amount: project.totalAmount,
+                    reason,
+                    status: 'OPEN',
+                    created_at: new Date().toISOString(),
+                  }).then(null, () => {});
+                  setProject((prev) => prev ? { ...prev, status: 'disputed_paused', disputeReason: reason, disputedAt: Date.now() } : prev);
+                  playValidationBeep();
+                  setShowDisputeModal(false);
+                  setClientDisputeReason('');
+                } finally {
+                  setIsSubmittingDispute(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <textarea
+                rows={3}
+                required
+                value={clientDisputeReason}
+                onChange={(e) => setClientDisputeReason(e.target.value)}
+                placeholder="Décrivez le motif de votre réclamation (retard, non-conformité, etc.)..."
+                className="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-xs text-white focus:border-rose-500 focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDisputeModal(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingDispute || !clientDisputeReason.trim()}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-black cursor-pointer"
+                >
+                  {isSubmittingDispute ? 'Envoi...' : 'Soumettre le Litige'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

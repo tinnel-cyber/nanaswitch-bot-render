@@ -290,12 +290,23 @@ export async function saveCourseStructure(
   modules: CourseModule[], 
   nodes?: any[], 
   edges?: any[],
-  courseMeta?: { title?: string; slug?: string; description?: string; price?: number; thumbnailUrl?: string; tenantId?: string; status?: string }
+  courseMeta?: {
+    title?: string;
+    slug?: string;
+    description?: string;
+    price?: number;
+    thumbnailUrl?: string;
+    tenantId?: string;
+    status?: string;
+    v2Meta?: import('../types').CourseBuilderV2Metadata;
+  }
 ): Promise<boolean> {
   const nowIso = new Date().toISOString();
+  const v2 = courseMeta?.v2Meta;
   try {
     const payloadSettings: any = {
       modules: modules.map((m, idx) => ({ ...m, order: idx })),
+      ...(v2 ? { v2Meta: v2 } : {}),
       updatedAt: Date.now()
     };
     if (nodes) payloadSettings.nodes = nodes;
@@ -314,14 +325,20 @@ export async function saveCourseStructure(
       };
       if (courseMeta?.title) courseUpsert.title = courseMeta.title;
       if (courseMeta?.slug) courseUpsert.slug = courseMeta.slug.toLowerCase();
-      if (courseMeta?.description) courseUpsert.description = courseMeta.description;
-      if (courseMeta?.price != null) courseUpsert.price = courseMeta.price;
-      if (courseMeta?.thumbnailUrl) courseUpsert.thumbnail_url = courseMeta.thumbnailUrl;
+      if (courseMeta?.description || v2?.descriptionHtml) {
+        courseUpsert.description = courseMeta?.description || v2?.descriptionHtml;
+      }
+      if (courseMeta?.price != null || v2?.priceXof != null) {
+        courseUpsert.price = courseMeta?.price ?? v2?.priceXof;
+      }
+      if (courseMeta?.thumbnailUrl || v2?.bannerUrl) {
+        courseUpsert.thumbnail_url = courseMeta?.thumbnailUrl || v2?.bannerUrl;
+      }
       if (courseMeta?.tenantId) courseUpsert.tenant_id = courseMeta.tenantId;
 
       await supabase.from('courses').upsert(courseUpsert);
 
-      // Synchronisation optionnelle des leçons individuelles dans public.lessons pour Next.js SSR
+      // Synchronisation optionnelle des leçons individuelles dans public.lessons pour Next.js SSR & Campus Privé
       try {
         const flatLessons: any[] = [];
         let pos = 1;
@@ -335,6 +352,14 @@ export async function saveCourseStructure(
               content: l.description || l.summary || '',
               position: pos++,
               is_free_preview: Boolean(l.isFreePreview),
+              lesson_type: String(l.type || (l.quiz ? 'quiz' : l.assignment ? 'assignment' : 'video')).toLowerCase(),
+              duration_min: l.durationMinutes || 10,
+              is_stealth: Boolean(l.hideBranding),
+              content_blocks: l.contentBlocks || [],
+              video_chapters: l.videoChapters || [],
+              attachments: l.attachments || [],
+              quiz_config: l.quiz || {},
+              assignment_config: l.assignment || {},
               ...(courseMeta?.tenantId ? { tenant_id: courseMeta.tenantId } : {})
             });
           });
@@ -352,6 +377,7 @@ export async function saveCourseStructure(
       modules,
       nodes,
       edges,
+      v2Meta: v2,
       updatedAt: Date.now()
     }));
     return true;
@@ -361,6 +387,7 @@ export async function saveCourseStructure(
       modules,
       nodes,
       edges,
+      v2Meta: v2,
       updatedAt: Date.now()
     }));
     return true;
@@ -382,6 +409,7 @@ export async function publishCourseToStorefront(params: {
   pricingModel?: 'lifetime' | 'subscription' | 'live_event';
   billingInterval?: 'day' | 'week' | 'month' | 'year';
   liveEndsAt?: string;
+  v2Meta?: import('../types').CourseBuilderV2Metadata;
   modules?: CourseModule[];
   nodes?: any[];
   edges?: any[];
@@ -394,11 +422,12 @@ export async function publishCourseToStorefront(params: {
       params.edges || [],
       {
         title: params.title,
-        description: params.description,
-        price: params.price,
-        thumbnailUrl: params.thumbnailUrl,
+        description: params.description || params.v2Meta?.descriptionHtml,
+        price: params.price ?? params.v2Meta?.priceXof,
+        thumbnailUrl: params.thumbnailUrl || params.v2Meta?.bannerUrl,
         tenantId: params.tenantId,
         status: 'published',
+        v2Meta: params.v2Meta,
       }
     );
 
@@ -416,11 +445,11 @@ export async function publishCourseToStorefront(params: {
         id: productId,
         title: params.title,
         name: params.title,
-        description: params.description || `Accès complet au Campus Privé : ${params.title}`,
-        price: Math.max(0, Number(params.price) || 0),
-        category: params.category || 'Formation',
-        thumbnail_url: params.thumbnailUrl || null,
-        image_url: params.thumbnailUrl || null,
+        description: params.description || params.v2Meta?.descriptionHtml || `Accès complet au Campus Privé : ${params.title}`,
+        price: Math.max(0, Number(params.price ?? params.v2Meta?.priceXof) || 0),
+        category: params.category || params.v2Meta?.category || 'Formation',
+        thumbnail_url: params.thumbnailUrl || params.v2Meta?.bannerUrl || null,
+        image_url: params.thumbnailUrl || params.v2Meta?.bannerUrl || null,
         stock: 9999,
         is_digital: true,
         ...(params.tenantId ? { tenant_id: params.tenantId } : {}),
@@ -950,4 +979,179 @@ export async function deleteContentBankFile(courseId: string, resourceId: string
   localStorage.setItem(localKey, JSON.stringify(updated));
 
   return true;
+}
+
+/**
+ * Enregistre un bloc Live Landing dans `course_live_blocks` (si authentifié)
+ */
+export async function syncCourseLiveBlockToSupabase(params: {
+  tenantId?: string;
+  courseId: string;
+  lessonId: string;
+  data: import('../apps/cours-forge/components/lms/blocks/live-landing-builder/types').LiveBlockData;
+}): Promise<string | null> {
+  try {
+    const { data: authData } = await supabase.auth.getUser();
+    const instructorId = authData?.user?.id;
+    if (!instructorId) return null;
+
+    const payload: any = {
+      tenant_id: params.tenantId || '',
+      course_id: params.courseId,
+      lesson_id: params.lessonId,
+      instructor_id: instructorId,
+      title: params.data.title,
+      subtitle: params.data.subtitle || '',
+      banner_url: params.data.bannerUrl || '',
+      teaser_video_url: params.data.teaserVideoUrl || null,
+      rich_text_html: params.data.richTextHtml || '',
+      channel: params.data.channel || 'nana_live',
+      status: params.data.status || 'upcoming',
+      start_date_iso: params.data.startDateIso || new Date().toISOString(),
+      duration_minutes: Math.max(1, Number(params.data.durationMinutes) || 60),
+      max_seats: params.data.maxSeats || null,
+      join_url: params.data.joinUrl || null,
+      replay_url: params.data.replayUrl || null,
+      theme: params.data.theme || {},
+      speaker: params.data.speaker || {},
+      resources: params.data.resources || [],
+      coaching_slots: params.data.coachingSlots || [],
+    };
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.data.id || '');
+    if (isUuid) payload.id = params.data.id;
+
+    const { data, error } = await supabase
+      .from('course_live_blocks')
+      .upsert(payload)
+      .select('id')
+      .maybeSingle();
+    if (error) return null;
+    return data?.id || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Enregistre une réservation étudiante sur une session Live (`course_live_bookings`)
+ */
+export async function bookCourseLiveSession(params: {
+  liveBlockId: string;
+  slot?: { date: string; time: string };
+}): Promise<boolean> {
+  try {
+    const { data: authData } = await supabase.auth.getUser();
+    const studentId = authData?.user?.id;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.liveBlockId || '');
+    if (!studentId || !isUuid) return false;
+
+    const { error } = await supabase.from('course_live_bookings').upsert(
+      {
+        live_block_id: params.liveBlockId,
+        student_id: studentId,
+        slot_date_label: params.slot?.date || null,
+        slot_time: params.slot?.time || null,
+        reminder_enabled: true,
+        booking_status: 'confirmed',
+      },
+      { onConflict: 'live_block_id,student_id' }
+    );
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Enregistre un bloc Devoir riche dans `course_assignments` (si authentifié)
+ */
+export async function syncCourseAssignmentBlockToSupabase(params: {
+  tenantId?: string;
+  courseId: string;
+  lessonId: string;
+  data: import('../apps/cours-forge/components/lms/blocks/assignment-block-builder/types').AssignmentBlockData;
+}): Promise<string | null> {
+  try {
+    const { data: authData } = await supabase.auth.getUser();
+    const instructorId = authData?.user?.id;
+    if (!instructorId) return null;
+
+    const payload: any = {
+      tenant_id: params.tenantId || '',
+      course_id: params.courseId,
+      lesson_id: params.lessonId,
+      instructor_id: instructorId,
+      title: params.data.title,
+      subtitle: params.data.subtitle || '',
+      due_date_iso: params.data.dueDateIso || new Date(Date.now() + 7 * 86400000).toISOString(),
+      max_score: Math.max(1, Number(params.data.maxScore) || 20),
+      submission_mode: params.data.submissionMode || 'text_and_file',
+      allow_late_submission: params.data.allowLateSubmission !== false,
+      instructions_html: params.data.instructionsHtml || '',
+      explainer_video_url: params.data.explainerVideoUrl || null,
+      slides_embed_url: params.data.slidesEmbedUrl || null,
+      images: params.data.images || [],
+      resources: params.data.resources || [],
+      theme: params.data.theme || {},
+    };
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.data.id || '');
+    if (isUuid) payload.id = params.data.id;
+
+    const { data, error } = await supabase
+      .from('course_assignments')
+      .upsert(payload)
+      .select('id')
+      .maybeSingle();
+    if (error) return null;
+    return data?.id || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Soumet le travail riche d'un étudiant (`course_assignment_submissions` + fallback `assignment_submissions`)
+ */
+export async function submitRichAssignmentWork(params: {
+  courseId: string;
+  lessonId: string;
+  assignmentId: string;
+  textResponseHtml: string;
+  externalLink?: string;
+  attachedFiles?: Array<{ name: string; size?: number; type?: string; url?: string }>;
+}): Promise<boolean> {
+  try {
+    const { data: authData } = await supabase.auth.getUser();
+    const studentId = authData?.user?.id;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.assignmentId || '');
+
+    if (studentId && isUuid) {
+      const { error } = await supabase.from('course_assignment_submissions').upsert(
+        {
+          assignment_id: params.assignmentId,
+          student_id: studentId,
+          text_response_html: params.textResponseHtml || '',
+          external_link: params.externalLink || null,
+          attached_files: params.attachedFiles || [],
+          status: 'submitted',
+          submitted_at: new Date().toISOString(),
+        },
+        { onConflict: 'assignment_id,student_id' }
+      );
+      if (!error) return true;
+    }
+
+    await supabase.from('assignment_submissions').upsert({
+      course_id: params.courseId,
+      lesson_id: params.lessonId,
+      user_id: studentId || null,
+      submission_text: params.textResponseHtml || '',
+      submission_url: params.externalLink || null,
+      status: 'submitted',
+      submitted_at: new Date().toISOString(),
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -11,7 +11,7 @@ import {
   Store
 } from 'lucide-react';
 import { PlatformLegalConfig } from '../../types';
-import { subscribeToPlatformLegal, DEFAULT_PLATFORM_LEGAL } from '../../utils/firestoreService';
+import { subscribeToPlatformLegal, DEFAULT_PLATFORM_LEGAL } from '../../utils/supabaseDataService';
 import { LegalTickerFooter } from '../../components/LegalTickerFooter';
 import { LegalDocModal } from '../../components/common/LegalDocModal';
 import { NanasorePasserelleIcon } from '../../components/common/NanasoreLogo';
@@ -126,7 +126,7 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-between p-3 sm:p-4 pb-0 select-none animate-in fade-in duration-200 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-gradient-to-b from-[#FAF8F4] via-[#F5F2EB] to-[#EEEAE0] backdrop-blur-md flex flex-col items-center justify-between p-3 sm:p-4 pb-0 select-none animate-in fade-in duration-200 overflow-y-auto">
       {/* Spacer pour centrage vertical élégant */}
       <div className="hidden sm:block shrink-0 h-2" />
 
@@ -134,20 +134,20 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
         {/* En-tête Nanasore & statut cadenas */}
         <div className="relative mb-3">
           <NanasorePasserelleIcon pixelSize={64} />
-          <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-slate-950 flex items-center justify-center shadow-lg">
+          <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#2353C6] border-2 border-white flex items-center justify-center shadow-md">
             <Lock className="w-3.5 h-3.5 text-white" />
           </div>
         </div>
 
         {/* Titre & sous-titre */}
-        <h2 className="text-xl font-black tracking-tight text-white mb-0.5">
+        <h2 className="text-xl font-black tracking-tight text-[#132A57] mb-0.5">
           Espace Verrouillé
         </h2>
-        <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium mb-1">
-          <Store className="w-3.5 h-3.5 text-amber-400" />
-          <span className="truncate max-w-[200px] text-slate-300">{storeName}</span>
+        <div className="flex items-center gap-1.5 text-xs text-[#3B5998] font-medium mb-1">
+          <Store className="w-3.5 h-3.5 text-[#2353C6]" />
+          <span className="truncate max-w-[200px] text-[#132A57] font-semibold">{storeName}</span>
         </div>
-        <p className="text-[11px] text-slate-400 mb-4">
+        <p className="text-[11px] text-[#4E699E] mb-4">
           {reason === 'TIMEOUT' 
             ? 'Inactivité de 15 min détectée. Entrez votre PIN 4 chiffres.' 
             : `Bienvenue ${userName}. Saisissez votre code PIN secret.`}
@@ -155,10 +155,10 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
 
         {/* PIN Dots (4 Bulles indicatrices smartphone) */}
         <div
-          className={`flex items-center justify-center gap-4 py-3.5 px-6 rounded-2xl bg-slate-900/90 border transition-all duration-200 mb-3 ${
+          className={`flex items-center justify-center gap-4 py-3.5 px-6 rounded-2xl border transition-all duration-200 mb-3 ${
             isShaking
-              ? 'border-rose-500 bg-rose-950/30 animate-shake'
-              : 'border-slate-800 shadow-inner'
+              ? 'border-rose-300 bg-rose-50 animate-shake'
+              : 'bg-[#FDFCFA] border-[#E4DFD3] shadow-sm'
           }`}
         >
           {[0, 1, 2, 3].map((idx) => {
@@ -168,8 +168,8 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
                 key={idx}
                 className={`w-4 h-4 rounded-full transition-all duration-200 ${
                   isFilled
-                    ? 'bg-blue-500 scale-125 shadow-md shadow-blue-500/50 ring-2 ring-blue-400/50'
-                    : 'bg-slate-800 border border-slate-700'
+                    ? 'bg-[#2353C6] scale-125 shadow-sm shadow-blue-900/20 ring-2 ring-[#E4DFD3]'
+                    : 'bg-[#F2EFE8] border border-[#DFD9CB]'
                 }`}
               />
             );
@@ -178,7 +178,7 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
 
         {/* Message d'erreur ou alertes */}
         {errorMessage ? (
-          <div className="text-xs font-bold text-rose-400 flex items-center justify-center gap-1 mb-2 animate-in fade-in">
+          <div className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1 rounded-full flex items-center justify-center gap-1 mb-2 animate-in fade-in shadow-xs">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             <span>{errorMessage}</span>
           </div>
@@ -186,14 +186,14 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
           <div className="h-5 mb-2" />
         )}
 
-        {/* Pavé numérique tactile 0-9 */}
+        {/* Pavé numérique tactile 0-9 : boutons bleu royal sur fond blanc */}
         <div className="w-full grid grid-cols-3 gap-2.5 mb-4">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((num) => (
             <button
               key={num}
               type="button"
               onClick={() => handleDigit(num)}
-              className="h-14 rounded-2xl bg-slate-900/90 hover:bg-slate-800 active:bg-blue-600 active:text-white border border-slate-800 text-white font-mono font-black text-2xl flex items-center justify-center transition-all cursor-pointer shadow-md active:scale-95"
+              className="h-14 rounded-2xl bg-[#2353C6] hover:bg-[#1C44A8] active:bg-[#163687] border border-[#2F62DA] text-white font-mono font-black text-2xl flex items-center justify-center transition-all cursor-pointer shadow-sm shadow-blue-900/15 active:scale-95"
             >
               {num}
             </button>
@@ -202,7 +202,7 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
           <button
             type="button"
             onClick={handleClear}
-            className="h-14 rounded-2xl bg-slate-900/60 hover:bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-800/80 text-xs font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95"
+            className="h-14 rounded-2xl bg-[#FDFCFA] hover:bg-[#F2EFE8] text-[#2353C6] border border-[#DFD9CB] text-xs font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-xs"
           >
             Vider
           </button>
@@ -210,7 +210,7 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
           <button
             type="button"
             onClick={() => handleDigit('0')}
-            className="h-14 rounded-2xl bg-slate-900/90 hover:bg-slate-800 active:bg-blue-600 active:text-white border border-slate-800 text-white font-mono font-black text-2xl flex items-center justify-center transition-all cursor-pointer shadow-md active:scale-95"
+            className="h-14 rounded-2xl bg-[#2353C6] hover:bg-[#1C44A8] active:bg-[#163687] border border-[#2F62DA] text-white font-mono font-black text-2xl flex items-center justify-center transition-all cursor-pointer shadow-sm shadow-blue-900/15 active:scale-95"
           >
             0
           </button>
@@ -218,10 +218,10 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
           <button
             type="button"
             onClick={handleDelete}
-            className="h-14 rounded-2xl bg-slate-900/60 hover:bg-slate-800/80 text-slate-300 hover:text-white border border-slate-800/80 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+            className="h-14 rounded-2xl bg-[#FDFCFA] hover:bg-[#F2EFE8] text-[#2353C6] border border-[#DFD9CB] flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-xs"
             title="Effacer"
           >
-            <Delete className="w-5 h-5 text-slate-400" />
+            <Delete className="w-5 h-5 text-[#2353C6]" />
           </button>
         </div>
 
@@ -234,7 +234,7 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
                 playTapBeep();
                 onForgotPassword();
               }}
-              className="text-[11px] text-amber-400/80 hover:text-amber-300 transition-colors py-0.5 cursor-pointer hover:underline font-medium"
+              className="text-[11px] text-[#2353C6] hover:text-[#163687] transition-colors py-0.5 cursor-pointer hover:underline font-semibold"
             >
               Mot de passe ou code PIN oublié ?
             </button>
@@ -247,7 +247,7 @@ export const PinKeypadModal: React.FC<PinKeypadModalProps> = ({
                 playCancelSound();
                 onManualLogout();
               }}
-              className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-rose-400 transition-colors py-1 cursor-pointer"
+              className="flex items-center gap-1.5 text-xs text-[#4E699E] hover:text-rose-600 transition-colors py-1 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Déconnexion complète (Email / Mot de passe)</span>

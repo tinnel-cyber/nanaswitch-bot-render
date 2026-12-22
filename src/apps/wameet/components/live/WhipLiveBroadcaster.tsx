@@ -201,6 +201,40 @@ export const WhipLiveBroadcaster: React.FC<WhipLiveBroadcasterProps> = ({
       setIsConnecting(false);
       setLiveDurationSec(0);
 
+      // Point 32 : Enregistrement automatique du replay de l'atelier (MediaRecorder)
+      try {
+        if (typeof MediaRecorder !== 'undefined' && streamRef.current) {
+          const mimeType = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
+            .find((m) => MediaRecorder.isTypeSupported(m));
+          const chunks: BlobPart[] = [];
+          const recorder = mimeType
+            ? new MediaRecorder(streamRef.current, { mimeType, videoBitsPerSecond: 1_200_000 })
+            : new MediaRecorder(streamRef.current);
+          recorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+          };
+          recorder.onstop = () => {
+            if (chunks.length === 0) return;
+            try {
+              const ext = (mimeType || '').includes('mp4') ? 'mp4' : 'webm';
+              const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `replay-atelier-${storeSlug}-${new Date().toISOString().slice(0, 19).replace(/[:.]/g, '-')}.${ext}`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              setTimeout(() => URL.revokeObjectURL(url), 5000);
+            } catch {}
+          };
+          recorder.start(2000);
+          (broadcastSessionRef.current as any).__replayRecorder = recorder;
+        }
+      } catch (recErr) {
+        console.warn('[WHIP BROADCASTER] Auto-replay MediaRecorder indisponible :', recErr);
+      }
+
       // Démarrer le chronomètre
       timerRef.current = setInterval(() => {
         setLiveDurationSec(prev => prev + 1);
@@ -228,13 +262,21 @@ export const WhipLiveBroadcaster: React.FC<WhipLiveBroadcasterProps> = ({
     }
   };
 
-  // Arrêter la diffusion WHIP et tuer immédiatement les processus FFmpeg côté serveur
+  // Arrêter la diffusion WHIP, finaliser le replay auto et tuer immédiatement les processus FFmpeg côté serveur
   const handleStopBroadcast = async () => {
     playTapBeep();
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
+
+    // Finaliser et télécharger automatiquement le replay enregistré
+    try {
+      const rec: MediaRecorder | undefined = (broadcastSessionRef.current as any)?.__replayRecorder;
+      if (rec && rec.state !== 'inactive') {
+        rec.stop();
+      }
+    } catch {}
 
     // Arrêter les relais FFmpeg sur Northflank avant/pendant l'arrêt WHIP
     await stopMultistreamRelay(storeSlug).catch(() => {});

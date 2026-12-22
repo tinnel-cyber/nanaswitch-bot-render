@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   ReactFlow,
   Controls,
@@ -19,7 +19,8 @@ import {
 import '@xyflow/react/dist/style.css';
 
 import {
-  Sparkles,
+  Rocket,
+  Cpu,
   Plus,
   Play,
   Brain,
@@ -47,7 +48,13 @@ import {
   ListOrdered,
   Mic,
   Crown,
-  UploadCloud
+  UploadCloud,
+  Globe,
+  X,
+  Menu,
+  ArrowLeft,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 
 import { CourseNodeData, CourseNodeType, AdaptiveQuizQuestion, VideoLessonNodeConfig, CourseModule, CourseLesson, LessonResource, LiveSessionConfig, StoreSubscription, StoreUser } from '../../../../../types';
@@ -70,102 +77,29 @@ import { exportCourseToJson, parseAndValidateCourseJson } from '../../../../../s
 import { updateModuleBranding, saveCourseStructure, saveCourseGlobalSettings, publishCourseToStorefront } from '../../../../../services/lmsService';
 import { CourseDestinationSelectorModal } from './CourseDestinationSelectorModal';
 
-// Modules initiaux structurés pour le Drag-and-Drop & Drip
+// Module initial propre sans données fictives (prêt à être complété ou généré par l'IA)
 const INITIAL_MODULES: CourseModule[] = [
   {
     id: 'mod-1',
-    title: 'Module 1 : Introduction aux Systèmes Hybrides & Sync Offline',
+    title: 'Module 1 : Démarrage de la formation',
+    sectionTitle: 'Phase 1 — Fondations',
     order: 0,
     hideBranding: true,
     dripSettings: { enabled: false, type: 'DAYS_AFTER_ENROLLMENT', unlockDays: 0 },
     strictLinearProgression: false,
+    prerequisiteType: 'none',
     lessons: [
       {
         id: 'node-intro-video',
         moduleId: 'mod-1',
-        title: 'Introduction aux Systèmes Hybrides',
-        durationMinutes: 14,
-        videoUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
+        title: 'Bienvenue & Objectifs du programme',
+        durationMinutes: 10,
+        type: 'VIDEO',
         hideBranding: true,
         isFreePreview: true,
-        attachments: [
-          {
-            id: 'res-default-1',
-            title: 'Architecture_POS_Transactions_Offline.pdf',
-            fileType: 'PDF',
-            fileSize: '4.8 MB',
-            downloadUrl: 'https://example.com/spec_pos.pdf'
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'mod-2',
-    title: 'Module 2 : Architecture POS & Transactions Offline',
-    order: 1,
-    hideBranding: true,
-    dripSettings: { enabled: true, type: 'DAYS_AFTER_ENROLLMENT', unlockDays: 3 },
-    strictLinearProgression: true,
-    lessons: [
-      {
-        id: 'node-arch-video',
-        moduleId: 'mod-2',
-        title: 'Architecture POS & Transactions Offline',
-        durationMinutes: 22,
-        videoUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
-        hideBranding: true,
-        attachments: [
-          {
-            id: 'res-default-2',
-            title: 'Pack_Code_Source_Sync_IndexedDB.zip',
-            fileType: 'ZIP',
-            fileSize: '12.4 MB',
-            downloadUrl: 'https://example.com/starter_code.zip'
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'mod-3',
-    title: 'Module 3 : Évaluation Adaptative IRT & Certification',
-    order: 2,
-    hideBranding: true,
-    dripSettings: { enabled: false, type: 'DAYS_AFTER_ENROLLMENT', unlockDays: 7 },
-    strictLinearProgression: true,
-    lessons: [
-      {
-        id: 'node-quiz-checkpoint',
-        moduleId: 'mod-3',
-        title: 'Évaluation Adaptative IRT : Protocoles & Résilience',
-        durationMinutes: 25,
-        quiz: {
-          id: 'quiz-irt-1',
-          title: 'Quiz Adaptatif IRT',
-          passingScorePercentage: 70,
-          questions: []
-        }
-      },
-      {
-        id: 'node-remedial-video',
-        moduleId: 'mod-3',
-        title: 'Remédiation : Consolidation des Notions Fondamentales',
-        durationMinutes: 10,
-        videoUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
-        hideBranding: true
-      },
-      {
-        id: 'node-daily-live',
-        moduleId: 'mod-3',
-        title: 'Atelier Direct NaNa Live : Pratique Caisse POS & Q&A',
-        durationMinutes: 60
-      },
-      {
-        id: 'node-pdf-guide',
-        moduleId: 'mod-3',
-        title: 'Manuel Technique & Spécifications API Télécom',
-        durationMinutes: 30
+        contentBlocks: [],
+        videoChapters: [],
+        attachments: [],
       }
     ]
   }
@@ -350,6 +284,7 @@ export interface CourseForgeCanvasProps {
   subscription?: StoreSubscription | null;
   isFreeAccount?: boolean;
   onSaveSuccess?: (courseId: string) => void;
+  onBack?: () => void;
 }
 
 export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
@@ -358,9 +293,12 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
   currentUser,
   subscription,
   isFreeAccount = false,
-  onSaveSuccess
+  onSaveSuccess,
+  onBack
 }) => {
   const isFree = isFreeAccount || isFreePlan(subscription || currentUser);
+  const [isFullscreen, setIsFullscreen] = useState(true);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [activeCourseId, setActiveCourseId] = useState<string>(() => {
     return courseId || `course_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   });
@@ -375,6 +313,23 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
 
   // Modules hiérarchiques pour le Drag-and-Drop & Drip
   const [modules, setModules] = useState<CourseModule[]>(INITIAL_MODULES);
+  const [courseBuilderMeta, setCourseBuilderMeta] = useState<import('../../../../../types').CourseBuilderV2Metadata>({
+    category: 'Formation Professionnelle',
+    difficultyLevel: 'Tous niveaux',
+    pricingType: 'one_time',
+    priceXof: 15000,
+    enableQa: true,
+    enableNotebook: true,
+    enableGamification: true,
+    xpPerLesson: 50,
+    xpPerQuiz: 120,
+    certificateConfig: {
+      enabled: true,
+      minCompletion: 80,
+      signatureName: currentUser?.name || '',
+      organizationName: 'Nanasore Académie',
+    },
+  });
 
   // Modales et Tiroirs Avancés
   const [isContentBankOpen, setIsContentBankOpen] = useState(false);
@@ -442,9 +397,9 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
         body: JSON.stringify({
           courseId: activeCourseId,
           courseTitle: activeCourseTitle,
-          description: (courseGlobalSettings as any)?.description || '',
-          price: Number((courseGlobalSettings as any)?.price) || 15000,
-          thumbnailUrl: (courseGlobalSettings as any)?.coverImage || '',
+          description: (courseSettings as any)?.description || '',
+          price: Number((courseSettings as any)?.price) || 15000,
+          thumbnailUrl: (courseSettings as any)?.coverImage || '',
           instructorId: currentUser?.id || 'instructor',
           instructorName: currentUser?.name || currentUser?.storeName || 'Formateur',
           announcementText: socialAnnouncementText.trim(),
@@ -499,13 +454,15 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
       const res = await publishCourseToStorefront({
         courseId: activeCourseId,
         title: activeCourseTitle,
-        price: Math.max(0, Number(publishPrice) || 0),
-        description: (courseGlobalSettings as any)?.description || '',
-        thumbnailUrl: (courseGlobalSettings as any)?.coverImage || '',
+        price: Math.max(0, Number(publishPrice ?? courseBuilderMeta.priceXof) || 0),
+        description: courseBuilderMeta.descriptionHtml || (courseSettings as any)?.description || '',
+        thumbnailUrl: courseBuilderMeta.bannerUrl || (courseSettings as any)?.coverImage || '',
+        category: courseBuilderMeta.category || 'Formation',
         tenantId: currentUser?.storeId || '',
         pricingModel: publishPricingModel,
         billingInterval: publishPricingModel === 'subscription' ? publishBillingInterval : undefined,
         liveEndsAt: publishPricingModel === 'live_event' ? publishLiveEndsAt : undefined,
+        v2Meta: courseBuilderMeta,
         modules,
         nodes,
         edges,
@@ -549,7 +506,7 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
       }
       return n;
     }));
-    // Persistance Firestore du module
+    // Persistance Supabase du module
     updateModuleBranding(activeCourseId, 'module-core', nextVal);
     setSavedNotification(nextVal 
       ? 'Mode Furtif YouTube activé sur tous les modules (Cloud synchronisé)' 
@@ -561,43 +518,132 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
   // Réorganisation Dnd-Kit des modules & leçons
   const handleReorderModules = (newModules: CourseModule[]) => {
     setModules(newModules);
-    saveCourseStructure(activeCourseId, newModules, nodes, edges);
+    saveCourseStructure(activeCourseId, newModules, nodes, edges, {
+      title: activeCourseTitle,
+      v2Meta: courseBuilderMeta,
+    });
     setSavedNotification('Ordre hiérarchique enregistré dans le Cloud !');
     setTimeout(() => setSavedNotification(null), 3000);
   };
 
+  // Mise à jour d'un module depuis le Dnd Builder Pro v2
+  const handleUpdateModuleFromDnd = (moduleId: string, patch: Partial<CourseModule>) => {
+    const updated = modules.map(m => (m.id === moduleId ? { ...m, ...patch } : m));
+    setModules(updated);
+    saveCourseStructure(activeCourseId, updated, nodes, edges, {
+      title: activeCourseTitle,
+      v2Meta: courseBuilderMeta,
+    });
+    setSavedNotification('Module mis à jour et synchronisé !');
+    setTimeout(() => setSavedNotification(null), 2500);
+  };
+
+  // Mise à jour d'une leçon depuis le Dnd Builder Pro v2 (synchronise aussi le graphe de nœuds)
+  const handleUpdateLessonFromDnd = (moduleId: string, lessonId: string, patch: Partial<CourseLesson>) => {
+    const updated = modules.map(m =>
+      m.id === moduleId
+        ? { ...m, lessons: (m.lessons || []).map(l => (l.id === lessonId ? { ...l, ...patch } : l)) }
+        : m
+    );
+    const nextNodes = nodes.map(n => {
+      if (n.id !== lessonId) return n;
+      return {
+        ...n,
+        data: {
+          ...(n.data as any),
+          title: patch.title ?? (n.data as any).title,
+          durationMinutes: patch.durationMinutes ?? (n.data as any).durationMinutes,
+          quizQuestions: patch.quiz?.questions ?? (n.data as any).quizQuestions,
+          quizPassingScore: patch.quiz?.passingScorePercentage ?? (n.data as any).quizPassingScore,
+          videoConfig: {
+            ...((n.data as any).videoConfig || {}),
+            title: patch.title ?? (n.data as any).videoConfig?.title,
+            youtubeUrl: patch.videoUrl ?? patch.youtubeUrl ?? (n.data as any).videoConfig?.youtubeUrl,
+            hideBranding: patch.hideBranding ?? (n.data as any).videoConfig?.hideBranding,
+          },
+        },
+      };
+    });
+    setModules(updated);
+    setNodes(nextNodes);
+    saveCourseStructure(activeCourseId, updated, nextNodes, edges, {
+      title: activeCourseTitle,
+      v2Meta: courseBuilderMeta,
+    });
+    setSavedNotification('Leçon enregistrée et synchronisée !');
+    setTimeout(() => setSavedNotification(null), 2500);
+  };
+
   // Ajout de module depuis le Dnd Builder
-  const handleAddModule = () => {
+  const handleAddModule = (sectionTitle?: string) => {
     const num = modules.length + 1;
     const newMod: CourseModule = {
       id: `mod-${Date.now()}`,
       title: `Module ${num} : Nouveau Module de Formation`,
+      sectionTitle: sectionTitle || undefined,
       order: modules.length,
       hideBranding: globalHideBranding,
       dripSettings: { enabled: false, type: 'DAYS_AFTER_ENROLLMENT', unlockDays: 0 },
       strictLinearProgression: false,
+      prerequisiteType: 'none',
       lessons: []
     };
     const updated = [...modules, newMod];
     setModules(updated);
-    saveCourseStructure(activeCourseId, updated, nodes, edges);
+    saveCourseStructure(activeCourseId, updated, nodes, edges, {
+      title: activeCourseTitle,
+      v2Meta: courseBuilderMeta,
+    });
     setSavedNotification(`Module ${num} ajouté !`);
     setTimeout(() => setSavedNotification(null), 3000);
   };
 
-  // Ajout de leçon depuis le Dnd Builder : synchronise modules ET nodes
-  const handleAddLessonToModule = (moduleId: string) => {
-    const title = window.prompt('Titre de la nouvelle leçon :');
-    if (!title || !title.trim()) return;
+  // Ajout de leçon depuis le Dnd Builder Pro v2 : synchronise modules ET nodes (zéro mock)
+  const handleAddLessonToModule = (
+    moduleId: string,
+    lessonType: 'VIDEO' | 'QUIZ' | 'LIVE' | 'ASSIGNMENT' = 'VIDEO'
+  ) => {
+    const defaultLabel =
+      lessonType === 'QUIZ'
+        ? 'Nouveau Quiz Pro'
+        : lessonType === 'ASSIGNMENT'
+        ? 'Nouveau Devoir TP'
+        : lessonType === 'LIVE'
+        ? 'Nouvelle Session Live'
+        : 'Nouvelle Leçon Riche';
 
     const lessonId = `lesson-${Date.now()}`;
     const newLesson: CourseLesson = {
       id: lessonId,
       moduleId,
-      title: title.trim(),
-      durationMinutes: 15,
-      videoUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
-      hideBranding: globalHideBranding
+      title: defaultLabel,
+      type: lessonType,
+      durationMinutes: lessonType === 'LIVE' ? 45 : 15,
+      hideBranding: globalHideBranding,
+      contentBlocks: [],
+      videoChapters: [],
+      attachments: [],
+      ...(lessonType === 'QUIZ'
+        ? {
+            quiz: {
+              id: `quiz_${Date.now()}`,
+              title: defaultLabel,
+              passingScorePercentage: 70,
+              questions: [],
+            },
+          }
+        : {}),
+      ...(lessonType === 'ASSIGNMENT'
+        ? {
+            assignment: {
+              id: `asg_${Date.now()}`,
+              title: defaultLabel,
+              instructions: '',
+              maxScore: 100,
+              allowFileUpload: true,
+            },
+          }
+        : {}),
     };
 
     const updated = modules.map(m => {
@@ -607,29 +653,45 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
       return m;
     });
 
+    const nodeType: CourseNodeType =
+      lessonType === 'QUIZ'
+        ? 'interactiveQuiz'
+        : lessonType === 'LIVE'
+        ? 'dailyLive'
+        : lessonType === 'ASSIGNMENT'
+        ? 'pdfResource'
+        : 'videoLesson';
+
     const newNode: Node = {
       id: lessonId,
-      type: 'videoLesson',
+      type: nodeType,
       position: { x: 250 + (nodes.length % 3) * 60, y: 120 + nodes.length * 90 },
       data: {
         id: lessonId,
-        type: 'videoLesson',
-        title: title.trim(),
-        durationMinutes: 15,
-        videoConfig: {
-          mode: 'YOUTUBE_EMBED',
-          title: title.trim(),
-          durationMinutes: 15,
-          youtubeUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk'
-        }
+        type: nodeType,
+        title: defaultLabel,
+        durationMinutes: newLesson.durationMinutes,
+        ...(lessonType === 'VIDEO'
+          ? {
+              videoConfig: {
+                mode: 'YOUTUBE_EMBED',
+                title: defaultLabel,
+                durationMinutes: newLesson.durationMinutes,
+                hideBranding: globalHideBranding,
+              },
+            }
+          : {}),
       }
     };
 
     const nextNodes = [...nodes, newNode];
     setModules(updated);
     setNodes(nextNodes);
-    saveCourseStructure(activeCourseId, updated, nextNodes, edges);
-    setSavedNotification(`Leçon "${title}" créée et synchronisée !`);
+    saveCourseStructure(activeCourseId, updated, nextNodes, edges, {
+      title: activeCourseTitle,
+      v2Meta: courseBuilderMeta,
+    });
+    setSavedNotification(`"${defaultLabel}" ajoutée et synchronisée !`);
     setTimeout(() => setSavedNotification(null), 3000);
   };
 
@@ -1147,230 +1209,105 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
   const activeEditingNode = nodes.find(n => n.id === activeEditingNodeId);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-140px)] w-full rounded-3xl overflow-hidden bg-slate-950 border border-slate-800 shadow-2xl relative">
-      
-      {/* Top Header & Toolbar */}
-      <div className="px-5 py-3.5 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 flex items-center justify-between gap-4 flex-wrap z-10">
-        
-        {/* Titre & Statut */}
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-indigo-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
-            <Brain className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              {isEditingTitle ? (
-                <input
-                  type="text"
-                  value={activeCourseTitle}
-                  onChange={(e) => setActiveCourseTitle(e.target.value)}
-                  onBlur={() => setIsEditingTitle(false)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') setIsEditingTitle(false); }}
-                  autoFocus
-                  className="px-2 py-0.5 rounded-lg bg-slate-800 border border-indigo-500 text-xs font-black text-white focus:outline-none"
-                />
-              ) : (
-                <h2 
-                  onClick={() => setIsEditingTitle(true)}
-                  className="text-sm font-black text-white tracking-wide hover:text-indigo-300 transition cursor-pointer flex items-center gap-1.5"
-                  title="Cliquer pour modifier le titre du cours"
-                >
-                  <span>{activeCourseTitle}</span>
-                  <span className="text-[10px] text-slate-500 hover:text-slate-300 font-normal">✎</span>
-                </h2>
-              )}
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                {activeCourseId}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              NaNa Course Forge • Éditeur visuel adaptatif &amp; branching IRT
-            </p>
-          </div>
-        </div>
+    <div
+      className={`${
+        isFullscreen
+          ? 'fixed inset-0 z-[80] h-[100dvh] w-screen rounded-none border-0'
+          : 'flex flex-col h-[calc(100vh-110px)] w-full rounded-3xl border border-[#E2E8F0] shadow-sm relative'
+      } flex flex-col overflow-hidden bg-[#F8F9FA] text-[#0F172A] antialiased selection:bg-[#1D4ED8] selection:text-white`}
+    >
+      {/* Input caché pour l'import JSON */}
+      <input
+        type="file"
+        ref={jsonFileInputRef}
+        onChange={handleImportJsonFile}
+        accept=".json"
+        className="hidden"
+      />
 
-        {/* Compteurs KPI du cours */}
-        <div className="hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-2xl bg-slate-950/70 border border-slate-800 text-[11px]">
-          <span className="flex items-center gap-1 text-slate-300">
-            <Video className="w-3.5 h-3.5 text-indigo-400" />
-            <strong className="text-white">{totalVideoLessons}</strong> vidéos
-          </span>
-          <span className="text-slate-600">•</span>
-          <span className="flex items-center gap-1 text-slate-300">
-            <Brain className="w-3.5 h-3.5 text-amber-400" />
-            <strong className="text-white">{totalQuizzes}</strong> quiz IRT
-          </span>
-          <span className="text-slate-600">•</span>
-          <span className="flex items-center gap-1 text-slate-300">
-            <Radio className="w-3.5 h-3.5 text-emerald-400" />
-            <strong className="text-white">{totalLives}</strong> NaNa live
-          </span>
-          <span className="text-slate-600">•</span>
-          <span className="flex items-center gap-1 text-slate-300">
-            <FileText className="w-3.5 h-3.5 text-rose-400" />
-            <strong className="text-white">{totalPdfs}</strong> ressources
-          </span>
-        </div>
+      {/* ========================================================= */}
+      {/* 1. HEADER SUPÉRIEUR COMPACT (NOM DU MODULE EN HAUT)       */}
+      {/* ========================================================= */}
+      <header className="h-14 shrink-0 px-3 sm:px-5 bg-white border-b border-[#E2E8F0] flex items-center justify-between gap-3 z-30 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        {/* Gauche : Menu mobile + Retour + Nom du module/cours */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => setIsMobileSidebarOpen((v) => !v)}
+            className="lg:hidden p-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] border border-[#E2E8F0] transition cursor-pointer shrink-0"
+            aria-label="Ouvrir le menu des outils"
+          >
+            {isMobileSidebarOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          </button>
 
-        {/* Actions Principales */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Switcher de mode de vue : Graphe Visuel vs Glisser-Déposer */}
-          <div className="flex items-center bg-slate-950/80 p-1 rounded-2xl border border-slate-800 shadow-inner">
+          {onBack && (
             <button
               type="button"
-              onClick={() => {
-                if (isFree) {
-                  triggerProFeatureUpsell('COURSE_NODE_GRAPH');
-                  return;
-                }
-                setViewMode('CANVAS');
-              }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'CANVAS'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-              title="Vue visuelle en nœuds & arborescence React Flow (Réservé Pro)"
+              onClick={onBack}
+              className="px-2.5 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] border border-[#E2E8F0] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0"
+              title="Retour au Tableau de Bord Formateur"
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Graphe Visuel</span>
-              {isFree && <Crown className="w-3.5 h-3.5 text-amber-400 animate-pulse ml-0.5" />}
+              <ArrowLeft className="w-3.5 h-3.5 text-[#1D4ED8]" />
+              <span className="hidden sm:inline">Retour</span>
             </button>
+          )}
 
-            <button
-              type="button"
-              onClick={() => setViewMode('DND_BUILDER')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'DND_BUILDER'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-              title="Vue hiérarchique avec réorganisation par glisser-déposer (@dnd-kit)"
-            >
-              <ListOrdered className="w-3.5 h-3.5" />
-              <span>Glisser-Déposer</span>
-            </button>
+          <div className="hidden sm:flex w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 items-center justify-center text-[#1D4ED8] shrink-0">
+            <Brain className="w-4 h-4" />
           </div>
 
-          {/* Switch Toggle Masquer le branding YouTube */}
-          <div className="flex items-center gap-2 bg-slate-950/80 px-3 py-1.5 rounded-xl border border-slate-800 shadow-sm">
-            <ShieldCheck className={`w-4 h-4 ${globalHideBranding ? 'text-emerald-400' : 'text-slate-500'}`} />
-            <span className="text-[11px] font-bold text-slate-300 hidden xl:inline">
-              Mode Furtif YouTube
-            </span>
-            <button
-              type="button"
-              onClick={handleToggleGlobalBranding}
-              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                globalHideBranding ? 'bg-emerald-500' : 'bg-slate-700'
-              }`}
-              role="switch"
-              aria-checked={globalHideBranding}
-              title="Masquer le logo et le branding YouTube lors de la lecture"
-            >
-              <span
-                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  globalHideBranding ? 'translate-x-4' : 'translate-x-0'
-                }`}
+          <div className="min-w-0 flex-1 flex items-center gap-2 overflow-hidden">
+            {isEditingTitle ? (
+              <input
+                type="text"
+                value={activeCourseTitle}
+                onChange={(e) => setActiveCourseTitle(e.target.value)}
+                onBlur={() => setIsEditingTitle(false)}
+                onKeyDown={(e) => { if (e.key === 'Enter') setIsEditingTitle(false); }}
+                autoFocus
+                className="w-full min-w-0 max-w-xs px-2.5 py-1 rounded-lg bg-[#F8F9FA] border border-[#1D4ED8] text-xs sm:text-sm font-black text-[#0F172A] focus:outline-none"
               />
-            </button>
+            ) : (
+              <h2
+                onClick={() => setIsEditingTitle(true)}
+                className="min-w-0 flex-1 text-xs sm:text-sm font-extrabold text-[#0F172A] tracking-tight hover:text-[#1D4ED8] transition cursor-pointer flex items-center gap-1.5"
+                title="Cliquer pour modifier le nom du cours / module"
+              >
+                <span className="truncate">{activeCourseTitle}</span>
+                <span className="text-[10px] text-slate-400 hover:text-[#1D4ED8] font-normal shrink-0">✎</span>
+              </h2>
+            )}
+
+            <span className="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-50 text-[#1D4ED8] border border-blue-200 shrink-0">
+              Course Forge
+            </span>
+          </div>
+        </div>
+
+        {/* Droite : Compteurs compacts + Sauvegarder + Publier + Plein écran */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden xl:flex items-center gap-2.5 px-3 py-1 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] text-[11px]">
+            <span className="flex items-center gap-1 text-slate-600">
+              <Video className="w-3.5 h-3.5 text-[#1D4ED8]" />
+              <strong className="text-[#0F172A]">{totalVideoLessons}</strong>
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="flex items-center gap-1 text-slate-600">
+              <Brain className="w-3.5 h-3.5 text-amber-600" />
+              <strong className="text-[#0F172A]">{totalQuizzes}</strong>
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="flex items-center gap-1 text-slate-600">
+              <Radio className="w-3.5 h-3.5 text-emerald-600" />
+              <strong className="text-[#0F172A]">{totalLives}</strong>
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="flex items-center gap-1 text-slate-600">
+              <FileText className="w-3.5 h-3.5 text-rose-600" />
+              <strong className="text-[#0F172A]">{totalPdfs}</strong>
+            </span>
           </div>
 
-          {/* Bouton Banque de Contenu & Ressources */}
-          <button
-            type="button"
-            onClick={() => {
-              setTargetLessonForAttachment(null);
-              setIsContentBankOpen(true);
-            }}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 font-bold text-xs transition border border-indigo-500/30 flex items-center gap-1.5 cursor-pointer"
-            title="Ouvrir la banque de médias et fichiers centralisée"
-          >
-            <HardDrive className="w-3.5 h-3.5 text-indigo-400" />
-            <span className="hidden sm:inline">Banque Contenu</span>
-          </button>
-
-          {/* Bouton Paramètres Avancés & Accès (PIN / Prérequis) */}
-          <button
-            type="button"
-            onClick={() => setIsAdvancedSettingsOpen(true)}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition border border-slate-700 flex items-center gap-1.5 cursor-pointer"
-            title="Paramètres du cours, prérequis et code PIN d'accès"
-          >
-            <Settings className="w-3.5 h-3.5 text-slate-400" />
-            <span className="hidden sm:inline">Accès & Règles</span>
-          </button>
-
-          {/* Boutons Export / Import JSON */}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={handleExportJson}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-medium text-xs transition border border-slate-800 flex items-center gap-1.5 cursor-pointer"
-              title="Exporter l'arborescence complète du cours au format JSON"
-            >
-              <Download className="w-3.5 h-3.5 text-slate-400" />
-              <span className="hidden lg:inline">Export JSON</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => jsonFileInputRef.current?.click()}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-medium text-xs transition border border-slate-800 flex items-center gap-1.5 cursor-pointer"
-              title="Importer un cours complet depuis un fichier JSON"
-            >
-              <Upload className="w-3.5 h-3.5 text-slate-400" />
-              <span className="hidden lg:inline">Import JSON</span>
-            </button>
-            <input
-              type="file"
-              ref={jsonFileInputRef}
-              onChange={handleImportJsonFile}
-              accept=".json"
-              className="hidden"
-            />
-
-            <a
-              href="/academic/upload?role=professeur"
-              target="_blank"
-              rel="noreferrer"
-              className="px-2.5 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 font-bold text-xs transition border border-blue-500/30 flex items-center gap-1.5 cursor-pointer"
-              title="Téléverser des cours ou supports dans le coffre Cloud souverain (Compression ZIP)"
-            >
-              <UploadCloud className="w-3.5 h-3.5 text-blue-400" />
-              <span className="hidden sm:inline">Upload Cloud</span>
-            </a>
-          </div>
-
-          {/* Bouton IA Auto-Build */}
-          <button
-            type="button"
-            onClick={() => setIsAiModalOpen(true)}
-            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 via-indigo-600 to-purple-600 hover:opacity-95 text-white font-black text-xs transition shadow-lg shadow-indigo-500/20 flex items-center gap-1.5 cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5 animate-pulse" />
-            <span>AI Auto-Build</span>
-          </button>
-
-          {/* Bouton Simulateur IRT direct */}
-          <button
-            type="button"
-            onClick={() => {
-              const firstQuiz = nodes.find(n => n.type === 'interactiveQuiz');
-              if (firstQuiz) {
-                setActiveEditingNodeId(firstQuiz.id);
-                setIsQuizModalOpen(true);
-              } else {
-                alert('Ajoutez d\'abord un nœud Quiz Adaptatif IRT pour tester le simulateur.');
-              }
-            }}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs transition border border-amber-500/30 flex items-center gap-1.5 cursor-pointer"
-          >
-            <Brain className="w-3.5 h-3.5 text-amber-400" />
-            <span className="hidden md:inline">Simulateur IRT</span>
-          </button>
-
-          {/* Sauvegarde */}
           <button
             type="button"
             onClick={() => {
@@ -1382,253 +1319,615 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
               onSaveSuccess?.(activeCourseId);
               setTimeout(() => setSavedNotification(null), 3500);
             }}
-            className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>Sauvegarder</span>
+            <span className="hidden sm:inline">Sauvegarder</span>
           </button>
 
-          {/* Publication directe Campus + Vitrine Digital Pro avec choix du modèle de tarification */}
           <button
             type="button"
             onClick={() => {
-              setPublishPrice(String(Number((courseGlobalSettings as any)?.price) || 15000));
+              setPublishPrice(String(Number((courseSettings as any)?.price) || 15000));
               setIsPublishPricingOpen(true);
             }}
-            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs transition shadow-md shadow-emerald-600/30 flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs transition shadow-xs hover:shadow-md flex items-center gap-1.5 cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Publier (Campus + Vitrine)</span>
+            <Rocket className="w-3.5 h-3.5 text-white" />
+            <span>Publier</span>
           </button>
 
-          {/* Modale de Publication & Modèle de Tarification */}
-          {isPublishPricingOpen && (
-            <div className="fixed inset-0 z-[125] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-              <form
-                onSubmit={handleConfirmPublishWithPricing}
-                className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-6 space-y-4 shadow-2xl text-slate-100"
+          <button
+            type="button"
+            onClick={() => setIsFullscreen((v) => !v)}
+            className="p-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] border border-[#E2E8F0] transition cursor-pointer"
+            title={isFullscreen ? 'Réduire la fenêtre' : 'Afficher en plein écran'}
+          >
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
+        </div>
+      </header>
+
+      {/* ========================================================= */}
+      {/* 2. CORPS PRINCIPAL : SIDEBAR GAUCHE + GRAND ESPACE TRAVAIL */}
+      {/* ========================================================= */}
+      <div className="flex-1 min-h-0 w-full flex relative overflow-hidden">
+        {/* Overlay mobile pour la sidebar */}
+        {isMobileSidebarOpen && (
+          <div
+            onClick={() => setIsMobileSidebarOpen(false)}
+            className="lg:hidden fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-xs"
+          />
+        )}
+
+        {/* SIDEBAR GAUCHE — STYLE TABLEAU DE BORD ÉTUDIANT */}
+        <aside
+          className={`${
+            isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          } fixed lg:static inset-y-0 left-0 z-40 w-64 shrink-0 bg-white border-r border-[#E2E8F0] flex flex-col transition-transform duration-200 ease-out pt-14 lg:pt-0`}
+        >
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-5 custom-scrollbar">
+            {/* Section 1 : Mode d'affichage */}
+            <div className="space-y-1.5">
+              <span className="px-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                Vue de l&apos;Atelier
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isFree) {
+                    triggerProFeatureUpsell('COURSE_NODE_GRAPH');
+                    return;
+                  }
+                  setViewMode('CANVAS');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                  viewMode === 'CANVAS'
+                    ? 'bg-blue-50 text-[#1D4ED8] border border-blue-200 shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-[#0F172A] border border-transparent'
+                }`}
               >
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <div>
-                    <h4 className="text-sm font-black text-white">🚀 Publier le Cours &amp; Choisir la Tarification</h4>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{activeCourseTitle}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsPublishPricingOpen(false)}
-                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
+                <span className="flex items-center gap-2.5">
+                  <LayoutGrid className="w-4 h-4" />
+                  <span>Graphe Visuel</span>
+                </span>
+                {isFree && <Crown className="w-3.5 h-3.5 text-amber-500" />}
+              </button>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Prix du cours (FCFA)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    required
-                    value={publishPrice}
-                    onChange={(e) => setPublishPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-black text-emerald-300"
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('DND_BUILDER');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition cursor-pointer ${
+                  viewMode === 'DND_BUILDER'
+                    ? 'bg-blue-50 text-[#1D4ED8] border border-blue-200 shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-[#0F172A] border border-transparent'
+                }`}
+              >
+                <ListOrdered className="w-4 h-4" />
+                <span>Glisser-Déposer</span>
+              </button>
+            </div>
+
+            {/* Section 2 : Ajouter un Nœud */}
+            <div className="space-y-1.5">
+              <span className="px-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                Ajouter un Contenu
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddManualNode('videoLesson');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#1D4ED8] flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Video className="w-4 h-4 text-[#1D4ED8]" />
+                <span>Leçon Vidéo</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddManualNode('interactiveQuiz');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Brain className="w-4 h-4 text-amber-600" />
+                <span>Quiz Adaptatif IRT</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddManualNode('dailyLive');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Radio className="w-4 h-4 text-emerald-600" />
+                <span>NaNa Live</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddManualNode('pdfResource');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <FileText className="w-4 h-4 text-rose-600" />
+                <span>Ressource PDF</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddManualNode('voiceSimulation');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700 flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Mic className="w-4 h-4 text-sky-600" />
+                <span>Simulation Vocale IA</span>
+              </button>
+            </div>
+
+            {/* Section 3 : Outils IA & Ressources */}
+            <div className="space-y-1.5">
+              <span className="px-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                Outils IA &amp; Ressources
+              </span>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAiModalOpen(true);
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs flex items-center gap-2.5 transition shadow-xs cursor-pointer"
+              >
+                <Cpu className="w-4 h-4 text-white" />
+                <span>AI Auto-Build</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const firstQuiz = nodes.find(n => n.type === 'interactiveQuiz');
+                  if (firstQuiz) {
+                    setActiveEditingNodeId(firstQuiz.id);
+                    setIsQuizModalOpen(true);
+                    setIsMobileSidebarOpen(false);
+                  } else {
+                    alert('Ajoutez d\'abord un nœud Quiz Adaptatif IRT pour tester le simulateur.');
+                  }
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <HelpCircle className="w-4 h-4 text-amber-600" />
+                <span>Simulateur IRT</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetLessonForAttachment(null);
+                  setIsContentBankOpen(true);
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#1D4ED8] flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <HardDrive className="w-4 h-4 text-[#1D4ED8]" />
+                <span>Banque Contenu</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAdvancedSettingsOpen(true);
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-[#0F172A] flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Settings className="w-4 h-4 text-slate-500" />
+                <span>Accès &amp; Règles</span>
+              </button>
+
+              <a
+                href="/academic/upload?role=professeur"
+                target="_blank"
+                rel="noreferrer"
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#1D4ED8] flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <UploadCloud className="w-4 h-4 text-[#1D4ED8]" />
+                <span>Upload Cloud R2</span>
+              </a>
+            </div>
+
+            {/* Section 4 : Diffusion & Export */}
+            <div className="space-y-1.5">
+              <span className="px-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                Diffusion &amp; Export
+              </span>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleOpenSocialPublish();
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#1D4ED8] flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Radio className="w-4 h-4 text-[#1D4ED8]" />
+                <span>Campus Social &amp; VIP</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDestinationsModalOpen(true);
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 flex items-center justify-between transition cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Globe className="w-4 h-4 text-amber-600" />
+                  <span>Destinations</span>
+                </span>
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200">
+                  {activeDestinationsCount}
+                </span>
+              </button>
+
+              {/* Toggle Mode Furtif YouTube */}
+              <div className="px-3 py-2 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-[11px] font-bold text-slate-700">
+                  <ShieldCheck className={`w-3.5 h-3.5 ${globalHideBranding ? 'text-emerald-600' : 'text-slate-400'}`} />
+                  <span>Furtif YouTube</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleToggleGlobalBranding}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    globalHideBranding ? 'bg-[#1D4ED8]' : 'bg-slate-300'
+                  }`}
+                  role="switch"
+                  aria-checked={globalHideBranding}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      globalHideBranding ? 'translate-x-4' : 'translate-x-0'
+                    }`}
                   />
-                </div>
+                </button>
+              </div>
 
-                {/* 3 Modèles de Tarification au choix */}
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-400">
-                    Modèle d&apos;accès &amp; Facturation
-                  </label>
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] font-semibold text-[11px] transition border border-[#E2E8F0] flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => jsonFileInputRef.current?.click()}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] font-semibold text-[11px] transition border border-[#E2E8F0] flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Import</span>
+                </button>
+              </div>
+            </div>
+          </div>
 
-                  {/* 1. Paiement direct à vie */}
-                  <label
-                    className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
-                      publishPricingModel === 'lifetime'
-                        ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                        : 'bg-slate-950 border-slate-800 text-slate-300'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="pricingModel"
-                      checked={publishPricingModel === 'lifetime'}
-                      onChange={() => setPublishPricingModel('lifetime')}
-                      className="mt-1"
-                    />
-                    <div>
-                      <div className="text-xs font-black">💎 Paiement Direct à Vie</div>
-                      <div className="text-[11px] text-slate-400">
-                        Un seul paiement Mobile Money : l&apos;étudiant conserve un accès illimité à vie.
-                      </div>
-                    </div>
-                  </label>
+          <div className="p-3 border-t border-[#E2E8F0] bg-[#F8F9FA] text-[10px] text-slate-500 flex items-center justify-between">
+            <span className="font-mono truncate max-w-[140px]">{activeCourseId}</span>
+            <span className="font-bold text-[#1D4ED8]">NaNa Forge</span>
+          </div>
+        </aside>
 
-                  {/* 2. Abonnement renouvelable */}
-                  <label
-                    className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
-                      publishPricingModel === 'subscription'
-                        ? 'bg-indigo-500/15 border-indigo-400 text-white'
-                        : 'bg-slate-950 border-slate-800 text-slate-300'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="pricingModel"
-                      checked={publishPricingModel === 'subscription'}
-                      onChange={() => setPublishPricingModel('subscription')}
-                      className="mt-1"
-                    />
-                    <div className="flex-1 space-y-2">
-                      <div>
-                        <div className="text-xs font-black">🔄 Abonnement Renouvelable (Expiration Serveur)</div>
-                        <div className="text-[11px] text-slate-400">
-                          L&apos;accès expire automatiquement à l&apos;échéance jusqu&apos;au renouvellement.
-                        </div>
-                      </div>
-                      {publishPricingModel === 'subscription' && (
-                        <div className="grid grid-cols-4 gap-1.5 pt-1">
-                          {(
-                            [
-                              { id: 'day', label: 'Jour' },
-                              { id: 'week', label: 'Semaine' },
-                              { id: 'month', label: 'Mois' },
-                              { id: 'year', label: 'Année' },
-                            ] as const
-                          ).map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => setPublishBillingInterval(opt.id)}
-                              className={`py-1.5 rounded-lg text-[11px] font-black border cursor-pointer ${
-                                publishBillingInterval === opt.id
-                                  ? 'bg-indigo-600 border-indigo-400 text-white'
-                                  : 'bg-slate-900 border-slate-700 text-slate-300'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </label>
-
-                  {/* 3. Cours d'acquisition directe en Live */}
-                  <label
-                    className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
-                      publishPricingModel === 'live_event'
-                        ? 'bg-rose-500/15 border-rose-400 text-white'
-                        : 'bg-slate-950 border-slate-800 text-slate-300'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="pricingModel"
-                      checked={publishPricingModel === 'live_event'}
-                      onChange={() => setPublishPricingModel('live_event')}
-                      className="mt-1"
-                    />
-                    <div className="flex-1 space-y-2">
-                      <div>
-                        <div className="text-xs font-black">🔴 Cours d&apos;Acquisition Directe en Live</div>
-                        <div className="text-[11px] text-slate-400">
-                          Accès valable uniquement pendant la session Live : révoqué automatiquement à la fin du cours / Live.
-                        </div>
-                      </div>
-                      {publishPricingModel === 'live_event' && (
-                        <div className="space-y-1.5 pt-1">
-                          <label className="block text-[10px] font-bold text-rose-200">
-                            Date &amp; heure de fin automatique du Live
-                          </label>
-                          <input
-                            type="datetime-local"
-                            required
-                            value={publishLiveEndsAt}
-                            onChange={(e) => setPublishLiveEndsAt(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-rose-500/40 text-xs text-white"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </label>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setIsPublishPricingOpen(false)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
-                  >
-                    Annuler
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isPublishingCourse}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer disabled:opacity-50"
-                  >
-                    {isPublishingCourse ? 'Publication...' : 'Confirmer & Publier le Cours'}
-                  </button>
-                </div>
-              </form>
+        {/* GRAND ESPACE DE TRAVAIL CENTRAL */}
+        <main className="flex-1 min-w-0 h-full relative flex overflow-hidden bg-[#F8F9FA]">
+          {/* Barre de notification temporaire */}
+          {savedNotification && (
+            <div className="absolute top-4 right-4 z-50 px-4 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold shadow-lg flex items-center gap-2 animate-slideDown">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <span>{savedNotification}</span>
             </div>
           )}
 
-          {/* Diffusion directe vers Campus Social (Salons/Rooms) & Salles VIP */}
-          <button
-            type="button"
-            onClick={handleOpenSocialPublish}
-            className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs transition shadow-md shadow-indigo-600/30 flex items-center gap-1.5 cursor-pointer"
-          >
-            <Radio className="w-3.5 h-3.5" />
-            <span>Publier Campus Social &amp; VIP</span>
-          </button>
+          {viewMode === 'DND_BUILDER' ? (
+            <div className="flex-1 w-full h-full overflow-y-auto overscroll-contain bg-[#F8F9FA] p-4 sm:p-6 lg:p-8">
+              <CurriculumDndBuilder
+                courseId={activeCourseId}
+                tenantId={currentUser?.storeId || ''}
+                modules={modules}
+                courseTitle={activeCourseTitle}
+                onCourseTitleChange={(nextTitle) => setActiveCourseTitle(nextTitle)}
+                courseMeta={courseBuilderMeta}
+                onCourseMetaChange={(nextMeta) => {
+                  setCourseBuilderMeta(nextMeta);
+                  if (typeof nextMeta.priceXof === 'number') {
+                    setPublishPrice(nextMeta.priceXof);
+                  }
+                  saveCourseStructure(activeCourseId, modules, nodes, edges, {
+                    title: activeCourseTitle,
+                    description: nextMeta.descriptionHtml,
+                    price: nextMeta.priceXof,
+                    thumbnailUrl: nextMeta.bannerUrl,
+                    v2Meta: nextMeta,
+                  });
+                }}
+                onReorderModules={handleReorderModules}
+                onUpdateModule={handleUpdateModuleFromDnd}
+                onUpdateLesson={handleUpdateLessonFromDnd}
+                onEditModuleDelivery={(mod) => setSelectedModuleForDelivery(mod)}
+                onAddModule={handleAddModule}
+                onAddLessonToModule={handleAddLessonToModule}
+                onEditLesson={(lesson) => handleEditLessonFromDnd(lesson)}
+                onDeleteLesson={handleDeleteLessonFromDnd}
+                onDeleteModule={handleDeleteModule}
+                onOpenAttachments={(lesson) => {
+                  setTargetLessonForAttachment(lesson);
+                  setIsContentBankOpen(true);
+                }}
+              />
+            </div>
+          ) : (
+            <div className="flex-1 w-full h-full relative flex">
+              {/* Légende Branching Flottante compacte en bas à gauche */}
+              <div className="absolute bottom-4 left-4 z-20 flex items-center gap-4 px-3 py-2 rounded-2xl bg-white/95 backdrop-blur-md border border-[#E2E8F0] shadow-sm text-[10.5px] text-slate-600">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <span className="text-[#0F172A] font-semibold">Réussite (Score &ge; 70%)</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                  <span className="text-[#0F172A] font-semibold">Échec (Rattrapage)</span>
+                </div>
+              </div>
 
-          {/* Sélecteur Persistant de Destinations, Thèmes Digitaux Générés & Analytique */}
-          <button
-            type="button"
-            onClick={() => setIsDestinationsModalOpen(true)}
-            className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/50 font-black text-xs transition flex items-center gap-1.5 cursor-pointer"
-            title="Choisir les thèmes (y compris thèmes digitaux générés) et lieux reliés, et suivre les clics & conversions"
-          >
-            <Globe className="w-3.5 h-3.5 text-amber-300" />
-            <span>Destinations ({activeDestinationsCount})</span>
-          </button>
-
-          <CourseDestinationSelectorModal
-            isOpen={isDestinationsModalOpen}
-            courseId={activeCourseId}
-            courseTitle={activeCourseTitle}
-            onClose={() => setIsDestinationsModalOpen(false)}
-            onDestinationsUpdated={(cnt) => setActiveDestinationsCount(cnt)}
-          />
-        </div>
+              {/* Canvas React Flow Plein Espace */}
+              <ReactFlow
+                nodes={enrichedNodes}
+                edges={edges}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChange}
+                onConnect={onConnect}
+                nodeTypes={nodeTypes}
+                fitView
+                fitViewOptions={{ padding: 0.2 }}
+                minZoom={0.2}
+                maxZoom={1.6}
+                className="bg-[#F8F9FA]"
+              >
+                <Background
+                  variant={BackgroundVariant.Dots}
+                  gap={24}
+                  size={1.5}
+                  color="#CBD5E1"
+                />
+                <Controls className="!bg-white !border-[#E2E8F0] !fill-[#0F172A] !rounded-2xl shadow-sm" />
+                <MiniMap
+                  nodeColor={(n) => {
+                    if (n.type === 'videoLesson') return '#1D4ED8';
+                    if (n.type === 'interactiveQuiz') return '#D97706';
+                    if (n.type === 'dailyLive') return '#059669';
+                    if (n.type === 'pdfResource') return '#E11D48';
+                    return '#64748B';
+                  }}
+                  className="!bg-white/95 !border-[#E2E8F0] !rounded-2xl overflow-hidden shadow-sm"
+                  maskColor="rgba(248, 249, 250, 0.72)"
+                />
+              </ReactFlow>
+            </div>
+          )}
+        </main>
       </div>
 
-      {/* Modale de diffusion vers les Salons / Rooms du Campus Social & Salles VIP */}
-      {isSocialPublishOpen && (
-        <div className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      {/* Modale de Publication & Modèle de Tarification */}
+      {isPublishPricingOpen && (
+        <div className="fixed inset-0 z-[125] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
           <form
-            onSubmit={handleConfirmPublishToSocial}
-            className="w-full max-w-xl bg-slate-900 border border-slate-700 rounded-3xl p-6 space-y-4 max-h-[88vh] overflow-y-auto shadow-2xl text-slate-100"
+            onSubmit={handleConfirmPublishWithPricing}
+            className="w-full max-w-lg bg-white border border-[#E2E8F0] rounded-3xl p-6 space-y-4 shadow-2xl text-[#0F172A]"
           >
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
               <div>
-                <h4 className="text-sm font-black text-white">📢 Diffuser le Cours dans le Campus Social &amp; Salles VIP</h4>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Cours : <strong className="text-emerald-300">{activeCourseTitle}</strong>
-                </p>
+                <h4 className="text-sm font-black text-[#0F172A]">🚀 Publier le Cours &amp; Choisir la Tarification</h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">{activeCourseTitle}</p>
               </div>
               <button
                 type="button"
-                onClick={() => setIsSocialPublishOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                onClick={() => setIsPublishPricingOpen(false)}
+                className="p-1.5 rounded-lg bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-slate-500 hover:text-[#0F172A] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-300 mb-1">
+              <label className="block text-[11px] font-bold text-[#0F172A] mb-1">Prix du cours (FCFA)</label>
+              <input
+                type="number"
+                min={0}
+                required
+                value={publishPrice}
+                onChange={(e) => setPublishPrice(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] text-sm font-black text-[#1D4ED8] focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+              />
+            </div>
+
+            {/* 3 Modèles de Tarification au choix */}
+            <div className="space-y-2">
+              <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
+                Modèle d&apos;accès &amp; Facturation
+              </label>
+
+              <label
+                className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
+                  publishPricingModel === 'lifetime'
+                    ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
+                    : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-600'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="pricingModel"
+                  checked={publishPricingModel === 'lifetime'}
+                  onChange={() => setPublishPricingModel('lifetime')}
+                  className="mt-1"
+                />
+                <div>
+                  <div className="text-xs font-black text-[#0F172A]">💎 Paiement Direct à Vie</div>
+                  <div className="text-[11px] text-slate-500">
+                    Un seul paiement Mobile Money : l&apos;étudiant conserve un accès illimité à vie.
+                  </div>
+                </div>
+              </label>
+
+              <label
+                className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
+                  publishPricingModel === 'subscription'
+                    ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
+                    : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-600'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="pricingModel"
+                  checked={publishPricingModel === 'subscription'}
+                  onChange={() => setPublishPricingModel('subscription')}
+                  className="mt-1"
+                />
+                <div className="flex-1 space-y-2">
+                  <div>
+                    <div className="text-xs font-black text-[#0F172A]">🔄 Abonnement Renouvelable (Expiration Serveur)</div>
+                    <div className="text-[11px] text-slate-500">
+                      L&apos;accès expire automatiquement à l&apos;échéance jusqu&apos;au renouvellement.
+                    </div>
+                  </div>
+                  {publishPricingModel === 'subscription' && (
+                    <div className="grid grid-cols-4 gap-1.5 pt-1">
+                      {(
+                        [
+                          { id: 'day', label: 'Jour' },
+                          { id: 'week', label: 'Semaine' },
+                          { id: 'month', label: 'Mois' },
+                          { id: 'year', label: 'Année' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setPublishBillingInterval(opt.id)}
+                          className={`py-1.5 rounded-lg text-[11px] font-black border cursor-pointer ${
+                            publishBillingInterval === opt.id
+                              ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                              : 'bg-white border-[#E2E8F0] text-slate-600'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </label>
+
+              <label
+                className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition ${
+                  publishPricingModel === 'live_event'
+                    ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
+                    : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-600'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="pricingModel"
+                  checked={publishPricingModel === 'live_event'}
+                  onChange={() => setPublishPricingModel('live_event')}
+                  className="mt-1"
+                />
+                <div className="flex-1 space-y-2">
+                  <div>
+                    <div className="text-xs font-black text-[#0F172A]">🔴 Cours d&apos;Acquisition Directe en Live</div>
+                    <div className="text-[11px] text-slate-500">
+                      Accès valable uniquement pendant la session Live : révoqué automatiquement à la fin du cours / Live.
+                    </div>
+                  </div>
+                  {publishPricingModel === 'live_event' && (
+                    <div className="space-y-1.5 pt-1">
+                      <label className="block text-[10px] font-bold text-rose-700">
+                        Date &amp; heure de fin automatique du Live
+                      </label>
+                      <input
+                        type="datetime-local"
+                        required
+                        value={publishLiveEndsAt}
+                        onChange={(e) => setPublishLiveEndsAt(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-rose-200 text-xs text-[#0F172A]"
+                      />
+                    </div>
+                  )}
+                </div>
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+              <button
+                type="button"
+                onClick={() => setIsPublishPricingOpen(false)}
+                className="px-4 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-slate-600 text-xs font-bold cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={isPublishingCourse}
+                className="px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs cursor-pointer disabled:opacity-50 shadow-xs"
+              >
+                {isPublishingCourse ? 'Publication...' : 'Confirmer & Publier le Cours'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modale de diffusion vers les Salons / Rooms du Campus Social & Salles VIP */}
+      {isSocialPublishOpen && (
+        <div className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmPublishToSocial}
+            className="w-full max-w-xl bg-white border border-[#E2E8F0] rounded-3xl p-6 space-y-4 max-h-[88vh] overflow-y-auto shadow-2xl text-[#0F172A]"
+          >
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+              <div>
+                <h4 className="text-sm font-black text-[#0F172A]">📢 Diffuser le Cours dans le Campus Social &amp; Salles VIP</h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Cours : <strong className="text-[#1D4ED8]">{activeCourseTitle}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsSocialPublishOpen(false)}
+                className="p-1.5 rounded-lg bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-slate-500 hover:text-[#0F172A] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#0F172A] mb-1">
                 Message d&apos;annonce (optionnel)
               </label>
               <textarea
@@ -1636,13 +1935,12 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                 value={socialAnnouncementText}
                 onChange={(e) => setSocialAnnouncementText(e.target.value)}
                 placeholder={`🎓 Nouvelle formation disponible : ${activeCourseTitle} ! Inscrivez-vous dès maintenant...`}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white resize-none"
+                className="w-full px-3 py-2 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] text-xs text-[#0F172A] placeholder:text-slate-400 focus:bg-white focus:border-[#1D4ED8] focus:outline-none resize-none"
               />
             </div>
 
-            {/* Salons & Rooms du Campus Social */}
             <div className="space-y-2">
-              <div className="text-[11px] font-black uppercase tracking-wider text-indigo-300">
+              <div className="text-[11px] font-black uppercase tracking-wider text-[#1D4ED8]">
                 Salons &amp; Rooms du Campus Social ({socialTargets.channels.length})
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto">
@@ -1653,8 +1951,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                       key={ch.id}
                       className={`p-2.5 rounded-xl border text-xs flex items-center gap-2 cursor-pointer transition ${
                         checked
-                          ? 'bg-indigo-600/25 border-indigo-400 text-white'
-                          : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                          ? 'bg-blue-50 border-[#1D4ED8] text-[#0F172A]'
+                          : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-700 hover:border-blue-200'
                       }`}
                     >
                       <input
@@ -1670,7 +1968,7 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                         <div className="font-bold truncate">
                           {ch.isPremium ? '👑' : '#'} {ch.name}
                         </div>
-                        <div className="text-[10px] text-slate-400 truncate">{ch.groupName}</div>
+                        <div className="text-[10px] text-slate-500 truncate">{ch.groupName}</div>
                       </div>
                     </label>
                   );
@@ -1678,9 +1976,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
               </div>
             </div>
 
-            {/* Salles VIP déjà présentes */}
             <div className="space-y-2">
-              <div className="text-[11px] font-black uppercase tracking-wider text-amber-300">
+              <div className="text-[11px] font-black uppercase tracking-wider text-amber-700">
                 👑 Salles VIP déjà présentes ({socialTargets.vipRooms.length})
               </div>
               <div className="grid grid-cols-1 gap-2 max-h-36 overflow-y-auto">
@@ -1691,8 +1988,8 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                       key={room.id}
                       className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 cursor-pointer transition ${
                         checked
-                          ? 'bg-amber-500/20 border-amber-400 text-white'
-                          : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                          ? 'bg-amber-50 border-amber-300 text-[#0F172A]'
+                          : 'bg-[#F8F9FA] border-[#E2E8F0] text-slate-700 hover:border-amber-200'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -1707,25 +2004,25 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
                         />
                         <span className="font-bold truncate">{room.title}</span>
                       </div>
-                      <span className="text-[10px] text-amber-300 shrink-0">{room.category}</span>
+                      <span className="text-[10px] text-amber-700 font-bold shrink-0">{room.category}</span>
                     </label>
                   );
                 })}
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
               <button
                 type="button"
                 onClick={() => setIsSocialPublishOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 border border-[#E2E8F0] text-slate-600 text-xs font-bold cursor-pointer"
               >
                 Annuler
               </button>
               <button
                 type="submit"
                 disabled={isPublishingToSocial || (selectedSocialChannels.length === 0 && selectedVipRooms.length === 0)}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 text-white font-black text-xs disabled:opacity-40 cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 text-white font-extrabold text-xs disabled:opacity-40 cursor-pointer shadow-xs"
               >
                 {isPublishingToSocial ? 'Diffusion...' : 'Diffuser le Cours maintenant'}
               </button>
@@ -1734,135 +2031,13 @@ export const CourseForgeCanvas: React.FC<CourseForgeCanvasProps> = ({
         </div>
       )}
 
-      {/* Barre de notification temporaire */}
-      {savedNotification && (
-        <div className="absolute top-16 right-6 z-50 px-4 py-2 rounded-2xl bg-emerald-950/90 border border-emerald-500/50 text-emerald-300 text-xs font-bold shadow-2xl flex items-center gap-2 animate-slideDown">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          <span>{savedNotification}</span>
-        </div>
-      )}
-
-      {/* Zone Centrale : Canvas React Flow OU Constructeur Drag-and-Drop */}
-      <div className="flex-1 w-full h-full relative flex overflow-hidden">
-        {viewMode === 'DND_BUILDER' ? (
-          <div className="flex-1 w-full h-full overflow-y-auto overscroll-contain bg-slate-950 p-4 sm:p-6 lg:p-8">
-            <CurriculumDndBuilder
-              modules={modules}
-              onReorderModules={handleReorderModules}
-              onEditModuleDelivery={(mod) => setSelectedModuleForDelivery(mod)}
-              onAddModule={handleAddModule}
-              onAddLessonToModule={handleAddLessonToModule}
-              onEditLesson={(lesson) => handleEditLessonFromDnd(lesson)}
-              onDeleteLesson={handleDeleteLessonFromDnd}
-              onDeleteModule={handleDeleteModule}
-              onOpenAttachments={(lesson) => {
-                setTargetLessonForAttachment(lesson);
-                setIsContentBankOpen(true);
-              }}
-            />
-          </div>
-        ) : (
-          <div className="flex-1 w-full h-full relative flex">
-            {/* Palette Flottante d'Ajout de Nœuds */}
-            <div className="absolute top-4 left-4 z-20 flex flex-col gap-2 p-2.5 rounded-2xl bg-slate-900/90 backdrop-blur-md border border-slate-800 shadow-xl max-w-[200px]">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1">
-                Ajouter un Nœud
-              </span>
-
-              <button
-                type="button"
-                onClick={() => handleAddManualNode('videoLesson')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-bold transition flex items-center gap-2 border border-indigo-500/20 cursor-pointer"
-              >
-                <Video className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Leçon Vidéo</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAddManualNode('interactiveQuiz')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-bold transition flex items-center gap-2 border border-amber-500/20 cursor-pointer"
-              >
-                <Brain className="w-3.5 h-3.5 text-amber-400" />
-                <span>Quiz Adaptatif IRT</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAddManualNode('dailyLive')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-bold transition flex items-center gap-2 border border-emerald-500/20 cursor-pointer"
-              >
-                <Radio className="w-3.5 h-3.5 text-emerald-400" />
-                <span>NaNa Live</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAddManualNode('pdfResource')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-bold transition flex items-center gap-2 border border-rose-500/20 cursor-pointer"
-              >
-                <FileText className="w-3.5 h-3.5 text-rose-400" />
-                <span>Ressource PDF</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAddManualNode('voiceSimulation')}
-                className="w-full text-left px-2.5 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-xs font-bold transition flex items-center gap-2 border border-cyan-500/20 cursor-pointer"
-              >
-                <Mic className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Simulation Vocale IA</span>
-              </button>
-            </div>
-
-            {/* Légende Branching Flottante */}
-            <div className="absolute bottom-4 left-4 z-20 flex items-center gap-4 px-3 py-2 rounded-2xl bg-slate-900/90 backdrop-blur-md border border-slate-800 text-[10.5px] text-slate-400">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                <span className="text-slate-300 font-semibold">Réussite (Score &ge; 70%)</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                <span className="text-slate-300 font-semibold">Échec (Branche Rattrapage)</span>
-              </div>
-            </div>
-
-            {/* Canvas React Flow Principal */}
-            <ReactFlow
-              nodes={enrichedNodes}
-              edges={edges}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onConnect={onConnect}
-              nodeTypes={nodeTypes}
-              fitView
-              fitViewOptions={{ padding: 0.2 }}
-              minZoom={0.2}
-              maxZoom={1.6}
-              className="bg-slate-950"
-            >
-              <Background
-                variant={BackgroundVariant.Dots}
-                gap={24}
-                size={1.5}
-                color="#334155"
-              />
-              <Controls className="!bg-slate-900 !border-slate-800 !fill-white !rounded-2xl shadow-xl" />
-              <MiniMap
-                nodeColor={(n) => {
-                  if (n.type === 'videoLesson') return '#6366f1';
-                  if (n.type === 'interactiveQuiz') return '#f59e0b';
-                  if (n.type === 'dailyLive') return '#10b981';
-                  if (n.type === 'pdfResource') return '#f43f5e';
-                  return '#64748b';
-                }}
-                className="!bg-slate-900/90 !border-slate-800 !rounded-2xl overflow-hidden"
-                maskColor="rgba(15, 23, 42, 0.7)"
-              />
-            </ReactFlow>
-          </div>
-        )}
-      </div>
+      <CourseDestinationSelectorModal
+        isOpen={isDestinationsModalOpen}
+        courseId={activeCourseId}
+        courseTitle={activeCourseTitle}
+        onClose={() => setIsDestinationsModalOpen(false)}
+        onDestinationsUpdated={(cnt) => setActiveDestinationsCount(cnt)}
+      />
 
       {/* ======================================================== */}
       {/* MODALES D'ORCHESTRATION DU STUDIO FORGE */}

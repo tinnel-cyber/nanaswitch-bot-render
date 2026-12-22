@@ -1,12 +1,14 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { 
-  X, Plus, Camera, Sparkles, Check, AlertCircle, 
+  X, Plus, Camera, Bot, FileText, Users, Check, AlertCircle, 
   Upload, Tag, ShoppingBag, Package, RefreshCw, Trash2, Edit3,
   Crown, Radio, Copy, ChevronDown, ChevronUp, Layers, CheckCircle2,
-  Tv, Video, Palette, Percent, ExternalLink, Zap
+  Tv, Video, Palette, Percent, ExternalLink, Zap, Sliders, GraduationCap, Crop
 } from 'lucide-react';
+import { ProductImageCropperModal } from '../../../../components/common/ProductImageCropperModal';
 import { InventoryProduct, StoreUser, StoreSubscription } from '../../../../types';
-import { StoreProductItem } from './types';
+import { StoreProductItem, ProductVariant } from './types';
+import { uploadProductImageToCloud } from '../../../../utils/cloudImageUpload';
 import { supabase } from '../../../../lib/supabase';
 import { formatCFA, playTapBeep, playValidationBeep, playCancelSound } from '../../../../utils/audio';
 import { RichTextEditor } from './RichTextEditor';
@@ -23,8 +25,19 @@ import {
 } from '../../../../services/omniFunnelService';
 import { buildPublicShopUrl } from '../../../../config/domains';
 import { ensureMandatoryProductSlug } from '../../../../utils/slugEngine';
+import { isSocialOrDirectVideoUrl, parseCatalogMediaUrl } from '../../../../utils/socialVideoEmbed';
+import { CatalogMediaSourceModal } from './CatalogMediaSourceModal';
+import {
+  MerchantDiagnosticBuilder,
+  createSupabaseDiagnosticService,
+} from '../../../../modules/express-product-diagnostic';
+import {
+  MerchantNegotiationSettings,
+  createSupabaseNegotiationService,
+} from '../../../../modules/pro-negotiation-cookie';
 
 const MarketingAIAssistantModal = React.lazy(() => import('../../../../components/MarketingAIAssistantModal').then(m => ({ default: m.MarketingAIAssistantModal })));
+const AcademicUploadView = React.lazy(() => import('../../../../components/upload/AcademicUploadView').then(m => ({ default: m.AcademicUploadView || m.default })));
 
 interface AddProductModalProps {
   isOpen: boolean;
@@ -76,6 +89,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 }) => {
   const { handlePremiumAction } = useFeatureGate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const catalogFileInputRef = useRef<HTMLInputElement>(null);
+  const [catalogImageUrlInput, setCatalogImageUrlInput] = useState('');
+  const [isCatalogSourceModalOpen, setIsCatalogSourceModalOpen] = useState(false);
   const card2Ref = useRef<HTMLDivElement>(null);
   const card3Ref = useRef<HTMLDivElement>(null);
 
@@ -95,8 +111,19 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const [badge, setBadge] = useState<string>('');
   const [photoUrl, setPhotoUrl] = useState<string>('');
   const [hasLiveDemo, setHasLiveDemo] = useState(false);
+  const [showDigitalVideoPreview, setShowDigitalVideoPreview] = useState(false);
+  const [isAcademicUploadOpen, setIsAcademicUploadOpen] = useState(false);
+  const [digitalFileUrl, setDigitalFileUrl] = useState('');
+  const [digitalFileKey, setDigitalFileKey] = useState('');
+  const [digitalFileName, setDigitalFileName] = useState('');
   const [linkedToLiveCoaching, setLinkedToLiveCoaching] = useState(true);
+  const [codOnly, setCodOnly] = useState(false);
   const [mediaSlides, setMediaSlides] = useState<Array<{ id: string; type: 'image' | 'video'; url: string; title?: string }>>([]);
+  const [catalogThumbShape, setCatalogThumbShape] = useState<'alternate' | 'rectangle' | 'round' | 'star'>('alternate');
+  const [hasSavedDraft, setHasSavedDraft] = useState<boolean>(false);
+  const [isDiagnosticBuilderOpen, setIsDiagnosticBuilderOpen] = useState<boolean>(false);
+  const [isNegotiationSettingsOpen, setIsNegotiationSettingsOpen] = useState<boolean>(false);
+  const resolvedProductId = productToEdit?.id || `prod_${storeId}_${(name || 'nouveau').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`;
   const [slideTypeInput, setSlideTypeInput] = useState<'image' | 'video'>('image');
   const [slideUrlInput, setSlideUrlInput] = useState('');
   const [slideTitleInput, setSlideTitleInput] = useState('');
@@ -117,10 +144,19 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
   // CARTE 3 : Boosters Thèmes Premium (Metafields Nanasore)
   const [isBoostersOpen, setIsBoostersOpen] = useState(false);
+  const [isExpressMode, setIsExpressMode] = useState<boolean>(() => {
+    if (productToEdit) return false;
+    if (typeof window !== 'undefined') {
+      return Boolean(localStorage.getItem('nana_express_onboarding_track'));
+    }
+    return false;
+  });
   const [colorSwatches, setColorSwatches] = useState<Array<{ name: string; hex: string }>>([]);
   const [newColorName, setNewColorName] = useState('');
   const [newColorHex, setNewColorHex] = useState('#0F4C3A');
   const [sizeOptions, setSizeOptions] = useState<string[]>([]);
+  const [variants, setVariants] = useState<ProductVariant[]>([]);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [customSizeInput, setCustomSizeInput] = useState('');
   const [keyFeatures, setKeyFeatures] = useState<string[]>(['', '', '']);
   const [routineVideoUrls, setRoutineVideoUrls] = useState<string[]>(['']);
@@ -131,6 +167,18 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   // UI State
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const activeStoreThemeId = useMemo(() => {
+    try {
+      const sid = currentUser?.storeId || storeId;
+      return (
+        (sid ? localStorage.getItem(`nana_tenant_${sid}_active_theme`) : null) ||
+        localStorage.getItem('nana_express_onboarding_track') ||
+        ''
+      );
+    } catch {
+      return '';
+    }
+  }, [currentUser?.storeId, storeId]);
   const [isMarketingAIOpen, setIsMarketingAIOpen] = useState(false);
   const [isGeneratingFullAi, setIsGeneratingFullAi] = useState(false);
 
@@ -178,21 +226,44 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       if (productToEdit) {
-        setName(productToEdit.name || '');
-        setCategory(productToEdit.category || 'Alimentation');
-        setSellingPrice(productToEdit.sellingPrice ? String(productToEdit.sellingPrice) : '');
-        setOriginalPrice(productToEdit.originalPrice ? String(productToEdit.originalPrice) : '');
-        setCostPrice(productToEdit.costPrice ? String(productToEdit.costPrice) : '');
-        setStock(productToEdit.stock !== undefined ? productToEdit.stock : 10);
-        setUnit(productToEdit.unit || 'pièce');
-        setDescription(productToEdit.richDescription || productToEdit.description || '');
-        setRichDescription(productToEdit.richDescription || productToEdit.description || '');
-        setShortDescription(productToEdit.shortDescription || '');
-        setBadge(productToEdit.badge || '');
-        setPhotoUrl(productToEdit.photoUrl || '');
-        setHasLiveDemo(Boolean(productToEdit.hasLiveDemo));
-        setLinkedToLiveCoaching((productToEdit as any).linkedToLiveCoaching !== false);
-        setMediaSlides(Array.isArray((productToEdit as any).mediaSlides) ? (productToEdit as any).mediaSlides : []);
+        const rawEdit = productToEdit as any;
+        const resolvedPrice = rawEdit.sellingPrice ?? rawEdit.price ?? rawEdit.salePrice;
+        const resolvedPhoto = rawEdit.photoUrl || rawEdit.image || rawEdit.imageUrl || '';
+        const existingMediaSlides = Array.isArray(rawEdit.mediaSlides) && rawEdit.mediaSlides.length > 0
+          ? rawEdit.mediaSlides
+          : Array.isArray(rawEdit.images || rawEdit.gallery)
+            ? (rawEdit.images || rawEdit.gallery)
+                .filter((u: any) => typeof u === 'string' && u.trim() && u.trim() !== resolvedPhoto)
+                .map((u: string, i: number) => ({
+                  id: `edit_img_${i}_${Date.now()}`,
+                  type: 'image' as const,
+                  url: u.trim(),
+                  title: `Image ${i + 1}`,
+                }))
+            : [];
+
+        setName(rawEdit.name || rawEdit.title || '');
+        setCategory(rawEdit.category || 'Alimentation');
+        setSellingPrice(resolvedPrice !== undefined && resolvedPrice !== null && resolvedPrice !== '' ? String(resolvedPrice) : '');
+        setOriginalPrice(rawEdit.originalPrice ? String(rawEdit.originalPrice) : '');
+        setCostPrice(rawEdit.costPrice ? String(rawEdit.costPrice) : '');
+        setStock(rawEdit.stock !== undefined ? rawEdit.stock : (rawEdit.currentStock ?? 10));
+        setUnit(rawEdit.unit || 'pièce');
+        setDescription(rawEdit.richDescription || rawEdit.description || '');
+        setRichDescription(rawEdit.richDescription || rawEdit.description || '');
+        setShortDescription(rawEdit.shortDescription || '');
+        setBadge(rawEdit.badge || '');
+        setPhotoUrl(resolvedPhoto);
+        setHasLiveDemo(Boolean(rawEdit.hasLiveDemo));
+        setShowDigitalVideoPreview(Boolean(rawEdit.showDigitalVideoPreview));
+        setDigitalFileUrl(String(rawEdit.digitalFileUrl || rawEdit.downloadUrl || ''));
+        setDigitalFileKey(String(rawEdit.digitalFileKey || ''));
+        setDigitalFileName(String(rawEdit.digitalFileName || ''));
+        setLinkedToLiveCoaching(rawEdit.linkedToLiveCoaching !== false);
+        setCodOnly(Boolean(rawEdit.codOnly));
+        setMediaSlides(existingMediaSlides);
+        setCatalogThumbShape((rawEdit.catalogThumbShape as any) || 'alternate');
+        setHasSavedDraft(false);
         setFaqs(Array.isArray((productToEdit as any).faqs) ? (productToEdit as any).faqs : []);
         setAffiliateEnabled(Boolean((productToEdit as any).affiliateEnabled));
         setAffiliateCommissionPercent(Number((productToEdit as any).affiliateCommissionPercent) || 10);
@@ -206,6 +277,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         // Boosters
         setColorSwatches(productToEdit.colorSwatches || []);
         setSizeOptions(productToEdit.sizeOptions || []);
+        setVariants(Array.isArray((productToEdit as any).variants) ? (productToEdit as any).variants : []);
         setKeyFeatures(
           productToEdit.keyFeatures && productToEdit.keyFeatures.length > 0 
             ? [...productToEdit.keyFeatures, '', '', ''].slice(0, 3) 
@@ -223,6 +295,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         if (
           (productToEdit.colorSwatches && productToEdit.colorSwatches.length > 0) ||
           (productToEdit.sizeOptions && productToEdit.sizeOptions.length > 0) ||
+          ((productToEdit as any).variants && (productToEdit as any).variants.length > 0) ||
           (productToEdit.keyFeatures && productToEdit.keyFeatures.length > 0) ||
           (productToEdit.routineVideoUrls && productToEdit.routineVideoUrls.length > 0) ||
           (productToEdit.bundleProductIds && productToEdit.bundleProductIds.length > 0) ||
@@ -233,22 +306,37 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           setIsBoostersOpen(false);
         }
       } else {
-        setName('');
-        setCategory('Alimentation');
-        setSellingPrice('');
-        setOriginalPrice('');
-        setCostPrice('');
-        setStock(10);
-        setUnit('pièce');
-        setDescription('');
-        setRichDescription('');
-        setShortDescription('');
-        setBadge('');
-        setPhotoUrl('');
-        setHasLiveDemo(false);
+        // Restaurer automatiquement le brouillon localStorage (anti-perte lors d'un changement d'onglet sur mobile)
+        let restored: any = null;
+        try {
+          const rawDraft = localStorage.getItem(`nana_add_product_draft_${storeId || 'default'}`);
+          if (rawDraft) {
+            const parsed = JSON.parse(rawDraft);
+            if (parsed && (parsed.name || parsed.sellingPrice || parsed.photoUrl || parsed.description || (Array.isArray(parsed.mediaSlides) && parsed.mediaSlides.length > 0))) {
+              restored = parsed;
+            }
+          }
+        } catch {}
+
+        setName(restored?.name || '');
+        setCategory(restored?.category || 'Alimentation');
+        setSellingPrice(restored?.sellingPrice || '');
+        setOriginalPrice(restored?.originalPrice || '');
+        setCostPrice(restored?.costPrice || '');
+        setStock(typeof restored?.stock === 'number' ? restored.stock : 10);
+        setUnit(restored?.unit || 'pièce');
+        setDescription(restored?.description || '');
+        setRichDescription(restored?.richDescription || '');
+        setShortDescription(restored?.shortDescription || '');
+        setBadge(restored?.badge || '');
+        setPhotoUrl(restored?.photoUrl || '');
+        setHasLiveDemo(Boolean(restored?.hasLiveDemo));
         setLinkedToLiveCoaching(true);
-        setMediaSlides([]);
-        setFaqs([]);
+        setCodOnly(Boolean(restored?.codOnly));
+        setMediaSlides(Array.isArray(restored?.mediaSlides) ? restored.mediaSlides : []);
+        setCatalogThumbShape(restored?.catalogThumbShape || 'alternate');
+        setHasSavedDraft(Boolean(restored));
+        setFaqs(Array.isArray(restored?.faqs) ? restored.faqs : []);
         setLinkedFunnelId(null);
         setHasModularFunnel(true);
         setUseUltimateFunnel(false);
@@ -259,6 +347,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         // Reset boosters
         setColorSwatches([]);
         setSizeOptions([]);
+        setVariants([]);
         setKeyFeatures(['', '', '']);
         setRoutineVideoUrls(['']);
         setLiveLotBadge('');
@@ -269,6 +358,94 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       setErrorMsg(null);
     }
   }, [isOpen, productToEdit]);
+
+  const draftStorageKey = `nana_add_product_draft_${storeId || 'default'}`;
+  const modalOpenFlagKey = `nana_add_product_modal_open_${storeId || 'default'}`;
+
+  const clearProductDraft = () => {
+    try {
+      localStorage.removeItem(draftStorageKey);
+      localStorage.removeItem(modalOpenFlagKey);
+    } catch {}
+    setHasSavedDraft(false);
+  };
+
+  // Sauvegarde automatique en temps réel (anti-perte sur mobile lors d'un changement d'onglet ou d'application)
+  useEffect(() => {
+    if (!isOpen || productToEdit) return;
+    try {
+      localStorage.setItem(modalOpenFlagKey, '1');
+    } catch {}
+
+    const saveNow = () => {
+      const hasContent = Boolean(
+        name.trim() ||
+          sellingPrice.trim() ||
+          photoUrl.trim() ||
+          description.trim() ||
+          richDescription.trim() ||
+          mediaSlides.length > 0
+      );
+      try {
+        if (!hasContent) return;
+        const payload = {
+          name,
+          category,
+          sellingPrice,
+          originalPrice,
+          costPrice,
+          stock,
+          unit,
+          description,
+          richDescription,
+          shortDescription,
+          badge,
+          photoUrl,
+          hasLiveDemo,
+          codOnly,
+          mediaSlides,
+          catalogThumbShape,
+          faqs,
+          updatedAt: Date.now(),
+        };
+        localStorage.setItem(draftStorageKey, JSON.stringify(payload));
+        setHasSavedDraft(true);
+      } catch {}
+    };
+
+    saveNow();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') saveNow();
+    };
+    window.addEventListener('pagehide', saveNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', saveNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [
+    isOpen,
+    productToEdit,
+    draftStorageKey,
+    modalOpenFlagKey,
+    name,
+    category,
+    sellingPrice,
+    originalPrice,
+    costPrice,
+    stock,
+    unit,
+    description,
+    richDescription,
+    shortDescription,
+    badge,
+    photoUrl,
+    hasLiveDemo,
+    codOnly,
+    mediaSlides,
+    catalogThumbShape,
+    faqs,
+  ]);
 
   // Liste des produits disponibles pour le bundle (Cross-sell)
   const candidateBundleProducts = useMemo(() => {
@@ -287,38 +464,62 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     return prods.filter((p: any) => p && p.id !== currentId).slice(0, 10);
   }, [availableProducts, storeId, currentUser, productToEdit]);
 
-  // Génération complète en 1 clic grâce à l'IA
+  // Génération complète en 1 clic grâce à la vraie IA Gemini (/api/ai/product-description)
   const handleGenerateAllWithAi = async () => {
     playTapBeep();
     setIsGeneratingFullAi(true);
+    setErrorMsg(null);
     try {
-      const prodName = name.trim() || `Produit d'Exception ${category}`;
-      if (!name) setName(prodName);
-      if (!badge) setBadge('Top Vente');
+      const prodName = name.trim();
 
-      const aiRichText = `<h2>✨ Points Forts de ${prodName}</h2>
-<p><span style="display:inline-block; padding:2px 9px; border-radius:9999px; font-size:10.5px; font-weight:800; color:#10b981; background-color:rgba(16, 185, 129, 0.18); border:1px solid rgba(16, 185, 129, 0.4); margin-right:4px;">🌿 Qualité Supérieure 100%</span> <span style="display:inline-block; padding:2px 9px; border-radius:9999px; font-size:10.5px; font-weight:800; color:#f97316; background-color:rgba(249, 115, 22, 0.18); border:1px solid rgba(249, 115, 22, 0.4); margin-right:4px;">⚡ Stock Limité</span></p>
-<p>Découvrez l'excellence avec <strong>${prodName}</strong>. Sélectionné avec rigueur pour apporter entière satisfaction, fraîcheur et confort d'utilisation au quotidien.</p>
-<h3>📦 Caractéristiques & Avantages</h3>
-<ul>
-  <li><strong>Authenticité garantie :</strong> Produit 100% conforme et rigoureusement inspecté</li>
-  <li><strong>Disponibilité immédiate :</strong> <span style="color:#10b981; font-weight:bold;">En stock en magasin</span></li>
-  <li><strong>Conditionnement optimal :</strong> Emballage protecteur soigné</li>
-</ul>
-<p><mark style="background-color:rgba(234, 179, 8, 0.35); color:#fef08a; padding:3px 8px; border-radius:6px; font-weight:bold;">🚚 Livraison express en 30 minutes • Paiement sécurisé à la réception !</mark></p>`;
+      const detectedOfferType =
+        activeStoreThemeId?.includes('service') || localStorage.getItem('nana_express_onboarding_track') === 'service'
+          ? 'service'
+          : activeStoreThemeId?.includes('digital') || localStorage.getItem('nana_express_onboarding_track') === 'digital'
+          ? 'digital'
+          : activeStoreThemeId?.includes('livestream') || localStorage.getItem('nana_express_onboarding_track') === 'livestream'
+          ? 'livestream'
+          : 'ecommerce';
 
-      setDescription(aiRichText);
+      const aiRes = await fetch('/api/ai/product-description', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productName: prodName,
+          category,
+          price: Number(sellingPrice) || 0,
+          offerType: detectedOfferType,
+          tone: 'court',
+          userPrompt: keyFeatures.filter(Boolean).join(', '),
+          existingDescription: richDescription || description || '',
+          imageUrl: photoUrl || '',
+          mode: 'generate',
+        }),
+      });
 
-      // Suggestions de keyFeatures automatiques
-      setKeyFeatures([
-        'Qualité supérieure 100% authentique',
-        'Livraison express sécurisée en 30 min',
-        'Garantie satisfaction ou remboursement'
-      ]);
+      if (aiRes.ok) {
+        const aiData = await aiRes.json();
+        if (!prodName && aiData?.suggestedName) {
+          setName(aiData.suggestedName);
+        }
+        if (aiData?.html) {
+          setDescription(aiData.html);
+          setRichDescription(aiData.html);
+        }
+        if (Array.isArray(aiData?.keyFeatures) && aiData.keyFeatures.length > 0) {
+          setKeyFeatures(aiData.keyFeatures);
+        }
+        if (!badge && aiData?.badge) {
+          setBadge(aiData.badge);
+        }
+      } else {
+        const errData = await aiRes.json().catch(() => ({}));
+        setErrorMsg(errData?.error || 'Impossible de générer la description IA pour le moment.');
+      }
 
       if (!photoUrl) {
         try {
-          const prompt = `Photo studio professionnelle 4K de ${prodName}, packshot commercial e-commerce sur fond blanc épuré, éclairage publicitaire doux`;
+          const prompt = `Photo studio professionnelle 4K de ${prodName} (${category || 'e-commerce'}), packshot commercial haut de gamme sur fond neutre épuré, éclairage publicitaire doux`;
           const result = await generateAIMedia({
             type: 'image',
             prompt,
@@ -327,48 +528,65 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           if (result && result.mediaUrl) {
             setPhotoUrl(result.mediaUrl);
           }
-        } catch (imgErr) {
+        } catch (imgErr: any) {
           console.warn("Génération photo IA directe indisponible :", imgErr);
+          setErrorMsg(`Description IA générée ! Note : la génération d'image IA est momentanément indisponible (${imgErr?.message || 'service image hors ligne'}). Vous pouvez téléverser votre photo.`);
         }
       }
       playValidationBeep();
     } catch (err: any) {
       console.error("Erreur génération IA :", err);
+      setErrorMsg(err?.message || 'Erreur lors de la génération IA.');
     } finally {
       setIsGeneratingFullAi(false);
     }
   };
 
-  // Compression Canvas automatique de la photo vers WebP côté client
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Compression WebP Haute Fidélité (1600px) + Upload Direct Amazon S3
+  const [pendingCrop, setPendingCrop] = useState<{
+    src: string;
+    file?: File;
+    fileName?: string;
+    isObjectUrl?: boolean;
+  } | null>(null);
+
+  const closePendingCrop = () => {
+    if (pendingCrop?.isObjectUrl && pendingCrop.src) {
+      try {
+        URL.revokeObjectURL(pendingCrop.src);
+      } catch {}
+    }
+    setPendingCrop(null);
+  };
+
+  const uploadFinalProductPhoto = async (file: File) => {
+    setIsUploadingPhoto(true);
+    try {
+      const res = await uploadProductImageToCloud(file, 1600, { folder: 'product-images' });
+      if (res?.url) {
+        setPhotoUrl(res.url);
+        playValidationBeep();
+      }
+    } catch (err) {
+      console.warn('[AddProductModal] Erreur upload photo:', err);
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     playTapBeep();
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const MAX_SIZE = 1200;
-        const scale = Math.min(MAX_SIZE / Math.max(img.width, img.height), 1);
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          // Conversion stricte en WebP léger côté client
-          const compressedWebp = canvas.toDataURL('image/webp', 0.85);
-          setPhotoUrl(compressedWebp);
-          playValidationBeep();
-        }
-      };
-      if (typeof event.target?.result === 'string') {
-        img.src = event.target.result;
-      }
-    };
-    reader.readAsDataURL(file);
+    const previewUrl = URL.createObjectURL(file);
+    setPendingCrop({
+      src: previewUrl,
+      file,
+      fileName: file.name,
+      isObjectUrl: true,
+    });
   };
 
   const handleCopyFunnelLink = async () => {
@@ -533,8 +751,25 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         shortDescription: (stripHtmlToPlainText(shortDescription) || cleanPlainDescription).slice(0, 160) || '',
         badge: badge.trim() || '',
         hasLiveDemo: Boolean(hasLiveDemo),
+        showDigitalVideoPreview: Boolean(showDigitalVideoPreview),
+        digitalFileUrl: digitalFileUrl || undefined,
+        digitalFileKey: digitalFileKey || undefined,
+        digitalFileName: digitalFileName || undefined,
+        isDigital: Boolean(digitalFileUrl || activeStoreThemeId?.includes('digital')),
         linkedToLiveCoaching: Boolean(linkedToLiveCoaching),
+        codOnly: Boolean(codOnly),
         mediaSlides,
+        catalogThumbShape,
+        images: Array.from(
+          new Set(
+            [
+              photoUrl || '',
+              ...mediaSlides
+                .filter((s) => s && s.type === 'image' && s.url)
+                .map((s) => String(s.url).trim())
+            ].filter(Boolean)
+          )
+        ),
         faqs,
         affiliateEnabled: Boolean(affiliateEnabled),
         affiliateCommissionPercent: Boolean(affiliateEnabled) ? Math.max(1, Math.min(80, Number(affiliateCommissionPercent) || 10)) : 0,
@@ -567,6 +802,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         // Boosters Multi-Thèmes (Metafields Nanasore)
         colorSwatches: colorSwatches.length > 0 ? colorSwatches : undefined,
         sizeOptions: sizeOptions.length > 0 ? sizeOptions : undefined,
+        variants: variants.length > 0 ? variants : undefined,
         keyFeatures: cleanKeyFeatures.length > 0 ? cleanKeyFeatures : undefined,
         routineVideoUrls: cleanRoutineUrls.length > 0 ? cleanRoutineUrls : undefined,
         bundleProductIds: bundleProductIds.length > 0 ? bundleProductIds : undefined,
@@ -635,7 +871,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               vendor_id: resolvedStoreId,
               slug: finalSlug,
               ...(isStoreUUID ? { tenant_id: resolvedStoreId } : {})
-            }, { onConflict: 'id' }).catch(() => {});
+            }, { onConflict: 'id' });
           }
         } catch (sbErr) {
           console.warn("[Studio Supabase] Erreur persistance produit :", sbErr);
@@ -643,6 +879,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       } catch {}
 
       playValidationBeep();
+      clearProductDraft();
       if (productToEdit && onProductUpdated) {
         onProductUpdated(resolvedProduct);
       } else {
@@ -679,32 +916,45 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     : buildPublicShopUrl(effectiveStoreSlug);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-4 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
       <div 
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-product-dialog-title"
-        className="w-full max-w-2xl bg-card border border-theme rounded-3xl overflow-hidden shadow-2xl relative max-h-[94vh] flex flex-col text-body"
+        style={{
+          '--bg-primary': '#F8F9FA',
+          '--bg-secondary': '#F8F9FA',
+          '--bg-card': '#FFFFFF',
+          '--bg-card-hover': '#F1F5F9',
+          '--bg-input': '#FFFFFF',
+          '--text-body': '#0F172A',
+          '--text-muted': '#64748B',
+          '--border-color': '#E2E8F0',
+          '--border-subtle': '#F1F5F9',
+          '--brand-primary': '#1D4ED8',
+          '--brand-hover': '#1E40AF',
+          '--accent-badge': '#EFF6FF',
+          colorScheme: 'light',
+        } as React.CSSProperties}
+        className="w-full max-w-2xl bg-[#F8F9FA] border border-[#E2E8F0] rounded-3xl overflow-hidden shadow-2xl relative max-h-[94vh] flex flex-col text-[#0F172A] antialiased selection:bg-[#1D4ED8] selection:text-white"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* En-tête de la Modale */}
-        <div className="bg-secondary px-5 py-3.5 border-b border-theme flex items-center justify-between shrink-0">
+        {/* En-tête de la Modale — même style propre que le Tableau de Bord Étudiant */}
+        <div className="bg-white px-5 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <div className="flex items-center gap-2.5">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold ${
-              productToEdit ? 'bg-blue-600/20 text-blue-500' : 'bg-emerald-500/20 text-emerald-400'
-            }`}>
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center font-bold bg-blue-50 text-[#1D4ED8] border border-blue-200">
               {productToEdit ? <Edit3 className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
             </div>
             <div>
-              <h2 id="add-product-dialog-title" className="text-sm sm:text-base font-black text-body">
+              <h2 id="add-product-dialog-title" className="text-sm sm:text-base font-extrabold text-[#0F172A]">
                 {productToEdit ? "Modifier l'article & Metafields Thèmes" : "Catalogue Universel : Ajouter un article"}
               </h2>
               <div className="flex items-center gap-2 mt-0.5">
-                <p className="text-[10.5px] text-muted">
+                <p className="text-[10.5px] text-slate-500">
                   Création express 30s • Multi-thèmes & Tunnels de vente
                 </p>
                 {isFreePlan(subscription) && !productToEdit && (
-                  <span className="text-[9.5px] font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
+                  <span className="text-[9.5px] font-bold text-[#1D4ED8] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
                     {Math.min(currentProductCount, 3)}/3 produits
                   </span>
                 )}
@@ -715,17 +965,51 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           <button
             type="button"
             onClick={() => { playCancelSound(); onClose(); }}
-            className="p-2 rounded-full bg-secondary hover:bg-card-hover text-muted hover:text-body border border-theme transition cursor-pointer"
+            className="p-2 rounded-full bg-[#F8F9FA] hover:bg-slate-100 text-slate-500 hover:text-[#0F172A] border border-[#E2E8F0] transition cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Corps du Formulaire Scrollable */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1 text-xs">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1 text-xs bg-[#F8F9FA]">
+          {/* Sélecteur Mode Express (jusqu'au Rich Text : Photo, Vidéo, Slide) vs Mode Complet (Pro) */}
+          <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setIsExpressMode(true);
+              }}
+              className={`flex-1 py-2 px-3 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                isExpressMode
+                  ? 'bg-[#1D4ED8] text-white shadow-xs'
+                  : 'text-slate-500 hover:text-[#0F172A] hover:bg-slate-50'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Mode Express (Essentiel + Rich Text)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setIsExpressMode(false);
+              }}
+              className={`flex-1 py-2 px-3 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                !isExpressMode
+                  ? 'bg-[#1D4ED8] text-white shadow-xs'
+                  : 'text-slate-500 hover:text-[#0F172A] hover:bg-slate-50'
+              }`}
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              <span>Mode Complet (Pro)</span>
+            </button>
+          </div>
+
           {errorMsg && (
-            <div className="bg-red-950/70 border border-red-800/80 rounded-2xl p-3 flex items-center gap-2 text-red-200 text-xs animate-in slide-in-from-top-2">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+            <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-center gap-2 text-rose-700 text-xs font-semibold animate-in slide-in-from-top-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -735,17 +1019,17 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             type="button"
             onClick={handleGenerateAllWithAi}
             disabled={isGeneratingFullAi}
-            className="w-full py-3 px-4 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 dark:text-amber-300 font-black text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-md group disabled:opacity-50"
+            className="w-full py-3 px-4 rounded-2xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#1D4ED8] font-extrabold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-2xs group disabled:opacity-50"
           >
             {isGeneratingFullAi ? (
               <>
-                <RefreshCw className="w-4 h-4 animate-spin text-amber-500" />
+                <RefreshCw className="w-4 h-4 animate-spin text-[#1D4ED8]" />
                 <span>Génération automatique en cours (Image & Metafields)...</span>
               </>
             ) : (
               <>
-                <Sparkles className="w-4 h-4 text-amber-500 group-hover:rotate-12 transition-transform" />
-                <span>✨ Générer avec l'IA (Image + Titre + Arguments + Description Rich Text)</span>
+                <Bot className="w-4 h-4 text-[#1D4ED8]" />
+                <span>Générer avec l'IA (Image + Titre + Arguments + Description Rich Text)</span>
               </>
             )}
           </button>
@@ -753,17 +1037,17 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           {/* =========================================================================
               CARTE 1 : Informations Essentielles (Création Express 30s)
              ========================================================================= */}
-          <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-theme/60">
+          <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
               <div className="flex items-center gap-2">
-                <span className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-black text-[11px] px-2.5 py-0.5 rounded-full border border-emerald-500/25">
+                <span className="bg-blue-50 text-[#1D4ED8] font-black text-[11px] px-2.5 py-0.5 rounded-full border border-blue-200">
                   CARTE 1
                 </span>
-                <h3 className="font-extrabold text-sm text-body">
+                <h3 className="font-extrabold text-sm text-[#0F172A]">
                   Informations Essentielles (Création Express 30s)
                 </h3>
               </div>
-              <span className="text-[10px] text-muted">Indispensable pour les 6 thèmes</span>
+              <span className="text-[10px] text-slate-500">Indispensable pour les 6 thèmes</span>
             </div>
 
             {/* Photo du Produit */}
@@ -782,17 +1066,44 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               />
 
               {photoUrl ? (
-                <div className="relative w-full h-40 bg-secondary rounded-2xl overflow-hidden border border-theme flex items-center justify-center group">
-                  <img 
-                    src={photoUrl} 
-                    alt="Aperçu article" 
-                    className="w-full h-full object-cover" 
-                  />
-                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
+                <div className="space-y-2">
+                  <div className="relative w-full h-44 bg-[#121722] rounded-2xl overflow-hidden border border-theme flex items-center justify-center group">
+                    <img 
+                      src={photoUrl} 
+                      alt="Aperçu article" 
+                      className="w-full h-full object-cover" 
+                    />
+                  </div>
+                  <div className="flex items-center flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setPendingCrop({
+                          src: photoUrl,
+                          fileName: `${name || 'produit'}.jpg`,
+                          isObjectUrl: false,
+                        });
+                      }}
+                      className="bg-[#0056D2] hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+                    >
+                      <Crop className="w-3.5 h-3.5" />
+                      <span>Recadrer</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleGenerateAllWithAi}
+                      disabled={isGeneratingFullAi}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition disabled:opacity-60"
+                      title="Scanner cette photo avec Gemini Vision pour rédiger une courte description promo à puces"
+                    >
+                      <Zap className={`w-3.5 h-3.5 ${isGeneratingFullAi ? 'animate-pulse' : ''}`} />
+                      <span>{isGeneratingFullAi ? 'Analyse image...' : 'Scanner & Décrire (IA)'}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="bg-card hover:bg-card-hover text-body border border-theme px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
+                      className="bg-card hover:bg-card-hover text-body border border-theme px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>Changer</span>
@@ -809,16 +1120,16 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                         setAiImagePrompt(name ? `Photo studio 4K professionnelle de ${name}, fond blanc épuré, éclairage publicitaire commercial` : 'Photo studio 4K professionnelle d\'article e-commerce, fond épuré');
                         setIsAiImageModalOpen(true);
                       }}
-                      className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
+                      className="bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 border border-blue-500/30 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer transition"
                       title="Générer avec l'IA"
                     >
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <Bot className="w-3.5 h-3.5" />
                       <span>IA Image</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setPhotoUrl('')}
-                      className="bg-red-600 hover:bg-red-500 text-white p-1.5 rounded-xl cursor-pointer shadow-md"
+                      className="bg-red-600/15 hover:bg-red-600 text-red-600 hover:text-white border border-red-500/30 p-1.5 rounded-xl cursor-pointer transition ml-auto"
                       title="Supprimer la photo"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -856,7 +1167,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       }}
                       className="text-[11px] font-bold text-blue-600 hover:text-blue-500 flex items-center gap-1 cursor-pointer"
                     >
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <Bot className="w-3.5 h-3.5" />
                       <span>Créer avec l'IA</span>
                     </button>
                   </div>
@@ -897,6 +1208,202 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 />
                 <p className="text-[10px] text-muted leading-relaxed">
                   Astuce : Téléversez votre photo gratuitement sur <strong>ImgBB</strong> ou <strong>Postimages</strong>, copiez le <em>« Lien direct »</em> et collez-le ci-dessus (ou utilisez le bouton d'import depuis votre appareil).
+                </p>
+              </div>
+
+              {/* Catalogue d'images du produit (Galerie multi-vues : Upload + URLs) */}
+              <div className="p-3 rounded-xl bg-secondary/70 border border-theme space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-extrabold text-body flex items-center gap-1.5">
+                    <span>📸 Catalogue photos &amp; vidéos</span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 text-[10px] font-black">
+                      {mediaSlides.length} média{mediaSlides.length > 1 ? 's' : ''}
+                    </span>
+                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => { playTapBeep(); setIsCatalogSourceModalOpen(true); }}
+                      className="px-2.5 py-1 rounded-lg bg-[#0056D2] hover:bg-[#0044A8] text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition shadow-xs"
+                      title="Ouvrir Studio Pub IA, YouTube, TikTok ou Instagram pour copier un lien vidéo"
+                    >
+                      <Video className="w-3 h-3" />
+                      <span>Vidéo / Pub</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { playTapBeep(); catalogFileInputRef.current?.click(); }}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition shadow-xs"
+                    >
+                      <Camera className="w-3 h-3" />
+                      <span>+ Uploader images</span>
+                    </button>
+                  </div>
+                  <input
+                    ref={catalogFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={async (e) => {
+                      const files = Array.from(e.target.files || []);
+                      e.target.value = '';
+                      if (files.length === 0) return;
+                      setIsUploadingPhoto(true);
+                      try {
+                        for (const file of files) {
+                          const { url } = await uploadProductImageToCloud(file, 1400, { folder: 'product-gallery' });
+                          if (url) {
+                            setMediaSlides((prev) => [
+                              ...prev,
+                              { id: `cat_img_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type: 'image', url, title: file.name }
+                            ]);
+                          }
+                        }
+                        playValidationBeep();
+                      } finally {
+                        setIsUploadingPhoto(false);
+                      }
+                    }}
+                  />
+                </div>
+
+                {/* Choix de la forme d'affichage des miniatures du catalogue (Rectangle, Rond, Étoile, Alterné) */}
+                <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+                  <span className="text-[10.5px] font-bold text-muted">Forme d&apos;affichage du catalogue :</span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {[
+                      { id: 'alternate', label: 'Alterné' },
+                      { id: 'rectangle', label: 'Rectangle' },
+                      { id: 'round', label: 'Rond' },
+                      { id: 'star', label: 'Étoile ★' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          playTapBeep();
+                          setCatalogThumbShape(opt.id as any);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold border transition cursor-pointer ${
+                          catalogThumbShape === opt.id
+                            ? 'bg-[#0056D2] text-white border-blue-500 shadow-2xs'
+                            : 'bg-card text-body border-theme hover:border-blue-400'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Indicateur sauvegarde automatique anti-perte sur mobile */}
+                {!productToEdit && hasSavedDraft && (
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[10.5px]">
+                    <span className="text-emerald-600 font-bold flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Brouillon sauvegardé automatiquement (anti-perte mobile)</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearProductDraft();
+                        setName('');
+                        setSellingPrice('');
+                        setOriginalPrice('');
+                        setDescription('');
+                        setRichDescription('');
+                        setPhotoUrl('');
+                        setMediaSlides([]);
+                        setCatalogThumbShape('alternate');
+                      }}
+                      className="text-[10px] font-extrabold text-slate-500 hover:text-red-500 underline cursor-pointer shrink-0"
+                    >
+                      Vider
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="url"
+                    value={catalogImageUrlInput}
+                    onChange={(e) => setCatalogImageUrlInput(e.target.value)}
+                    placeholder="Coller un lien image ou vidéo (YouTube, TikTok, Instagram...)"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-card border border-theme text-xs text-body font-mono focus:border-emerald-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setIsCatalogSourceModalOpen(true);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer transition shrink-0 flex items-center gap-1"
+                    title="Ouvrir YouTube, TikTok, Instagram ou le Studio Pub IA"
+                  >
+                    <Video className="w-3 h-3" />
+                    <span className="hidden sm:inline">Sources</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = catalogImageUrlInput.trim();
+                      if (!clean) return;
+                      playTapBeep();
+                      const detectedType: 'image' | 'video' = isSocialOrDirectVideoUrl(clean) ? 'video' : 'image';
+                      setMediaSlides((prev) => [
+                        ...prev,
+                        { id: `cat_url_${Date.now()}`, type: detectedType, url: clean }
+                      ]);
+                      setCatalogImageUrlInput('');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold cursor-pointer transition shrink-0"
+                  >
+                    + Ajouter
+                  </button>
+                </div>
+
+                {mediaSlides.length > 0 && (
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
+                    {mediaSlides.map((slide, idx) => {
+                      const parsed = parseCatalogMediaUrl(slide.url, slide.type);
+                      return (
+                        <div key={slide.id || idx} className="relative w-16 h-16 rounded-xl overflow-hidden border border-theme bg-slate-900 group">
+                          {parsed.isVideo ? (
+                            <>
+                              {parsed.thumbnailUrl ? (
+                                <img src={parsed.thumbnailUrl} alt={parsed.label} className="w-full h-full object-cover opacity-80" />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-br from-slate-800 to-slate-950 flex items-center justify-center">
+                                  <Video className="w-5 h-5 text-white/80" />
+                                </div>
+                              )}
+                              <div className="absolute inset-x-0 bottom-0 bg-black/75 text-white text-[8.5px] font-black text-center py-0.5 truncate px-1">
+                                ▶ {parsed.label}
+                              </div>
+                            </>
+                          ) : (
+                            <img src={slide.url} alt={`Catalogue ${idx + 1}`} className="w-full h-full object-cover" />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playTapBeep();
+                              setMediaSlides((prev) => prev.filter((_, i) => i !== idx));
+                            }}
+                            className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center opacity-90 hover:opacity-100 cursor-pointer"
+                            title="Retirer ce média"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <p className="text-[10px] text-muted">
+                  Ces photos et vidéos (YouTube, TikTok, Instagram, MP4) s&apos;affichent dans la vue large du produit.
                 </p>
               </div>
             </div>
@@ -985,14 +1492,14 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       placeholder="Ex: 15000"
                       required
                       min="1"
-                      className="w-full bg-input border border-theme rounded-xl px-3.5 py-2 text-emerald-600 dark:text-emerald-400 font-black text-sm focus:border-emerald-500 focus:outline-none"
+                      className="w-full bg-input border border-theme rounded-xl px-3.5 py-2 text-emerald-600 font-black text-sm focus:border-emerald-500 focus:outline-none"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted text-[10px] font-bold">
                       FCFA
                     </span>
                   </div>
                   {sellingPrice && !isNaN(Number(sellingPrice)) && Number(sellingPrice) > 0 && (
-                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold block mt-1">
+                    <span className="text-[10px] text-emerald-600 font-bold block mt-1">
                       = {formatCFA(Number(sellingPrice))}
                     </span>
                   )}
@@ -1021,10 +1528,10 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
               {/* Badge vert Promo Détectée en direct */}
               {Boolean(calculatedDiscount && calculatedDiscount > 0) && (
-                <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-bold text-xs animate-in fade-in">
-                  <Sparkles className="w-4 h-4 text-emerald-500 shrink-0" />
+                <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center gap-2 text-emerald-700 font-bold text-xs animate-in fade-in">
+                  <Percent className="w-4 h-4 text-emerald-500 shrink-0" />
                   <span>
-                    ✨ Promo détectée : Économie de <strong>{formatCFA(promoSavingAmount)}</strong> (-{calculatedDiscount}%) affichée automatiquement sur la boutique !
+                    Promo détectée : Économie de <strong>{formatCFA(promoSavingAmount)}</strong> (-{calculatedDiscount}%) affichée automatiquement sur la boutique !
                   </span>
                 </div>
               )}
@@ -1114,6 +1621,30 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               </label>
             </div>
 
+            {/* Toggle Paiement à la livraison uniquement (Masquer Mobile Money) */}
+            <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                  codOnly ? 'bg-emerald-500/20 text-emerald-600' : 'bg-input text-muted'
+                }`}>
+                  <span className="text-sm">🚚</span>
+                </div>
+                <div>
+                  <div className="font-bold text-body text-xs">Paiement à la livraison uniquement (Masquer Mobile Money)</div>
+                  <p className="text-[10px] text-muted">Affiche seulement le Paiement à la livraison au checkout (produits physiques)</p>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={codOnly}
+                  onChange={(e) => setCodOnly(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-10 h-5 bg-input border border-theme peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+              </label>
+            </div>
+
             {/* Toggle Lier au Live Coaching 1-to-1 (Prise de Rendez-vous & Appel Vidéo Direct) */}
             <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -1145,7 +1676,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                     affiliateEnabled ? 'bg-blue-600/20 text-blue-600' : 'bg-input text-muted'
                   }`}>
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Users className="w-3.5 h-3.5" />
                   </div>
                   <div>
                     <div className="font-bold text-body text-xs">🤝 Activer l&apos;Affiliation sur ce produit</div>
@@ -1199,11 +1730,11 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       setShortDescription(extracted);
                     }
                   }}
-                  className="bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-blue-600 dark:text-blue-400 font-bold px-2 py-0.5 rounded-lg text-[10.5px] flex items-center gap-1 transition cursor-pointer"
+                  className="bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-blue-600 font-bold px-2 py-0.5 rounded-lg text-[10.5px] flex items-center gap-1 transition cursor-pointer"
                   title="Extraire les 140 premiers caractères de la description longue en texte pur"
                 >
-                  <Sparkles className="w-3 h-3 text-blue-500" />
-                  <span>✨ Extraire depuis la description longue</span>
+                  <FileText className="w-3 h-3 text-blue-500" />
+                  <span>Extraire depuis la description longue</span>
                 </button>
               </div>
               <textarea
@@ -1224,8 +1755,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             <div className="space-y-1.5 pt-2">
               <div className="flex items-center justify-between">
                 <label className="text-body font-bold block flex items-center gap-1.5 text-xs">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span>📖 Longue Description Détaillée (Rich Text - Fiche Produit complète)</span>
+                  <FileText className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Longue Description Détaillée (Rich Text - Fiche Produit complète)</span>
                 </label>
                 <button
                   type="button"
@@ -1241,10 +1772,10 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       customMessage: 'Générez des argumentaires de vente ultra-persuasifs.'
                     });
                   }}
-                  className="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 dark:text-amber-300 font-bold px-2.5 py-1 rounded-xl text-[11px] flex items-center gap-1.5 transition cursor-pointer"
+                  className="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 font-bold px-2.5 py-1 rounded-xl text-[11px] flex items-center gap-1.5 transition cursor-pointer"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span>✨ IA Description</span>
+                  <Bot className="w-3.5 h-3.5 text-amber-600" />
+                  <span>IA Description</span>
                   <Crown className="w-3 h-3 text-amber-500 fill-amber-500/20" />
                 </button>
               </div>
@@ -1255,13 +1786,109 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   setRichDescription(val);
                   setDescription(val);
                 }}
+                productContext={{
+                  name,
+                  category,
+                  price: Number(sellingPrice) || 0,
+                  offerType:
+                    activeStoreThemeId?.includes('service')
+                      ? 'service'
+                      : activeStoreThemeId?.includes('digital')
+                      ? 'digital'
+                      : activeStoreThemeId?.includes('livestream')
+                      ? 'livestream'
+                      : 'ecommerce',
+                  storeId: currentUser?.storeId || storeId,
+                }}
                 placeholder="Rédigez la description produit avec titres, puces, badges et mise en gras..."
                 minHeight="140px"
               />
+
+              {/* Toggle Vidéo Produit dans le Thème Digital Pro */}
+              <div className="mt-2.5 p-3 rounded-xl border border-blue-200 bg-blue-50/70 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-slate-900">
+                    🎬 Afficher la vidéo du produit (Thème Digital Pro)
+                  </p>
+                  <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                    Toggler ce bouton pour afficher une vidéo du produit dans le thème Digital Pro. Sinon, seule l&apos;image large du produit s&apos;affiche.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showDigitalVideoPreview}
+                  onClick={() => {
+                    playTapBeep();
+                    setShowDigitalVideoPreview((prev) => !prev);
+                  }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                    showDigitalVideoPreview ? 'bg-blue-600' : 'bg-slate-300'
+                  }`}
+                >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
+                        showDigitalVideoPreview ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                </button>
+              </div>
+
+              {/* Bouton Upload Académique (Produits Digitaux & Formations : PDF, Ebooks, Cours, ZIP) */}
+              <div className="mt-2.5 p-3.5 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50/90 via-blue-50/70 to-emerald-50/70 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                      <GraduationCap className="w-4 h-4 text-indigo-600 shrink-0" />
+                      <span>Upload Académique — Produits Digitaux &amp; Formations</span>
+                    </p>
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                      Réservé aux créateurs de produits digitaux et formations : uploadez votre Ebook (PDF), Pack ZIP, support de cours ou vidéo de formation sécurisée.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapBeep();
+                      setIsAcademicUploadOpen(true);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-indigo-600/25 transition cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    <Upload className="w-3.5 h-3.5 shrink-0" />
+                    <span>{digitalFileUrl ? 'Remplacer le fichier' : 'Uploader un fichier'}</span>
+                  </button>
+                </div>
+
+                {digitalFileUrl && (
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 text-[11px] font-bold">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      <span className="truncate">
+                        Fichier lié : {digitalFileName || 'Document digital sécurisé'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setDigitalFileUrl('');
+                        setDigitalFileKey('');
+                        setDigitalFileName('');
+                      }}
+                      className="text-rose-500 hover:text-rose-400 font-black text-[10px] px-1.5 py-0.5 rounded cursor-pointer shrink-0"
+                      title="Retirer ce fichier"
+                    >
+                      Retirer
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
+            {!isExpressMode && (
+            <>
             {/* 3. Module Slide / Carrousel Médias (Liens Images & Vidéos uniquement, sans upload) */}
-            <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-3">
+            <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div>
                   <h4 className="text-xs font-extrabold text-body flex items-center gap-2">
@@ -1271,16 +1898,24 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     </span>
                   </h4>
                   <p className="text-[11px] text-subtext">
-                    Collez vos liens d&apos;images ou de vidéos (YouTube, Vimeo, MP4). Le client voit la vue principale avec les vignettes juste à côté et le compteur total.
+                    Collez vos liens d&apos;images ou de vidéos (YouTube, TikTok, Instagram, Vimeo, MP4). Le client voit la vue principale avec les vignettes juste à côté et le compteur total.
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => { playTapBeep(); setIsCatalogSourceModalOpen(true); }}
+                  className="px-2.5 py-1 rounded-lg bg-[#0056D2] hover:bg-[#0044A8] text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition shadow-xs"
+                >
+                  <Video className="w-3 h-3" />
+                  <span>Vidéo / Pub</span>
+                </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <select
                   value={slideTypeInput}
                   onChange={(e) => setSlideTypeInput(e.target.value as 'image' | 'video')}
-                  className="sm:col-span-3 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-body"
+                  className="sm:col-span-3 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-body"
                 >
                   <option value="image">🖼️ Image (Lien)</option>
                   <option value="video">🎬 Vidéo (Lien)</option>
@@ -1289,26 +1924,28 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   type="url"
                   value={slideUrlInput}
                   onChange={(e) => setSlideUrlInput(e.target.value)}
-                  placeholder="https://... (lien image ou YouTube/MP4)"
-                  className="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-body font-mono"
+                  placeholder="https://... (image ou YouTube, TikTok, Instagram, MP4)"
+                  className="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-body font-mono"
                 />
                 <input
                   type="text"
                   value={slideTitleInput}
                   onChange={(e) => setSlideTitleInput(e.target.value)}
                   placeholder="Titre court (optionnel)"
-                  className="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-body"
+                  className="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs text-body"
                 />
                 <button
                   type="button"
                   onClick={() => {
                     const url = slideUrlInput.trim();
                     if (!url) return;
+                    const resolvedType: 'image' | 'video' =
+                      slideTypeInput === 'video' || isSocialOrDirectVideoUrl(url) ? 'video' : 'image';
                     setMediaSlides((prev) => [
                       ...prev,
                       {
                         id: `slide-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                        type: slideTypeInput,
+                        type: resolvedType,
                         url,
                         title: slideTitleInput.trim() || undefined,
                       },
@@ -1327,7 +1964,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   {mediaSlides.map((slide, idx) => (
                     <div
                       key={slide.id}
-                      className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                      className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-slate-200"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 text-[10px] font-black shrink-0">
@@ -1351,7 +1988,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             </div>
 
             {/* 4. Constructeur de FAQ (Questions Fréquentes) */}
-            <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-3">
+            <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-extrabold text-body flex items-center gap-2">
@@ -1372,7 +2009,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   value={faqQuestionInput}
                   onChange={(e) => setFaqQuestionInput(e.target.value)}
                   placeholder="Question (ex: Quels fichiers dois-je fournir au démarrage ?)"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-body font-semibold"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-body font-semibold"
                 />
                 <div className="flex gap-2">
                   <input
@@ -1380,7 +2017,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     value={faqAnswerInput}
                     onChange={(e) => setFaqAnswerInput(e.target.value)}
                     placeholder="Réponse claire et rassurante..."
-                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-body"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-body"
                   />
                   <button
                     type="button"
@@ -1409,7 +2046,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   {faqs.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                      className="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200"
                     >
                       <div className="min-w-0">
                         <div className="text-[11px] font-bold text-body">
@@ -1429,32 +2066,36 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 </div>
               )}
             </div>
+            </>
+            )}
           </div>
 
+          {!isExpressMode ? (
+          <>
           {/* =========================================================================
               CARTE 2 : Connexion au Tunnel Dépliable à 12 Blocs (Mise en valeur Premium)
              ========================================================================= */}
-          <div ref={card2Ref} className="bg-gradient-to-br from-blue-50/90 via-white to-blue-50/40 dark:from-slate-900/90 dark:via-slate-900/60 dark:to-blue-950/40 border-2 border-blue-200 dark:border-blue-800/80 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-blue-200/60 dark:border-blue-800/60">
+          <div ref={card2Ref} className="bg-gradient-to-br from-blue-50/90 via-white to-blue-50/40 border-2 border-blue-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-blue-200/60">
               <div className="flex items-center gap-2">
                 <span className="bg-blue-600 text-white font-black text-[10px] px-2.5 py-0.5 rounded-full shadow-sm">
                   ⚡ CONVERSION MAXIMALE
                 </span>
-                <h3 className="font-extrabold text-sm text-blue-950 dark:text-blue-200">
+                <h3 className="font-extrabold text-sm text-blue-950">
                   🔗 Tunnel de Vente Dépliable (12 Blocs & Vidéo)
                 </h3>
               </div>
-              <span className="text-[10.5px] text-blue-600 dark:text-blue-400 font-bold">
+              <span className="text-[10.5px] text-blue-600 font-bold">
                 Boost x3 du panier moyen
               </span>
             </div>
 
             {/* Hiérarchie de Sélection du Moteur de Tunnel (Règle d'Or : 12 Blocs Priorité 1 par défaut) */}
-            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-blue-200 dark:border-blue-800/80 space-y-2.5">
+            <div className="p-3.5 rounded-xl bg-white border border-blue-200 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <div className="font-extrabold text-xs text-body flex items-center gap-1.5">
-                    <span className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded-full border border-emerald-500/30">
+                    <span className="bg-emerald-500/15 text-emerald-600 text-[10px] font-black px-2 py-0.5 rounded-full border border-emerald-500/30">
                       OPTIONNEL • 12 BLOCS
                     </span>
                     <span>🧱 Funnel Builder Modulaire à 12 Blocs</span>
@@ -1481,10 +2122,10 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               </div>
 
               {!hasModularFunnel && (
-                <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 animate-in fade-in">
+                <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between gap-2 animate-in fade-in">
                   <div>
                     <div className="font-bold text-xs text-body flex items-center gap-1.5">
-                      <span className="bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[9.5px] font-black px-2 py-0.5 rounded-full border border-amber-500/30">
+                      <span className="bg-amber-500/15 text-amber-600 text-[9.5px] font-black px-2 py-0.5 rounded-full border border-amber-500/30">
                         PRIORITÉ 2 • FALLBACK
                       </span>
                       <span>Utiliser Ultimate Funnel pour ce produit</span>
@@ -1504,7 +2145,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between">
+              <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
                 <span>Tunnel personnalisé spécifique (optionnel) :</span>
                 {loadingFunnels && (
                   <span className="text-[10px] text-muted animate-pulse">Chargement des tunnels...</span>
@@ -1513,7 +2154,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               <select
                 value={linkedFunnelId || ''}
                 onChange={(e) => setLinkedFunnelId(e.target.value || null)}
-                className="w-full bg-white dark:bg-slate-950 border border-blue-300 dark:border-blue-700 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-body focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-xs"
+                className="w-full bg-white border border-blue-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-body focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-xs"
               >
                 <option value="">{hasModularFunnel ? 'Auto : Funnel Modulaire 12 Blocs du produit (Recommandé)' : 'Aucun tunnel lié'}</option>
                 {vendorFunnels.map((funnel) => (
@@ -1533,7 +2174,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
             {/* Sélecteur Visuel Mode d'Affichage (2 Cartes Radio) */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+              <label className="text-xs font-bold text-slate-800 block">
                 Mode d'affichage du tunnel :
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1541,8 +2182,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   onClick={() => { playTapBeep(); setFunnelDisplayMode('drawer'); }}
                   className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-start gap-3 ${
                     funnelDisplayMode === 'drawer'
-                      ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/40 shadow-sm'
-                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-blue-300'
+                      ? 'border-blue-600 bg-blue-50/50 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-blue-300'
                   }`}
                 >
                   <div className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center shrink-0 ${
@@ -1566,8 +2207,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   onClick={() => { playTapBeep(); setFunnelDisplayMode('page'); }}
                   className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-start gap-3 ${
                     funnelDisplayMode === 'page'
-                      ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/40 shadow-sm'
-                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-blue-300'
+                      ? 'border-blue-600 bg-blue-50/50 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-blue-300'
                   }`}
                 >
                   <div className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center shrink-0 ${
@@ -1591,13 +2232,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
             {/* Générateur de Lien Pub (nsore.shop) intégré */}
             {Boolean(linkedFunnelId) && (
-              <div className="pt-2 space-y-2 border-t border-blue-200/80 dark:border-blue-800/80">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
+              <div className="pt-2 space-y-2 border-t border-blue-200/80">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                   <span>Lien Publicitaire Prêt à l'Emploi :</span>
                   <span className="text-[10px] text-blue-600 font-mono">nsore.shop/s/...</span>
                 </div>
 
-                <div className="text-[11px] font-mono bg-white dark:bg-black/50 border border-blue-200 dark:border-blue-800 rounded-xl px-3 py-2 truncate select-all text-body">
+                <div className="text-[11px] font-mono bg-white border border-blue-200 rounded-xl px-3 py-2 truncate select-all text-body">
                   {publicProductAdUrl}
                 </div>
 
@@ -1611,7 +2252,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 </button>
 
                 {copyFunnelToast && (
-                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-1.5 animate-in fade-in">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-1.5 animate-in fade-in">
                     <Check className="w-3.5 h-3.5 text-emerald-500" />
                     <span>✅ Lien nsore.shop copié dans le presse-papier !</span>
                   </div>
@@ -1623,7 +2264,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           {/* =========================================================================
               CARTE 3 : Accordéon Dépliable "✨ Boosters Thèmes Premium (Metafields)"
              ========================================================================= */}
-          <div ref={card3Ref} className="border border-blue-200/80 dark:border-blue-900/50 bg-blue-500/5 rounded-2xl overflow-hidden transition-all">
+          <div ref={card3Ref} className="border border-blue-200/80 bg-blue-500/5 rounded-2xl overflow-hidden transition-all">
             {/* Header Accordéon */}
             <button
               type="button"
@@ -1631,13 +2272,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               className="w-full p-4 flex items-center justify-between bg-card hover:bg-card-hover transition cursor-pointer text-left"
             >
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-blue-600/15 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
+                <div className="w-8 h-8 rounded-xl bg-blue-600/15 text-blue-600 flex items-center justify-center font-bold">
                   <Palette className="w-4 h-4" />
                 </div>
                 <div>
                   <div className="font-extrabold text-xs sm:text-sm text-body flex items-center gap-2">
-                    <span>✨ Boosters Thèmes Premium</span>
-                    <span className="text-[10px] bg-blue-600/15 text-blue-600 dark:text-blue-300 px-2 py-0.2 rounded-full font-bold">
+                    <span>Boosters Thèmes Premium</span>
+                    <span className="text-[10px] bg-blue-600/15 text-blue-600 px-2 py-0.2 rounded-full font-bold">
                       Variantes, Vidéos, Cross-sell
                     </span>
                   </div>
@@ -1794,6 +2435,118 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   </div>
                 </div>
 
+                {/* Sous-Bloc A2 : Matrice des Variantes (Prix, Stock & Image par variante) */}
+                <div className="space-y-2.5 p-3.5 rounded-xl bg-secondary/50 border border-theme">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <label className="font-bold text-xs text-body flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-sky-500" />
+                      <span>Matrice des Variantes (Prix, Stock & Photo par variante)</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapBeep();
+                        setVariants((prev) => [
+                          ...prev,
+                          {
+                            id: `var_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                            label: `Variante ${prev.length + 1}`,
+                            colorName: colorSwatches[0]?.name || '',
+                            colorHex: colorSwatches[0]?.hex || '',
+                            size: sizeOptions[0] || '',
+                            price: Number(sellingPrice) || 0,
+                            stock: Number(stock) || 5,
+                            imageUrl: photoUrl || ''
+                          }
+                        ]);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Ajouter une variante</span>
+                    </button>
+                  </div>
+                  <p className="text-[10.5px] text-muted">
+                    Chaque variante possède son propre prix, son propre stock réel et sa propre image (comme sur Shopify/WooCommerce).
+                  </p>
+
+                  {variants.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      {variants.map((v, vIdx) => (
+                        <div key={v.id} className="p-2.5 rounded-xl bg-card border border-theme space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <input
+                              type="text"
+                              value={v.label}
+                              onChange={(e) =>
+                                setVariants((prev) => prev.map((it, i) => (i === vIdx ? { ...it, label: e.target.value } : it)))
+                              }
+                              placeholder="Nom (ex: Rouge / XL ou 100ml)"
+                              className="flex-1 px-2 py-1 rounded-lg border border-theme bg-secondary text-xs font-bold text-body outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setVariants((prev) => prev.filter((_, i) => i !== vIdx))}
+                              className="text-rose-500 hover:text-rose-400 p-1 cursor-pointer"
+                              title="Supprimer cette variante"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <div>
+                              <label className="text-[9.5px] text-muted block mb-0.5">Prix (FCFA)</label>
+                              <input
+                                type="number"
+                                value={v.price}
+                                onChange={(e) =>
+                                  setVariants((prev) => prev.map((it, i) => (i === vIdx ? { ...it, price: Number(e.target.value) || 0 } : it)))
+                                }
+                                className="w-full px-2 py-1 rounded-lg border border-theme bg-secondary text-xs font-bold text-body outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[9.5px] text-muted block mb-0.5">Stock réel</label>
+                              <input
+                                type="number"
+                                value={v.stock}
+                                onChange={(e) =>
+                                  setVariants((prev) => prev.map((it, i) => (i === vIdx ? { ...it, stock: Math.max(0, Number(e.target.value) || 0) } : it)))
+                                }
+                                className="w-full px-2 py-1 rounded-lg border border-theme bg-secondary text-xs font-bold text-body outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[9.5px] text-muted block mb-0.5">Couleur / Taille</label>
+                              <input
+                                type="text"
+                                value={v.size || v.colorName || ''}
+                                onChange={(e) =>
+                                  setVariants((prev) => prev.map((it, i) => (i === vIdx ? { ...it, size: e.target.value, colorName: e.target.value } : it)))
+                                }
+                                placeholder="ex: XL / 50ml"
+                                className="w-full px-2 py-1 rounded-lg border border-theme bg-secondary text-xs text-body outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[9.5px] text-muted block mb-0.5">URL Photo Variante</label>
+                              <input
+                                type="url"
+                                value={v.imageUrl || ''}
+                                onChange={(e) =>
+                                  setVariants((prev) => prev.map((it, i) => (i === vIdx ? { ...it, imageUrl: e.target.value } : it)))
+                                }
+                                placeholder="https://..."
+                                className="w-full px-2 py-1 rounded-lg border border-theme bg-secondary text-xs text-body font-mono outline-none"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* Sous-Bloc B : Points Clés Techniques (keyFeatures) */}
                 <div className="space-y-2 p-3.5 rounded-xl bg-secondary/50 border border-theme">
                   <div className="flex items-center justify-between">
@@ -1918,7 +2671,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
                             <div className="truncate flex-1">
                               <div className="font-bold text-[11px] truncate">{cand.name}</div>
-                              <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
+                              <div className="text-[10px] font-mono text-emerald-600">
                                 {formatCFA(cand.sellingPrice || cand.price || 0)}
                               </div>
                             </div>
@@ -1964,7 +2717,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                         <span>Prix normal ({1 + bundleCalculation.selectedProds.length} articles) :</span>
                         <span className="line-through">{formatCFA(bundleCalculation.regularTotal)}</span>
                       </div>
-                      <div className="flex items-center justify-between font-extrabold text-emerald-600 dark:text-emerald-400 text-sm">
+                      <div className="flex items-center justify-between font-extrabold text-emerald-600 text-sm">
                         <span>Prix du Pack ({bundleDiscountPercent}% de remise) :</span>
                         <span>{formatCFA(bundleCalculation.discountedTotal)}</span>
                       </div>
@@ -1978,6 +2731,56 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
               </div>
             )}
+          </div>
+          </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                setIsExpressMode(false);
+              }}
+              className="w-full py-2.5 px-4 rounded-2xl border border-dashed border-theme bg-secondary/60 hover:bg-secondary text-muted hover:text-body text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5 text-blue-500" />
+              <span>Afficher les options avancées (Variantes, Couleurs, FAQ, Tunnel, Affiliation…)</span>
+            </button>
+          )}
+
+          {/* Modules Phares Marketplace : Diagnostic Express & Négociation Pro */}
+          <div className="p-3.5 rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-extrabold text-[#0F172A]">
+                Modules Phares Marketplace (Conversion Pro)
+              </span>
+              <span className="text-[10px] font-bold text-slate-500">
+                1 seul actif par fiche produit
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setIsDiagnosticBuilderOpen(true);
+                }}
+                className="px-3 py-2.5 rounded-xl bg-white hover:bg-blue-50 text-[#1D4ED8] border border-blue-200 text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                <span>Diagnostic Express (Quiz)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playTapBeep();
+                  setIsNegotiationSettingsOpen(true);
+                }}
+                className="px-3 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+              >
+                <Tag className="w-3.5 h-3.5" />
+                <span>Négociation Pro (Prix plancher)</span>
+              </button>
+            </div>
           </div>
 
           {/* Boutons de Soumission */}
@@ -2042,7 +2845,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             <div className="flex items-center justify-between pb-3 border-b border-theme">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-500">
-                  <Sparkles className="w-4 h-4" />
+                  <Bot className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-body">Créer l'image du produit avec l'IA</h3>
@@ -2146,11 +2949,150 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-4 h-4" />
+                    <Bot className="w-4 h-4" />
                     <span>Générer & Appliquer</span>
                   </>
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modale d'Upload Académique (Produits Digitaux & Formations) */}
+      {isAcademicUploadOpen && (
+        <div
+          className="fixed inset-0 z-[10060] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-150"
+          onClick={() => setIsAcademicUploadOpen(false)}
+        >
+          <div
+            className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white border border-[#E2E8F0] shadow-2xl text-[#0F172A]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <React.Suspense
+              fallback={
+                <div className="p-10 flex items-center justify-center text-slate-300 text-sm font-bold gap-2">
+                  <RefreshCw className="w-4 h-4 animate-spin text-indigo-400" />
+                  <span>Chargement du module d&apos;upload académique...</span>
+                </div>
+              }
+            >
+              <AcademicUploadView
+                currentUser={currentUser}
+                initialRole="vendor"
+                onClose={() => setIsAcademicUploadOpen(false)}
+                onBack={() => setIsAcademicUploadOpen(false)}
+                onSuccess={(uploaded: any) => {
+                  playValidationBeep();
+                  if (uploaded?.publicUrl) setDigitalFileUrl(String(uploaded.publicUrl));
+                  if (uploaded?.fileKey) setDigitalFileKey(String(uploaded.fileKey));
+                  if (uploaded?.fileName) setDigitalFileName(String(uploaded.fileName));
+                }}
+              />
+            </React.Suspense>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE DE RECADRAGE PRODUIT (1:1, 4:5, 4:3, 16:9, Zoom, Pan & Rotation) */}
+      <ProductImageCropperModal
+        isOpen={Boolean(pendingCrop)}
+        imageSrc={pendingCrop?.src || ''}
+        fileName={pendingCrop?.fileName}
+        defaultAspect="1:1"
+        onCancel={closePendingCrop}
+        onSkipCrop={
+          pendingCrop?.file
+            ? () => {
+                const rawFile = pendingCrop.file!;
+                closePendingCrop();
+                uploadFinalProductPhoto(rawFile);
+              }
+            : undefined
+        }
+        onConfirm={(croppedFile) => {
+          closePendingCrop();
+          uploadFinalProductPhoto(croppedFile);
+        }}
+      />
+
+      {/* MODALE SOURCES VIDÉO / PUB (Générer pub IA, YouTube, TikTok, Instagram) */}
+      <CatalogMediaSourceModal
+        isOpen={isCatalogSourceModalOpen}
+        onClose={() => setIsCatalogSourceModalOpen(false)}
+        onFillInput={(url) => setCatalogImageUrlInput(url)}
+        onInsertUrl={(url, type) => {
+          playValidationBeep();
+          setMediaSlides((prev) => [
+            ...prev,
+            { id: `cat_media_${Date.now()}`, type, url }
+          ]);
+          setCatalogImageUrlInput('');
+        }}
+      />
+      {/* MODALE DIAGNOSTIC EXPRESS (CONSTRUCTEUR MARCHAND) */}
+      {isDiagnosticBuilderOpen && (
+        <div className="fixed inset-0 z-[10070] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+          <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-4 py-3 bg-white border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+              <span className="text-sm font-black text-[#0F172A]">Diagnostic Express — {name || 'Produit'}</span>
+              <button
+                type="button"
+                onClick={() => setIsDiagnosticBuilderOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 sm:p-5">
+              <MerchantDiagnosticBuilder
+                productId={resolvedProductId}
+                productName={name || 'Produit'}
+                onSave={async (config) => {
+                  const { data: authData } = await supabase.auth.getUser();
+                  const uid = authData?.user?.id || currentUser?.id;
+                  if (!uid) throw new Error('Connectez-vous pour enregistrer le diagnostic.');
+                  const svc = createSupabaseDiagnosticService(supabase, uid);
+                  await svc.saveMerchantConfig(uid, config);
+                  playValidationBeep();
+                  setIsDiagnosticBuilderOpen(false);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE NÉGOCIATION PRO (PANNEAU VENDEUR) */}
+      {isNegotiationSettingsOpen && (
+        <div className="fixed inset-0 z-[10070] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+          <div className="w-full max-w-2xl max-h-[92vh] rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-4 py-3 bg-white border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+              <span className="text-sm font-black text-[#0F172A]">Négociation Pro — {name || 'Produit'}</span>
+              <button
+                type="button"
+                onClick={() => setIsNegotiationSettingsOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 sm:p-5">
+              <MerchantNegotiationSettings
+                productId={resolvedProductId}
+                productName={name || 'Produit'}
+                displayedPrice={Math.max(100, Number(sellingPrice) || 10000)}
+                currency="F CFA"
+                onSave={async (config) => {
+                  const { data: authData } = await supabase.auth.getUser();
+                  const uid = authData?.user?.id || currentUser?.id;
+                  if (!uid) throw new Error('Connectez-vous pour enregistrer la négociation.');
+                  const svc = createSupabaseNegotiationService(supabase, uid);
+                  await svc.saveMerchantSettings(uid, config);
+                  playValidationBeep();
+                  setIsNegotiationSettingsOpen(false);
+                }}
+              />
             </div>
           </div>
         </div>

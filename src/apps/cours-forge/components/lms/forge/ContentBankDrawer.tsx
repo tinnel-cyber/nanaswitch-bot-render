@@ -115,30 +115,30 @@ export const ContentBankDrawer: React.FC<ContentBankDrawerProps> = ({
       case 'ZIP': return <FileArchive className="w-4 h-4 text-amber-400" />;
       case 'CODE': return <FileCode className="w-4 h-4 text-cyan-400" />;
       case 'SHEET': return <FileSpreadsheet className="w-4 h-4 text-emerald-400" />;
-      default: return <FileText className="w-4 h-4 text-indigo-400" />;
+      default: return <FileText className="w-4 h-4 text-[#1D4ED8]" />;
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden flex justify-end bg-black/70 backdrop-blur-sm animate-fadeIn select-none">
+    <div className="fixed inset-0 z-50 overflow-hidden flex justify-end bg-slate-900/50 backdrop-blur-sm animate-fadeIn select-none">
       <div 
-        className="w-full max-w-lg bg-slate-900 border-l border-slate-800 h-full flex flex-col shadow-2xl animate-slideLeft"
+        className="w-full max-w-lg bg-white border-l border-[#E2E8F0] h-full flex flex-col shadow-2xl animate-slideLeft"
         onClick={e => e.stopPropagation()}
       >
         {/* En-tête */}
-        <div className="p-5 border-b border-slate-800 bg-slate-950/80 flex items-center justify-between">
+        <div className="p-5 border-b border-[#E2E8F0] bg-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center shadow-inner">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 text-[#1D4ED8] border border-indigo-500/30 flex items-center justify-center shadow-inner">
               <HardDrive className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-black text-white">Banque de Contenu &amp; Médias</h3>
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                  Firebase Storage
+                <h3 className="text-sm font-black text-[#0F172A]">Banque de Contenu &amp; Médias</h3>
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-indigo-500/20 text-[#1D4ED8] border border-indigo-500/30">
+                  Cloud R2 Storage
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-500">
                 {targetLessonTitle 
                   ? `Associer un support à : "${targetLessonTitle}"`
                   : "Dépôt centralisé des pièces jointes et guides"}
@@ -149,14 +149,14 @@ export const ContentBankDrawer: React.FC<ContentBankDrawerProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            className="p-2 rounded-xl text-slate-500 hover:text-[#0F172A] hover:bg-[#F8F9FA] transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Dropzone d'upload */}
-        <div className="p-5 border-b border-slate-800 bg-slate-950/40 space-y-3">
+        <div className="p-5 border-b border-[#E2E8F0] bg-[#F8F9FA] space-y-3">
           <input
             ref={fileInputRef}
             type="file"
@@ -167,9 +167,9 @@ export const ContentBankDrawer: React.FC<ContentBankDrawerProps> = ({
 
           <div
             onClick={() => fileInputRef.current?.click()}
-            className="p-4 rounded-2xl border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-slate-900/60 hover:bg-slate-900 cursor-pointer transition text-center space-y-2 group"
+            className="p-4 rounded-2xl border-2 border-dashed border-[#E2E8F0] hover:border-indigo-500 bg-white hover:bg-white cursor-pointer transition text-center space-y-2 group"
           >
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-400 mx-auto flex items-center justify-center group-hover:scale-110 transition">
+            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-[#1D4ED8] mx-auto flex items-center justify-center group-hover:scale-110 transition">
               {isUploading ? (
                 <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
               ) : (
@@ -177,10 +177,10 @@ export const ContentBankDrawer: React.FC<ContentBankDrawerProps> = ({
               )}
             </div>
             <div>
-              <span className="text-xs font-bold text-white group-hover:text-indigo-300 transition">
-                {isUploading ? "Téléversement vers Firebase Storage..." : "Téléverser un nouveau document ou pack"}
+              <span className="text-xs font-bold text-[#0F172A] group-hover:text-[#1D4ED8] transition">
+                {isUploading ? "Téléversement vers Cloud R2 Storage..." : "Téléverser un nouveau document ou pack"}
               </span>
-              <p className="text-[11px] text-slate-400 mt-0.5">
+              <p className="text-[11px] text-slate-500 mt-0.5">
                 PDF, ZIP, Excel, Code source jusqu&apos;à 100 Mo
               </p>
             </div>
@@ -195,18 +195,18 @@ export const ContentBankDrawer: React.FC<ContentBankDrawerProps> = ({
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Rechercher une pièce jointe..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-[#F8F9FA] border border-[#E2E8F0] rounded-xl pl-8 pr-3 py-1.5 text-xs text-[#0F172A] placeholder-slate-500 focus:outline-none focus:border-indigo-500"
               />
             </div>
 
-            <div className="flex p-0.5 rounded-xl bg-slate-950 border border-slate-800 text-[10px]">
+            <div className="flex p-0.5 rounded-xl bg-[#F8F9FA] border border-[#E2E8F0] text-[10px]">
               {(['ALL', 'PDF', 'ZIP', 'CODE'] as const).map(type => (
                 <button
                   key={type}
                   type="button"
                   onClick={() => setTypeFilter(type)}
                   className={`px-2 py-1 rounded-lg font-bold transition cursor-pointer ${
-                    typeFilter === type ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+                    typeFilter === type ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-white'
                   }`}
                 >
                   {type}
@@ -219,7 +219,7 @@ export const ContentBankDrawer: React.FC<ContentBankDrawerProps> = ({
         {/* Liste des ressources */}
         <div className="flex-1 overflow-y-auto p-5 space-y-3">
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-16 text-slate-400 space-y-2">
+            <div className="flex flex-col items-center justify-center py-16 text-slate-500 space-y-2">
               <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
               <span className="text-xs font-bold">Chargement des ressources...</span>
             </div>
@@ -235,20 +235,20 @@ export const ContentBankDrawer: React.FC<ContentBankDrawerProps> = ({
               return (
                 <div
                   key={res.id}
-                  className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 transition flex items-center justify-between gap-3 group"
+                  className="p-3.5 rounded-2xl bg-[#F8F9FA] border border-[#E2E8F0] hover:border-[#E2E8F0] transition flex items-center justify-between gap-3 group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-center shrink-0">
                       {getIcon(res.fileType)}
                     </div>
                     <div className="min-w-0">
-                      <h5 className="text-xs font-bold text-white truncate group-hover:text-indigo-300 transition">
+                      <h5 className="text-xs font-bold text-[#0F172A] truncate group-hover:text-[#1D4ED8] transition">
                         {res.title}
                       </h5>
-                      <div className="flex items-center gap-2 text-[10.5px] text-slate-400 mt-0.5">
+                      <div className="flex items-center gap-2 text-[10.5px] text-slate-500 mt-0.5">
                         <span className="font-mono">{res.fileSize}</span>
                         <span>•</span>
-                        <span className="uppercase font-bold text-indigo-400">{res.fileType}</span>
+                        <span className="uppercase font-bold text-[#1D4ED8]">{res.fileType}</span>
                       </div>
                     </div>
                   </div>
@@ -285,7 +285,7 @@ export const ContentBankDrawer: React.FC<ContentBankDrawerProps> = ({
                       href={res.downloadUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                      className="p-2 rounded-xl text-slate-500 hover:text-[#0F172A] hover:bg-[#F8F9FA] transition cursor-pointer"
                       title="Télécharger / Ouvrir"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -308,12 +308,12 @@ export const ContentBankDrawer: React.FC<ContentBankDrawerProps> = ({
         </div>
 
         {/* Pied de page */}
-        <div className="p-4 border-t border-slate-800 bg-slate-950 flex items-center justify-between text-xs text-slate-400">
+        <div className="p-4 border-t border-[#E2E8F0] bg-[#F8F9FA] flex items-center justify-between text-xs text-slate-500">
           <span>{resources.length} ressource(s) dans la banque</span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition cursor-pointer"
+            className="px-4 py-1.5 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-[#0F172A] font-bold transition cursor-pointer"
           >
             Fermer
           </button>

@@ -107,7 +107,7 @@ VALUES
     ),
     (
         'ultimate-funnel',
-        'Ultimate Funnel Builder',
+        'Apps Forger',
         'Tunnels de vente avancés, upsells en 1 clic et séquences de conversion.',
         'Tunnels de Vente',
         true

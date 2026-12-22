@@ -129,7 +129,7 @@ export const SpotifyProductShelfSection: React.FC<SpotifyProductShelfSectionProp
             return (
               <div
                 key={product.id || pIdx}
-                className={`relative shrink-0 w-[240px] sm:w-[260px] snap-start rounded-2xl p-3.5 transition-all duration-300 group ${mood.cardBg} flex flex-col justify-between`}
+                className={`relative shrink-0 w-[240px] sm:w-[260px] snap-start rounded-2xl p-0 overflow-hidden transition-all duration-300 group ${mood.cardBg} flex flex-col justify-between`}
               >
                 {/* Admin Quick Bar flottante (0ms survol vendeur) */}
                 <AdminProductQuickBar
@@ -142,10 +142,10 @@ export const SpotifyProductShelfSection: React.FC<SpotifyProductShelfSectionProp
                 />
 
                 <div>
-                  {/* Visuel Produit Ratio Carré avec Bouton Play / Cart flottant */}
+                  {/* Visuel Produit Plein Bord Ratio Carré avec Bouton Play / Cart flottant */}
                   <div 
                     onClick={() => handleProductClick(product)}
-                    className="relative w-full aspect-square rounded-xl overflow-hidden bg-slate-100 cursor-pointer mb-3 group/img"
+                    className="relative w-full aspect-square overflow-hidden bg-slate-100 cursor-pointer group/img"
                   >
                     <img
                       src={product.image}
@@ -180,7 +180,7 @@ export const SpotifyProductShelfSection: React.FC<SpotifyProductShelfSectionProp
                   </div>
 
                   {/* Détails du Produit */}
-                  <div className="space-y-1">
+                  <div className="px-3.5 pt-3 space-y-1">
                     <p className={`text-[10px] font-bold uppercase tracking-wider ${mood.textMuted}`}>
                       {product.category || 'Collection'}
                     </p>
@@ -195,7 +195,7 @@ export const SpotifyProductShelfSection: React.FC<SpotifyProductShelfSectionProp
                 </div>
 
                 {/* Prix & Bouton Achat Direct */}
-                <div className="pt-3 mt-2 border-t border-black/5 flex items-center justify-between gap-2">
+                <div className="px-3.5 pb-3.5 pt-2.5 mt-2 border-t border-black/5 flex items-center justify-between gap-2">
                   <div>
                     <span className={`text-sm font-black ${mood.textPrimary}`}>
                       {product.price.toLocaleString('fr-FR')} F

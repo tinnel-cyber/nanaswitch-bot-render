@@ -21,6 +21,7 @@ import { CampaignDispatcher } from '@/components/tenant/email/CampaignDispatcher
 import { QuotaMonetizationStore } from '@/components/tenant/email/QuotaMonetizationStore';
 import { CampaignAnalyticsHub } from '@/components/tenant/email/CampaignAnalyticsHub';
 import { supabase } from '@/src/lib/supabase';
+import { fetchLiveApiWithFailover } from '@/src/config/liveStreamConfig';
 
 type TabType = 'studio' | 'dispatch' | 'store' | 'analytics';
 
@@ -35,18 +36,22 @@ export default function TenantEmailingDashboardPage() {
   const [savedSenderEmail, setSavedSenderEmail] = useState<string>('contact@nanasore.com');
   const [flashBanner, setFlashBanner] = useState<string | null>(null);
 
-  // Charger le vrai tenantId & le vrai solde `email_credits` depuis Supabase (zéro mock 1500)
+  // Charger le vrai tenantId (priorité à l'Univers actif) & le vrai solde `email_credits` depuis Supabase
   useEffect(() => {
     let active = true;
-    (async () => {
+    const loadTenantAndCredits = async () => {
       try {
         const { data: authData } = await supabase.auth.getUser();
         const user = authData?.user;
         if (!active) return;
 
         if (user) {
+          const activeUniverseId =
+            typeof window !== 'undefined' ? localStorage.getItem('nana_current_app_id') : null;
           const resolvedTid =
-            String(user.user_metadata?.tenant_id || user.user_metadata?.store_id || user.id);
+            (activeUniverseId && activeUniverseId !== 'store-nana-1')
+              ? activeUniverseId
+              : String(user.user_metadata?.tenant_id || user.user_metadata?.store_id || user.id);
           setTenantId(resolvedTid);
           if (user.email) setSavedSenderEmail(user.email);
           if (user.user_metadata?.store_name || user.user_metadata?.full_name) {
@@ -59,8 +64,8 @@ export default function TenantEmailingDashboardPage() {
             .eq('id', resolvedTid)
             .maybeSingle();
 
-          if (active && tenantRow && typeof tenantRow.email_credits === 'number') {
-            setEmailCredits(tenantRow.email_credits);
+          if (active) {
+            setEmailCredits(typeof tenantRow?.email_credits === 'number' ? tenantRow.email_credits : 0);
           }
         }
       } catch {
@@ -68,25 +73,23 @@ export default function TenantEmailingDashboardPage() {
       } finally {
         if (active) setIsLoadingCredits(false);
       }
-    })();
+    };
+
+    loadTenantAndCredits();
+
+    const onUniverseChanged = () => {
+      loadTenantAndCredits();
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('nana_active_universe_changed', onUniverseChanged);
+    }
     return () => {
       active = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('nana_active_universe_changed', onUniverseChanged);
+      }
     };
   }, []);
-
-  const handleUpdateCredits = async (newCredits: number) => {
-    setEmailCredits(newCredits);
-    if (tenantId) {
-      try {
-        await supabase
-          .from('tenants')
-          .update({ email_credits: newCredits })
-          .eq('id', tenantId);
-      } catch {
-        // non-blocking
-      }
-    }
-  };
 
   const handleTemplateSave = (html: string, subject: string, senderName?: string, senderEmail?: string) => {
     setSavedTemplateHtml(html);
@@ -108,11 +111,34 @@ export default function TenantEmailingDashboardPage() {
     packName: string,
     paymentMeta?: { transactionId?: string; paymentMethod?: string; amountPaid?: number }
   ) => {
-    const updated = emailCredits + amount;
-    await handleUpdateCredits(updated);
-    setFlashBanner(
-      `Paiement validé (${paymentMeta?.transactionId || 'UltimateCheckout'}) ! ${amount.toLocaleString('fr-FR')} crédits (${packName}) ajoutés à votre solde Supabase.`
-    );
+    try {
+      const resp = await fetchLiveApiWithFailover('/api/campaigns/credits/recharge', {
+        method: 'POST',
+        body: JSON.stringify({
+          tenantId,
+          creditsToAdd: amount,
+          packName,
+          transactionId: paymentMeta?.transactionId,
+          paymentMethod: paymentMeta?.paymentMethod,
+          amountPaid: paymentMeta?.amountPaid,
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data?.success) {
+        if (typeof data.remainingCredits === 'number') {
+          setEmailCredits(data.remainingCredits);
+        } else {
+          setEmailCredits((prev) => prev + amount);
+        }
+        setFlashBanner(
+          `Paiement validé (${paymentMeta?.transactionId || 'UltimateCheckout'}) ! ${amount.toLocaleString('fr-FR')} crédits (${packName}) ajoutés à votre univers.`
+        );
+      } else {
+        setFlashBanner(data?.error || 'Erreur lors du créditement serveur. Contactez le support avec votre référence.');
+      }
+    } catch {
+      setFlashBanner('Erreur réseau lors de la validation serveur des crédits.');
+    }
     setTimeout(() => setFlashBanner(null), 6000);
   };
 
