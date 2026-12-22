@@ -148,6 +148,68 @@ export function verifyTelegramWebhookSecret(req: Request, res: Response, next: N
 }
 
 /**
+ * Envoie un message texte via l'API Telegram Bot (ne logge jamais le token).
+ */
+async function sendTelegramMessage(chatId: number | string, text: string): Promise<boolean> {
+  const botToken = String(process.env.TELEGRAM_BOT_TOKEN || process.env.ALERT_TELEGRAM_BOT_TOKEN || '').trim();
+  if (!botToken) {
+    console.error(
+      JSON.stringify({
+        scope: 'telegram_webhook',
+        level: 'error',
+        event: 'bot_token_missing',
+        chat_id: chatId,
+        hint: 'Set TELEGRAM_BOT_TOKEN (or ALERT_TELEGRAM_BOT_TOKEN) on Northflank.',
+        timestamp: new Date().toISOString(),
+      })
+    );
+    return false;
+  }
+
+  try {
+    const resp = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!resp.ok) {
+      const errBody = await resp.text().catch(() => '');
+      console.error(
+        JSON.stringify({
+          scope: 'telegram_webhook',
+          level: 'error',
+          event: 'send_message_failed',
+          chat_id: chatId,
+          status: resp.status,
+          error: errBody.slice(0, 300),
+          timestamp: new Date().toISOString(),
+        })
+      );
+      return false;
+    }
+
+    return true;
+  } catch (err: any) {
+    console.error(
+      JSON.stringify({
+        scope: 'telegram_webhook',
+        level: 'error',
+        event: 'send_message_exception',
+        chat_id: chatId,
+        error: err?.message || String(err),
+        timestamp: new Date().toISOString(),
+      })
+    );
+    return false;
+  }
+}
+
+/**
  * Traitement asynchrone d'un update Telegram après accusé de réception 200 OK.
  */
 async function processTelegramUpdateAsync(update: Record<string, any>, updateType: string): Promise<void> {
@@ -170,6 +232,7 @@ async function processTelegramUpdateAsync(update: Record<string, any>, updateTyp
   const message = update.message || update.edited_message || update.channel_post;
   const chatId = message?.chat?.id ?? update.callback_query?.message?.chat?.id ?? null;
   const text: string = typeof message?.text === 'string' ? message.text.trim() : '';
+  const command = text.startsWith('/') ? text.split(/\s+/)[0].split('@')[0].toLowerCase() : '';
 
   console.log(
     JSON.stringify({
@@ -179,10 +242,35 @@ async function processTelegramUpdateAsync(update: Record<string, any>, updateTyp
       update_id: updateId ?? null,
       update_type: updateType,
       chat_id: chatId,
-      is_command: text.startsWith('/'),
+      is_command: Boolean(command),
+      command: command || null,
       timestamp: new Date().toISOString(),
     })
   );
+
+  if (!chatId || !command) return;
+
+  if (command === '/start') {
+    const firstName = typeof message?.from?.first_name === 'string' ? message.from.first_name.trim() : '';
+    const greeting = firstName ? `Bonjour ${firstName} !` : 'Bonjour !';
+    await sendTelegramMessage(
+      chatId,
+      `${greeting}\n✅ Le bot nanaswitch-bot est bien connecté et opérationnel.\n\nCommandes disponibles :\n/status — État du service\n/ping — Test rapide\n/help — Aide`
+    );
+  } else if (command === '/ping') {
+    await sendTelegramMessage(chatId, '🏓 pong — webhook actif.');
+  } else if (command === '/status') {
+    const uptime = Math.floor(process.uptime());
+    await sendTelegramMessage(
+      chatId,
+      `🟢 Service nanaswitch-bot en ligne\nUptime : ${uptime}s\nChat ID : ${chatId}`
+    );
+  } else if (command === '/help') {
+    await sendTelegramMessage(
+      chatId,
+      `Commandes disponibles :\n/start — Démarrer / vérifier la connexion\n/status — État du serveur\n/ping — Test de latence\n/help — Afficher cette aide`
+    );
+  }
 }
 
 /**
