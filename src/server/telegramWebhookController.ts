@@ -1,41 +1,91 @@
 /**
- * Contrôleur Webhook Telegram sécurisé pour le backend isolé nanaswitch-bot
- * (https://p02--nanaswitch-bot--p8yx28yyjhbx.code.run)
+ * Contrôleur Webhook Telegram sécurisé & multi-tenant pour le backend isolé
+ * nanaswitch-bot (https://p02--nanaswitch-bot--p8yx28yyjhbx.code.run)
  *
- * Routes exposées :
- * - POST /api/telegram/webhook  (route principale)
- * - POST /telegram/webhook      (alias interne de rétrocompatibilité)
- * - POST /webhook/telegram      (alias interne de rétrocompatibilité)
- * - ALL  (méthode != POST)      -> 405 Method Not Allowed (JSON)
+ * Routes Webhook (séparées de nanasore.com / nsore.shop) :
+ * - POST /api/telegram/webhook           (bot par défaut via TELEGRAM_BOT_TOKEN)
+ * - POST /api/telegram/webhook/:botKey   (multi-tenant : 1 bot chiffré par tenant)
+ * - POST /telegram/webhook               (alias interne de rétrocompatibilité)
+ * - POST /webhook/telegram               (alias interne de rétrocompatibilité)
+ * - ALL  (méthode != POST)               -> 405 Method Not Allowed (JSON)
+ *
+ * Routes de configuration Studio de thèmes (côté serveur uniquement) :
+ * - POST /api/tenant/telegram-bot/configure
+ *     1. Valide le token via getMe (côté serveur uniquement)
+ *     2. Chiffre le token au repos (AES-256-GCM)
+ *     3. Enregistre le webhook sur nanaswitch-bot/api/telegram/webhook/<botKey>
+ *        avec un secret_token dédié au tenant
+ *     4. Ne renvoie JAMAIS le token en clair au frontend
+ * - GET  /api/tenant/telegram-bot/status?tenantId=<id>
+ *     Retourne uniquement les métadonnées publiques (configured, botUsername, botKey, webhookUrl).
  *
  * Sécurité :
- * - Vérification stricte de `X-Telegram-Bot-Api-Secret-Token` contre
- *   `process.env.TELEGRAM_WEBHOOK_SECRET` en temps constant (timing-safe).
- * - Aucun secret ni bot token n'est jamais écrit dans les logs.
- * - Réponse `200 OK` ({ ok: true }) immédiate avant traitement asynchrone
- *   pour éviter les timeouts côté serveurs Telegram.
+ * - Validation timing-safe de `x-telegram-bot-api-secret-token` (401/403, jamais 200 silencieux).
+ * - Aucun token ni secret n'est jamais loggé.
+ * - Gestion explicite des erreurs HTTP Telegram (!res.ok -> log statut + corps JSON).
  */
 
 import crypto from 'crypto';
 import type { Express, Request, Response, NextFunction } from 'express';
+import { getSupabaseClient } from '../../lib/supabase';
 
-const TELEGRAM_WEBHOOK_PATHS = [
+const DEFAULT_WEBHOOK_BASE_URL =
+  process.env.TELEGRAM_WEBHOOK_BASE_URL || 'https://p02--nanaswitch-bot--p8yx28yyjhbx.code.run';
+
+const TELEGRAM_DEFAULT_WEBHOOK_PATHS = [
   '/api/telegram/webhook',
   '/telegram/webhook',
   '/webhook/telegram',
 ] as const;
 
 const MAX_PROCESSED_UPDATES = 2000;
-const processedUpdateIds = new Set<number>();
+const processedUpdateKeys = new Set<string>();
+
+// ---------------------------------------------------------------------------
+// Utilitaires cryptographiques (timing-safe + chiffrement AES-256-GCM)
+// ---------------------------------------------------------------------------
 
 function sha256Buffer(value: string): Buffer {
   return crypto.createHash('sha256').update(value, 'utf8').digest();
 }
 
 function timingSafeSecretEquals(provided: string, expected: string): boolean {
-  const bufA = sha256Buffer(provided);
-  const bufB = sha256Buffer(expected);
-  return crypto.timingSafeEqual(bufA, bufB);
+  return crypto.timingSafeEqual(sha256Buffer(provided), sha256Buffer(expected));
+}
+
+function getEncryptionKey(): Buffer {
+  const raw =
+    process.env.TELEGRAM_BOT_ENCRYPTION_KEY ||
+    process.env.TELEGRAM_WEBHOOK_SECRET ||
+    '';
+  if (!raw.trim()) {
+    throw new Error('TELEGRAM_BOT_ENCRYPTION_KEY is not configured on the server.');
+  }
+  return crypto.createHash('sha256').update(raw.trim(), 'utf8').digest();
+}
+
+export function encryptBotToken(plainToken: string): string {
+  const key = getEncryptionKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(plainToken, 'utf8'), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  return `${iv.toString('base64')}.${authTag.toString('base64')}.${encrypted.toString('base64')}`;
+}
+
+export function decryptBotToken(payload: string): string {
+  const parts = String(payload || '').split('.');
+  if (parts.length !== 3) {
+    throw new Error('Invalid encrypted bot token format.');
+  }
+  const [ivB64, tagB64, dataB64] = parts;
+  const key = getEncryptionKey();
+  const iv = Buffer.from(ivB64, 'base64');
+  const authTag = Buffer.from(tagB64, 'base64');
+  const encrypted = Buffer.from(dataB64, 'base64');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(authTag);
+  return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
 }
 
 function detectUpdateType(update: Record<string, any> | null | undefined): string {
@@ -62,27 +112,100 @@ function detectUpdateType(update: Record<string, any> | null | undefined): strin
   return 'other';
 }
 
-function markUpdateProcessed(updateId: number): boolean {
-  if (processedUpdateIds.has(updateId)) {
+function extractLogFields(req: Request) {
+  const update = req.body && typeof req.body === 'object' ? (req.body as Record<string, any>) : null;
+  const message = update?.message || update?.edited_message || update?.channel_post || null;
+  const chatId = message?.chat?.id ?? update?.callback_query?.message?.chat?.id ?? null;
+  const text = typeof message?.text === 'string' ? message.text.slice(0, 200) : null;
+  const rawSecret = req.get('x-telegram-bot-api-secret-token');
+  return {
+    update,
+    updateId: update?.update_id ?? null,
+    updateType: detectUpdateType(update),
+    chatId,
+    text,
+    secretHeaderPresent: typeof rawSecret === 'string' && rawSecret.trim().length > 0,
+    providedSecret: typeof rawSecret === 'string' ? rawSecret.trim() : '',
+  };
+}
+
+function markUpdateProcessed(scopeKey: string, updateId: number): boolean {
+  const compositeKey = `${scopeKey}:${updateId}`;
+  if (processedUpdateKeys.has(compositeKey)) {
     return false;
   }
-  if (processedUpdateIds.size >= MAX_PROCESSED_UPDATES) {
-    const oldest = processedUpdateIds.values().next().value;
-    if (typeof oldest === 'number') {
-      processedUpdateIds.delete(oldest);
+  if (processedUpdateKeys.size >= MAX_PROCESSED_UPDATES) {
+    const oldest = processedUpdateKeys.values().next().value;
+    if (typeof oldest === 'string') {
+      processedUpdateKeys.delete(oldest);
     }
   }
-  processedUpdateIds.add(updateId);
+  processedUpdateKeys.add(compositeKey);
   return true;
 }
 
-/**
- * Middleware de validation du secret Telegram (`X-Telegram-Bot-Api-Secret-Token`).
- * Rejette systématiquement avec 401/403 (ou 503 si non configuré), jamais 404.
- */
+// ---------------------------------------------------------------------------
+// Résolution des bots tenants en base (app_registry)
+// ---------------------------------------------------------------------------
+
+interface ResolvedBotContext {
+  botKey: string | null;
+  tenantId: string | null;
+  botUsername: string | null;
+  secretToken: string;
+  botToken: string;
+}
+
+async function resolveTenantBotByKey(botKey: string): Promise<ResolvedBotContext | null> {
+  const cleanKey = botKey.trim();
+  if (!/^[a-zA-Z0-9_-]{8,80}$/.test(cleanKey)) {
+    return null;
+  }
+
+  const supabase = getSupabaseClient(true);
+  const { data, error } = await supabase
+    .from('app_registry')
+    .select('tenant_id, config_json')
+    .eq('key', `telegram_bot_${cleanKey}`)
+    .eq('module_key', 'telegram_bot')
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    console.error(
+      JSON.stringify({
+        scope: 'telegram_webhook',
+        level: 'error',
+        event: 'tenant_bot_lookup_error',
+        bot_key: cleanKey,
+        error: error.message,
+        timestamp: new Date().toISOString(),
+      })
+    );
+    return null;
+  }
+
+  if (!data?.config_json) return null;
+  const cfg = data.config_json as Record<string, any>;
+  if (!cfg.secret_token || !cfg.bot_token_enc) return null;
+
+  const botToken = decryptBotToken(String(cfg.bot_token_enc));
+  return {
+    botKey: cleanKey,
+    tenantId: String(data.tenant_id || cfg.tenant_id || '') || null,
+    botUsername: typeof cfg.bot_username === 'string' ? cfg.bot_username : null,
+    secretToken: String(cfg.secret_token),
+    botToken,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Middleware de validation du secret Telegram (timing-safe)
+// ---------------------------------------------------------------------------
+
 export function verifyTelegramWebhookSecret(req: Request, res: Response, next: NextFunction): void {
+  const fields = extractLogFields(req);
   const expectedSecret = String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
-  const updateId = req.body && typeof req.body === 'object' ? req.body.update_id ?? null : null;
 
   if (!expectedSecret) {
     console.error(
@@ -90,7 +213,9 @@ export function verifyTelegramWebhookSecret(req: Request, res: Response, next: N
         scope: 'telegram_webhook',
         level: 'error',
         event: 'secret_not_configured',
-        update_id: updateId,
+        update_id: fields.updateId,
+        chat_id: fields.chatId,
+        secret_header_present: fields.secretHeaderPresent,
         secret_status: 'server_secret_missing',
         path: req.path,
         timestamp: new Date().toISOString(),
@@ -103,16 +228,15 @@ export function verifyTelegramWebhookSecret(req: Request, res: Response, next: N
     return;
   }
 
-  const rawHeader = req.get('x-telegram-bot-api-secret-token');
-  const providedSecret = typeof rawHeader === 'string' ? rawHeader.trim() : '';
-
-  if (!providedSecret) {
+  if (!fields.providedSecret) {
     console.warn(
       JSON.stringify({
         scope: 'telegram_webhook',
         level: 'warn',
         event: 'unauthorized_missing_secret',
-        update_id: updateId,
+        update_id: fields.updateId,
+        chat_id: fields.chatId,
+        secret_header_present: false,
         secret_status: 'missing',
         path: req.path,
         timestamp: new Date().toISOString(),
@@ -125,13 +249,15 @@ export function verifyTelegramWebhookSecret(req: Request, res: Response, next: N
     return;
   }
 
-  if (!timingSafeSecretEquals(providedSecret, expectedSecret)) {
+  if (!timingSafeSecretEquals(fields.providedSecret, expectedSecret)) {
     console.warn(
       JSON.stringify({
         scope: 'telegram_webhook',
         level: 'warn',
         event: 'forbidden_invalid_secret',
-        update_id: updateId,
+        update_id: fields.updateId,
+        chat_id: fields.chatId,
+        secret_header_present: true,
         secret_status: 'invalid',
         path: req.path,
         timestamp: new Date().toISOString(),
@@ -147,19 +273,31 @@ export function verifyTelegramWebhookSecret(req: Request, res: Response, next: N
   next();
 }
 
-/**
- * Envoie un message texte via l'API Telegram Bot (ne logge jamais le token).
- */
-async function sendTelegramMessage(chatId: number | string, text: string): Promise<boolean> {
-  const botToken = String(process.env.TELEGRAM_BOT_TOKEN || process.env.ALERT_TELEGRAM_BOT_TOKEN || '').trim();
+// ---------------------------------------------------------------------------
+// Client d'envoi Telegram (`sendMessage`) avec gestion explicite des erreurs
+// ---------------------------------------------------------------------------
+
+async function sendTelegramMessage(params: {
+  botToken: string;
+  chatId: number | string;
+  text: string;
+  updateId: number | null;
+  botKey: string | null;
+  tenantId: string | null;
+}): Promise<boolean> {
+  const { botToken, chatId, text, updateId, botKey, tenantId } = params;
+
   if (!botToken) {
     console.error(
       JSON.stringify({
         scope: 'telegram_webhook',
         level: 'error',
         event: 'bot_token_missing',
+        update_id: updateId,
         chat_id: chatId,
-        hint: 'Set TELEGRAM_BOT_TOKEN (or ALERT_TELEGRAM_BOT_TOKEN) on Northflank.',
+        bot_key: botKey,
+        tenant_id: tenantId,
+        hint: 'Set TELEGRAM_BOT_TOKEN on Northflank for the default bot.',
         timestamp: new Date().toISOString(),
       })
     );
@@ -177,22 +315,41 @@ async function sendTelegramMessage(chatId: number | string, text: string): Promi
       signal: AbortSignal.timeout(8000),
     });
 
-    if (!resp.ok) {
-      const errBody = await resp.text().catch(() => '');
+    const jsonBody = await resp.json().catch(async () => ({
+      raw: (await resp.text().catch(() => '')).slice(0, 500),
+    }));
+
+    if (!resp.ok || (jsonBody && jsonBody.ok === false)) {
       console.error(
         JSON.stringify({
           scope: 'telegram_webhook',
           level: 'error',
           event: 'send_message_failed',
+          update_id: updateId,
           chat_id: chatId,
-          status: resp.status,
-          error: errBody.slice(0, 300),
+          bot_key: botKey,
+          tenant_id: tenantId,
+          http_status: resp.status,
+          telegram_response: jsonBody,
           timestamp: new Date().toISOString(),
         })
       );
       return false;
     }
 
+    console.log(
+      JSON.stringify({
+        scope: 'telegram_webhook',
+        level: 'info',
+        event: 'send_message_ok',
+        update_id: updateId,
+        chat_id: chatId,
+        bot_key: botKey,
+        tenant_id: tenantId,
+        message_id: jsonBody?.result?.message_id ?? null,
+        timestamp: new Date().toISOString(),
+      })
+    );
     return true;
   } catch (err: any) {
     console.error(
@@ -200,7 +357,10 @@ async function sendTelegramMessage(chatId: number | string, text: string): Promi
         scope: 'telegram_webhook',
         level: 'error',
         event: 'send_message_exception',
+        update_id: updateId,
         chat_id: chatId,
+        bot_key: botKey,
+        tenant_id: tenantId,
         error: err?.message || String(err),
         timestamp: new Date().toISOString(),
       })
@@ -209,13 +369,21 @@ async function sendTelegramMessage(chatId: number | string, text: string): Promi
   }
 }
 
-/**
- * Traitement asynchrone d'un update Telegram après accusé de réception 200 OK.
- */
-async function processTelegramUpdateAsync(update: Record<string, any>, updateType: string): Promise<void> {
-  const updateId = update.update_id;
-  // Déduplication simple en mémoire pour les retries Telegram
-  if (typeof updateId === 'number' && !markUpdateProcessed(updateId)) {
+// ---------------------------------------------------------------------------
+// Traitement d'un update Telegram (idempotent par update_id)
+// ---------------------------------------------------------------------------
+
+async function handleTelegramUpdate(
+  update: Record<string, any> | null,
+  ctx: ResolvedBotContext
+): Promise<void> {
+  if (!update) return;
+
+  const updateId = typeof update.update_id === 'number' ? update.update_id : null;
+  const updateType = detectUpdateType(update);
+  const scopeKey = ctx.botKey || 'default';
+
+  if (updateId !== null && !markUpdateProcessed(scopeKey, updateId)) {
     console.log(
       JSON.stringify({
         scope: 'telegram_webhook',
@@ -223,6 +391,8 @@ async function processTelegramUpdateAsync(update: Record<string, any>, updateTyp
         event: 'duplicate_update_skipped',
         update_id: updateId,
         update_type: updateType,
+        bot_key: ctx.botKey,
+        tenant_id: ctx.tenantId,
         timestamp: new Date().toISOString(),
       })
     );
@@ -231,99 +401,104 @@ async function processTelegramUpdateAsync(update: Record<string, any>, updateTyp
 
   const message = update.message || update.edited_message || update.channel_post;
   const chatId = message?.chat?.id ?? update.callback_query?.message?.chat?.id ?? null;
-  const text: string = typeof message?.text === 'string' ? message.text.trim() : '';
-  const command = text.startsWith('/') ? text.split(/\s+/)[0].split('@')[0].toLowerCase() : '';
+  const rawText: string = typeof message?.text === 'string' ? message.text.trim() : '';
+  const command = rawText.startsWith('/') ? rawText.split(/\s+/)[0].split('@')[0].toLowerCase() : '';
 
-  console.log(
-    JSON.stringify({
-      scope: 'telegram_webhook',
-      level: 'info',
-      event: 'update_processed',
-      update_id: updateId ?? null,
-      update_type: updateType,
-      chat_id: chatId,
-      is_command: Boolean(command),
-      command: command || null,
-      timestamp: new Date().toISOString(),
-    })
-  );
+  if (!chatId) {
+    console.log(
+      JSON.stringify({
+        scope: 'telegram_webhook',
+        level: 'info',
+        event: 'update_no_chat_id',
+        update_id: updateId,
+        update_type: updateType,
+        bot_key: ctx.botKey,
+        tenant_id: ctx.tenantId,
+        timestamp: new Date().toISOString(),
+      })
+    );
+    return;
+  }
 
-  if (!chatId || !command) return;
+  const botLabel = ctx.botUsername ? `@${ctx.botUsername}` : 'nanaswitch-bot';
+  let replyText: string | null = null;
 
   if (command === '/start') {
     const firstName = typeof message?.from?.first_name === 'string' ? message.from.first_name.trim() : '';
     const greeting = firstName ? `Bonjour ${firstName} !` : 'Bonjour !';
-    await sendTelegramMessage(
-      chatId,
-      `${greeting}\n✅ Le bot nanaswitch-bot est bien connecté et opérationnel.\n\nCommandes disponibles :\n/status — État du service\n/ping — Test rapide\n/help — Aide`
-    );
+    replyText = `${greeting}\n✅ ${botLabel} est bien connecté et opérationnel.\n\nCommandes disponibles :\n/status — État du service\n/ping — Test rapide\n/help — Aide`;
   } else if (command === '/ping') {
-    await sendTelegramMessage(chatId, '🏓 pong — webhook actif.');
+    replyText = `🏓 pong — ${botLabel} actif.`;
   } else if (command === '/status') {
     const uptime = Math.floor(process.uptime());
-    await sendTelegramMessage(
-      chatId,
-      `🟢 Service nanaswitch-bot en ligne\nUptime : ${uptime}s\nChat ID : ${chatId}`
-    );
+    replyText = `🟢 ${botLabel} en ligne\nUptime : ${uptime}s\nChat ID : ${chatId}`;
   } else if (command === '/help') {
-    await sendTelegramMessage(
+    replyText = `Commandes disponibles :\n/start — Démarrer / vérifier la connexion\n/status — État du serveur\n/ping — Test rapide\n/help — Afficher cette aide`;
+  } else if (rawText) {
+    // Réponse explicite aux messages texte de test
+    replyText = `✅ Message reçu par ${botLabel} : "${rawText.slice(0, 120)}"`;
+  }
+
+  if (replyText) {
+    await sendTelegramMessage({
+      botToken: ctx.botToken,
       chatId,
-      `Commandes disponibles :\n/start — Démarrer / vérifier la connexion\n/status — État du serveur\n/ping — Test de latence\n/help — Afficher cette aide`
-    );
+      text: replyText,
+      updateId,
+      botKey: ctx.botKey,
+      tenantId: ctx.tenantId,
+    });
   }
 }
 
-/**
- * Attache les routes webhook Telegram à l'application Express.
- */
+// ---------------------------------------------------------------------------
+// Montage des routes Express
+// ---------------------------------------------------------------------------
+
 export function attachTelegramWebhookRoutes(app: Express): void {
-  app.post([...TELEGRAM_WEBHOOK_PATHS], verifyTelegramWebhookSecret, (req: Request, res: Response) => {
+  // 1. Route par défaut (bot principal @Nanaappsalbot via env Northflank)
+  app.post([...TELEGRAM_DEFAULT_WEBHOOK_PATHS], verifyTelegramWebhookSecret, async (req: Request, res: Response) => {
+    const fields = extractLogFields(req);
+
+    console.log(
+      JSON.stringify({
+        scope: 'telegram_webhook',
+        level: 'info',
+        event: 'update_received',
+        mode: 'default',
+        update_id: fields.updateId,
+        update_type: fields.updateType,
+        chat_id: fields.chatId,
+        text: fields.text,
+        secret_header_present: fields.secretHeaderPresent,
+        secret_status: 'valid',
+        path: req.path,
+        timestamp: new Date().toISOString(),
+      })
+    );
+
+    const botToken = String(process.env.TELEGRAM_BOT_TOKEN || process.env.ALERT_TELEGRAM_BOT_TOKEN || '').trim();
+    const expectedSecret = String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+
     try {
-      const update = req.body && typeof req.body === 'object' ? (req.body as Record<string, any>) : null;
-      const updateId = update?.update_id ?? null;
-      const updateType = detectUpdateType(update);
-
-      console.log(
-        JSON.stringify({
-          scope: 'telegram_webhook',
-          level: 'info',
-          event: 'update_received',
-          update_id: updateId,
-          update_type: updateType,
-          secret_status: 'valid',
-          path: req.path,
-          timestamp: new Date().toISOString(),
-        })
-      );
-
-      // Réponse 200 OK immédiate pour éviter tout timeout côté Telegram
+      await handleTelegramUpdate(fields.update, {
+        botKey: null,
+        tenantId: null,
+        botUsername: null,
+        secretToken: expectedSecret,
+        botToken,
+      });
       res.status(200).json({ ok: true });
-
-      if (update) {
-        setImmediate(() => {
-          processTelegramUpdateAsync(update, updateType).catch((err: any) => {
-            console.error(
-              JSON.stringify({
-                scope: 'telegram_webhook',
-                level: 'error',
-                event: 'async_processing_failed',
-                update_id: updateId,
-                update_type: updateType,
-                error: err?.message || String(err),
-                timestamp: new Date().toISOString(),
-              })
-            );
-          });
-        });
-      }
     } catch (err: any) {
       console.error(
         JSON.stringify({
           scope: 'telegram_webhook',
           level: 'error',
           event: 'handler_exception',
+          mode: 'default',
+          update_id: fields.updateId,
+          chat_id: fields.chatId,
           error: err?.message || String(err),
-          path: req.path,
           timestamp: new Date().toISOString(),
         })
       );
@@ -333,12 +508,307 @@ export function attachTelegramWebhookRoutes(app: Express): void {
     }
   });
 
-  // Toute méthode autre que POST retourne 405 JSON (jamais HTML ni 404 silencieux)
-  app.all([...TELEGRAM_WEBHOOK_PATHS], (req: Request, res: Response) => {
+  // 2. Route multi-tenant (1 bot chiffré par tenant : /api/telegram/webhook/:botKey)
+  app.post('/api/telegram/webhook/:botKey', async (req: Request, res: Response) => {
+    const botKey = String(req.params.botKey || '').trim();
+    const fields = extractLogFields(req);
+
+    console.log(
+      JSON.stringify({
+        scope: 'telegram_webhook',
+        level: 'info',
+        event: 'update_received',
+        mode: 'tenant',
+        bot_key: botKey,
+        update_id: fields.updateId,
+        update_type: fields.updateType,
+        chat_id: fields.chatId,
+        text: fields.text,
+        secret_header_present: fields.secretHeaderPresent,
+        path: req.path,
+        timestamp: new Date().toISOString(),
+      })
+    );
+
+    try {
+      const ctx = await resolveTenantBotByKey(botKey);
+      if (!ctx) {
+        res.status(404).json({ ok: false, error: 'Unknown or inactive tenant bot.' });
+        return;
+      }
+
+      if (!fields.providedSecret) {
+        console.warn(
+          JSON.stringify({
+            scope: 'telegram_webhook',
+            level: 'warn',
+            event: 'tenant_unauthorized_missing_secret',
+            bot_key: botKey,
+            tenant_id: ctx.tenantId,
+            update_id: fields.updateId,
+            secret_header_present: false,
+            timestamp: new Date().toISOString(),
+          })
+        );
+        res.status(401).json({ ok: false, error: 'Missing X-Telegram-Bot-Api-Secret-Token header.' });
+        return;
+      }
+
+      if (!timingSafeSecretEquals(fields.providedSecret, ctx.secretToken)) {
+        console.warn(
+          JSON.stringify({
+            scope: 'telegram_webhook',
+            level: 'warn',
+            event: 'tenant_forbidden_invalid_secret',
+            bot_key: botKey,
+            tenant_id: ctx.tenantId,
+            update_id: fields.updateId,
+            secret_header_present: true,
+            timestamp: new Date().toISOString(),
+          })
+        );
+        res.status(403).json({ ok: false, error: 'Invalid X-Telegram-Bot-Api-Secret-Token header.' });
+        return;
+      }
+
+      await handleTelegramUpdate(fields.update, ctx);
+      res.status(200).json({ ok: true });
+    } catch (err: any) {
+      console.error(
+        JSON.stringify({
+          scope: 'telegram_webhook',
+          level: 'error',
+          event: 'tenant_handler_exception',
+          bot_key: botKey,
+          update_id: fields.updateId,
+          chat_id: fields.chatId,
+          error: err?.message || String(err),
+          timestamp: new Date().toISOString(),
+        })
+      );
+      if (!res.headersSent) {
+        res.status(500).json({ ok: false, error: 'Internal tenant webhook error.' });
+      }
+    }
+  });
+
+  // 3. Toute méthode autre que POST retourne 405 JSON
+  app.all([...TELEGRAM_DEFAULT_WEBHOOK_PATHS, '/api/telegram/webhook/:botKey'], (req: Request, res: Response) => {
     res.setHeader('Allow', 'POST');
     res.status(405).json({
       ok: false,
       error: `Method ${req.method} Not Allowed. Use POST.`,
     });
+  });
+
+  // 4. API Studio de thèmes : enregistrer / valider / chiffrer le bot d'un tenant
+  app.post('/api/tenant/telegram-bot/configure', async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+
+    const tenantId = String(req.body?.tenantId || '').trim();
+    const rawBotToken = String(req.body?.botToken || '').trim();
+
+    if (!tenantId || !rawBotToken) {
+      res.status(400).json({
+        success: false,
+        error: 'Les champs tenantId et botToken sont requis.',
+      });
+      return;
+    }
+
+    // Format minimal d'un token BotFather
+    if (!/^\d{6,15}:[A-Za-z0-9_-]{30,60}$/.test(rawBotToken)) {
+      res.status(400).json({
+        success: false,
+        error: 'Format de token Telegram invalide.',
+      });
+      return;
+    }
+
+    try {
+      // a. Validation stricte côté serveur via getMe
+      const getMeResp = await fetch(`https://api.telegram.org/bot${rawBotToken}/getMe`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(8000),
+      });
+      const getMeJson = await getMeResp.json().catch(() => null);
+      if (!getMeResp.ok || !getMeJson?.ok || !getMeJson?.result?.id) {
+        console.error(
+          JSON.stringify({
+            scope: 'telegram_bot_configure',
+            level: 'error',
+            event: 'get_me_failed',
+            tenant_id: tenantId,
+            http_status: getMeResp.status,
+            telegram_response: getMeJson,
+            timestamp: new Date().toISOString(),
+          })
+        );
+        res.status(400).json({
+          success: false,
+          error: getMeJson?.description || 'Token Telegram refusé par getMe.',
+        });
+        return;
+      }
+
+      const botUsername = String(getMeJson.result.username || '');
+      const botId = String(getMeJson.result.id);
+
+      // b. Génération botKey + secret_token dédié + chiffrement AES-256-GCM
+      const botKey = `tb_${crypto.randomBytes(12).toString('hex')}`;
+      const secretToken = crypto.randomBytes(24).toString('base64url');
+      const encryptedToken = encryptBotToken(rawBotToken);
+      const webhookUrl = `${DEFAULT_WEBHOOK_BASE_URL.replace(/\/+$/, '')}/api/telegram/webhook/${botKey}`;
+
+      // c. Enregistrement du webhook sur nanaswitch-bot (jamais sur nanasore.com / nsore.shop)
+      const setWhResp = await fetch(`https://api.telegram.org/bot${rawBotToken}/setWebhook`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: webhookUrl,
+          secret_token: secretToken,
+          drop_pending_updates: false,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const setWhJson = await setWhResp.json().catch(() => null);
+      if (!setWhResp.ok || !setWhJson?.ok) {
+        console.error(
+          JSON.stringify({
+            scope: 'telegram_bot_configure',
+            level: 'error',
+            event: 'set_webhook_failed',
+            tenant_id: tenantId,
+            bot_key: botKey,
+            http_status: setWhResp.status,
+            telegram_response: setWhJson,
+            timestamp: new Date().toISOString(),
+          })
+        );
+        res.status(502).json({
+          success: false,
+          error: setWhJson?.description || 'Échec de configuration du webhook Telegram.',
+        });
+        return;
+      }
+
+      // d. Persistance chiffrée dans Supabase app_registry
+      const supabase = getSupabaseClient(true);
+      const nowIso = new Date().toISOString();
+      const { error: dbErr } = await supabase.from('app_registry').upsert(
+        {
+          key: `telegram_bot_${botKey}`,
+          name: `telegram_bot_${botUsername || botId}`,
+          tenant_id: tenantId,
+          module_key: 'telegram_bot',
+          config_json: {
+            tenant_id: tenantId,
+            bot_key: botKey,
+            bot_id: botId,
+            bot_username: botUsername,
+            bot_token_enc: encryptedToken,
+            secret_token: secretToken,
+            webhook_url: webhookUrl,
+            status: 'active',
+            updated_at: nowIso,
+          },
+          updated_at: nowIso,
+        },
+        { onConflict: 'key' }
+      );
+
+      if (dbErr) {
+        console.error(
+          JSON.stringify({
+            scope: 'telegram_bot_configure',
+            level: 'error',
+            event: 'db_persist_failed',
+            tenant_id: tenantId,
+            bot_key: botKey,
+            error: dbErr.message,
+            timestamp: new Date().toISOString(),
+          })
+        );
+        res.status(500).json({
+          success: false,
+          error: 'Erreur de sauvegarde sécurisée du bot tenant.',
+        });
+        return;
+      }
+
+      // Ne JAMAIS renvoyer botToken ni secret_token en clair au frontend
+      res.status(200).json({
+        success: true,
+        botKey,
+        botId,
+        botUsername,
+        webhookUrl,
+        status: 'active',
+      });
+    } catch (err: any) {
+      console.error(
+        JSON.stringify({
+          scope: 'telegram_bot_configure',
+          level: 'error',
+          event: 'configure_exception',
+          tenant_id: tenantId,
+          error: err?.message || String(err),
+          timestamp: new Date().toISOString(),
+        })
+      );
+      res.status(500).json({
+        success: false,
+        error: err?.message || 'Erreur interne lors de la configuration du bot Telegram.',
+      });
+    }
+  });
+
+  // 5. API Studio de thèmes : statut du bot tenant (sans aucun secret ni token)
+  app.get('/api/tenant/telegram-bot/status', async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const tenantId = String(req.query.tenantId || '').trim();
+    if (!tenantId) {
+      res.status(400).json({ success: false, error: 'tenantId requis.' });
+      return;
+    }
+
+    try {
+      const supabase = getSupabaseClient(true);
+      const { data, error } = await supabase
+        .from('app_registry')
+        .select('config_json, updated_at')
+        .eq('tenant_id', tenantId)
+        .eq('module_key', 'telegram_bot')
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) {
+        res.status(500).json({ success: false, error: error.message });
+        return;
+      }
+
+      if (!data?.config_json) {
+        res.status(200).json({ success: true, configured: false });
+        return;
+      }
+
+      const cfg = data.config_json as Record<string, any>;
+      res.status(200).json({
+        success: true,
+        configured: true,
+        botKey: cfg.bot_key || null,
+        botId: cfg.bot_id || null,
+        botUsername: cfg.bot_username || null,
+        webhookUrl: cfg.webhook_url || null,
+        status: cfg.status || 'active',
+        updatedAt: data.updated_at || cfg.updated_at || null,
+      });
+    } catch (err: any) {
+      res.status(500).json({
+        success: false,
+        error: err?.message || 'Erreur lecture statut bot tenant.',
+      });
+    }
   });
 }
