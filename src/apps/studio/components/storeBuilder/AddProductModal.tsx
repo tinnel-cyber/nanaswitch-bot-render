@@ -716,9 +716,19 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
       const resolvedStoreId = storeId || currentUser?.storeId || 'store-nana-1';
 
-      // Filtrer les keyFeatures et routineVideoUrls non vides
+      // Filtrer les keyFeatures, routineVideoUrls et exclure les URLs blob: éphémères
+      const isPersistableMediaUrl = (u?: string) => {
+        const clean = String(u || '').trim();
+        return Boolean(clean) && !clean.toLowerCase().startsWith('blob:');
+      };
+      const safePhotoUrl = isPersistableMediaUrl(photoUrl) ? photoUrl.trim() : '';
+      const safeMediaSlides = mediaSlides.filter((s) => s && isPersistableMediaUrl(s.url));
       const cleanKeyFeatures = keyFeatures.map(f => f.trim()).filter(Boolean);
-      const cleanRoutineUrls = routineVideoUrls.map(u => u.trim()).filter(Boolean);
+      const cleanRoutineUrls = routineVideoUrls.map(u => u.trim()).filter(isPersistableMediaUrl);
+      const primaryVideoUrl =
+        safeMediaSlides.find((s) => s.type === 'video' || isSocialOrDirectVideoUrl(s.url))?.url ||
+        cleanRoutineUrls[0] ||
+        undefined;
 
       const finalSlug = ensureMandatoryProductSlug({
         id: productId,
@@ -745,7 +755,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           resolvedCategory.toLowerCase(),
           ...trimmedName.toLowerCase().split(/\s+/)
         ].filter(Boolean),
-        photoUrl: photoUrl || '',
+        photoUrl: safePhotoUrl,
+        ...(primaryVideoUrl ? { videoUrl: primaryVideoUrl } : {}),
         description: cleanPlainDescription || (richDescription || description).trim() || '',
         richDescription: (richDescription || description).trim() || '',
         shortDescription: (stripHtmlToPlainText(shortDescription) || cleanPlainDescription).slice(0, 160) || '',
@@ -758,13 +769,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         isDigital: Boolean(digitalFileUrl || activeStoreThemeId?.includes('digital')),
         linkedToLiveCoaching: Boolean(linkedToLiveCoaching),
         codOnly: Boolean(codOnly),
-        mediaSlides,
+        mediaSlides: safeMediaSlides,
         catalogThumbShape,
         images: Array.from(
           new Set(
             [
-              photoUrl || '',
-              ...mediaSlides
+              safePhotoUrl,
+              ...safeMediaSlides
                 .filter((s) => s && s.type === 'image' && s.url)
                 .map((s) => String(s.url).trim())
             ].filter(Boolean)
@@ -859,15 +870,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
           const isStoreUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resolvedStoreId);
           const isProdUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(productId);
-          const prodUuidToUse = isProdUUID ? productId : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : undefined);
-
-          if (prodUuidToUse) {
+          if (isProdUUID) {
             await supabase.from('products').upsert({
-              id: prodUuidToUse,
+              id: productId,
               name: trimmedName,
               price: priceNum,
               stock: Number(stock) || 0,
-              image_url: photoUrl || '',
+              image_url: safePhotoUrl,
               vendor_id: resolvedStoreId,
               slug: finalSlug,
               ...(isStoreUUID ? { tenant_id: resolvedStoreId } : {})

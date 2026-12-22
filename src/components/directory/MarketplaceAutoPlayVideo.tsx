@@ -63,6 +63,11 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
   const [isMuted, setIsMuted] = useState(true);
   const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
   const [measuredRatio, setMeasuredRatio] = useState<number | null>(null);
+  const [hasVideoError, setHasVideoError] = useState(false);
+
+  useEffect(() => {
+    setHasVideoError(false);
+  }, [videoUrl]);
 
   const parsed = useMemo(() => parseCatalogMediaUrl(videoUrl, 'video'), [videoUrl]);
   const ytId = parsed.platform === 'youtube' ? extractYouTubeId(videoUrl) : null;
@@ -340,13 +345,10 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
       : 'object-cover';
 
   // URL furtive White-Label (youtube-nocookie + controls=0 + modestbranding=1 + rel=0 + iv_load_policy=3 + cc_load_policy=0)
+  // Note : on n'impose pas `origin=` sur les domaines custom/sandbox afin d'éviter les blocages YouTube "vidéo indisponible".
   const getStealthEmbedUrl = (): string | null => {
     if (ytId) {
-      const origin =
-        typeof window !== 'undefined' && window.location?.origin
-          ? `&origin=${encodeURIComponent(window.location.origin)}`
-          : '';
-      return `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3&cc_load_policy=0&disablekb=1&fs=0&loop=1&playlist=${ytId}&enablejsapi=1${origin}`;
+      return `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3&cc_load_policy=0&disablekb=1&fs=0&loop=1&playlist=${ytId}&enablejsapi=1`;
     }
     if (!parsed.embedUrl) return null;
     if (parsed.platform === 'vimeo') {
@@ -365,7 +367,15 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
       ref={containerRef}
       className={`relative overflow-hidden bg-black select-none flex items-center justify-center ${className}`}
     >
-      {parsed.isDirectVideo ? (
+      {hasVideoError || (!parsed.isDirectVideo && !stealthEmbedUrl) ? (
+        effectivePoster ? (
+          <img src={effectivePoster} alt={alt} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-slate-900 text-slate-400 text-xs font-semibold px-3 text-center">
+            Aperçu vidéo indisponible
+          </div>
+        )
+      ) : parsed.isDirectVideo ? (
         <video
           ref={videoRef}
           src={parsed.url}
@@ -376,6 +386,7 @@ export const MarketplaceAutoPlayVideo: React.FC<MarketplaceAutoPlayVideoProps> =
           controlsList="nodownload noplaybackrate"
           disablePictureInPicture
           preload="metadata"
+          onError={() => setHasVideoError(true)}
           onLoadedMetadata={(e) => {
             const vid = e.currentTarget;
             if (vid.videoWidth > 0 && vid.videoHeight > 0) {

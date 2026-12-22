@@ -287,15 +287,16 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
     return JSON.stringify(draftThemeConfig) !== JSON.stringify(savedThemeConfig);
   }, [draftThemeConfig, savedThemeConfig]);
 
-  // Vérifie si la boutique ouverte dans le Studio appartient bien au compte connecté (évite tout mélange d'inventaire agence/essai <-> commerçant)
+  // Vérifie si la boutique ouverte dans le Studio appartient au compte connecté OU est une boutique gérée par l'agence / super-admin
   const isOwnAccountStore = useMemo(() => {
     const lowerTarget = String(targetStoreId || '').toLowerCase();
+    if (isSuperAdmin) return true;
     if (lowerTarget === 'sandbox' || lowerTarget === 'sandbox-admin' || lowerTarget === 'demo-admin') {
-      return false;
+      return true;
     }
     if (!currentUser?.uid && !currentUser?.storeId) return true;
     return targetStoreId === currentUser.uid || targetStoreId === currentUser.storeId;
-  }, [targetStoreId, currentUser?.uid, currentUser?.storeId]);
+  }, [targetStoreId, currentUser?.uid, currentUser?.storeId, isSuperAdmin]);
 
   // 9. Produits & Catégories (Unification Inventaire POS + Produits ajoutés dans Studio — strictement isolés par boutique)
   const allProducts: StoreProductItem[] = useMemo(() => {
@@ -941,20 +942,55 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
           }
         }
 
-        // Charger les produits synchronisés depuis Supabase app_registry
-        const { data: prodData } = await supabase
-          .from('app_registry')
-          .select('config_json')
-          .eq('tenant_id', targetStoreId)
-          .eq('module_key', 'products')
-          .maybeSingle();
+        // Charger les produits synchronisés depuis Supabase app_registry (résilient multi-clés : ID, slug, agence non transférée)
+        const cleanSlugLookup = String(effectiveStoreSlug || targetStoreId || '').replace(/^store-/, '').trim();
+        const candidateKeys = Array.from(
+          new Set(
+            [
+              `products_${targetStoreId}`,
+              cleanSlugLookup ? `products_${cleanSlugLookup}` : '',
+            ].filter(Boolean)
+          )
+        );
+        const orFilter = [
+          ...candidateKeys.map((k) => `key.eq.${k}`),
+          `tenant_id.eq.${targetStoreId}`,
+          ...(cleanSlugLookup && cleanSlugLookup !== targetStoreId ? [`tenant_id.eq.${cleanSlugLookup}`] : []),
+        ].join(',');
 
-        if (isSubscribed && prodData?.config_json?.products && Array.isArray(prodData.config_json.products) && prodData.config_json.products.length > 0) {
+        const { data: prodRows } = await supabase
+          .from('app_registry')
+          .select('config_json, updated_at')
+          .eq('module_key', 'products')
+          .or(orFilter)
+          .order('updated_at', { ascending: false });
+
+        const mergedRemote: InventoryProduct[] = [];
+        const seenRemoteIds = new Set<string>();
+        if (Array.isArray(prodRows)) {
+          for (const row of prodRows) {
+            const list = row?.config_json?.products;
+            if (Array.isArray(list)) {
+              for (const p of list) {
+                if (p && p.id && !seenRemoteIds.has(p.id)) {
+                  seenRemoteIds.add(p.id);
+                  mergedRemote.push(p as InventoryProduct);
+                }
+              }
+            }
+          }
+        }
+
+        if (isSubscribed && mergedRemote.length > 0) {
           setStudioCustomProducts(prev => {
             const map = new Map<string, InventoryProduct>();
-            prodData.config_json.products.forEach((p: InventoryProduct) => { if (p?.id) map.set(p.id, p); });
+            mergedRemote.forEach((p: InventoryProduct) => { if (p?.id) map.set(p.id, p); });
             prev.forEach(p => { if (p?.id && !map.has(p.id)) map.set(p.id, p); });
-            return Array.from(map.values());
+            const nextList = Array.from(map.values());
+            try {
+              localStorage.setItem(`nana_tenant_${targetStoreId}_custom_store_products`, JSON.stringify(nextList));
+            } catch {}
+            return nextList;
           });
         }
       } catch (initErr) {

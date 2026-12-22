@@ -2961,26 +2961,45 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
 
               {/* Zone image / vidéo interactive à fond foncé (#121722) */}
               <div className="relative aspect-[16/10] bg-[#121722] overflow-hidden shrink-0">
-                {quickViewProduct.videoUrl ? (
-                  <MarketplaceAutoPlayVideo
-                    videoUrl={quickViewProduct.videoUrl}
-                    posterUrl={quickViewProduct.imageUrl}
-                    alt={quickViewProduct.name}
-                    interactive
-                    className="w-full h-full"
-                  />
-                ) : quickViewProduct.imageUrl ? (
-                  <ZoomableProductImage
-                    src={quickViewProduct.imageUrl}
-                    alt={quickViewProduct.name}
-                    className="w-full h-full"
-                    imgClassName="w-full h-full object-contain"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-600">
-                    <Package className="w-12 h-12" />
-                  </div>
-                )}
+                {(() => {
+                  const qvAny = quickViewProduct as any;
+                  const slideVideo = Array.isArray(qvAny?.mediaSlides)
+                    ? qvAny.mediaSlides.find((s: any) => s && s.type === 'video' && s.url)?.url
+                    : undefined;
+                  const routineVideo = Array.isArray(qvAny?.routineVideoUrls)
+                    ? qvAny.routineVideoUrls.find((u: any) => typeof u === 'string' && u.trim())
+                    : undefined;
+                  const candidateVideo = [quickViewProduct.videoUrl, slideVideo, routineVideo]
+                    .map((u) => (typeof u === 'string' ? u.trim() : ''))
+                    .find((u) => u && !u.toLowerCase().startsWith('blob:'));
+
+                  if (candidateVideo) {
+                    return (
+                      <MarketplaceAutoPlayVideo
+                        videoUrl={candidateVideo}
+                        posterUrl={quickViewProduct.imageUrl}
+                        alt={quickViewProduct.name}
+                        interactive
+                        className="w-full h-full"
+                      />
+                    );
+                  }
+                  if (quickViewProduct.imageUrl) {
+                    return (
+                      <ZoomableProductImage
+                        src={quickViewProduct.imageUrl}
+                        alt={quickViewProduct.name}
+                        className="w-full h-full"
+                        imgClassName="w-full h-full object-contain"
+                      />
+                    );
+                  }
+                  return (
+                    <div className="w-full h-full flex items-center justify-center text-slate-600">
+                      <Package className="w-12 h-12" />
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto">
