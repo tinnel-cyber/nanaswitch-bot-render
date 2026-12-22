@@ -49,6 +49,7 @@ import { attachDiscoverySearchRoutes } from './src/server/discoverySearchControl
 import { attachCustomDomainsRoutes } from './src/server/customDomainsController';
 import { attachTenantPwaRoutes, handleTenantSsrIfApplicable } from './src/server/tenantPwaController';
 import { attachTenantStudioAccessRoutes } from './src/server/tenantStudioAccessController';
+import { attachTelegramWebhookRoutes } from './src/server/telegramWebhookController';
 import { attachVipSubscriptionRoutes } from './src/server/vipSubscriptionController';
 import { attachVipHostAccreditationRoutes } from './src/server/vipHostAccreditationController';
 import { attachCommissionRoutes } from './src/server/commissionController';
@@ -11778,6 +11779,9 @@ async function startServer() {
 
   // Porte d'entrée discrète Master PIN -> Studio de thème tenant (cookie HttpOnly + rate-limit)
   attachTenantStudioAccessRoutes(app);
+
+  // Webhook Telegram isolé (POST /api/telegram/webhook + validation secret timing-safe)
+  attachTelegramWebhookRoutes(app);
 
   // Moteur de Souscription VIP & Péage Wameet (Prompt 27)
   attachVipSubscriptionRoutes(app);
