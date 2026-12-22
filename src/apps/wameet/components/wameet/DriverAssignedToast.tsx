@@ -69,7 +69,7 @@ export const DriverAssignedToast: React.FC<DriverAssignedToastProps> = ({
   return (
     <aside
       aria-label="Notification de prise en charge par le livreur"
-      className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-auto max-w-[94vw] sm:max-w-md w-full animate-in slide-in-from-top-4 duration-300 ${className}`}
+      className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-auto max-w-[94vw] sm:max-w-md w-full animate-in slide-in-from-top-4 duration-300 ui-toast-enter ${className}`}
     >
       <div className="relative group flex items-center gap-3 p-3.5 sm:p-4 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-lime-400/60 shadow-[0_12px_36px_rgba(0,0,0,0.7),0_0_20px_rgba(163,230,53,0.3)] text-white select-none">
         {/* Halo d'accentuation vert fluo */}

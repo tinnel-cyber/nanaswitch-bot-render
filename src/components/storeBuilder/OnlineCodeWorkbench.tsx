@@ -10,7 +10,10 @@ import {
   Bot,
   Zap,
   RefreshCw,
-  Check
+  Check,
+  KeyRound,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import {
   compileMonacoToSandboxDoc,
@@ -42,9 +45,18 @@ export interface AiAgentResponse {
   auditWarnings?: any[];
 }
 
+export type AgentProvider = 'gemini' | 'openai' | 'anthropic' | 'openrouter';
+
+const OPENROUTER_KEY_STORAGE = 'nanasore_openrouter_api_key';
+const OPENROUTER_MODEL_STORAGE = 'nanasore_openrouter_model';
+
 export async function callAiWorkflowAgent(params: {
   prompt: string;
-  provider: 'gemini' | 'openai' | 'anthropic';
+  provider: AgentProvider;
+  openrouterApiKey?: string;
+  openrouterModel?: string;
+  currentCode?: string;
+  chatHistory?: Array<{ role: 'user' | 'agent'; text: string }>;
   currentTree: any;
   appState: Record<string, any>;
   declaredRoutes?: string[];
@@ -60,6 +72,14 @@ export async function callAiWorkflowAgent(params: {
     body: JSON.stringify({
       prompt: params.prompt,
       provider: params.provider,
+      ...(params.provider === 'openrouter'
+        ? {
+            openrouterApiKey: params.openrouterApiKey || undefined,
+            openrouterModel: params.openrouterModel || undefined,
+          }
+        : {}),
+      ...(params.currentCode ? { currentCode: params.currentCode } : {}),
+      ...(params.chatHistory?.length ? { chatHistory: params.chatHistory } : {}),
       tree: params.currentTree,
       appStateKeys: Object.keys(params.appState || {}),
       declaredRoutes: params.declaredRoutes || ['/', '/dashboard', '/produit/:id', '/checkout'],
@@ -88,10 +108,11 @@ export interface OnlineCodeWorkbenchProps {
   onClose?: () => void;
 }
 
-const AGENT_MODELS: Array<{ id: 'gemini' | 'openai' | 'anthropic'; label: string; desc: string }> = [
+const AGENT_MODELS: Array<{ id: AgentProvider; label: string; desc: string }> = [
   { id: 'gemini', label: 'Agent Gemini', desc: 'Rapide & vision multi-modale' },
   { id: 'openai', label: 'Agent OpenAI', desc: 'GPT-4o-mini architecture & code' },
   { id: 'anthropic', label: 'Agent Claude', desc: 'Raisonnement long & TSX complexe' },
+  { id: 'openrouter', label: 'Agent OpenRouter', desc: 'Ta clé API · free router / @preset' },
 ];
 
 export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
@@ -115,7 +136,24 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
   const [newFileName, setNewFileName] = useState('');
   const [code, setCode] = useState(initialCode);
   const [prompt, setPrompt] = useState('');
-  const [provider, setProvider] = useState<'gemini' | 'openai' | 'anthropic'>('gemini');
+  const [provider, setProvider] = useState<AgentProvider>('gemini');
+  const [openrouterApiKey, setOpenrouterApiKey] = useState<string>(() => {
+    try {
+      return typeof window !== 'undefined' ? window.localStorage.getItem(OPENROUTER_KEY_STORAGE) || '' : '';
+    } catch {
+      return '';
+    }
+  });
+  const [openrouterModel, setOpenrouterModel] = useState<string>(() => {
+    try {
+      return typeof window !== 'undefined'
+        ? window.localStorage.getItem(OPENROUTER_MODEL_STORAGE) || 'openrouter/free'
+        : 'openrouter/free';
+    } catch {
+      return 'openrouter/free';
+    }
+  });
+  const [showOpenrouterKey, setShowOpenrouterKey] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
   const [aiExplanation, setAiExplanation] = useState<string | null>(null);
   const [consoleLogs, setConsoleLogs] = useState<{ type: 'error' | 'log'; msg: string }[]>([]);
@@ -147,6 +185,23 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    try {
+      if (openrouterApiKey) {
+        window.localStorage.setItem(OPENROUTER_KEY_STORAGE, openrouterApiKey);
+      } else {
+        window.localStorage.removeItem(OPENROUTER_KEY_STORAGE);
+      }
+    } catch {}
+  }, [openrouterApiKey]);
+
+  useEffect(() => {
+    try {
+      const val = openrouterModel.trim() || 'openrouter/free';
+      window.localStorage.setItem(OPENROUTER_MODEL_STORAGE, val);
+    } catch {}
+  }, [openrouterModel]);
 
   useEffect(() => {
     getMarketingQuota(userId, subscription)
@@ -379,11 +434,15 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
       : prompt.trim();
     if ((!finalPrompt && attachments.length === 0) || isThinking) return;
 
-    const latestQuota = await getMarketingQuota(userId, subscription).catch(() => quota);
-    setQuota(latestQuota);
-    if (!latestQuota.isUnlimited && latestQuota.remaining <= 0) {
-      setIsQuotaModalOpen(true);
-      return;
+    const usingOpenRouterByok = provider === 'openrouter' && Boolean(openrouterApiKey.trim());
+    let latestQuota = quota;
+    if (!usingOpenRouterByok) {
+      latestQuota = await getMarketingQuota(userId, subscription).catch(() => quota);
+      setQuota(latestQuota);
+      if (!latestQuota.isUnlimited && latestQuota.remaining <= 0) {
+        setIsQuotaModalOpen(true);
+        return;
+      }
     }
 
     const activeAttachments = [...attachments];
@@ -423,6 +482,12 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
         callAiWorkflowAgent: (p) =>
           callAiWorkflowAgent({
             ...p,
+            openrouterApiKey: provider === 'openrouter' ? openrouterApiKey.trim() : undefined,
+            openrouterModel: provider === 'openrouter' ? (openrouterModel.trim() || 'openrouter/free') : undefined,
+            currentCode: code ? code.slice(0, 12000) : undefined,
+            chatHistory: chatHistory
+              .slice(-6)
+              .map((m) => ({ role: m.role, text: String(m.text || '').slice(0, 800) })),
             declaredRoutes,
             attachments: activeAttachments,
             signal: controller.signal
@@ -441,8 +506,10 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
 
       if (controller.signal.aborted) return;
 
-      const updatedQuota = await consumeMarketingQuota(userId, subscription).catch(() => latestQuota);
-      setQuota(updatedQuota);
+      if (!usingOpenRouterByok) {
+        const updatedQuota = await consumeMarketingQuota(userId, subscription).catch(() => latestQuota);
+        setQuota(updatedQuota);
+      }
 
       const result = loopRes.result;
       const summaryText = result?.explanation
@@ -700,18 +767,28 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
                   >
                     <Bot className="w-3.5 h-3.5 text-blue-400" />
                     <span>{currentAgentObj.label}</span>
+                    {provider === 'openrouter' && (
+                      <span
+                        title={openrouterApiKey.trim() ? 'Clé OpenRouter configurée' : 'Clé OpenRouter manquante'}
+                        className={`w-2 h-2 rounded-full ${
+                          openrouterApiKey.trim() ? 'bg-emerald-400' : 'bg-amber-400'
+                        }`}
+                      />
+                    )}
                     <ChevronUp className={`w-3 h-3 transition-transform ${isAgentMenuOpen ? '' : 'rotate-180'}`} />
                   </button>
 
                   {isAgentMenuOpen && (
-                    <div className="absolute bottom-full left-0 mb-2 w-60 rounded-xl bg-[#071126] border border-blue-700/60 shadow-2xl p-1.5 z-30 space-y-1">
+                    <div className="absolute bottom-full left-0 mb-2 w-72 rounded-xl bg-[#071126] border border-blue-700/60 shadow-2xl p-1.5 z-30 space-y-1">
                       {AGENT_MODELS.map((m) => (
                         <button
                           key={m.id}
                           type="button"
                           onClick={() => {
                             setProvider(m.id);
-                            setIsAgentMenuOpen(false);
+                            if (m.id !== 'openrouter') {
+                              setIsAgentMenuOpen(false);
+                            }
                           }}
                           className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 transition cursor-pointer ${
                             provider === m.id
@@ -726,6 +803,107 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
                           {provider === m.id && <Check className="w-3.5 h-3.5 shrink-0" />}
                         </button>
                       ))}
+
+                      {provider === 'openrouter' && (
+                        <div className="mt-1.5 pt-2 border-t border-blue-800/60 px-1.5 pb-1 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-200">
+                              <KeyRound className="w-3 h-3 text-blue-400" />
+                              Clé API OpenRouter (BYOK)
+                            </span>
+                            {openrouterApiKey && (
+                              <button
+                                type="button"
+                                onClick={() => setOpenrouterApiKey('')}
+                                className="text-[10px] text-rose-300 hover:text-rose-200 cursor-pointer"
+                              >
+                                Effacer
+                              </button>
+                            )}
+                          </div>
+                          <div className="relative flex items-center">
+                            <input
+                              type={showOpenrouterKey ? 'text' : 'password'}
+                              value={openrouterApiKey}
+                              onChange={(e) => setOpenrouterApiKey(e.target.value)}
+                              placeholder="sk-or-v1-..."
+                              autoComplete="off"
+                              className="w-full pr-8 pl-2.5 py-1.5 rounded-lg bg-[#040a18] border border-blue-700/60 text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-400"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowOpenrouterKey((s) => !s)}
+                              title={showOpenrouterKey ? 'Masquer la clé' : 'Afficher la clé'}
+                              className="absolute right-2 text-slate-400 hover:text-white cursor-pointer"
+                            >
+                              {showOpenrouterKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="text-[10px] font-bold text-blue-200">Modèle / Preset OpenRouter</div>
+                            <input
+                              type="text"
+                              value={openrouterModel}
+                              onChange={(e) => setOpenrouterModel(e.target.value)}
+                              placeholder="openrouter/free ou @preset/slug"
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#040a18] border border-blue-700/60 text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-400"
+                            />
+                            <div className="flex items-center gap-1 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => setOpenrouterModel('openrouter/free')}
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-bold cursor-pointer border ${
+                                  openrouterModel === 'openrouter/free'
+                                    ? 'bg-blue-600 border-blue-400 text-white'
+                                    : 'bg-[#0d1b38] border-blue-800 text-blue-200 hover:bg-[#13264d]'
+                                }`}
+                              >
+                                openrouter/free
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setOpenrouterModel((prev) =>
+                                    prev.startsWith('@preset/') ? prev : '@preset/mon-preset'
+                                  )
+                                }
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-bold cursor-pointer border ${
+                                  openrouterModel.startsWith('@preset/')
+                                    ? 'bg-blue-600 border-blue-400 text-white'
+                                    : 'bg-[#0d1b38] border-blue-800 text-blue-200 hover:bg-[#13264d]'
+                                }`}
+                              >
+                                @preset/...
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setOpenrouterModel('openrouter/auto')}
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-bold cursor-pointer border ${
+                                  openrouterModel === 'openrouter/auto'
+                                    ? 'bg-blue-600 border-blue-400 text-white'
+                                    : 'bg-[#0d1b38] border-blue-800 text-blue-200 hover:bg-[#13264d]'
+                                }`}
+                              >
+                                openrouter/auto
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <span className="text-[9px] text-slate-400 leading-tight">
+                              Clé stockée localement dans ce navigateur.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setIsAgentMenuOpen(false)}
+                              className="shrink-0 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold cursor-pointer"
+                            >
+                              OK
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -863,7 +1041,7 @@ export const OnlineCodeWorkbench: React.FC<OnlineCodeWorkbenchProps> = ({
               <iframe
                 ref={iframeRef}
                 title="Sandbox Live"
-                sandbox="allow-scripts"
+                sandbox="allow-scripts allow-forms"
                 srcDoc={previewDoc || code}
                 className="flex-1 w-full bg-white"
               />

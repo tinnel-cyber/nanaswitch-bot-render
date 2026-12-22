@@ -117,13 +117,13 @@ export const UpsellModal: React.FC<UpsellModalProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 sm:p-6 animate-in fade-in duration-200"
+      className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 sm:p-6 animate-in fade-in duration-200 ui-backdrop-enter"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
     >
       <div 
-        className="w-full max-w-lg bg-gradient-to-b from-slate-900 via-[#0a0f1d] to-[#060913] border border-amber-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden text-slate-100"
+        className="w-full max-w-lg bg-gradient-to-b from-slate-900 via-[#0a0f1d] to-[#060913] border border-amber-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden text-slate-100 ui-modal-enter"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Halos lumineux d'ambiance dorée et violette */}

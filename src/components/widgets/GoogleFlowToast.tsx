@@ -62,7 +62,7 @@ export const GoogleFlowToast: React.FC = () => {
       id="google-flow-toast"
       role="status"
       aria-live="polite"
-      className="fixed top-3 sm:top-5 left-1/2 -translate-x-1/2 z-[10000] w-[94%] max-w-md bg-[#0d1527]/98 backdrop-blur-md border border-violet-500/50 shadow-2xl shadow-violet-950/70 rounded-2xl p-3 sm:p-3.5 animate-in fade-in slide-in-from-top-3 duration-200 select-none text-white"
+      className="fixed top-3 sm:top-5 left-1/2 -translate-x-1/2 z-[10000] w-[94%] max-w-md bg-[#0d1527]/98 backdrop-blur-md border border-violet-500/50 shadow-2xl shadow-violet-950/70 rounded-2xl p-3 sm:p-3.5 animate-in fade-in slide-in-from-top-3 duration-200 select-none text-white ui-toast-enter"
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">

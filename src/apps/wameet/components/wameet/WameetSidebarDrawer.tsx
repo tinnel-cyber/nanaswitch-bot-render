@@ -59,7 +59,7 @@ export const WameetSidebarDrawer: React.FC<WameetSidebarDrawerProps> = ({
     <div className="fixed inset-0 z-50 overflow-hidden select-none animate-in fade-in duration-200">
       {/* 1. L'Overlay : fond sombre flouté */}
       <div
-        className="bg-black/50 backdrop-blur-sm fixed inset-0 z-50 transition-opacity"
+        className="bg-black/50 backdrop-blur-sm fixed inset-0 z-50 transition-opacity ui-backdrop-enter"
         onClick={() => {
           playTapBeep();
           onClose();
@@ -69,7 +69,7 @@ export const WameetSidebarDrawer: React.FC<WameetSidebarDrawerProps> = ({
 
       {/* 2. Le Tiroir : glisse depuis la gauche w-4/5 max-w-sm h-full bg-white shadow-2xl */}
       <aside
-        className="w-4/5 max-w-sm h-full bg-white shadow-2xl transition-transform fixed inset-y-0 left-0 z-50 flex flex-col justify-between overflow-y-auto animate-in slide-in-from-left duration-250"
+        className="w-4/5 max-w-sm h-full bg-white shadow-2xl transition-transform fixed inset-y-0 left-0 z-50 flex flex-col justify-between overflow-y-auto animate-in slide-in-from-left duration-250 ui-drawer-enter"
         style={{
           paddingTop: 'calc(env(safe-area-inset-top, 0px) + 0.8rem)',
           paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.8rem)'

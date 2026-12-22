@@ -596,6 +596,11 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
   // 2. Inscription Unique (Nom, WhatsApp, Email, Mot de passe)
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!fullName.trim()) {
+      setErrorMessage('Veuillez renseigner votre nom complet.');
+      playCancelSound();
+      return;
+    }
     if (!emailInput.trim() || !passwordInput) {
       setErrorMessage('Veuillez renseigner votre email et mot de passe.');
       playCancelSound();
@@ -624,7 +629,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
 
     const dial = COUNTRY_DIAL_OPTIONS.find(c => c.code === selectedCountry)?.dialCode || '+226';
     const fullWhatsapp = whatsappNumber.startsWith('+') ? whatsappNumber : `${dial} ${whatsappNumber.trim()}`;
-    const resolvedDisplayName = fullName.trim() || expressStoreName.trim() || 'Vendeur Nanasore';
+    const resolvedDisplayName = fullName.trim();
     const consentAcceptedAt = new Date().toISOString();
     const consentedDocuments =
       onboardingTrack === 'agency_pro'
@@ -1638,23 +1643,23 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                     </div>
                   )}
 
-                  {/* Nom complet (affiché uniquement en mode Agence/Pro ; en Express le nom boutique suffit !) */}
-                  {onboardingTrack === 'agency_pro' && (
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                        <User className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                        Nom et Prénom :
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Ex: Ibrahim Konkobo"
-                        className="w-full bg-slate-50 border border-slate-300 focus:border-[#1D4ED8] focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
-                      />
-                    </div>
-                  )}
+                  {/* Nom complet obligatoire pour tous les parcours d'inscription vendeur */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                      Nom complet :
+                    </label>
+                    <input
+                      type="text"
+                      name="full_name"
+                      autoComplete="name"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Ex: Ibrahim Konkobo"
+                      className="w-full bg-slate-50 border border-slate-300 focus:border-[#1D4ED8] focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition"
+                    />
+                  </div>
 
                   {/* Numéro WhatsApp avec préfixe pays */}
                   <div>

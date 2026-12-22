@@ -368,7 +368,7 @@ Merci de confirmer la prise en charge et la livraison effectuée !`,
             children: [
               e.jsxs("div", {
                 className:
-                  "flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none",
+                  "flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none ui-snap-x",
                 children: [
                   e.jsxs("button", {
                     type: "button",
@@ -3202,7 +3202,7 @@ const tr = (x, h) => {
                   ],
                 }),
             e.jsxs("div", {
-              className: "grid grid-cols-2 lg:grid-cols-4 gap-4",
+              className: "grid grid-cols-2 lg:grid-cols-4 gap-4 ui-stagger",
               children: [
                 e.jsxs("div", {
                   className:
@@ -3375,13 +3375,13 @@ const tr = (x, h) => {
                     })
                   : e.jsx("div", {
                       className:
-                        "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-2",
+                        "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-2 ui-stagger",
                       children: h.map((t) =>
                         e.jsxs(
                           "div",
                           {
                             className:
-                              "p-3 bg-slate-950/70 border border-slate-800 rounded-2xl flex items-center gap-3 group hover:border-slate-700 transition",
+                              "p-3 bg-slate-950/70 border border-slate-800 rounded-2xl flex items-center gap-3 group hover:border-slate-700 transition interactive-card",
                             children: [
                               e.jsx("img", {
                                 src:

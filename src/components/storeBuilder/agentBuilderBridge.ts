@@ -98,21 +98,52 @@ export async function onApplyAgentResultToBuilder({
     }));
   }
 
-  // D. Insérer customCode (React TSX ou HTML) dans un bloc publiable custom_tsx_app
+  // D. Insérer ou mettre à jour customCode (React TSX ou HTML) dans un bloc publiable custom_tsx_app
   if (aiResult.customCode && aiResult.customCode.trim()) {
-    const customBlock = {
-      id: `tsx_${Date.now().toString(36)}`,
-      type: 'custom_tsx_app',
-      name: 'Composant React / App IA',
-      data: {
-        title: 'App / Composant IA',
-        code: aiResult.customCode,
-      },
-    };
-    setStepBlocks((prev) => ({
-      ...prev,
-      [activePageId]: [...(prev[activePageId] || []), customBlock],
-    }));
+    setStepBlocks((prev) => {
+      const pageBlocks = Array.isArray(prev[activePageId]) ? prev[activePageId] : [];
+      const targetIdx =
+        selectedBlockId
+          ? pageBlocks.findIndex((b) => b?.id === selectedBlockId && b?.type === 'custom_tsx_app')
+          : -1;
+      const existingAiIdx =
+        targetIdx >= 0
+          ? targetIdx
+          : pageBlocks.findIndex(
+              (b) => b?.type === 'custom_tsx_app' && typeof b?.id === 'string' && b.id.startsWith('tsx_')
+            );
+
+      if (existingAiIdx >= 0) {
+        const nextBlocks = [...pageBlocks];
+        const prevBlock = nextBlocks[existingAiIdx];
+        nextBlocks[existingAiIdx] = {
+          ...prevBlock,
+          data: {
+            ...(prevBlock.data || {}),
+            title: prevBlock.data?.title || 'App / Composant IA',
+            code: aiResult.customCode,
+          },
+        };
+        return {
+          ...prev,
+          [activePageId]: nextBlocks,
+        };
+      }
+
+      const customBlock = {
+        id: `tsx_${Date.now().toString(36)}`,
+        type: 'custom_tsx_app',
+        name: 'Composant React / App IA',
+        data: {
+          title: 'App / Composant IA',
+          code: aiResult.customCode,
+        },
+      };
+      return {
+        ...prev,
+        [activePageId]: [...pageBlocks, customBlock],
+      };
+    });
   }
 }
 
@@ -146,13 +177,13 @@ export async function runAgentAutoFixLoop({
   maxAttempts = 3,
 }: {
   initialPrompt: string;
-  provider: 'gemini' | 'openai' | 'anthropic';
+  provider: 'gemini' | 'openai' | 'anthropic' | 'openrouter';
   currentTree: any;
   appState: Record<string, any>;
   compileMonacoToSandboxDoc: (code: string) => Promise<{ ok: boolean; srcDoc: string; error?: string }>;
   callAiWorkflowAgent: (params: {
     prompt: string;
-    provider: 'gemini' | 'openai' | 'anthropic';
+    provider: 'gemini' | 'openai' | 'anthropic' | 'openrouter';
     currentTree: any;
     appState: Record<string, any>;
     lastRuntimeError?: string | null;
@@ -193,7 +224,7 @@ export async function runAgentAutoFixLoop({
 
     onStepUpdate?.(codeToTest, compiled.srcDoc, attempt);
 
-    const runtimeErr = await waitForSandboxRuntimeError(1500);
+    const runtimeErr = await waitForSandboxRuntimeError(4000);
     if (!runtimeErr) {
       return { success: true, attempts: attempt, result: latestResult, srcDoc: compiled.srcDoc };
     }
@@ -249,7 +280,7 @@ export async function compileCustomTsxBlocksForPublish(
   }
 
   const importMapTag = needsReactImportMap
-    ? `<script type="importmap">{"imports":{"react":"https://esm.sh/react@18.3.1","react/jsx-runtime":"https://esm.sh/react@18.3.1/jsx-runtime","react-dom/client":"https://esm.sh/react-dom@18.3.1/client","lucide-react":"https://esm.sh/lucide-react@0.460.0"}}</script>`
+    ? `<script src="https://cdn.tailwindcss.com"></script>\n<script type="importmap">{"imports":{"react":"https://esm.sh/react@18.3.1","react/jsx-runtime":"https://esm.sh/react@18.3.1/jsx-runtime","react-dom":"https://esm.sh/react-dom@18.3.1","react-dom/client":"https://esm.sh/react-dom@18.3.1/client","lucide-react":"https://esm.sh/lucide-react@0.460.0"}}</script>`
     : '';
 
   return { importMapTag, compiledHtmlBlocks: compiledScripts.join('\n') };

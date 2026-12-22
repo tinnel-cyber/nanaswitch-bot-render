@@ -15,6 +15,7 @@ import {
 } from '../../utils/supabaseDataService';
 import { getSuperAdminPlatformConfig, isSuperAdminLocally } from '../../services/superAdminService';
 import { formatCFA, playTapBeep, playValidationBeep, playCashChime } from '../../utils/audio';
+import { triggerHaptic } from '../../utils/motionHelpers';
 import { UltimateCheckout, PaymentSuccessDetails } from '../../services/nana-switch/payment/UltimateCheckout';
 import { PricingComparisonMatrix } from './pricing/PricingComparisonMatrix';
 import { calculateModularPrice, MODULAR_PILLARS } from '../../utils/planFeatures';
@@ -514,9 +515,9 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/85 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/85 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto ui-backdrop-enter">
       <div 
-        className="w-full max-w-2xl lg:max-w-3xl max-h-[92vh] overflow-y-auto overscroll-y-contain bg-slate-900 border border-slate-700/80 rounded-3xl px-5 sm:px-8 pt-6 pb-24 sm:pb-16 shadow-2xl text-slate-100 relative my-auto sm:my-6"
+        className="w-full max-w-2xl lg:max-w-3xl max-h-[92vh] overflow-y-auto overscroll-y-contain bg-slate-900 border border-slate-700/80 rounded-3xl px-5 sm:px-8 pt-6 pb-24 sm:pb-16 shadow-2xl text-slate-100 relative my-auto sm:my-6 ui-modal-enter"
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
         
@@ -851,7 +852,7 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
             {currentPlan.price === 0 || currentPlan.id === 'free' ? (
               <button
                 type="button"
-                onClick={handleActivateFreePlan}
+                onClick={() => { triggerHaptic('light'); handleActivateFreePlan(); }}
                 disabled={isProcessing}
                 className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 transition active:scale-98 cursor-pointer disabled:opacity-50"
               >
@@ -871,6 +872,7 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
               <button
                 type="button"
                 onClick={() => {
+                  triggerHaptic('light');
                   playTapBeep();
                   setFunnelStep('UPSELL');
                 }}

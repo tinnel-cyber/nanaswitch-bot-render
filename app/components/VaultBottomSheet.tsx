@@ -33,12 +33,12 @@ const BaseVaultBottomSheet: React.FC<VaultBottomSheetProps> = ({
   return (
     <div 
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm animate-in fade-in select-none"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm animate-in fade-in select-none ui-backdrop-enter"
     >
       <div className="absolute inset-0" />
       <div 
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-lg bg-gray-900 border-t-2 border-amber-500/40 rounded-t-3xl p-5 text-white shadow-2xl z-10 animate-in slide-in-from-bottom duration-300"
+        className="relative w-full max-w-lg bg-gray-900 border-t-2 border-amber-500/40 rounded-t-3xl p-5 text-white shadow-2xl z-10 animate-in slide-in-from-bottom duration-300 ui-sheet-enter"
       >
         <div className="w-12 h-1.5 bg-gray-600 rounded-full mx-auto mb-4" />
         <div className="flex justify-between items-center mb-4 pb-2 border-b border-white/10">

@@ -62,7 +62,7 @@ export const WameetNavigationDrawer: React.FC<WameetNavigationDrawerProps> = ({
     <div className="fixed inset-0 z-50 overflow-hidden select-none animate-in fade-in duration-200">
       {/* 1. Backdrop sombre flouté */}
       <div
-        className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity"
+        className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity ui-backdrop-enter"
         onClick={() => {
           playTapBeep();
           onClose();
@@ -71,7 +71,7 @@ export const WameetNavigationDrawer: React.FC<WameetNavigationDrawerProps> = ({
 
       {/* 2. Tiroir latéral gauche */}
       <div
-        className="relative w-80 max-w-[85vw] h-full bg-white shadow-2xl flex flex-col justify-between overflow-y-auto animate-in slide-in-from-left duration-250 z-10"
+        className="relative w-80 max-w-[85vw] h-full bg-white shadow-2xl flex flex-col justify-between overflow-y-auto animate-in slide-in-from-left duration-250 z-10 ui-drawer-enter"
         style={{
           paddingTop: 'calc(env(safe-area-inset-top, 0px) + 1rem)',
           paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)'

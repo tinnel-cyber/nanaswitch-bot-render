@@ -179,12 +179,12 @@ export const NanaAcademyDrawer: React.FC<NanaAcademyDrawerProps> = ({
     <div className="fixed inset-0 z-[99990] flex justify-end animate-in fade-in duration-200">
       {/* Arrière-plan semi-transparent */}
       <div 
-        className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm transition-opacity ui-backdrop-enter"
         onClick={onClose}
       />
 
       {/* Panneau tiroir latéral (Slide-over) */}
-      <div className="relative w-full max-w-2xl h-full bg-slate-900 border-l border-slate-700/80 shadow-2xl flex flex-col z-10 overflow-hidden text-slate-100">
+      <div className="relative w-full max-w-2xl h-full bg-slate-900 border-l border-slate-700/80 shadow-2xl flex flex-col z-10 overflow-hidden text-slate-100 ui-drawer-enter">
         
         {/* HEADER DU TIROIR */}
         <div className="p-4 sm:p-5 bg-gradient-to-r from-indigo-950 via-slate-900 to-purple-950 border-b border-indigo-500/30 flex items-start justify-between gap-4">
@@ -610,8 +610,8 @@ export const NanaAcademyDrawer: React.FC<NanaAcademyDrawerProps> = ({
 
       {/* MODAL LECTEUR VIDÉO COMPLET */}
       {viewingVideoModal && (
-        <div className="fixed inset-0 z-[100000] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="relative w-full max-w-3xl bg-slate-900 border border-indigo-500/50 rounded-2xl overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-[100000] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200 ui-backdrop-enter">
+          <div className="relative w-full max-w-3xl bg-slate-900 border border-indigo-500/50 rounded-2xl overflow-hidden shadow-2xl ui-modal-enter">
             {/* Header Modal */}
             <div className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">

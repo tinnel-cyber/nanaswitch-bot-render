@@ -165,12 +165,12 @@ export const WameetReelCheckoutDrawer: React.FC<WameetReelCheckoutDrawerProps> =
   return (
     <div
       onClick={onClose}
-      className="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex flex-col justify-end transition-all animate-in fade-in duration-200 select-none"
+      className="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex flex-col justify-end transition-all animate-in fade-in duration-200 select-none ui-backdrop-enter"
     >
       {/* Conteneur Bottom Sheet */}
       <div
         onClick={e => e.stopPropagation()}
-        className="w-full max-h-[88%] rounded-t-[32px] bg-white text-slate-900 border-t-4 border-[#2563EB] shadow-[0_-20px_50px_rgba(15,23,42,0.6)] flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-300"
+        className="w-full max-h-[88%] rounded-t-[32px] bg-white text-slate-900 border-t-4 border-[#2563EB] shadow-[0_-20px_50px_rgba(15,23,42,0.6)] flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-300 ui-sheet-enter"
       >
         {/* Poignée et En-tête */}
         <div className="pt-2.5 pb-2 px-5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/70">

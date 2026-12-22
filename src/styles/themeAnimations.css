@@ -74,7 +74,6 @@
   transform: translateY(20px);
   transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
               transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
 }
 
 .nana-reveal.nana-visible {
@@ -87,12 +86,13 @@
   transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
               box-shadow 0.32s ease,
               border-color 0.28s ease;
-  will-change: transform;
 }
 
-.nana-card-lift:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 20px 38px -14px rgba(15, 23, 42, 0.16);
+@media (hover: hover) and (pointer: fine) {
+  .nana-card-lift:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 20px 38px -14px rgba(15, 23, 42, 0.16);
+  }
 }
 
 /* 3. Pastille Live pulsante (Voir Direct) */
@@ -203,8 +203,8 @@
 }
 
 @keyframes nanaCinemaSpotlight {
-  0%, 100% { background-position: 0% 50%; filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.18)); }
-  50% { background-position: 100% 50%; filter: drop-shadow(0 0 18px rgba(251, 191, 36, 0.42)); }
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
 
 @keyframes nanaPortfolioAurora {
@@ -214,9 +214,9 @@
 }
 
 @keyframes nanaBroadcastPulse {
-  0% { background-position: 0% 50%; filter: drop-shadow(0 0 6px rgba(255, 42, 133, 0.22)); }
-  50% { background-position: 100% 50%; filter: drop-shadow(0 0 16px rgba(251, 113, 133, 0.48)); }
-  100% { background-position: 0% 50%; filter: drop-shadow(0 0 6px rgba(255, 42, 133, 0.22)); }
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 @keyframes nanaEmeraldVelvet {
@@ -415,6 +415,19 @@
   background-image: linear-gradient(110deg, #FFFFFF 0%, #BFDBFE 42%, #FDE68A 70%, #FFFFFF 100%);
   background-size: 240% auto;
   animation: nanaClassicSheen 6.5s ease-in-out infinite;
+}
+
+/* Mobile : conserve les dégradés statiques des titres mais stoppe les animations continues
+   background-position qui forcent un repaint CPU permanent pendant le scroll */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .nana-theme-root header h1,
+  .nana-theme-root section h1,
+  .nana-theme-root section h2,
+  .nana-theme-root main h2,
+  .nana-theme-root main > div h3,
+  .nana-theme-root .nana-hero-title {
+    animation: none !important;
+  }
 }
 
 /* Accessibilité : désactivation propre si l'utilisateur préfère les mouvements réduits */

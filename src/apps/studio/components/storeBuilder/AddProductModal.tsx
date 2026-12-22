@@ -71,6 +71,143 @@ const COMMON_CATEGORIES = [
 
 const PRESET_SIZES = ['50ml', '100ml', 'S', 'M', 'L', 'XL', '128 Go', '256 Go'];
 
+interface BulkProductDraft {
+  id: string;
+  sku: string;
+  name: string;
+  price: number;
+  stock: number;
+  category: string;
+  description: string;
+  richDescription?: string;
+  badge?: string;
+  keyFeatures?: string[];
+  imageUrl: string;
+  imageRef?: string;
+  gallery: string[];
+  galleryRefs?: string[];
+  status: 'draft' | 'ready';
+  selected: boolean;
+  aiLoading?: boolean;
+  aiError?: string;
+}
+
+function mergeSelectedDrafts(drafts: BulkProductDraft[]): BulkProductDraft[] {
+  const selected = drafts.filter((d) => d.selected);
+  if (selected.length < 2) return drafts;
+
+  const [primary, ...rest] = selected;
+  const extraImages = rest.flatMap((item) => [item.imageUrl, ...item.gallery]).filter(Boolean);
+  const removedIds = new Set(rest.map((r) => r.id));
+
+  return drafts
+    .filter((d) => !removedIds.has(d.id))
+    .map((d) =>
+      d.id === primary.id
+        ? {
+            ...d,
+            gallery: Array.from(new Set([...d.gallery, ...extraImages])),
+            selected: false,
+          }
+        : d
+    );
+}
+
+function parseCsvRows(csvText: string): Record<string, string>[] {
+  const lines = csvText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim());
+  if (lines.length < 2) return [];
+  const delim = lines[0].includes(';') ? ';' : lines[0].includes('\t') ? '\t' : ',';
+
+  const splitLine = (line: string) => {
+    const out: string[] = [];
+    let cur = '';
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (quoted && line[i + 1] === '"') { cur += '"'; i++; }
+        else quoted = !quoted;
+      } else if (ch === delim && !quoted) {
+        out.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  };
+
+  const headers = splitLine(lines[0]).map((h) => h.toLowerCase().trim());
+  return lines.slice(1).map((line) => {
+    const vals = splitLine(line);
+    const row: Record<string, string> = {};
+    headers.forEach((h, i) => { row[h] = vals[i] ?? ''; });
+    return row;
+  });
+}
+
+async function extractZipImages(zipFile: File): Promise<Map<string, Blob>> {
+  const w = window as any;
+  if (!w.JSZip) {
+    await new Promise<void>((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error('Chargement JSZip impossible'));
+      document.body.appendChild(s);
+    });
+  }
+  const zip = await w.JSZip.loadAsync(zipFile);
+  const map = new Map<string, Blob>();
+  for (const entry of Object.values(zip.files) as any[]) {
+    if (entry.dir || !/\.(jpe?g|png|webp|gif)$/i.test(entry.name)) continue;
+    const blob: Blob = await entry.async('blob');
+    const base = (entry.name.split('/').pop() || entry.name).toLowerCase();
+    map.set(base, blob);
+    map.set(base.replace(/\.[^.]+$/, ''), blob);
+  }
+  return map;
+}
+
+function resolveCsvField(row: Record<string, string>, aliases: string[]): string {
+  for (const key of aliases) {
+    if (row[key] !== undefined && String(row[key]).trim() !== '') {
+      return String(row[key]).trim();
+    }
+  }
+  return '';
+}
+
+function inferCategoryFromText(text: string, categories: string[]): string {
+  const low = text.toLowerCase();
+  const exact = categories.find((c) => c && c !== 'Divers' && low.includes(c.toLowerCase()));
+  if (exact) return exact;
+  const keywordMap: Array<[string, RegExp]> = [
+    ['Alimentation', /(riz|huile|pain|farine|pate|pâte|conserve|epice|épice|sucre|viande|poisson|miel|cafe|café|thé|aliment)/i],
+    ['Boissons', /(jus|eau|soda|boisson|bouteille|vin|sirop|nectar)/i],
+    ['Cosmétiques', /(serum|sérum|creme|crème|maquillage|rouge|parfum|huile corporelle|beaute|beauté|lotion|masque|gloss|fond de teint)/i],
+    ['Hygiène & Soins', /(savon|shampoing|dentifrice|deodorant|déodorant|gel douche|soin|hygiene|hygiène|brosse)/i],
+    ['High-Tech', /(telephone|téléphone|iphone|samsung|ecouteur|écouteur|casque|chargeur|cable|câble|pc|laptop|montre|tablette|tech|airpods|usb|bluetooth|batterie)/i],
+    ['Mode & Vêtements', /(robe|t-shirt|tshirt|chemise|pantalon|jean|chaussure|basket|sneaker|sac|veste|pull|casquette|chapeau|mode|wax|boubou|hijab|bijou|bague|collier)/i],
+    ['Entretien', /(lessive|javel|detergent|détergent|balai|serpillere|ménage|menage|nettoyant|liquide vaisselle)/i],
+    ['Snacks', /(biscuit|chips|chocolat|bonbon|snack|gateau|gâteau|noix|arachide)/i],
+  ];
+  for (const [cat, regex] of keywordMap) {
+    if (regex.test(low) && categories.includes(cat)) return cat;
+  }
+  return categories.includes('Divers') ? 'Divers' : (categories[0] || 'Divers');
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Lecture fichier impossible'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export const AddProductModal: React.FC<AddProductModalProps> = ({
   isOpen,
   onClose,
@@ -187,6 +324,22 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const [aiImagePrompt, setAiImagePrompt] = useState('');
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [aiImageError, setAiImageError] = useState<string | null>(null);
+
+  // Ajout en masse : Mode Téléphone (multi-photos) & Mode Ordinateur (CSV + ZIP)
+  const bulkCsvInputRef = useRef<HTMLInputElement>(null);
+  const bulkZipInputRef = useRef<HTMLInputElement>(null);
+  const bulkZipBlobsRef = useRef<Map<string, Blob>>(new Map());
+  const bulkPreviewBlobMapRef = useRef<Map<string, Blob>>(new Map());
+  const [bulkMode, setBulkMode] = useState<'none' | 'mobile' | 'desktop'>('none');
+  const [bulkDrafts, setBulkDrafts] = useState<BulkProductDraft[]>([]);
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+  const [bulkStatusMsg, setBulkStatusMsg] = useState<string | null>(null);
+  const [bulkZipCount, setBulkZipCount] = useState(0);
+
+  const availableCategories = useMemo(
+    () => Array.from(new Set([...COMMON_CATEGORIES, ...existingCategories.filter((c) => c && c !== 'TOUS')])),
+    [existingCategories]
+  );
 
   // Chargement des tunnels du vendeur
   useEffect(() => {
@@ -464,6 +617,61 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     return prods.filter((p: any) => p && p.id !== currentId).slice(0, 10);
   }, [availableProducts, storeId, currentUser, productToEdit]);
 
+  // Nettoyage des URLs d'aperçu locales créées pour les brouillons en masse
+  useEffect(() => {
+    if (!isOpen) {
+      bulkPreviewBlobMapRef.current.forEach((_, url) => {
+        if (url.startsWith('blob:')) {
+          try { URL.revokeObjectURL(url); } catch {}
+        }
+      });
+      bulkPreviewBlobMapRef.current.clear();
+    }
+  }, [isOpen]);
+
+  const detectOfferType = () =>
+    activeStoreThemeId?.includes('service') || localStorage.getItem('nana_express_onboarding_track') === 'service'
+      ? 'service'
+      : activeStoreThemeId?.includes('digital') || localStorage.getItem('nana_express_onboarding_track') === 'digital'
+      ? 'digital'
+      : activeStoreThemeId?.includes('livestream') || localStorage.getItem('nana_express_onboarding_track') === 'livestream'
+      ? 'livestream'
+      : 'ecommerce';
+
+  // Appel centralisé vers la vraie IA Gemini existante (/api/ai/product-description)
+  const requestProductAi = async (params: {
+    productName?: string;
+    category?: string;
+    price?: number;
+    userPrompt?: string;
+    existingDescription?: string;
+    imageUrl?: string;
+    imageBase64?: string;
+    tone?: string;
+  }) => {
+    const aiRes = await fetch('/api/ai/product-description', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        productName: (params.productName || '').trim(),
+        category: params.category || '',
+        price: Number(params.price) || 0,
+        offerType: detectOfferType(),
+        tone: params.tone || 'court',
+        userPrompt: params.userPrompt || '',
+        existingDescription: params.existingDescription || '',
+        imageUrl: params.imageUrl || '',
+        imageBase64: params.imageBase64 || '',
+        mode: 'generate',
+      }),
+    });
+    if (!aiRes.ok) {
+      const errData = await aiRes.json().catch(() => ({}));
+      throw new Error(errData?.error || 'Impossible de générer la description IA pour le moment.');
+    }
+    return aiRes.json();
+  };
+
   // Génération complète en 1 clic grâce à la vraie IA Gemini (/api/ai/product-description)
   const handleGenerateAllWithAi = async () => {
     playTapBeep();
@@ -471,34 +679,16 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     setErrorMsg(null);
     try {
       const prodName = name.trim();
-
-      const detectedOfferType =
-        activeStoreThemeId?.includes('service') || localStorage.getItem('nana_express_onboarding_track') === 'service'
-          ? 'service'
-          : activeStoreThemeId?.includes('digital') || localStorage.getItem('nana_express_onboarding_track') === 'digital'
-          ? 'digital'
-          : activeStoreThemeId?.includes('livestream') || localStorage.getItem('nana_express_onboarding_track') === 'livestream'
-          ? 'livestream'
-          : 'ecommerce';
-
-      const aiRes = await fetch('/api/ai/product-description', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      try {
+        const aiData = await requestProductAi({
           productName: prodName,
           category,
           price: Number(sellingPrice) || 0,
-          offerType: detectedOfferType,
-          tone: 'court',
           userPrompt: keyFeatures.filter(Boolean).join(', '),
           existingDescription: richDescription || description || '',
           imageUrl: photoUrl || '',
-          mode: 'generate',
-        }),
-      });
-
-      if (aiRes.ok) {
-        const aiData = await aiRes.json();
+          tone: 'court',
+        });
         if (!prodName && aiData?.suggestedName) {
           setName(aiData.suggestedName);
         }
@@ -512,9 +702,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         if (!badge && aiData?.badge) {
           setBadge(aiData.badge);
         }
-      } else {
-        const errData = await aiRes.json().catch(() => ({}));
-        setErrorMsg(errData?.error || 'Impossible de générer la description IA pour le moment.');
+      } catch (aiErr: any) {
+        setErrorMsg(aiErr?.message || 'Impossible de générer la description IA pour le moment.');
       }
 
       if (!photoUrl) {
@@ -574,12 +763,137 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     }
   };
 
+  const updateBulkDraft = (id: string, patch: Partial<BulkProductDraft>) => {
+    setBulkDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+  };
+
+  const removeBulkDraft = (id: string) => {
+    playTapBeep();
+    setBulkDrafts((prev) => prev.filter((d) => d.id !== id));
+  };
+
+  const generateAiForDraft = async (draft: BulkProductDraft, idx: number, total: number, file?: File) => {
+    updateBulkDraft(draft.id, { aiLoading: true, aiError: undefined });
+    try {
+      let imageBase64 = '';
+      if (file) {
+        try {
+          imageBase64 = await readFileAsDataUrl(file);
+        } catch {}
+      }
+      const cleanBaseName = file
+        ? file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim()
+        : draft.name;
+      const aiData = await requestProductAi({
+        productName: file ? '' : draft.name,
+        category: '',
+        price: draft.price || 0,
+        userPrompt: `Article #${idx + 1}/${total}${cleanBaseName ? ` (indice: ${cleanBaseName})` : ''}. Rédige un titre, une description et des arguments UNIQUES et distincts des autres articles du lot. Catégories disponibles: ${availableCategories.join(', ')}.`,
+        imageUrl: draft.imageUrl.startsWith('blob:') ? '' : draft.imageUrl,
+        imageBase64,
+        tone: 'court',
+      });
+      const plainDesc = stripHtmlToPlainText(aiData?.html || '').trim();
+      const suggestedTitle = (aiData?.suggestedName || '').trim() || cleanBaseName || `Produit ${idx + 1}`;
+      const inferredCategory =
+        (typeof aiData?.category === 'string' && aiData.category.trim()) ||
+        inferCategoryFromText(`${suggestedTitle} ${plainDesc} ${cleanBaseName}`, availableCategories);
+      updateBulkDraft(draft.id, {
+        name: suggestedTitle,
+        category: inferredCategory,
+        description: plainDesc,
+        richDescription: aiData?.html || '',
+        badge: typeof aiData?.badge === 'string' ? aiData.badge : '',
+        keyFeatures: Array.isArray(aiData?.keyFeatures) ? aiData.keyFeatures : [],
+        status: 'ready',
+        aiLoading: false,
+      });
+      return { suggestedTitle };
+    } catch (err: any) {
+      updateBulkDraft(draft.id, {
+        aiLoading: false,
+        aiError: err?.message || 'IA indisponible',
+      });
+      return null;
+    }
+  };
+
+  const handleBulkMobilePhotos = async (files: File[]) => {
+    if (!files.length) return;
+    setBulkMode('mobile');
+    setErrorMsg(null);
+    setBulkProcessing(true);
+    setBulkStatusMsg(`Préparation de ${files.length} photo(s) et analyse IA individuelle...`);
+
+    const created: Array<{ draft: BulkProductDraft; file: File }> = files.map((file, i) => {
+      const previewUrl = URL.createObjectURL(file);
+      bulkPreviewBlobMapRef.current.set(previewUrl, file);
+      const baseTitle = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+      const draft: BulkProductDraft = {
+        id: `bulk_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`,
+        sku: '',
+        name: baseTitle || `Produit ${i + 1}`,
+        price: 0,
+        stock: 10,
+        category: inferCategoryFromText(baseTitle, availableCategories),
+        description: '',
+        imageUrl: previewUrl,
+        gallery: [],
+        status: 'draft',
+        selected: false,
+        aiLoading: true,
+      };
+      return { draft, file };
+    });
+
+    setBulkDrafts((prev) => [...prev, ...created.map((c) => c.draft)]);
+
+    const seenNames = new Set<string>(bulkDrafts.map((d) => d.name.trim().toLowerCase()).filter(Boolean));
+    for (let i = 0; i < created.length; i++) {
+      const { draft, file } = created[i];
+      setBulkStatusMsg(`IA en cours : image ${i + 1}/${created.length} (${file.name})...`);
+
+      // Upload image via le pipeline cloud existant
+      let finalUrl = draft.imageUrl;
+      try {
+        const res = await uploadProductImageToCloud(file, 1600, { folder: 'product-images' });
+        if (res?.url) {
+          finalUrl = res.url;
+          updateBulkDraft(draft.id, { imageUrl: res.url });
+        }
+      } catch (upErr) {
+        console.warn('[AddProductModal] Upload multi-photo différé:', upErr);
+      }
+
+      // Appel IA distinct par image pour titre, catégorie & description uniques
+      const aiResult = await generateAiForDraft({ ...draft, imageUrl: finalUrl }, i, created.length, file);
+      if (aiResult?.suggestedTitle) {
+        const lower = aiResult.suggestedTitle.toLowerCase();
+        if (seenNames.has(lower)) {
+          updateBulkDraft(draft.id, { name: `${aiResult.suggestedTitle} (${i + 1})` });
+        } else {
+          seenNames.add(lower);
+        }
+      }
+    }
+
+    setBulkProcessing(false);
+    setBulkStatusMsg(`${created.length} brouillon(s) prêt(s). Cochez les photos d'un même produit pour les regrouper.`);
+    playValidationBeep();
+  };
+
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file) return;
+    if (files.length === 0) return;
 
     playTapBeep();
+    if (!productToEdit && (files.length > 1 || bulkMode === 'mobile')) {
+      await handleBulkMobilePhotos(files);
+      return;
+    }
+
+    const file = files[0];
     const previewUrl = URL.createObjectURL(file);
     setPendingCrop({
       src: previewUrl,
@@ -587,6 +901,332 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       fileName: file.name,
       isObjectUrl: true,
     });
+  };
+
+  const registerZipBlobPreview = (blob: Blob): string => {
+    const url = URL.createObjectURL(blob);
+    bulkPreviewBlobMapRef.current.set(url, blob);
+    return url;
+  };
+
+  const matchImagesFromZipMap = (
+    sku: string,
+    imageRef: string,
+    galleryRefs: string[],
+    zipMap: Map<string, Blob>
+  ): { imageUrl: string; gallery: string[] } => {
+    const findBlob = (raw: string): Blob | undefined => {
+      const k = raw.trim().toLowerCase();
+      if (!k) return undefined;
+      const base = (k.split('/').pop() || k).toLowerCase();
+      return zipMap.get(base) || zipMap.get(base.replace(/\.[^.]+$/, ''));
+    };
+
+    let mainUrl = /^https?:\/\//i.test(imageRef) ? imageRef : '';
+    const extraUrls: string[] = [];
+
+    if (!mainUrl && imageRef) {
+      const b = findBlob(imageRef);
+      if (b) mainUrl = registerZipBlobPreview(b);
+    }
+
+    if (sku) {
+      const skuLow = sku.trim().toLowerCase();
+      if (!mainUrl) {
+        const direct = zipMap.get(skuLow);
+        if (direct) mainUrl = registerZipBlobPreview(direct);
+      }
+      // Appariement des vues secondaires : SKU_1, SKU-2, etc.
+      const seenBlobs = new Set<Blob>();
+      const sortedEntries = Array.from(zipMap.entries())
+        .filter(([k]) => !k.includes('.') && (k === skuLow || k.startsWith(`${skuLow}_`) || k.startsWith(`${skuLow}-`)))
+        .sort(([a], [b]) => a.localeCompare(b));
+      for (const [, blob] of sortedEntries) {
+        if (seenBlobs.has(blob)) continue;
+        seenBlobs.add(blob);
+        if (!mainUrl) mainUrl = registerZipBlobPreview(blob);
+        else extraUrls.push(registerZipBlobPreview(blob));
+      }
+    }
+
+    for (const ref of galleryRefs) {
+      if (/^https?:\/\//i.test(ref)) extraUrls.push(ref);
+      else {
+        const b = findBlob(ref);
+        if (b) extraUrls.push(registerZipBlobPreview(b));
+      }
+    }
+
+    return { imageUrl: mainUrl, gallery: Array.from(new Set(extraUrls.filter(Boolean))) };
+  };
+
+  const handleBulkCsvImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    playTapBeep();
+    setErrorMsg(null);
+    setBulkMode('desktop');
+    try {
+      const text = await file.text();
+      const rows = parseCsvRows(text);
+      if (rows.length === 0) {
+        setErrorMsg('CSV vide ou invalide. Vérifiez la ligne d’en-tête et le séparateur (, ou ;).');
+        return;
+      }
+      const zipMap = bulkZipBlobsRef.current;
+      const imported: BulkProductDraft[] = rows.map((row, i) => {
+        const sku = resolveCsvField(row, ['sku', 'ref', 'reference', 'référence', 'code']);
+        const nameVal = resolveCsvField(row, ['name', 'nom', 'title', 'titre', 'produit', 'article']);
+        const catVal = resolveCsvField(row, ['category', 'categorie', 'catégorie']);
+        const priceRaw = resolveCsvField(row, ['price', 'prix', 'sellingprice', 'tarif', 'montant']).replace(/\s/g, '').replace(',', '.');
+        const stockRaw = resolveCsvField(row, ['stock', 'qty', 'quantite', 'quantité']);
+        const descVal = resolveCsvField(row, ['description', 'desc', 'details', 'détails']);
+        const imgRef = resolveCsvField(row, ['image', 'image_url', 'imageurl', 'photo', 'filename', 'fichier']);
+        const galRaw = resolveCsvField(row, ['gallery', 'galerie', 'images']);
+        const galRefs = galRaw ? galRaw.split(/[|;]/).map((s) => s.trim()).filter(Boolean) : [];
+        const matched = matchImagesFromZipMap(sku, imgRef, galRefs, zipMap);
+        return {
+          id: `csv_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+          sku,
+          name: nameVal || sku || `Produit CSV ${i + 1}`,
+          price: Math.max(0, Number(priceRaw) || 0),
+          stock: Math.max(0, parseInt(stockRaw, 10) || 0),
+          category: catVal || inferCategoryFromText(`${nameVal} ${descVal}`, availableCategories),
+          description: descVal,
+          imageUrl: matched.imageUrl || (!/^https?:\/\//i.test(imgRef) ? '' : imgRef),
+          imageRef: imgRef || undefined,
+          gallery: matched.gallery,
+          galleryRefs: galRefs.length > 0 ? galRefs : undefined,
+          status: nameVal && Number(priceRaw) > 0 ? 'ready' : 'draft',
+          selected: false,
+        };
+      });
+      setBulkDrafts(imported);
+      const matchedCount = imported.filter((d) => Boolean(d.imageUrl)).length;
+      setBulkStatusMsg(`${imported.length} ligne(s) CSV importée(s)${zipMap.size > 0 ? ` • ${matchedCount} image(s) appariée(s) depuis le ZIP` : ''}.`);
+      playValidationBeep();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Erreur lors de la lecture du CSV.');
+    }
+  };
+
+  const handleBulkZipImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    playTapBeep();
+    setErrorMsg(null);
+    setBulkMode('desktop');
+    setBulkProcessing(true);
+    setBulkStatusMsg('Extraction du ZIP d’images en cours...');
+    try {
+      const zipMap = await extractZipImages(file);
+      bulkZipBlobsRef.current = zipMap;
+      const uniqueFiles = new Set(Array.from(zipMap.values())).size;
+      setBulkZipCount(uniqueFiles);
+
+      let matchedCount = 0;
+      setBulkDrafts((prev) =>
+        prev.map((d) => {
+          if (d.imageUrl && d.imageUrl.startsWith('http')) return d;
+          const m = matchImagesFromZipMap(d.sku, d.imageRef || d.name, d.galleryRefs || [], zipMap);
+          const nextImg = d.imageUrl || m.imageUrl;
+          const nextGal = Array.from(new Set([...d.gallery, ...m.gallery.filter((u) => u !== nextImg)]));
+          if (nextImg) matchedCount++;
+          return { ...d, imageUrl: nextImg, gallery: nextGal };
+        })
+      );
+      setBulkStatusMsg(`${uniqueFiles} image(s) extraite(s) du ZIP${bulkDrafts.length > 0 ? ` • ${matchedCount}/${bulkDrafts.length} produit(s) apparié(s)` : '. Importez maintenant votre CSV.'}`);
+      playValidationBeep();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Erreur lors de l’extraction du ZIP.');
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
+
+  const handleMergeBulkSelection = () => {
+    const count = bulkDrafts.filter((d) => d.selected).length;
+    if (count < 2) return;
+    playTapBeep();
+    setBulkDrafts((prev) => mergeSelectedDrafts(prev));
+    setBulkStatusMsg(`${count} brouillons regroupés : les images supplémentaires sont dans la galerie.`);
+    playValidationBeep();
+  };
+
+  const handleRunAiOnBulkDrafts = async () => {
+    const targets = bulkDrafts.filter((d) => d.selected || !d.description.trim());
+    if (targets.length === 0) return;
+    playTapBeep();
+    setBulkProcessing(true);
+    for (let i = 0; i < targets.length; i++) {
+      setBulkStatusMsg(`IA sur ${i + 1}/${targets.length} : ${targets[i].name}...`);
+      await generateAiForDraft(targets[i], i, targets.length);
+    }
+    setBulkProcessing(false);
+    setBulkStatusMsg(`Enrichissement IA terminé sur ${targets.length} ligne(s).`);
+    playValidationBeep();
+  };
+
+  const handlePublishBulkDrafts = async () => {
+    if (checkAndBlockDemoAction(currentUser)) {
+      onClose();
+      return;
+    }
+    setErrorMsg(null);
+    if (bulkDrafts.length === 0) return;
+
+    const invalid = bulkDrafts.find((d) => !d.name.trim() || !(Number(d.price) > 0));
+    if (invalid) {
+      setErrorMsg(`Complétez le nom et un prix > 0 F CFA pour : « ${invalid.name || 'Sans nom'} ».`);
+      return;
+    }
+
+    if (isFreePlan(subscription) && (currentProductCount || 0) + bulkDrafts.length > 3) {
+      triggerLimitReachedUpsell('PRODUCTS', currentProductCount || 0, 3, 'produits');
+      return;
+    }
+
+    setBulkProcessing(true);
+    playTapBeep();
+    try {
+      const resolvedStoreId = storeId || currentUser?.storeId || 'store-nana-1';
+      const uploadIfLocalBlob = async (url: string, fallbackName: string): Promise<string> => {
+        if (!url || !url.startsWith('blob:')) return url;
+        const blob = bulkPreviewBlobMapRef.current.get(url);
+        if (!blob) return '';
+        const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+        const safeName = `${fallbackName.replace(/[^a-z0-9-_]+/gi, '_').slice(0, 32) || 'product'}.${ext}`;
+        const f = blob instanceof File ? blob : new File([blob], safeName, { type: blob.type || 'image/jpeg' });
+        const res = await uploadProductImageToCloud(f, 1600, { folder: 'product-images' });
+        return res?.url || '';
+      };
+
+      const builtProducts: Array<InventoryProduct & { sku?: string; gallery?: string[]; status?: string }> = [];
+      for (let i = 0; i < bulkDrafts.length; i++) {
+        const d = bulkDrafts[i];
+        setBulkStatusMsg(`Publication ${i + 1}/${bulkDrafts.length} : ${d.name}...`);
+        const trimmedName = d.name.trim();
+        const priceNum = Number(d.price);
+        const resolvedCat = d.category.trim() || 'Divers';
+        const productId = typeof crypto !== 'undefined' && crypto.randomUUID
+          ? `prod-${crypto.randomUUID()}`
+          : `prod-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`;
+        const finalSlug = ensureMandatoryProductSlug({ id: productId, name: trimmedName });
+        const uploadedMain = await uploadIfLocalBlob(d.imageUrl, d.sku || trimmedName);
+        const uploadedGallery: string[] = [];
+        for (let g = 0; g < d.gallery.length; g++) {
+          const gu = await uploadIfLocalBlob(d.gallery[g], `${d.sku || trimmedName}_g${g + 1}`);
+          if (gu && gu !== uploadedMain && !uploadedGallery.includes(gu)) uploadedGallery.push(gu);
+        }
+        const plainDesc = stripHtmlToPlainText(d.description || d.richDescription || '').trim();
+        const richHtml = d.richDescription && plainDesc === stripHtmlToPlainText(d.richDescription).trim()
+          ? d.richDescription
+          : plainDesc ? `<p>${plainDesc.replace(/\n/g, '<br/>')}</p>` : '';
+
+        builtProducts.push({
+          id: productId,
+          storeId: resolvedStoreId,
+          slug: finalSlug,
+          productSlug: finalSlug,
+          name: trimmedName,
+          category: resolvedCat,
+          sellingPrice: priceNum,
+          costPrice: Math.round(priceNum * 0.75),
+          stock: Math.max(0, Number(d.stock) || 0),
+          unit: 'pièce',
+          keywords: [trimmedName.toLowerCase(), resolvedCat.toLowerCase(), d.sku.toLowerCase(), ...trimmedName.toLowerCase().split(/\s+/)].filter(Boolean),
+          photoUrl: uploadedMain || '',
+          description: plainDesc,
+          richDescription: richHtml,
+          shortDescription: plainDesc.slice(0, 160),
+          badge: d.badge || '',
+          keyFeatures: d.keyFeatures && d.keyFeatures.length > 0 ? d.keyFeatures : undefined,
+          mediaSlides: uploadedGallery.map((url, idx) => ({ id: `gal_${Date.now()}_${i}_${idx}`, type: 'image' as const, url })),
+          images: Array.from(new Set([uploadedMain, ...uploadedGallery].filter(Boolean))),
+          sku: d.sku || undefined,
+          gallery: uploadedGallery,
+          status: 'published',
+        } as any);
+      }
+
+      // 1. Sauvegarde locale groupée sans écrasement
+      try {
+        const customKey = `nana_tenant_${resolvedStoreId}_custom_store_products`;
+        const existingCustom: InventoryProduct[] = JSON.parse(localStorage.getItem(customKey) || '[]');
+        const newIds = new Set(builtProducts.map((p) => p.id));
+        const updatedCustom = [...builtProducts, ...existingCustom.filter((p) => !newIds.has(p.id))];
+        localStorage.setItem(customKey, JSON.stringify(updatedCustom));
+
+        const invKey = `nana_tenant_${resolvedStoreId}_inventory`;
+        const existingInv: InventoryProduct[] = JSON.parse(localStorage.getItem(invKey) || '[]');
+        const updatedInv = [...builtProducts, ...existingInv.filter((p) => !newIds.has(p.id))];
+        localStorage.setItem(invKey, JSON.stringify(updatedInv));
+
+        // 2. Persistance Supabase app_registry + table products (avec fallback si sku/gallery/status absents)
+        try {
+          await supabase.from('app_registry').upsert({
+            key: `products_${resolvedStoreId}`,
+            name: 'store_products',
+            tenant_id: resolvedStoreId,
+            module_key: 'products',
+            config_json: { products: updatedCustom, updated_at: new Date().toISOString() },
+            updated_at: new Date().toISOString(),
+          }, { onConflict: 'key' });
+
+          const cleanSlug = (storeSlug || resolvedStoreId).replace(/^store-/, '');
+          if (cleanSlug && cleanSlug !== resolvedStoreId) {
+            await supabase.from('app_registry').upsert({
+              key: `products_${cleanSlug}`,
+              name: 'store_products',
+              tenant_id: cleanSlug,
+              module_key: 'products',
+              config_json: { products: updatedCustom, updated_at: new Date().toISOString() },
+              updated_at: new Date().toISOString(),
+            }, { onConflict: 'key' });
+          }
+
+          const isStoreUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resolvedStoreId);
+          for (const prod of builtProducts) {
+            const prodUuid = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : undefined;
+            if (!prodUuid) continue;
+            const baseRow: Record<string, any> = {
+              id: prodUuid,
+              name: prod.name,
+              price: prod.sellingPrice,
+              stock: prod.stock,
+              image_url: prod.photoUrl || '',
+              vendor_id: resolvedStoreId,
+              slug: prod.slug,
+              ...(isStoreUUID ? { tenant_id: resolvedStoreId } : {}),
+            };
+            const { error: upErr } = await supabase.from('products').upsert({
+              ...baseRow,
+              sku: prod.sku || null,
+              gallery: prod.gallery || [],
+              status: 'published',
+            }, { onConflict: 'id' });
+            if (upErr && /sku|gallery|status|PGRST204|42703/i.test(`${upErr.code || ''} ${upErr.message || ''}`)) {
+              await supabase.from('products').upsert(baseRow, { onConflict: 'id' });
+            }
+          }
+        } catch (sbErr) {
+          console.warn('[Studio Supabase] Erreur persistance lot produits :', sbErr);
+        }
+      } catch {}
+
+      playValidationBeep();
+      builtProducts.forEach((p) => onProductAdded(p));
+      setBulkDrafts([]);
+      setBulkStatusMsg(null);
+      setBulkMode('none');
+      onClose();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Erreur lors de la publication groupée.');
+    } finally {
+      setBulkProcessing(false);
+    }
   };
 
   const handleCopyFunnelLink = async () => {
@@ -945,7 +1585,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           '--accent-badge': '#EFF6FF',
           colorScheme: 'light',
         } as React.CSSProperties}
-        className="w-full max-w-2xl bg-[#F8F9FA] border border-[#E2E8F0] rounded-3xl overflow-hidden shadow-2xl relative max-h-[94vh] flex flex-col text-[#0F172A] antialiased selection:bg-[#1D4ED8] selection:text-white"
+        className={`w-full ${bulkMode === 'desktop' ? 'max-w-5xl' : 'max-w-2xl'} bg-[#F8F9FA] border border-[#E2E8F0] rounded-3xl overflow-hidden shadow-2xl relative max-h-[94vh] flex flex-col text-[#0F172A] antialiased selection:bg-[#1D4ED8] selection:text-white transition-all`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* En-tête de la Modale — même style propre que le Tableau de Bord Étudiant */}
@@ -982,6 +1622,379 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
         {/* Corps du Formulaire Scrollable */}
         <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1 text-xs bg-[#F8F9FA]">
+          {/* Sélecteur Mode Ajout (Fiche unique / Multi-photos Mobile / Import CSV+ZIP PC) */}
+          {!productToEdit && (
+            <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <button
+                type="button"
+                onClick={() => { playTapBeep(); setBulkMode('none'); }}
+                className={`flex-1 min-w-[110px] py-1.5 px-2.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+                  bulkMode === 'none' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Fiche unique
+              </button>
+              <button
+                type="button"
+                onClick={() => { playTapBeep(); setBulkMode('mobile'); }}
+                className={`flex-1 min-w-[130px] py-1.5 px-2.5 rounded-xl text-[11px] font-bold transition cursor-pointer flex items-center justify-center gap-1 ${
+                  bulkMode === 'mobile' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Multi-photos (Mobile)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { playTapBeep(); setBulkMode('desktop'); }}
+                className={`flex-1 min-w-[140px] py-1.5 px-2.5 rounded-xl text-[11px] font-bold transition cursor-pointer flex items-center justify-center gap-1 ${
+                  bulkMode === 'desktop' ? 'bg-[#1D4ED8] text-white' : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Import CSV + ZIP (PC)</span>
+              </button>
+            </div>
+          )}
+
+          {/* Inputs cachés pour l'import CSV + ZIP */}
+          <input ref={bulkCsvInputRef} type="file" accept=".csv,.tsv,text/csv" className="hidden" onChange={handleBulkCsvImport} />
+          <input ref={bulkZipInputRef} type="file" accept=".zip,application/zip" className="hidden" onChange={handleBulkZipImport} />
+
+          {/* Panneau Bulk (Mobile Multi-photos & Ordinateur CSV+ZIP) */}
+          {!productToEdit && bulkMode !== 'none' && (
+            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
+                <div>
+                  <h3 className="font-extrabold text-sm text-[#0F172A]">
+                    {bulkMode === 'mobile' ? 'Ajout rapide multi-photos (Téléphone)' : 'Import en masse CSV + ZIP (Ordinateur)'}
+                  </h3>
+                  <p className="text-[10.5px] text-slate-500">
+                    {bulkMode === 'mobile'
+                      ? 'Sélectionnez plusieurs photos : l’IA pré-remplit chaque brouillon séparément.'
+                      : 'CSV (, ou ;) + ZIP d’images appariées automatiquement par SKU ou nom de fichier.'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {bulkMode === 'mobile' ? (
+                    <button
+                      type="button"
+                      disabled={bulkProcessing}
+                      onClick={() => { playTapBeep(); fileInputRef.current?.click(); }}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>+ Sélectionner des photos</span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={bulkProcessing}
+                        onClick={() => { playTapBeep(); bulkCsvInputRef.current?.click(); }}
+                        className="bg-[#1D4ED8] hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Importer CSV</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={bulkProcessing}
+                        onClick={() => { playTapBeep(); bulkZipInputRef.current?.click(); }}
+                        className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Package className="w-3.5 h-3.5" />
+                        <span>Importer ZIP{bulkZipCount > 0 ? ` (${bulkZipCount})` : ''}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {errorMsg && (
+                <div className="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 flex items-center gap-2 text-rose-700 text-[11px] font-semibold">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              {bulkStatusMsg && (
+                <div className="bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-[11px] font-semibold text-[#1D4ED8] flex items-center gap-2">
+                  {bulkProcessing && <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />}
+                  <span>{bulkStatusMsg}</span>
+                </div>
+              )}
+
+              {bulkDrafts.length > 0 && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-[#E2E8F0] rounded-xl px-3 py-2">
+                    <span className="text-[11px] font-bold text-slate-700">
+                      {bulkDrafts.length} produit(s) • {bulkDrafts.filter((d) => d.selected).length} coché(s)
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={bulkDrafts.filter((d) => d.selected).length < 2 || bulkProcessing}
+                        onClick={handleMergeBulkSelection}
+                        className="bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1.5 rounded-lg font-bold text-[11px] flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        <span>Regrouper la sélection</span>
+                      </button>
+                      {bulkMode === 'desktop' && (
+                        <button
+                          type="button"
+                          disabled={bulkProcessing}
+                          onClick={handleRunAiOnBulkDrafts}
+                          className="bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#1D4ED8] px-2.5 py-1.5 rounded-lg font-bold text-[11px] flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                        >
+                          <Bot className="w-3.5 h-3.5" />
+                          <span>IA (sélection / vides)</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={bulkProcessing}
+                        onClick={() => { setBulkDrafts([]); setBulkStatusMsg(null); }}
+                        className="text-rose-600 hover:bg-rose-50 px-2 py-1.5 rounded-lg font-bold text-[11px] cursor-pointer disabled:opacity-40"
+                      >
+                        Vider
+                      </button>
+                    </div>
+                  </div>
+
+                  {bulkMode === 'mobile' ? (
+                    <div className="space-y-2.5 max-h-[52vh] overflow-y-auto pr-1">
+                      {bulkDrafts.map((d, idx) => (
+                        <div key={d.id} className={`border rounded-2xl p-3 space-y-2 ${d.selected ? 'border-amber-400 bg-amber-50/40' : 'border-[#E2E8F0] bg-white'}`}>
+                          <div className="flex items-start gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={d.selected}
+                              onChange={(e) => updateBulkDraft(d.id, { selected: e.target.checked })}
+                              className="mt-1 w-4 h-4 accent-amber-500 cursor-pointer shrink-0"
+                            />
+                            <div className="relative w-14 h-14 rounded-xl overflow-hidden bg-slate-100 border border-[#E2E8F0] shrink-0">
+                              {d.imageUrl ? (
+                                <img src={d.imageUrl} alt={d.name} className="w-full h-full object-cover" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-slate-400"><Camera className="w-4 h-4" /></div>
+                              )}
+                              {d.gallery.length > 0 && (
+                                <span className="absolute bottom-0 right-0 bg-slate-900/80 text-white text-[9px] font-black px-1 rounded-tl">
+                                  +{d.gallery.length}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0 space-y-1.5">
+                              <input
+                                type="text"
+                                value={d.name}
+                                onChange={(e) => updateBulkDraft(d.id, { name: e.target.value })}
+                                placeholder="Nom du produit"
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] text-xs font-bold bg-white focus:border-[#1D4ED8] focus:outline-none"
+                              />
+                              <div className="grid grid-cols-3 gap-1.5">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={d.price || ''}
+                                  onChange={(e) => updateBulkDraft(d.id, { price: Number(e.target.value) || 0 })}
+                                  placeholder="Prix F CFA"
+                                  className="px-2 py-1 rounded-lg border border-[#E2E8F0] text-[11px] font-bold bg-white focus:border-[#1D4ED8] focus:outline-none"
+                                />
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={d.stock}
+                                  onChange={(e) => updateBulkDraft(d.id, { stock: Math.max(0, parseInt(e.target.value, 10) || 0) })}
+                                  placeholder="Stock"
+                                  className="px-2 py-1 rounded-lg border border-[#E2E8F0] text-[11px] bg-white focus:border-[#1D4ED8] focus:outline-none"
+                                />
+                                <select
+                                  value={d.category}
+                                  onChange={(e) => updateBulkDraft(d.id, { category: e.target.value })}
+                                  className="px-1.5 py-1 rounded-lg border border-[#E2E8F0] text-[11px] bg-white focus:border-[#1D4ED8] focus:outline-none"
+                                >
+                                  {Array.from(new Set([...availableCategories, d.category].filter(Boolean))).map((c) => (
+                                    <option key={c} value={c}>{c}</option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+                            <div className="flex flex-col gap-1 shrink-0">
+                              <button
+                                type="button"
+                                disabled={d.aiLoading || bulkProcessing}
+                                onClick={() => generateAiForDraft(d, idx, bulkDrafts.length)}
+                                title="Regénérer avec l'IA"
+                                className="p-1.5 rounded-lg bg-blue-50 text-[#1D4ED8] hover:bg-blue-100 cursor-pointer disabled:opacity-40"
+                              >
+                                {d.aiLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5" />}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeBulkDraft(d.id)}
+                                title="Supprimer"
+                                className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <textarea
+                            rows={2}
+                            value={d.description}
+                            onChange={(e) => updateBulkDraft(d.id, { description: e.target.value })}
+                            placeholder={d.aiLoading ? 'Analyse IA en cours...' : 'Description du produit...'}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] text-[11px] bg-white focus:border-[#1D4ED8] focus:outline-none"
+                          />
+                          {d.gallery.length > 0 && (
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[10px] font-bold text-slate-500">Galerie :</span>
+                              {d.gallery.map((gUrl, gi) => (
+                                <img key={gi} src={gUrl} alt="" className="w-8 h-8 rounded-md object-cover border border-[#E2E8F0]" />
+                              ))}
+                            </div>
+                          )}
+                          {d.aiError && <p className="text-[10px] text-rose-600">{d.aiError}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto max-h-[52vh] overflow-y-auto border border-[#E2E8F0] rounded-xl">
+                      <table className="w-full text-[11px] border-collapse">
+                        <thead className="bg-slate-50 sticky top-0 z-10 text-left text-slate-600 font-bold border-b border-[#E2E8F0]">
+                          <tr>
+                            <th className="p-2 w-8"></th>
+                            <th className="p-2 w-14">Photo</th>
+                            <th className="p-2 min-w-[90px]">SKU</th>
+                            <th className="p-2 min-w-[160px]">Nom</th>
+                            <th className="p-2 min-w-[125px]">Catégorie</th>
+                            <th className="p-2 min-w-[90px]">Prix</th>
+                            <th className="p-2 min-w-[65px]">Stock</th>
+                            <th className="p-2 min-w-[200px]">Description</th>
+                            <th className="p-2 w-10"></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E2E8F0] bg-white">
+                          {bulkDrafts.map((d) => (
+                            <tr key={d.id} className={d.selected ? 'bg-amber-50/40' : ''}>
+                              <td className="p-2">
+                                <input
+                                  type="checkbox"
+                                  checked={d.selected}
+                                  onChange={(e) => updateBulkDraft(d.id, { selected: e.target.checked })}
+                                  className="w-3.5 h-3.5 accent-amber-500 cursor-pointer"
+                                />
+                              </td>
+                              <td className="p-2">
+                                <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-slate-100 border border-[#E2E8F0]">
+                                  {d.imageUrl ? (
+                                    <img src={d.imageUrl} alt="" className="w-full h-full object-cover" />
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center text-slate-300"><Camera className="w-3.5 h-3.5" /></div>
+                                  )}
+                                  {d.gallery.length > 0 && (
+                                    <span className="absolute bottom-0 right-0 bg-slate-900/80 text-white text-[8px] font-bold px-1">+{d.gallery.length}</span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="p-1.5">
+                                <input
+                                  type="text"
+                                  value={d.sku}
+                                  onChange={(e) => updateBulkDraft(d.id, { sku: e.target.value })}
+                                  className="w-full px-1.5 py-1 rounded border border-[#E2E8F0] font-mono text-[10.5px]"
+                                />
+                              </td>
+                              <td className="p-1.5">
+                                <input
+                                  type="text"
+                                  value={d.name}
+                                  onChange={(e) => updateBulkDraft(d.id, { name: e.target.value })}
+                                  className="w-full px-1.5 py-1 rounded border border-[#E2E8F0] font-bold"
+                                />
+                              </td>
+                              <td className="p-1.5">
+                                <select
+                                  value={d.category}
+                                  onChange={(e) => updateBulkDraft(d.id, { category: e.target.value })}
+                                  className="w-full px-1 py-1 rounded border border-[#E2E8F0] bg-white"
+                                >
+                                  {Array.from(new Set([...availableCategories, d.category].filter(Boolean))).map((c) => (
+                                    <option key={c} value={c}>{c}</option>
+                                  ))}
+                                </select>
+                              </td>
+                              <td className="p-1.5">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={d.price || ''}
+                                  onChange={(e) => updateBulkDraft(d.id, { price: Number(e.target.value) || 0 })}
+                                  className="w-full px-1.5 py-1 rounded border border-[#E2E8F0] font-bold"
+                                />
+                              </td>
+                              <td className="p-1.5">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={d.stock}
+                                  onChange={(e) => updateBulkDraft(d.id, { stock: Math.max(0, parseInt(e.target.value, 10) || 0) })}
+                                  className="w-full px-1.5 py-1 rounded border border-[#E2E8F0]"
+                                />
+                              </td>
+                              <td className="p-1.5">
+                                <input
+                                  type="text"
+                                  value={d.description}
+                                  onChange={(e) => updateBulkDraft(d.id, { description: e.target.value })}
+                                  placeholder="Description..."
+                                  className="w-full px-1.5 py-1 rounded border border-[#E2E8F0]"
+                                />
+                              </td>
+                              <td className="p-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => removeBulkDraft(d.id)}
+                                  className="p-1 rounded bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  <div className="flex gap-2 pt-2 border-t border-[#E2E8F0]">
+                    <button
+                      type="button"
+                      disabled={bulkProcessing}
+                      onClick={() => { playCancelSound(); setBulkMode('none'); }}
+                      className="flex-1 bg-slate-100 hover:bg-slate-200 border border-[#E2E8F0] py-2.5 rounded-xl font-bold text-xs text-slate-700 cursor-pointer disabled:opacity-50"
+                    >
+                      Retour fiche unique
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bulkProcessing}
+                      onClick={handlePublishBulkDrafts}
+                      className="flex-[2] bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-lg shadow-emerald-600/20 disabled:opacity-50"
+                    >
+                      {bulkProcessing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                      <span>Tout confirmer et publier ({bulkDrafts.length})</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          <div className={!productToEdit && bulkMode !== 'none' ? 'hidden' : 'space-y-5'}>
           {/* Sélecteur Mode Express (jusqu'au Rich Text : Photo, Vidéo, Slide) vs Mode Complet (Pro) */}
           <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <button
@@ -1070,6 +2083,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 type="file" 
                 ref={fileInputRef} 
                 accept="image/*" 
+                multiple={!productToEdit}
                 className="hidden" 
                 onChange={handlePhotoUpload} 
               />
@@ -2819,6 +3833,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 </>
               )}
             </button>
+          </div>
           </div>
         </form>
       </div>

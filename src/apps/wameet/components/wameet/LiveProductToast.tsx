@@ -374,7 +374,7 @@ export const LiveProductToast: React.FC<LiveProductToastProps> = ({
     <div
       role="region"
       aria-label="Marchandage produit en direct"
-      className={`w-full max-w-md mx-auto bg-white/95 backdrop-blur-xl border border-white/80 shadow-[0_16px_40px_rgba(0,0,0,0.3)] rounded-2xl p-3 sm:p-3.5 transition-all duration-300 animate-in slide-in-from-bottom-4 fade-in overflow-hidden ${className}`}
+      className={`w-full max-w-md mx-auto bg-white/95 backdrop-blur-xl border border-white/80 shadow-[0_16px_40px_rgba(0,0,0,0.3)] rounded-2xl p-3 sm:p-3.5 transition-all duration-300 animate-in slide-in-from-bottom-4 fade-in overflow-hidden ui-toast-enter ${className}`}
     >
       {/* =====================================================================
           ÉTAT 1 : 'idle' — VUE STANDARD AVEC 2 BOUTONS CÔTE À CÔTE
