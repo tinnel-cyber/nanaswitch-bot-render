@@ -1,17 +1,120 @@
+import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTenantByIdentifier } from '@/lib/tenants';
 import { getAffiliateUrl } from '@/lib/affiliate';
+import {
+  buildTenantBrandingObject,
+  buildTenantManifestUrl,
+  normalizeHost,
+  extractTenantSubdomain,
+} from '@/lib/tenantPwa';
 
 interface TenantLayoutProps {
   children: React.ReactNode;
   params: Promise<{ domain: string }>;
 }
 
+async function resolveLayoutBranding(decodedDomain: string) {
+  const hdrs = await headers();
+  const rawHost = hdrs.get('x-forwarded-host') || hdrs.get('host') || decodedDomain;
+  const host = normalizeHost(rawHost);
+  const pathname = hdrs.get('x-url-pathname') || '/';
+  const routingType = hdrs.get('x-routing-type') || 'custom';
+  const isSubdomain = routingType === 'subdomain' || Boolean(extractTenantSubdomain(host));
+  const domainMode = isSubdomain ? 'subdomain' : 'custom_domain';
+
+  const tenant = await getTenantByIdentifier(decodedDomain, !isSubdomain);
+  if (!tenant) return { tenant: null, branding: null };
+
+  // Si domaine personnalisé non vérifié, ne jamais injecter le branding d'un autre site ou plateforme
+  if (domainMode === 'custom_domain' && tenant.domain_status !== 'active') {
+    return { tenant, branding: null };
+  }
+
+  const branding = buildTenantBrandingObject({
+    rawTenant: tenant as any,
+    domainMode,
+    requestHost: host || decodedDomain,
+    requestPathname: pathname,
+    requestProto: hdrs.get('x-forwarded-proto') || 'https',
+  });
+
+  return { tenant, branding };
+}
+
+export async function generateViewport({ params }: { params: Promise<{ domain: string }> }): Promise<Viewport> {
+  const { domain } = await params;
+  const { branding } = await resolveLayoutBranding(decodeURIComponent(domain));
+  return {
+    themeColor: branding?.themeColor || '#111827',
+    width: 'device-width',
+    initialScale: 1,
+    maximumScale: 1,
+  };
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ domain: string }> }): Promise<Metadata> {
+  const { domain } = await params;
+  const { branding } = await resolveLayoutBranding(decodeURIComponent(domain));
+
+  if (!branding) {
+    return {
+      title: 'Site introuvable',
+      description: 'Ce domaine n’est pas encore configuré.',
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const manifestUrl = buildTenantManifestUrl(branding);
+
+  return {
+    title: branding.ogTitle,
+    description: branding.ogDescription,
+    manifest: manifestUrl,
+    applicationName: branding.name,
+    authors: [{ name: branding.name }],
+    appleWebApp: {
+      capable: true,
+      title: branding.shortName,
+      statusBarStyle: 'black-translucent',
+    },
+    icons: {
+      icon: [
+        { url: branding.icon192, sizes: '192x192', type: 'image/png' },
+        { url: branding.icon512, sizes: '512x512', type: 'image/png' },
+      ],
+      apple: [{ url: branding.appleTouchIcon, sizes: '180x180', type: 'image/png' }],
+    },
+    openGraph: {
+      type: 'website',
+      siteName: branding.name,
+      title: branding.ogTitle,
+      description: branding.ogDescription,
+      url: branding.ogUrl,
+      images: [
+        {
+          url: branding.ogImage,
+          width: 1200,
+          height: 630,
+          alt: branding.ogTitle,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: branding.ogTitle,
+      description: branding.ogDescription,
+      images: [branding.ogImage],
+    },
+  };
+}
+
 export default async function TenantLayout({ children, params }: TenantLayoutProps) {
   const { domain } = await params;
   const decodedDomain = decodeURIComponent(domain);
-  const tenant = await getTenantByIdentifier(decodedDomain, true);
+  const { tenant, branding } = await resolveLayoutBranding(decodedDomain);
 
   if (!tenant) {
     return notFound();
@@ -145,6 +248,13 @@ export default async function TenantLayout({ children, params }: TenantLayoutPro
           </div>
         </div>
       </footer>
+      {branding && (
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){if(!('serviceWorker' in navigator))return;var reg=function(){navigator.serviceWorker.register('/api/pwa/sw?v=${branding.manifestVersion}',{scope:${JSON.stringify(branding.scope)}}).then(function(r){r.update().catch(function(){});if(r.waiting){r.waiting.postMessage({type:'SKIP_WAITING'});}}).catch(function(){});};if(document.readyState==='complete'){reg();}else{window.addEventListener('load',reg);}})();`,
+          }}
+        />
+      )}
     </div>
   );
 }

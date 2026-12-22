@@ -47,6 +47,8 @@ import {
 } from './src/server/cagnotteController';
 import { attachDiscoverySearchRoutes } from './src/server/discoverySearchController';
 import { attachCustomDomainsRoutes } from './src/server/customDomainsController';
+import { attachTenantPwaRoutes, handleTenantSsrIfApplicable } from './src/server/tenantPwaController';
+import { attachTenantStudioAccessRoutes } from './src/server/tenantStudioAccessController';
 import { attachVipSubscriptionRoutes } from './src/server/vipSubscriptionController';
 import {
   attachWameetSyncRoutes,
@@ -9302,6 +9304,12 @@ async function startServer() {
   // Moteur Cloudflare Custom Hostnames & Domaines Personnalisés (Marque Blanche)
   attachCustomDomainsRoutes(app);
 
+  // PWA Multi-Tenant Stricte (manifest.webmanifest, /sw.js isolé, icônes neutres, sites tenants uniquement)
+  attachTenantPwaRoutes(app);
+
+  // Porte d'entrée discrète Master PIN -> Studio de thème tenant (cookie HttpOnly + rate-limit)
+  attachTenantStudioAccessRoutes(app);
+
   // Moteur de Souscription VIP & Péage Wameet (Prompt 27)
   attachVipSubscriptionRoutes(app);
 
@@ -12539,6 +12547,9 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
         const indexPath = path.join(process.cwd(), 'index.html');
         let template = fs.readFileSync(indexPath, 'utf-8');
         template = await vite.transformIndexHtml(url, template);
+        if (await handleTenantSsrIfApplicable(req, res, template)) {
+          return;
+        }
         const html = injectThemeIntoHtml(template, theme);
         res.status(200).set({
           'Content-Type': 'text/html',
@@ -12567,11 +12578,14 @@ Renvoie UNIQUEMENT un objet JSON STRICT conforme à ce format :
       })
     );
 
-    app.get('*', (req, res) => {
+    app.get('*', async (req, res) => {
       const theme = extractThemeFromReq(req);
       const indexPath = path.join(distPath, 'index.html');
       if (fs.existsSync(indexPath)) {
         const template = fs.readFileSync(indexPath, 'utf-8');
+        if (await handleTenantSsrIfApplicable(req, res, template)) {
+          return;
+        }
         let html = injectThemeIntoHtml(template, theme);
 
         // Balises OpenGraph dynamiques pour les liens partagés sur WhatsApp (/live/:storeSlug)

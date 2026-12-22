@@ -18,6 +18,18 @@ const nextConfig = {
     ],
   },
   serverExternalPackages: ['archiver', '@aws-sdk/client-s3', '@aws-sdk/s3-request-presigner', 'firebase-admin'],
+  async rewrites() {
+    return [
+      {
+        source: '/manifest.webmanifest',
+        destination: '/api/pwa/manifest',
+      },
+      {
+        source: '/t/:slug/manifest.webmanifest',
+        destination: '/api/pwa/manifest?slug=:slug',
+      },
+    ];
+  },
 };
 
 export default nextConfig;

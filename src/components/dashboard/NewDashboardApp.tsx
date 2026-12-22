@@ -6640,7 +6640,7 @@ function TabDisputes({ app, showToast }: { app?: NanaMerchantApp; showToast?: (m
 
 type BillingPartition = 'MONTHLY' | 'ANNUAL';
 
-function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchantApp | null; showToast?: (m: string, t?: any) => void; onUpdateApp?: (u: NanaMerchantApp) => void }) {
+export function TabPricing({ app, showToast, onUpdateApp }: { app?: NanaMerchantApp | null; showToast?: (m: string, t?: any) => void; onUpdateApp?: (u: NanaMerchantApp) => void }) {
   const [billingPartition, setBillingPartition] = useState<BillingPartition>('MONTHLY');
   const [rechargeAmount, setRechargeAmount] = useState<number>(5000);
   const [customAmount, setCustomAmount] = useState<string>('');

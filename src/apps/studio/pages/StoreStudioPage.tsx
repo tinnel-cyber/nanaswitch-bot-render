@@ -11,6 +11,7 @@ import { ThemeSelectorModal } from '../../../components/theme/ThemeSelectorModal
 import { AddProductModal } from '../../../components/storeBuilder/AddProductModal';
 import { QuickCatalogDrawer } from '../../../components/storeBuilder/QuickCatalogDrawer';
 import { ThemeSiteSettingsModal } from '../components/storeBuilder/ThemeSiteSettingsModal';
+import { StudioSubscriptionModal } from '../components/storeBuilder/StudioSubscriptionModal';
 import { StoreLegalAndTrackingModals } from '../../../components/storeBuilder/StoreLegalAndTrackingModals';
 import { StoreConfig, StoreProductItem } from '../../../components/storeBuilder/types';
 import { FALLBACK_STUDIO_PRODUCTS, getDefaultCustomConfig } from '../../../components/storeBuilder/themeStudioConstants';
@@ -130,6 +131,50 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
   const [isQuickCatalogOpen, setIsQuickCatalogOpen] = useState<boolean>(false);
   const [showPresetsModal, setShowPresetsModal] = useState<boolean>(false);
   const [showSiteSettingsModal, setShowSiteSettingsModal] = useState<boolean>(false);
+  const [showSubscriptionModal, setShowSubscriptionModal] = useState<boolean>(false);
+  const [studioSubStatus, setStudioSubStatus] = useState<'trial' | 'active' | 'expired'>(() => {
+    const raw = String((subscription as any)?.status || '').toUpperCase();
+    if (raw === 'ACTIVE') return 'active';
+    if (raw === 'EXPIRED' || raw === 'CANCELLED') return 'expired';
+    return 'trial';
+  });
+  const [studioTrialDaysLeft, setStudioTrialDaysLeft] = useState<number>(() => {
+    const endRaw = (subscription as any)?.expiresAt || (subscription as any)?.trialEndsAt;
+    if (endRaw) {
+      const diff = Math.ceil((new Date(endRaw).getTime() - Date.now()) / 86_400_000);
+      if (Number.isFinite(diff)) return Math.max(0, diff);
+    }
+    return 14;
+  });
+
+  // Synchronisation du statut d'abonnement depuis la session Studio serveur (ex: retour webhook)
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/tenant/studio-session', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const sub = data?.session?.subscription;
+        if (!cancelled && sub && (sub.status === 'trial' || sub.status === 'active' || sub.status === 'expired')) {
+          setStudioSubStatus(sub.status);
+          if (typeof sub.trialDaysLeft === 'number') setStudioTrialDaysLeft(sub.trialDaysLeft);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [showSubscriptionModal]);
+
+  const studioAppAdapter = useMemo(
+    () => ({
+      id: propStoreId || '',
+      name: (currentUser as any)?.storeName || (currentUser as any)?.name || propStoreId || 'Boutique',
+      subscription: subscription || { status: studioSubStatus.toUpperCase() },
+      kyc: { companyEmail: (currentUser as any)?.email || '' },
+      balances: { XOF: 0 },
+    }),
+    [propStoreId, currentUser, subscription, studioSubStatus]
+  );
   const [blueprintSafetyToast, setBlueprintSafetyToast] = useState<{ message: string; previousConfig: ThemeCustomizationConfig } | null>(null);
   const [productToEdit, setProductToEdit] = useState<any | null>(null);
   const [addProductInitialCard, setAddProductInitialCard] = useState<number | undefined>(undefined);
@@ -923,6 +968,9 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
         onOpenPresets={() => setShowPresetsModal(true)}
         savedPresetsCount={draftThemeConfig.savedPresets?.length || 3}
         onOpenSiteSettings={() => setShowSiteSettingsModal(true)}
+        subscriptionStatus={studioSubStatus}
+        trialDaysLeft={studioTrialDaysLeft}
+        onOpenSubscription={() => setShowSubscriptionModal(true)}
       />
 
       {/* 2.1 Ruban de Bascule / Slide Mobile (Modules & Personnalisation <--> Aperçu Vitrine en Direct) */}
@@ -1383,6 +1431,28 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
         storeSlug={effectiveStoreSlug}
         merchantId={targetStoreId}
         customConfig={draftThemeConfig}
+      />
+
+      {/* 7. Modale Abonnement Studio (réutilise directement TabPricing du dashboard Nanasore sans quitter le Studio) */}
+      <StudioSubscriptionModal
+        isOpen={showSubscriptionModal}
+        onClose={() => setShowSubscriptionModal(false)}
+        app={studioAppAdapter}
+        onUpdateApp={(updated) => {
+          const st = String(updated?.subscription?.status || '').toUpperCase();
+          if (st === 'ACTIVE') {
+            setStudioSubStatus('active');
+            setStudioTrialDaysLeft(0);
+          }
+        }}
+        showToast={(msg) => showToast(msg)}
+        onSaveDraftBeforeRedirect={() => ({
+          storeId: targetStoreId,
+          storeSlug: effectiveStoreSlug,
+          draftThemeConfig,
+        })}
+        subscriptionStatus={studioSubStatus}
+        trialDaysLeft={studioTrialDaysLeft}
       />
     </div>
   );

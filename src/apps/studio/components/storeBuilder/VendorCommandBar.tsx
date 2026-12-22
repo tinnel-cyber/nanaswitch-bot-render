@@ -15,7 +15,8 @@ import {
   Redo2,
   Sparkles,
   Play,
-  Settings
+  Settings,
+  CreditCard
 } from 'lucide-react';
 import { buildPublicShopUrl } from '../../../../config/domains';
 import { getThemeRoutePrefix } from '../../../../utils/themeRoutePrefix';
@@ -51,6 +52,9 @@ export interface VendorCommandBarProps {
   onOpenPresets?: () => void;
   savedPresetsCount?: number;
   onOpenSiteSettings?: () => void;
+  subscriptionStatus?: 'trial' | 'active' | 'expired';
+  trialDaysLeft?: number;
+  onOpenSubscription?: () => void;
 }
 
 export const VendorCommandBar: React.FC<VendorCommandBarProps> = ({
@@ -77,7 +81,10 @@ export const VendorCommandBar: React.FC<VendorCommandBarProps> = ({
   canRedo = false,
   onOpenPresets,
   savedPresetsCount,
-  onOpenSiteSettings
+  onOpenSiteSettings,
+  subscriptionStatus = 'trial',
+  trialDaysLeft = 0,
+  onOpenSubscription
 }) => {
   const [copied, setCopied] = useState(false);
   const [showLocalToast, setShowLocalToast] = useState(false);
@@ -373,6 +380,51 @@ export const VendorCommandBar: React.FC<VendorCommandBarProps> = ({
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
           </button>
+
+          {/* Bouton contextuel Abonnement (uniquement dans le header du Studio, jamais sur le site public) */}
+          {onOpenSubscription && (
+            <button
+              type="button"
+              onClick={() => {
+                playTapBeep();
+                onOpenSubscription();
+              }}
+              className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition-all shadow-xs cursor-pointer ${
+                subscriptionStatus === 'expired'
+                  ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border-rose-500/40'
+                  : subscriptionStatus === 'active'
+                    ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 border-emerald-500/35'
+                    : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border-amber-500/35'
+              }`}
+              title="Gérer votre abonnement sans quitter le Studio"
+            >
+              <CreditCard className="w-3.5 h-3.5 shrink-0" />
+              {subscriptionStatus === 'trial' && (
+                <>
+                  <span className="hidden lg:inline rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
+                    Essai — {trialDaysLeft} j
+                  </span>
+                  <span>S&apos;abonner</span>
+                </>
+              )}
+              {subscriptionStatus === 'active' && (
+                <>
+                  <span className="hidden lg:inline rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300">
+                    Actif
+                  </span>
+                  <span>Abonnement</span>
+                </>
+              )}
+              {subscriptionStatus === 'expired' && (
+                <>
+                  <span className="hidden lg:inline rounded bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-rose-300">
+                    Expiré
+                  </span>
+                  <span>Renouveler</span>
+                </>
+              )}
+            </button>
+          )}
 
           {/* Bouton Sandbox Super-Admin / Prévisualisation Brouillon sans tenant */}
           <a

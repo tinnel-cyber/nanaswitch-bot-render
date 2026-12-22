@@ -168,8 +168,8 @@ if (typeof window !== 'undefined') {
 // 2. Enregistrement du Service Worker PWA (Hors-ligne & Installation avec mise à jour immédiate)
 const isTestEnv = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !isTestEnv) {
-  // Purge proactive des caches obsolètes et des anciens workers Firebase dans le navigateur client
-  if (typeof window !== 'undefined') {
+  // Purge proactive des caches obsolètes et des anciens workers Firebase dans le navigateur client (plateforme Nanasore uniquement)
+  if (typeof window !== 'undefined' && !(window as any).__TENANT_PWA__) {
     if ('caches' in window) {
       caches.keys().then((keys) => {
         keys.forEach((key) => {
@@ -196,6 +196,27 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !isTestE
   }
 
   const registerSW = () => {
+    const tenantPwa = (window as any).__TENANT_PWA__ as
+      | { swUrl?: string; scope?: string; siteId?: string; manifestVersion?: number }
+      | undefined;
+
+    // Mode site tenant isolé : enregistrer uniquement le Service Worker cloisonné au scope du site
+    if (tenantPwa && tenantPwa.swUrl && tenantPwa.scope) {
+      navigator.serviceWorker
+        .register(tenantPwa.swUrl, { scope: tenantPwa.scope })
+        .then((registration) => {
+          registration.update().catch(() => {});
+          if (registration.waiting) {
+            registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        })
+        .catch((err) => {
+          console.warn('[TenantPWA] Échec enregistrement Service Worker :', err);
+        });
+      return;
+    }
+
+    // Mode plateforme interne Nanasore : comportement existant inchangé
     navigator.serviceWorker
       .register('/sw.js')
       .then((registration) => {
