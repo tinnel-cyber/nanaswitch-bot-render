@@ -17103,8 +17103,23 @@ Incident :
     }
   });
 
-  // Vite & Static middleware with SSR Theme Injection (Anti-FOUC)
+  // Politique de confidentialité dédiée aux bots Telegram (URL publique HTTPS)
   const distPath = path.join(process.cwd(), 'dist');
+  app.get(['/telegram-privacy', '/telegram-privacy.html', '/privacy-telegram'], (_req, res) => {
+    const candidates = [
+      path.join(distPath, 'telegram-privacy.html'),
+      path.join(process.cwd(), 'public', 'telegram-privacy.html'),
+    ];
+    const target = candidates.find((p) => fs.existsSync(p));
+    if (!target) {
+      return res.status(404).type('text/plain').send('Politique de confidentialité introuvable.');
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+    return res.sendFile(target);
+  });
+
+  // Vite & Static middleware with SSR Theme Injection (Anti-FOUC)
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
