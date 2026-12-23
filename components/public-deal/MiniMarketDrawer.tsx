@@ -25,7 +25,10 @@ import {
   Pause,
   Mic,
   Store,
-  CheckCheck
+  CheckCheck,
+  Eye,
+  ZoomIn,
+  ZoomOut
 } from 'lucide-react'
 
 export interface Product {
@@ -127,6 +130,27 @@ export default function MiniMarketDrawer({
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('Tous')
   const [cart, setCart] = useState<Record<string, CartItem>>({})
+  const [previewProduct, setPreviewProduct] = useState<Product | null>(null)
+  const [previewZoom, setPreviewZoom] = useState<number>(1)
+  const [previewOrigin, setPreviewOrigin] = useState<{ x: number; y: number }>({ x: 50, y: 50 })
+
+  const openProductPreview = (product: Product, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation()
+    setPreviewZoom(1)
+    setPreviewOrigin({ x: 50, y: 50 })
+    setPreviewProduct(product)
+  }
+
+  useEffect(() => {
+    if (!previewProduct) return
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPreviewProduct(null)
+      }
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [previewProduct])
 
   // Nom de la boutique obligatoire (personnalisable, sinon nom de l'univers par défaut)
   const resolvedStoreName = (storeTitle && storeTitle.trim()) || (universeName && universeName.trim()) || 'Ma Boutique'
@@ -891,11 +915,24 @@ export default function MiniMarketDrawer({
                 <span className="text-[10px] text-emerald-300 font-bold">Prêt à payer</span>
               </div>
               <div className="flex items-center gap-3">
-                <img
-                  src={featuredProduct.image || '/placeholder-product.png'}
-                  alt={featuredProduct.name}
-                  className="h-14 w-14 rounded-xl object-cover border border-white/20 shrink-0"
-                />
+                <button
+                  type="button"
+                  onClick={(e) => openProductPreview(featuredProduct, e)}
+                  className="group relative h-14 w-14 rounded-xl overflow-hidden border border-white/25 shrink-0 cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  title="Agrandir l'image pour inspecter avant achat"
+                  aria-label={`Voir l'image de ${featuredProduct.name} en grand`}
+                >
+                  <img
+                    src={featuredProduct.image || '/placeholder-product.png'}
+                    alt={featuredProduct.name}
+                    className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-125"
+                  />
+                  <span className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                    <span className="h-6 w-6 rounded-full bg-slate-950/75 text-white border border-white/30 flex items-center justify-center shadow-md opacity-90 group-hover:opacity-100 group-hover:scale-110 transition-all">
+                      <Eye className="w-3.5 h-3.5" />
+                    </span>
+                  </span>
+                </button>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs sm:text-sm font-extrabold text-white truncate">
                     {featuredProduct.name}
@@ -955,14 +992,31 @@ export default function MiniMarketDrawer({
                       {isSelected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
                     </button>
 
-                    {/* Image Miniature + Badge Lot Live */}
-                    <div className="relative flex-shrink-0">
-                      <img
-                        src={product.image || '/placeholder-product.png'}
-                        alt={product.name}
-                        className="h-11 w-11 rounded-lg object-cover bg-gray-100"
-                      />
-                      <span className="absolute -top-1.5 -left-1.5 px-1.5 py-0.2 rounded-md bg-slate-900 text-white font-mono text-[9.5px] font-black shadow">
+                    {/* Image Miniature + Zoom au survol + Petit Oeil d'aperçu HD + Badge Lot Live */}
+                    <div className="relative flex-shrink-0 group">
+                      <button
+                        type="button"
+                        onClick={(e) => openProductPreview(product, e)}
+                        className="relative h-12 w-12 rounded-lg overflow-hidden bg-gray-100 border border-gray-200 block cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        title="Cliquer pour voir l'image en grand"
+                        aria-label={`Agrandir l'image de ${product.name}`}
+                      >
+                        <img
+                          src={product.image || '/placeholder-product.png'}
+                          alt={product.name}
+                          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-125"
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => openProductPreview(product, e)}
+                        className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-slate-900/90 hover:bg-blue-600 text-white border border-white shadow flex items-center justify-center transition-all hover:scale-110 cursor-pointer z-10"
+                        title="Voir en grand (qualité HD)"
+                        aria-label={`Aperçu HD de ${product.name}`}
+                      >
+                        <Eye className="w-3 h-3" />
+                      </button>
+                      <span className="absolute -top-1.5 -left-1.5 px-1.5 py-0.2 rounded-md bg-slate-900 text-white font-mono text-[9.5px] font-black shadow pointer-events-none">
                         #{product.lotCode}
                       </span>
                     </div>
@@ -1219,6 +1273,124 @@ export default function MiniMarketDrawer({
           </div>
         </div>
       </div>
+
+      {/* Lightbox HD : Aperçu grand format & zoom interactif avant achat */}
+      {previewProduct && (
+        <div
+          className="fixed inset-0 z-[100000] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-150"
+          onClick={() => setPreviewProduct(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Aperçu produit : ${previewProduct.name}`}
+        >
+          <div
+            className="w-full max-w-2xl bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200 flex flex-col max-h-[92vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Barre supérieure Lightbox */}
+            <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-100 bg-slate-50/90">
+              <div className="min-w-0 flex items-center gap-2">
+                {previewProduct.lotCode && (
+                  <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white font-mono text-[10px] font-black shrink-0">
+                    #{previewProduct.lotCode}
+                  </span>
+                )}
+                <p className="text-sm font-bold text-slate-900 truncate">{previewProduct.name}</p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setPreviewZoom((z) => Math.max(1, Number((z - 0.5).toFixed(1))))}
+                  className="p-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 cursor-pointer disabled:opacity-40"
+                  disabled={previewZoom <= 1}
+                  title="Dézoomer"
+                  aria-label="Dézoomer"
+                >
+                  <ZoomOut className="w-4 h-4" />
+                </button>
+                <span className="text-[11px] font-mono font-bold text-slate-600 min-w-[36px] text-center">
+                  {Math.round(previewZoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPreviewZoom((z) => Math.min(3, Number((z + 0.5).toFixed(1))))}
+                  className="p-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 cursor-pointer disabled:opacity-40"
+                  disabled={previewZoom >= 3}
+                  title="Zoomer"
+                  aria-label="Zoomer"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewProduct(null)}
+                  className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white cursor-pointer ml-1"
+                  title="Fermer l'aperçu (Échap)"
+                  aria-label="Fermer l'aperçu"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Zone Image HD avec loupe au survol et clic pour zoomer */}
+            <div
+              className="relative flex-1 bg-slate-100 flex items-center justify-center overflow-hidden min-h-[260px] max-h-[65vh] cursor-zoom-in select-none"
+              onClick={() => setPreviewZoom((z) => (z > 1 ? 1 : 2.2))}
+              onMouseMove={(e) => {
+                if (previewZoom <= 1) return
+                const rect = e.currentTarget.getBoundingClientRect()
+                const x = ((e.clientX - rect.left) / rect.width) * 100
+                const y = ((e.clientY - rect.top) / rect.height) * 100
+                setPreviewOrigin({
+                  x: Math.max(0, Math.min(100, x)),
+                  y: Math.max(0, Math.min(100, y)),
+                })
+              }}
+            >
+              <img
+                src={previewProduct.image || '/placeholder-product.png'}
+                alt={previewProduct.name}
+                draggable={false}
+                style={{
+                  transform: `scale(${previewZoom})`,
+                  transformOrigin: `${previewOrigin.x}% ${previewOrigin.y}%`,
+                }}
+                className="max-h-[65vh] w-auto max-w-full object-contain transition-transform duration-150 ease-out"
+              />
+              <span className="pointer-events-none absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-slate-950/75 text-white text-[11px] font-medium backdrop-blur-sm">
+                {previewZoom > 1 ? 'Déplacez la souris • Clic pour réinitialiser' : 'Cliquez sur l’image pour zoomer'}
+              </span>
+            </div>
+
+            {/* Pied Lightbox : prix, stock & action rapide */}
+            <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 bg-white">
+              <div className="min-w-0">
+                <p style={{ color: primaryHex }} className="text-base font-black">
+                  {previewProduct.price.toLocaleString()} FCFA
+                </p>
+                <p className={`text-[11px] font-semibold ${previewProduct.stock > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                  {previewProduct.stock > 0 ? `En stock (${previewProduct.stock})` : 'Rupture de stock'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    toggleSelectProduct(previewProduct)
+                    setPreviewProduct(null)
+                  }}
+                  style={accentBgStyle}
+                  className="px-4 py-2.5 rounded-xl text-white font-bold text-xs sm:text-sm shadow-md hover:brightness-110 transition cursor-pointer flex items-center gap-1.5"
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>{cart[previewProduct.id] ? 'Retirer du panier' : 'Ajouter au panier'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
