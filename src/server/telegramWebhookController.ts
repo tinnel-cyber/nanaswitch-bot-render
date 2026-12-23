@@ -40,6 +40,37 @@ const TELEGRAM_DEFAULT_WEBHOOK_PATHS = [
 
 const MAX_PROCESSED_UPDATES = 2000;
 const processedUpdateKeys = new Set<string>();
+const botUsernameCache = new Map<string, string>();
+
+async function resolveBotUsername(botToken: string): Promise<string | null> {
+  if (!botToken) return null;
+  const cacheKey = crypto.createHash('sha256').update(botToken, 'utf8').digest('hex').slice(0, 16);
+  const cached = botUsernameCache.get(cacheKey);
+  if (cached) return cached;
+  try {
+    const resp = await fetch(`https://api.telegram.org/bot${botToken}/getMe`, {
+      method: 'GET',
+      signal: AbortSignal.timeout(5000),
+    });
+    const json = await resp.json().catch(() => null);
+    const username = json?.ok && json?.result?.username ? String(json.result.username).trim() : '';
+    if (username) {
+      botUsernameCache.set(cacheKey, username);
+      return username;
+    }
+  } catch (err: any) {
+    console.warn(
+      JSON.stringify({
+        scope: 'telegram_webhook',
+        level: 'warn',
+        event: 'get_me_username_failed',
+        error: err?.message || String(err),
+        timestamp: new Date().toISOString(),
+      })
+    );
+  }
+  return null;
+}
 
 // ---------------------------------------------------------------------------
 // Utilitaires cryptographiques (timing-safe + chiffrement AES-256-GCM)
@@ -420,7 +451,9 @@ async function handleTelegramUpdate(
     return;
   }
 
-  const botLabel = ctx.botUsername ? `@${ctx.botUsername}` : 'nanaswitch-bot';
+  const resolvedUsername =
+    ctx.botUsername || (ctx.botToken ? await resolveBotUsername(ctx.botToken) : null);
+  const botLabel = resolvedUsername ? `@${resolvedUsername}` : 'Votre bot';
   let replyText: string | null = null;
 
   if (command === '/start') {
@@ -477,7 +510,20 @@ export function attachTelegramWebhookRoutes(app: Express): void {
       })
     );
 
-    const botToken = String(process.env.TELEGRAM_BOT_TOKEN || process.env.ALERT_TELEGRAM_BOT_TOKEN || '').trim();
+    const primaryBotToken = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+    const fallbackAlertToken = String(process.env.ALERT_TELEGRAM_BOT_TOKEN || '').trim();
+    const botToken = primaryBotToken || fallbackAlertToken;
+    if (!primaryBotToken && fallbackAlertToken) {
+      console.warn(
+        JSON.stringify({
+          scope: 'telegram_webhook',
+          level: 'warn',
+          event: 'using_alert_bot_token_fallback',
+          hint: 'Set TELEGRAM_BOT_TOKEN explicitly on Northflank to isolate the public/app bot from the alert bot.',
+          timestamp: new Date().toISOString(),
+        })
+      );
+    }
     const expectedSecret = String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
 
     try {
