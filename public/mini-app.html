@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Nanasore Mini App</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #f8fafc);
+      --secondary-bg: var(--tg-theme-secondary-bg-color, #ffffff);
+      --text: var(--tg-theme-text-color, #0f172a);
+      --hint: var(--tg-theme-hint-color, #64748b);
+      --accent: var(--tg-theme-button-color, #0f766e);
+      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+      --border: color-mix(in srgb, var(--text) 12%, transparent);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .app {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* En-tête ultra-compact : 46px max, une seule ligne stricte */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: 46px;
+      max-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 10px;
+      background: var(--secondary-bg);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: nowrap;
+      overflow: visible;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .icon-btn:active {
+      background: color-mix(in srgb, var(--text) 8%, transparent);
+    }
+
+    .icon-btn svg {
+      width: 17px;
+      height: 17px;
+      display: block;
+    }
+
+    .site-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .install-btn {
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text);
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .install-btn svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+    }
+
+    .install-popover {
+      position: absolute;
+      top: 50px;
+      right: 10px;
+      z-index: 40;
+      width: 240px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text);
+      background: var(--secondary-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+      display: none;
+    }
+
+    .install-popover.open {
+      display: block;
+    }
+
+    /* Contenu principal */
+    .content {
+      flex: 1 1 auto;
+      padding: 14px;
+      max-width: 680px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .panel {
+      background: var(--secondary-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .active-card-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0 0 6px;
+    }
+
+    .active-card-meta {
+      font-size: 12.5px;
+      color: var(--hint);
+      margin: 0 0 12px;
+      word-break: break-all;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-primary, .btn-secondary {
+      flex: 1 1 140px;
+      height: 38px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 12px;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      border: none;
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .btn-secondary {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--hint);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 14px 2px 8px;
+    }
+
+    .site-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .site-item {
+      width: 100%;
+      text-align: left;
+      background: var(--secondary-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .site-item.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent) inset;
+    }
+
+    .site-item-name {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .site-item-sub {
+      font-size: 12px;
+      color: var(--hint);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .site-item-info {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .drawer {
+      display: none;
+    }
+
+    .drawer.open {
+      display: block;
+    }
+
+    .status {
+      font-size: 12.5px;
+      color: var(--hint);
+      padding: 8px 2px;
+    }
+
+    .status.error {
+      color: #dc2626;
+    }
+
+    .status.ok {
+      color: #059669;
+    }
+
+    /* Pied de page avec lien confidentialité */
+    footer {
+      padding: 14px 14px max(14px, env(safe-area-inset-bottom));
+      text-align: center;
+      font-size: 12px;
+      color: var(--hint);
+      border-top: 1px solid var(--border);
+      background: var(--secondary-bg);
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar" role="banner">
+      <div class="topbar-left">
+        <button id="btnToggleList" class="icon-btn" type="button" aria-label="Liste des sites" title="Liste des sites">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+          </svg>
+        </button>
+        <span id="activeSiteTitle" class="site-title">Sites</span>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btnInstall" class="install-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12"></path>
+            <path d="m7 10 5 5 5-5"></path>
+            <path d="M5 21h14"></path>
+          </svg>
+          <span>Installer</span>
+        </button>
+        <button id="btnCloseOrOpen" class="icon-btn" type="button" aria-label="Fermer" title="Fermer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div id="installPopover" class="install-popover" role="dialog" aria-live="polite">
+        Sur iOS/Telegram : ouvrez le menu <strong>⋯</strong> puis « Ouvrir dans le navigateur », puis
+        « Ajouter à l’écran d’accueil ».
+      </div>
+    </header>
+
+    <main class="content">
+      <section id="activePanel" class="panel" style="display:none;">
+        <h1 id="cardName" class="active-card-title"></h1>
+        <p id="cardUrl" class="active-card-meta"></p>
+        <div class="actions">
+          <button id="btnSelectSend" class="btn-primary" type="button">Sélectionner dans le chat</button>
+          <a id="btnOpenSite" class="btn-secondary" href="#" target="_blank" rel="noopener noreferrer">Ouvrir le site</a>
+        </div>
+        <div id="actionStatus" class="status" role="status"></div>
+      </section>
+
+      <div id="listSection" class="drawer open">
+        <div class="section-label">Boutiques actives</div>
+        <div id="loadStatus" class="status">Chargement des sites…</div>
+        <div id="siteList" class="site-list"></div>
+      </div>
+    </main>
+
+    <footer>
+      <a href="https://nanasore.com/privacy-telegram-bot" target="_blank" rel="noopener noreferrer">
+        Politique de confidentialité — Bots Telegram
+      </a>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      if (tg) {
+        try { tg.ready(); } catch (_) {}
+        try { tg.expand(); } catch (_) {}
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const requestedSlug = (params.get('site') || '').trim().toLowerCase();
+
+      const btnToggleList = document.getElementById('btnToggleList');
+      const btnInstall = document.getElementById('btnInstall');
+      const installPopover = document.getElementById('installPopover');
+      const btnCloseOrOpen = document.getElementById('btnCloseOrOpen');
+      const activeSiteTitle = document.getElementById('activeSiteTitle');
+      const activePanel = document.getElementById('activePanel');
+      const cardName = document.getElementById('cardName');
+      const cardUrl = document.getElementById('cardUrl');
+      const btnSelectSend = document.getElementById('btnSelectSend');
+      const btnOpenSite = document.getElementById('btnOpenSite');
+      const actionStatus = document.getElementById('actionStatus');
+      const listSection = document.getElementById('listSection');
+      const loadStatus = document.getElementById('loadStatus');
+      const siteList = document.getElementById('siteList');
+
+      let deferredPrompt = null;
+      let sites = [];
+      let activeSite = null;
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+      });
+
+      btnInstall.addEventListener('click', async () => {
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          try { await deferredPrompt.userChoice; } catch (_) {}
+          deferredPrompt = null;
+          installPopover.classList.remove('open');
+          return;
+        }
+        installPopover.classList.toggle('open');
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!installPopover.contains(e.target) && !btnInstall.contains(e.target)) {
+          installPopover.classList.remove('open');
+        }
+      });
+
+      btnToggleList.addEventListener('click', () => {
+        listSection.classList.toggle('open');
+      });
+
+      btnCloseOrOpen.addEventListener('click', () => {
+        if (tg && typeof tg.close === 'function') {
+          tg.close();
+          return;
+        }
+        if (activeSite && activeSite.url) {
+          window.open(activeSite.url, '_blank', 'noopener,noreferrer');
+        }
+      });
+
+      function apiBase() {
+        if (window.location.hostname === 'nsore.shop' || window.location.hostname.endsWith('.nsore.shop')) {
+          return 'https://p02--nanaswitch-bot--p8yx28yyjhbx.code.run';
+        }
+        return '';
+      }
+
+      function renderActiveSite(site) {
+        activeSite = site;
+        if (!site) {
+          activeSiteTitle.textContent = 'Sites';
+          activePanel.style.display = 'none';
+          return;
+        }
+        activeSiteTitle.textContent = site.name || site.slug;
+        cardName.textContent = site.name || site.slug;
+        cardUrl.textContent = site.url || '';
+        btnOpenSite.href = site.url || '#';
+        btnOpenSite.onclick = (e) => {
+          if (tg && typeof tg.openLink === 'function' && site.url) {
+            e.preventDefault();
+            tg.openLink(site.url);
+          }
+        };
+        activePanel.style.display = 'block';
+        actionStatus.textContent = '';
+        actionStatus.className = 'status';
+        renderList();
+      }
+
+      function renderList() {
+        siteList.innerHTML = '';
+        for (const s of sites) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'site-item' + (activeSite && activeSite.slug === s.slug ? ' active' : '');
+          const info = document.createElement('div');
+          info.className = 'site-item-info';
+
+          const nm = document.createElement('div');
+          nm.className = 'site-item-name';
+          nm.textContent = s.name || s.slug;
+
+          const sub = document.createElement('div');
+          sub.className = 'site-item-sub';
+          sub.textContent = s.slug + '.nsore.shop';
+
+          info.appendChild(nm);
+          info.appendChild(sub);
+          btn.appendChild(info);
+
+          btn.addEventListener('click', () => {
+            renderActiveSite(s);
+          });
+          siteList.appendChild(btn);
+        }
+      }
+
+      btnSelectSend.addEventListener('click', async () => {
+        if (!activeSite) return;
+        const initData = tg && typeof tg.initData === 'string' ? tg.initData : '';
+        if (!initData) {
+          actionStatus.textContent = 'Ouvrez cette page depuis Telegram pour envoyer la sélection au bot.';
+          actionStatus.className = 'status error';
+          return;
+        }
+        btnSelectSend.disabled = true;
+        actionStatus.textContent = 'Envoi en cours…';
+        actionStatus.className = 'status';
+        try {
+          const resp = await fetch(apiBase() + '/api/mini-app/select-site', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-telegram-init-data': initData,
+            },
+            body: JSON.stringify({ siteSlug: activeSite.slug, notifyChat: true }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data.ok) {
+            throw new Error(data.error || 'Échec de validation Telegram.');
+          }
+          actionStatus.textContent = data.notified
+            ? 'Site sélectionné et envoyé dans le chat Telegram.'
+            : 'Site sélectionné avec succès.';
+          actionStatus.className = 'status ok';
+        } catch (err) {
+          actionStatus.textContent = err && err.message ? err.message : 'Erreur réseau.';
+          actionStatus.className = 'status error';
+        } finally {
+          btnSelectSend.disabled = false;
+        }
+      });
+
+      async function loadSites() {
+        const initData = tg && typeof tg.initData === 'string' ? tg.initData : '';
+        if (!initData) {
+          loadStatus.textContent = 'Veuillez ouvrir cette Mini App depuis le bot Telegram (@Nanaappsalbot).';
+          loadStatus.className = 'status error';
+          return;
+        }
+        try {
+          const resp = await fetch(apiBase() + '/api/mini-app/sites', {
+            method: 'GET',
+            headers: { 'x-telegram-init-data': initData },
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data.ok) {
+            throw new Error(data.error || 'Accès refusé.');
+          }
+          sites = Array.isArray(data.sites) ? data.sites : [];
+          if (sites.length === 0) {
+            loadStatus.textContent = 'Aucun site actif disponible.';
+            loadStatus.className = 'status';
+            return;
+          }
+          loadStatus.textContent = '';
+          const matched = requestedSlug ? sites.find((s) => s.slug === requestedSlug) : sites[0];
+          renderActiveSite(matched || sites[0]);
+        } catch (err) {
+          loadStatus.textContent = err && err.message ? err.message : 'Erreur de chargement des sites.';
+          loadStatus.className = 'status error';
+        }
+      }
+
+      loadSites();
+    })();
+  </script>
+</body>
+</html>

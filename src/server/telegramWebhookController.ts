@@ -28,6 +28,14 @@
 import crypto from 'crypto';
 import type { Express, Request, Response, NextFunction } from 'express';
 import { getSupabaseClient } from '../../lib/supabase';
+import {
+  buildSitesInlineKeyboard,
+  getMiniAppBaseUrl,
+  sanitizeSlug,
+  validateTelegramInitData,
+  type InlineKeyboardButton,
+} from './telegramMiniAppUtils';
+import { getActiveSites } from './telegramSitesService';
 
 const DEFAULT_WEBHOOK_BASE_URL =
   process.env.TELEGRAM_WEBHOOK_BASE_URL || 'https://p02--nanaswitch-bot--p8yx28yyjhbx.code.run';
@@ -315,8 +323,9 @@ async function sendTelegramMessage(params: {
   updateId: number | null;
   botKey: string | null;
   tenantId: string | null;
+  replyMarkup?: { inline_keyboard: InlineKeyboardButton[][] };
 }): Promise<boolean> {
-  const { botToken, chatId, text, updateId, botKey, tenantId } = params;
+  const { botToken, chatId, text, updateId, botKey, tenantId, replyMarkup } = params;
 
   if (!botToken) {
     console.error(
@@ -336,13 +345,18 @@ async function sendTelegramMessage(params: {
   }
 
   try {
+    const payload: Record<string, any> = {
+      chat_id: chatId,
+      text,
+    };
+    if (replyMarkup) {
+      payload.reply_markup = replyMarkup;
+    }
+
     const resp = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-      }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(8000),
     });
 
@@ -401,6 +415,80 @@ async function sendTelegramMessage(params: {
 }
 
 // ---------------------------------------------------------------------------
+// Helpers callback_query & editMessageText (pagination /sites)
+// ---------------------------------------------------------------------------
+
+async function answerTelegramCallbackQuery(params: {
+  botToken: string;
+  callbackQueryId: string;
+  text?: string;
+}): Promise<boolean> {
+  const { botToken, callbackQueryId, text } = params;
+  if (!botToken || !callbackQueryId) return false;
+  try {
+    const body: Record<string, any> = { callback_query_id: callbackQueryId };
+    if (text) body.text = text;
+    const resp = await fetch(`https://api.telegram.org/bot${botToken}/answerCallbackQuery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5000),
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function editTelegramMessageText(params: {
+  botToken: string;
+  chatId: number | string;
+  messageId: number;
+  text: string;
+  replyMarkup?: { inline_keyboard: InlineKeyboardButton[][] };
+}): Promise<boolean> {
+  const { botToken, chatId, messageId, text, replyMarkup } = params;
+  if (!botToken || !chatId || !messageId) return false;
+  try {
+    const body: Record<string, any> = {
+      chat_id: chatId,
+      message_id: messageId,
+      text,
+    };
+    if (replyMarkup) body.reply_markup = replyMarkup;
+    const resp = await fetch(`https://api.telegram.org/bot${botToken}/editMessageText`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!resp.ok) {
+      const jsonBody = await resp.json().catch(() => null);
+      // Telegram renvoie 400 "message is not modified" si l'utilisateur clique sur la même page
+      if (jsonBody?.description?.includes('message is not modified')) {
+        return true;
+      }
+      console.warn(
+        JSON.stringify({
+          scope: 'telegram_webhook',
+          level: 'warn',
+          event: 'edit_message_failed',
+          chat_id: chatId,
+          message_id: messageId,
+          http_status: resp.status,
+          telegram_response: jsonBody,
+          timestamp: new Date().toISOString(),
+        })
+      );
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Traitement d'un update Telegram (idempotent par update_id)
 // ---------------------------------------------------------------------------
 
@@ -430,6 +518,73 @@ async function handleTelegramUpdate(
     return;
   }
 
+  // Gestion des boutons inline de pagination (/sites)
+  if (update.callback_query) {
+    const cq = update.callback_query;
+    const cqId = typeof cq.id === 'string' ? cq.id : '';
+    const cqData = typeof cq.data === 'string' ? cq.data.trim() : '';
+    const cqChatId = cq.message?.chat?.id ?? cq.from?.id ?? null;
+    const cqMessageId = typeof cq.message?.message_id === 'number' ? cq.message.message_id : null;
+
+    if (cqData === 'sites:noop') {
+      await answerTelegramCallbackQuery({ botToken: ctx.botToken, callbackQueryId: cqId });
+      return;
+    }
+
+    const pageMatch = cqData.match(/^sites:page:(\d+)$/);
+    if (pageMatch && cqChatId) {
+      const requestedPage = Number(pageMatch[1]);
+      await answerTelegramCallbackQuery({ botToken: ctx.botToken, callbackQueryId: cqId });
+
+      const resolvedUsername =
+        ctx.botUsername || (ctx.botToken ? await resolveBotUsername(ctx.botToken) : null);
+      const botLabel = resolvedUsername ? `@${resolvedUsername}` : undefined;
+
+      const { sites } = await getActiveSites();
+      const kb = buildSitesInlineKeyboard(sites, {
+        page: requestedPage,
+        pageSize: 5,
+        miniAppBaseUrl: getMiniAppBaseUrl(),
+        botLabel,
+      });
+
+      if (cqMessageId) {
+        const edited = await editTelegramMessageText({
+          botToken: ctx.botToken,
+          chatId: cqChatId,
+          messageId: cqMessageId,
+          text: kb.text,
+          replyMarkup: kb.reply_markup,
+        });
+        if (!edited) {
+          await sendTelegramMessage({
+            botToken: ctx.botToken,
+            chatId: cqChatId,
+            text: kb.text,
+            replyMarkup: kb.reply_markup,
+            updateId,
+            botKey: ctx.botKey,
+            tenantId: ctx.tenantId,
+          });
+        }
+      } else {
+        await sendTelegramMessage({
+          botToken: ctx.botToken,
+          chatId: cqChatId,
+          text: kb.text,
+          replyMarkup: kb.reply_markup,
+          updateId,
+          botKey: ctx.botKey,
+          tenantId: ctx.tenantId,
+        });
+      }
+      return;
+    }
+
+    await answerTelegramCallbackQuery({ botToken: ctx.botToken, callbackQueryId: cqId });
+    return;
+  }
+
   const message = update.message || update.edited_message || update.channel_post;
   const chatId = message?.chat?.id ?? update.callback_query?.message?.chat?.id ?? null;
   const rawText: string = typeof message?.text === 'string' ? message.text.trim() : '';
@@ -455,18 +610,39 @@ async function handleTelegramUpdate(
     ctx.botUsername || (ctx.botToken ? await resolveBotUsername(ctx.botToken) : null);
   const botLabel = resolvedUsername ? `@${resolvedUsername}` : 'Votre bot';
   let replyText: string | null = null;
+  let replyMarkup: { inline_keyboard: InlineKeyboardButton[][] } | undefined;
 
   if (command === '/start') {
     const firstName = typeof message?.from?.first_name === 'string' ? message.from.first_name.trim() : '';
     const greeting = firstName ? `Bonjour ${firstName} !` : 'Bonjour !';
-    replyText = `${greeting}\n✅ ${botLabel} est bien connecté et opérationnel.\n\nCommandes disponibles :\n/status — État du service\n/ping — Test rapide\n/help — Aide`;
+    replyText = `${greeting}\n✅ ${botLabel} est bien connecté et opérationnel.\n\nCommandes disponibles :\n/sites — Voir les sites & Mini App\n/status — État du service\n/ping — Test rapide\n/help — Aide`;
+    replyMarkup = {
+      inline_keyboard: [
+        [
+          { text: '🗂️ Voir les sites', callback_data: 'sites:page:1' },
+          { text: '📱 Mini App', web_app: { url: getMiniAppBaseUrl() } },
+        ],
+      ],
+    };
+  } else if (command === '/sites') {
+    const argParts = rawText.split(/\s+/);
+    const parsedPage = argParts.length > 1 ? Number(argParts[1]) : 1;
+    const { sites } = await getActiveSites();
+    const kb = buildSitesInlineKeyboard(sites, {
+      page: Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1,
+      pageSize: 5,
+      miniAppBaseUrl: getMiniAppBaseUrl(),
+      botLabel: resolvedUsername ? `@${resolvedUsername}` : undefined,
+    });
+    replyText = kb.text;
+    replyMarkup = kb.reply_markup;
   } else if (command === '/ping') {
     replyText = `🏓 pong — ${botLabel} actif.`;
   } else if (command === '/status') {
     const uptime = Math.floor(process.uptime());
     replyText = `🟢 ${botLabel} en ligne\nUptime : ${uptime}s\nChat ID : ${chatId}`;
   } else if (command === '/help') {
-    replyText = `Commandes disponibles :\n/start — Démarrer / vérifier la connexion\n/status — État du serveur\n/ping — Test rapide\n/help — Afficher cette aide`;
+    replyText = `Commandes disponibles :\n/start — Démarrer / vérifier la connexion\n/sites — Liste paginée des sites & Mini App\n/status — État du serveur\n/ping — Test rapide\n/help — Afficher cette aide`;
   } else if (rawText) {
     // Réponse explicite aux messages texte de test
     replyText = `✅ Message reçu par ${botLabel} : "${rawText.slice(0, 120)}"`;
@@ -477,6 +653,7 @@ async function handleTelegramUpdate(
       botToken: ctx.botToken,
       chatId,
       text: replyText,
+      replyMarkup,
       updateId,
       botKey: ctx.botKey,
       tenantId: ctx.tenantId,
@@ -854,6 +1031,175 @@ export function attachTelegramWebhookRoutes(app: Express): void {
       res.status(500).json({
         success: false,
         error: err?.message || 'Erreur lecture statut bot tenant.',
+      });
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // 6. Endpoints API Mini App Telegram (authentifiés par HMAC initData)
+  // -------------------------------------------------------------------------
+  function extractInitDataFromRequest(req: Request): string {
+    const headerVal = req.get('x-telegram-init-data');
+    if (headerVal && headerVal.trim()) return headerVal.trim();
+
+    const authHeader = req.get('authorization');
+    if (authHeader && /^tma\s+/i.test(authHeader.trim())) {
+      return authHeader.trim().replace(/^tma\s+/i, '').trim();
+    }
+
+    if (typeof req.body?.initData === 'string' && req.body.initData.trim()) {
+      return req.body.initData.trim();
+    }
+
+    if (typeof req.query?.initData === 'string' && req.query.initData.trim()) {
+      return req.query.initData.trim();
+    }
+
+    return '';
+  }
+
+  function resolveDefaultBotToken(): string {
+    const primary = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+    const fallback = String(process.env.ALERT_TELEGRAM_BOT_TOKEN || '').trim();
+    return primary || fallback;
+  }
+
+  app.get('/api/mini-app/sites', async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const initDataRaw = extractInitDataFromRequest(req);
+    const botToken = resolveDefaultBotToken();
+    const validation = validateTelegramInitData(initDataRaw, botToken);
+
+    if (!validation.ok) {
+      console.warn(
+        JSON.stringify({
+          scope: 'telegram_mini_app',
+          level: 'warn',
+          event: 'init_data_rejected',
+          endpoint: '/api/mini-app/sites',
+          reason: validation.reason,
+          timestamp: new Date().toISOString(),
+        })
+      );
+      res.status(validation.reason === 'missing_bot_token' ? 503 : 401).json({
+        ok: false,
+        error: validation.error,
+        reason: validation.reason,
+      });
+      return;
+    }
+
+    try {
+      const { sites, source, stale } = await getActiveSites();
+      console.log(
+        JSON.stringify({
+          scope: 'telegram_mini_app',
+          level: 'info',
+          event: 'sites_listed',
+          chat_id: validation.chatId,
+          site_count: sites.length,
+          source,
+          stale,
+          timestamp: new Date().toISOString(),
+        })
+      );
+      res.status(200).json({
+        ok: true,
+        sites,
+        stale,
+        miniAppUrl: getMiniAppBaseUrl(),
+        privacyPolicyUrl: 'https://nanasore.com/privacy-telegram-bot',
+      });
+    } catch (err: any) {
+      res.status(500).json({
+        ok: false,
+        error: err?.message || 'Erreur récupération des sites.',
+      });
+    }
+  });
+
+  app.post('/api/mini-app/select-site', async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const initDataRaw = extractInitDataFromRequest(req);
+    const botToken = resolveDefaultBotToken();
+    const validation = validateTelegramInitData(initDataRaw, botToken);
+
+    if (!validation.ok) {
+      console.warn(
+        JSON.stringify({
+          scope: 'telegram_mini_app',
+          level: 'warn',
+          event: 'init_data_rejected',
+          endpoint: '/api/mini-app/select-site',
+          reason: validation.reason,
+          timestamp: new Date().toISOString(),
+        })
+      );
+      res.status(validation.reason === 'missing_bot_token' ? 503 : 401).json({
+        ok: false,
+        error: validation.error,
+        reason: validation.reason,
+      });
+      return;
+    }
+
+    const requestedSlug = sanitizeSlug(req.body?.siteSlug || req.body?.slug || '');
+    if (!requestedSlug) {
+      res.status(400).json({
+        ok: false,
+        error: 'Le champ siteSlug est requis.',
+      });
+      return;
+    }
+
+    try {
+      const { sites } = await getActiveSites();
+      const site = sites.find((s) => s.slug === requestedSlug);
+      if (!site) {
+        res.status(404).json({
+          ok: false,
+          error: 'Site introuvable ou inactif.',
+        });
+        return;
+      }
+
+      console.log(
+        JSON.stringify({
+          scope: 'telegram_mini_app',
+          level: 'info',
+          event: 'site_selected',
+          chat_id: validation.chatId,
+          site_slug: site.slug,
+          tenant_id: site.tenant_id ?? null,
+          timestamp: new Date().toISOString(),
+        })
+      );
+
+      let notified = false;
+      const shouldNotify = req.body?.notifyChat !== false;
+      if (shouldNotify && validation.chatId && botToken) {
+        notified = await sendTelegramMessage({
+          botToken,
+          chatId: validation.chatId,
+          text: `✅ Site sélectionné : ${site.name}\n🌐 ${site.url}`,
+          replyMarkup: {
+            inline_keyboard: [[{ text: '🌐 Ouvrir le site', url: site.url }]],
+          },
+          updateId: null,
+          botKey: null,
+          tenantId: site.tenant_id ?? null,
+        });
+      }
+
+      res.status(200).json({
+        ok: true,
+        site,
+        notified,
+      });
+    } catch (err: any) {
+      res.status(500).json({
+        ok: false,
+        error: err?.message || 'Erreur lors de la sélection du site.',
       });
     }
   });

@@ -354,7 +354,7 @@ async function startServer() {
         res.setHeader('Access-Control-Allow-Origin', origin);
         res.setHeader('Access-Control-Allow-Credentials', 'true');
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-admin-api-key, x-internal-secret, x-nanaswitch-key, x-nanaswitch-skey, x-merchant-id, x-tenant-id, x-requested-with, Accept, Origin');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-admin-api-key, x-internal-secret, x-nanaswitch-key, x-nanaswitch-skey, x-merchant-id, x-tenant-id, x-telegram-init-data, x-requested-with, Accept, Origin');
         res.setHeader('Vary', 'Origin');
       }
     }
@@ -17105,7 +17105,7 @@ Incident :
 
   // Politique de confidentialité dédiée aux bots Telegram (URL publique HTTPS)
   const distPath = path.join(process.cwd(), 'dist');
-  app.get(['/telegram-privacy', '/telegram-privacy.html', '/privacy-telegram'], (_req, res) => {
+  app.get(['/telegram-privacy', '/telegram-privacy.html', '/privacy-telegram', '/privacy-telegram-bot'], (_req, res) => {
     const candidates = [
       path.join(distPath, 'telegram-privacy.html'),
       path.join(process.cwd(), 'public', 'telegram-privacy.html'),
@@ -17116,6 +17116,26 @@ Incident :
     }
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+    return res.sendFile(target);
+  });
+
+  // Mini App Telegram (/mini-app) : autorise l'embarquement iframe par Telegram (pas de X-Frame-Options: DENY/SAMEORIGIN)
+  app.get(['/mini-app', '/mini-app.html'], (_req, res) => {
+    const candidates = [
+      path.join(distPath, 'mini-app.html'),
+      path.join(process.cwd(), 'public', 'mini-app.html'),
+    ];
+    const target = candidates.find((p) => fs.existsSync(p));
+    if (!target) {
+      return res.status(404).type('text/plain').send('Mini App introuvable.');
+    }
+    res.removeHeader('X-Frame-Options');
+    res.setHeader(
+      'Content-Security-Policy',
+      "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org https://t.me"
+    );
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
     return res.sendFile(target);
   });
 
