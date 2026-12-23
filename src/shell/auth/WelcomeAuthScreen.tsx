@@ -48,6 +48,7 @@ import {
   Headphones,
   ShoppingBag,
   Wrench,
+  Sprout,
   Laptop,
   Tv
 } from 'lucide-react';
@@ -161,7 +162,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
   const [currentSlide, setCurrentSlide] = useState<number>(0);
 
   // Form Fields
-  const [onboardingTrack, setOnboardingTrack] = useState<'ecommerce' | 'service' | 'digital' | 'livestream' | 'agency_pro'>(() => {
+  const [onboardingTrack, setOnboardingTrack] = useState<'ecommerce' | 'service' | 'digital' | 'agri' | 'agency_pro'>(() => {
     try {
       if (typeof window !== 'undefined') {
         const intent = new URLSearchParams(window.location.search).get('intent');
@@ -170,6 +171,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       const raw = localStorage.getItem('nana_pending_onboarding_choice');
       if (raw) {
         const parsed = JSON.parse(raw);
+        if (parsed?.track === 'livestream') return 'agri';
         if (parsed?.track) return parsed.track;
       }
     } catch {}
@@ -907,13 +909,17 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       const resolvedStoreId = `store-${uid.slice(0, 8)}`;
 
       // Résolution du parcours choisi à l'inscription (Express vs Agence/Pro)
-      let resolvedTrack: 'ecommerce' | 'service' | 'digital' | 'livestream' | 'agency_pro' = onboardingTrack;
+      let resolvedTrack: 'ecommerce' | 'service' | 'digital' | 'agri' | 'agency_pro' = onboardingTrack;
       let resolvedExpressShopName = expressStoreName.trim();
       try {
         const rawChoice = localStorage.getItem('nana_pending_onboarding_choice');
         if (rawChoice) {
           const parsedChoice = JSON.parse(rawChoice);
-          if (parsedChoice?.track) resolvedTrack = parsedChoice.track;
+          if (parsedChoice?.track === 'livestream') {
+            resolvedTrack = 'agri';
+          } else if (parsedChoice?.track) {
+            resolvedTrack = parsedChoice.track;
+          }
           if (parsedChoice?.storeName && !resolvedExpressShopName) {
             resolvedExpressShopName = String(parsedChoice.storeName).trim();
           }
@@ -924,12 +930,12 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         resolvedTrack === 'ecommerce' ||
         resolvedTrack === 'service' ||
         resolvedTrack === 'digital' ||
-        resolvedTrack === 'livestream';
-      const expressThemeMap: Record<'ecommerce' | 'service' | 'digital' | 'livestream', { themeId: string; prefix: string; sellerMode: 'merchant_ecommerce' | 'creator_trainer' }> = {
+        resolvedTrack === 'agri';
+      const expressThemeMap: Record<'ecommerce' | 'service' | 'digital' | 'agri', { themeId: string; prefix: string; sellerMode: 'merchant_ecommerce' | 'creator_trainer' }> = {
         ecommerce: { themeId: 'theme-minimal-royal', prefix: 'mr', sellerMode: 'merchant_ecommerce' },
         service: { themeId: 'theme-service-portfolio', prefix: 'sp', sellerMode: 'merchant_ecommerce' },
         digital: { themeId: 'theme-digital-pro', prefix: 'dp', sellerMode: 'creator_trainer' },
-        livestream: { themeId: 'theme-livestream-pro', prefix: 'lp', sellerMode: 'creator_trainer' },
+        agri: { themeId: 'theme-agri-elevage', prefix: 'ae', sellerMode: 'merchant_ecommerce' },
       };
       const expressSpec = isExpressTrack ? expressThemeMap[resolvedTrack] : null;
       const finalStoreDisplayName =
@@ -1520,10 +1526,10 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                           badge: 'Express',
                         },
                         {
-                          id: 'livestream',
-                          icon: Tv,
-                          title: 'Live Shopping / Stream',
-                          sub: 'Vente en direct & Drops Live',
+                          id: 'agri',
+                          icon: Sprout,
+                          title: 'Agri & Élevage',
+                          sub: 'Récoltes, lots d’élevage & Escrow',
                           badge: 'Express',
                         },
                         {
@@ -1593,8 +1599,8 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                           ? '2. Nom de votre studio / activité :'
                           : onboardingTrack === 'digital'
                           ? '2. Nom de votre boutique digitale :'
-                          : onboardingTrack === 'livestream'
-                          ? '2. Nom de votre chaîne / boutique Live :'
+                          : onboardingTrack === 'agri'
+                          ? '2. Nom de votre ferme / coopérative :'
                           : '2. Nom de votre boutique :'}
                       </label>
                       <input
@@ -1607,8 +1613,8 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                             ? 'Ex: Studio Créa Ouaga, Plomberie Express...'
                             : onboardingTrack === 'digital'
                             ? 'Ex: Académie Business Digital...'
-                            : onboardingTrack === 'livestream'
-                            ? 'Ex: Amina Live Shopping, Drops Dakar TV...'
+                            : onboardingTrack === 'agri'
+                            ? 'Ex: Ferme Soleil Levant, Coopérative Faso Bio...'
                             : 'Ex: Boutique Amina Mode, Tech Dakar...'
                         }
                         className="w-full bg-slate-50 border border-slate-300 focus:border-[#1D4ED8] focus:bg-white focus:ring-2 focus:ring-blue-100 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 placeholder-slate-400 outline-none transition"
@@ -1626,8 +1632,8 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                             ? { prefix: 'sp', label: 'Thème Service Pro' }
                             : onboardingTrack === 'digital'
                             ? { prefix: 'dp', label: 'Thème Digital Pro' }
-                            : onboardingTrack === 'livestream'
-                            ? { prefix: 'lp', label: 'Thème Live Shopping Pro' }
+                            : onboardingTrack === 'agri'
+                            ? { prefix: 'ae', label: 'Thème Agri & Élevage' }
                             : { prefix: 'eo', label: 'Thème Electro Pro' };
                         return (
                           <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[#EFF6FF] border border-blue-200 text-[11px]">
