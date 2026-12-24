@@ -10,6 +10,7 @@ import {
   Plus,
   Minus,
   ChevronLeft,
+  ChevronRight,
   Play,
   X,
   Sprout,
@@ -83,6 +84,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
   const [detailQty, setDetailQty] = useState(1);
   const [waModalProduct, setWaModalProduct] = useState<StoreProductItem | null>(null);
   const [isStoreInfoOpen, setIsStoreInfoOpen] = useState(false);
+  const [heroSlideIndex, setHeroSlideIndex] = useState(0);
 
   // Modale Devis Escrow (Séquestre Gros & Bétail)
   const [escrowProduct, setEscrowProduct] = useState<StoreProductItem | null>(null);
@@ -120,12 +122,14 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
     (storeConfig as any)?.voiceNoteUrl ||
     '';
 
-  const locationLabel = [
-    (customConfig as any)?.city || (storeConfig as any)?.city || '',
-    (customConfig as any)?.country || (storeConfig as any)?.country || '',
-  ]
-    .filter(Boolean)
-    .join(', ');
+  const locationLabel =
+    customConfig?.storeLocationText ||
+    [
+      (customConfig as any)?.city || (storeConfig as any)?.city || '',
+      (customConfig as any)?.country || (storeConfig as any)?.country || '',
+    ]
+      .filter(Boolean)
+      .join(', ');
 
   const whatsappPhone = String(
     customConfig?.whatsappNumber || storeConfig?.whatsappPhone || ''
@@ -133,9 +137,68 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
   const cleanPhoneDigits = whatsappPhone.replace(/[^0-9]/g, '');
 
   const tagline =
+    customConfig?.heroDescription ||
     customConfig?.heroSubtitle ||
     storeConfig?.welcomeText ||
     'Production directe • Inspection Voir Direct • Paiement Séquestre Escrow';
+
+  const heroBadgeText =
+    customConfig?.heroBadgeText || 'Devis Escrow & Vente Directe';
+  const heroTitleText = customConfig?.heroTitle || displayStoreName;
+  const heroCtaLabel = customConfig?.heroCtaText || 'Explorer les lots';
+
+  const agriHeroSlides = useMemo(() => {
+    const configured = Array.isArray(customConfig?.heroSlides) ? customConfig.heroSlides.slice(0, 3) : [];
+    return [0, 1, 2].map((i) => {
+      const s: any = configured[i] || {};
+      if (i === 0) {
+        return {
+          image: heroBannerUrl || s.image || '',
+          badge: customConfig?.heroBadgeText || customConfig?.heroSubtitle || s.badge || 'Devis Escrow & Vente Directe',
+          title: customConfig?.heroTitle || s.title || displayStoreName,
+          subtitle: customConfig?.heroDescription || customConfig?.heroSubtitle || s.subtitle || storeConfig?.welcomeText || 'Production directe • Inspection Voir Direct • Paiement Séquestre Escrow',
+          ctaText: customConfig?.heroCtaText || s.ctaText || 'Explorer les lots',
+        };
+      }
+      return {
+        image: s.image || '',
+        badge: s.badge || '',
+        title: s.title || '',
+        subtitle: s.subtitle || '',
+        ctaText: s.ctaText || '',
+      };
+    }).filter((s) => s.image || s.badge || s.title || s.subtitle || s.ctaText);
+  }, [
+    customConfig?.heroSlides,
+    customConfig?.heroBadgeText,
+    customConfig?.heroSubtitle,
+    customConfig?.heroTitle,
+    customConfig?.heroDescription,
+    customConfig?.heroCtaText,
+    heroBannerUrl,
+    displayStoreName,
+    storeConfig?.welcomeText,
+  ]);
+
+  const safeHeroSlideIndex = agriHeroSlides.length > 0 ? heroSlideIndex % agriHeroSlides.length : 0;
+  const activeHeroSlide = agriHeroSlides[safeHeroSlideIndex] || {
+    image: heroBannerUrl,
+    badge: heroBadgeText,
+    title: heroTitleText,
+    subtitle: tagline,
+    ctaText: heroCtaLabel,
+  };
+
+  useEffect(() => {
+    if (agriHeroSlides.length <= 1) {
+      setHeroSlideIndex(0);
+      return;
+    }
+    const timer = setInterval(() => {
+      setHeroSlideIndex((prev) => (prev + 1) % agriHeroSlides.length);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [agriHeroSlides.length]);
 
   const storeOwnerId =
     (storeConfig as any)?.ownerId ||
@@ -294,7 +357,9 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               </div>
               <p className="text-[11px] text-slate-500 font-medium truncate">
-                {locationLabel || 'Terre & Récolte Pro • Nanasore'}
+                {[customConfig?.storeTagline, locationLabel].filter(Boolean).join(' • ') ||
+                  locationLabel ||
+                  'Terre & Récolte Pro • Nanasore'}
               </p>
             </div>
           </div>
@@ -382,17 +447,24 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
                 )}
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-semibold">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Devis Escrow &amp; Vente Directe</span>
+                  <span>{activeHeroSlide.badge || heroBadgeText}</span>
                 </span>
               </div>
 
               <h2 className="nana-hero-title font-serif text-2xl sm:text-4xl font-bold leading-tight tracking-tight">
-                {displayStoreName}
+                {activeHeroSlide.title || heroTitleText}
               </h2>
 
               <p className="text-sm sm:text-base text-emerald-100/90 max-w-2xl leading-relaxed">
-                {tagline}
+                {activeHeroSlide.subtitle || tagline}
               </p>
+
+              {customConfig?.heroPriceHighlight && (
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#E3A84B]">
+                  <Package className="w-3.5 h-3.5" />
+                  <span>{customConfig.heroPriceHighlight}</span>
+                </p>
+              )}
 
               {/* Actions Hero */}
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -400,7 +472,7 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
                   href="#catalogue-agri"
                   className="nana-shimmer inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#C88A2E] hover:bg-[#E3A84B] text-[#071F17] font-bold text-xs sm:text-sm shadow-lg shadow-[#C88A2E]/30 transition active:scale-95"
                 >
-                  <span>Explorer les lots ({displayList.length})</span>
+                  <span>{activeHeroSlide.ctaText || heroCtaLabel} ({displayList.length})</span>
                 </a>
 
                 {liveReadyProduct && (
@@ -445,9 +517,9 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
             {/* Colonne Droite : Visuel réel de l'exploitation ou Placeholder gris neutre */}
             <div className="lg:col-span-5">
               <div className="nana-card-lift rounded-3xl overflow-hidden border border-white/15 bg-slate-200/10 aspect-[16/10] shadow-xl relative">
-                {heroBannerUrl && !heroBannerUrl.includes('unsplash.com') ? (
+                {activeHeroSlide.image && !activeHeroSlide.image.includes('unsplash.com') ? (
                   <img
-                    src={heroBannerUrl}
+                    src={activeHeroSlide.image}
                     alt={displayStoreName}
                     className="w-full h-full object-cover"
                   />
@@ -459,6 +531,37 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
                   />
                 )}
               </div>
+              {agriHeroSlides.length > 1 && (
+                <div className="mt-3 flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setHeroSlideIndex((prev) => (prev - 1 + agriHeroSlides.length) % agriHeroSlides.length)}
+                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center cursor-pointer"
+                    aria-label="Slide précédent"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  {agriHeroSlides.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setHeroSlideIndex(idx)}
+                      aria-label={`Slide ${idx + 1}`}
+                      className={`h-2 rounded-full transition-all cursor-pointer ${
+                        safeHeroSlideIndex === idx ? 'w-7 bg-[#E3A84B]' : 'w-2 bg-white/40 hover:bg-white/70'
+                      }`}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setHeroSlideIndex((prev) => (prev + 1) % agriHeroSlides.length)}
+                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center cursor-pointer"
+                    aria-label="Slide suivant"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -475,8 +578,8 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
-                <p className="font-bold text-[#0B2E22]">Paiement Séquestre (Escrow)</p>
-                <p className="text-slate-500 text-xs">Libéré après pesée / confirmation de livraison</p>
+                <p className="font-bold text-[#0B2E22]">{customConfig?.reassurance1Title || 'Paiement Séquestre (Escrow)'}</p>
+                <p className="text-slate-500 text-xs">{customConfig?.reassurance1Desc || 'Libéré après pesée / confirmation de livraison'}</p>
               </div>
             </div>
             <div className="nana-reveal flex items-center gap-3" style={{ transitionDelay: '70ms' }}>
@@ -484,8 +587,8 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
                 <Truck className="w-5 h-5" />
               </div>
               <div>
-                <p className="font-bold text-[#0B2E22]">Retrait Ferme ou Livraison</p>
-                <p className="text-slate-500 text-xs">Enlèvement direct sur site ou transport convenu</p>
+                <p className="font-bold text-[#0B2E22]">{customConfig?.reassurance2Title || 'Retrait Ferme ou Livraison'}</p>
+                <p className="text-slate-500 text-xs">{customConfig?.reassurance2Desc || 'Enlèvement direct sur site ou transport convenu'}</p>
               </div>
             </div>
             <div className="nana-reveal flex items-center gap-3" style={{ transitionDelay: '140ms' }}>
@@ -493,8 +596,8 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
                 <Users className="w-5 h-5" />
               </div>
               <div>
-                <p className="font-bold text-[#0B2E22]">Gros, Demi-Gros &amp; Détail</p>
-                <p className="text-slate-500 text-xs">Commande directe WhatsApp ou Mobile Money en XOF</p>
+                <p className="font-bold text-[#0B2E22]">{customConfig?.reassurance3Title || 'Gros, Demi-Gros & Détail'}</p>
+                <p className="text-slate-500 text-xs">{customConfig?.reassurance3Desc || 'Commande directe WhatsApp ou Mobile Money en XOF'}</p>
               </div>
             </div>
           </div>
@@ -530,10 +633,10 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
         <div className="nana-reveal flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-widest text-[#C88A2E]">
-              Catalogue Direct Producteur
+              {customConfig?.catalogSubtitle || 'Catalogue Direct Producteur'}
             </span>
             <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#0B2E22] mt-0.5">
-              Lots &amp; Produits Disponibles
+              {customConfig?.catalogTitle || 'Lots & Produits Disponibles'}
             </h3>
           </div>
 
@@ -762,19 +865,37 @@ export const ThemeAgriElevage: React.FC<StoreThemeProps> = ({
 
       {/* Footer */}
       <footer className="bg-[#0B2E22] text-emerald-100/80 border-t border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-            <span className="font-serif font-bold text-white text-sm">{displayStoreName}</span>
-            {locationLabel && (
-              <>
-                <span className="text-white/30">•</span>
-                <span>{locationLabel}</span>
-              </>
-            )}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-3 text-xs">
+          {customConfig?.footerAboutText && (
+            <p className="text-emerald-100/75 max-w-3xl leading-relaxed">
+              {customConfig.footerAboutText}
+            </p>
+          )}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+              <span className="font-serif font-bold text-white text-sm">{displayStoreName}</span>
+              {locationLabel && (
+                <>
+                  <span className="text-white/30">•</span>
+                  <span>{locationLabel}</span>
+                </>
+              )}
+              {customConfig?.footerEmail && (
+                <>
+                  <span className="text-white/30">•</span>
+                  <a href={`mailto:${customConfig.footerEmail}`} className="hover:text-white transition">
+                    {customConfig.footerEmail}
+                  </a>
+                </>
+              )}
+            </div>
+            <div className="text-center sm:text-right text-emerald-100/60">
+              {customConfig?.copyrightText || `© ${new Date().getFullYear()} ${displayStoreName}. Tous droits réservés.`}
+            </div>
           </div>
           {!whiteLabelConfig?.hidePoweredBy && (
-            <div className="flex items-center gap-2">
-              <span>{whiteLabelConfig?.customFooterText || 'Propulsé par'}</span>
+            <div className="flex items-center justify-center sm:justify-end gap-2 pt-1">
+              <span>{customConfig?.footerPoweredByText || whiteLabelConfig?.customFooterText || 'Propulsé par'}</span>
               <span className="px-2.5 py-1 rounded-lg bg-white/10 text-[#E3A84B] font-bold">
                 Nanasore • Terre &amp; Récolte Pro
               </span>

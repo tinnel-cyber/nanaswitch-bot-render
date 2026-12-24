@@ -108,7 +108,7 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
   const effectiveSubscription: StoreSubscription = subscription || currentSubscription || {
     status: 'TRIAL',
     plan: 'FREE_TRIAL',
-    expiresAt: Date.now() + 5 * 24 * 60 * 60 * 1000,
+    expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
     startedAt: Date.now(),
     lastPaymentMethod: 'TRIAL',
     lastAmountPaid: 0,

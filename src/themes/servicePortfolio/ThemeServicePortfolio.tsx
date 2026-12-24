@@ -264,28 +264,50 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
   const [bookingConfirmedMsg, setBookingConfirmedMsg] = useState<string | null>(null);
 
   const heroSlides = useMemo(() => {
-    const customSlides = (displayBanners && displayBanners.length > 0 ? displayBanners : []).slice(0, 3);
-    const baseSlides = customSlides.length >= 3
-      ? customSlides
-      : [...customSlides, ...DEFAULT_HERO_BANNERS.slice(customSlides.length, 3)];
-    if (
-      baseSlides.length > 0 &&
-      (customConfig?.heroTitle || customConfig?.heroDescription || customConfig?.heroSubtitle || customConfig?.heroBannerImageUrl)
-    ) {
-      const first = baseSlides[0];
-      return [
-        {
-          ...first,
-          title: customConfig?.heroTitle || first.title,
-          subtitle: customConfig?.heroDescription || first.subtitle,
-          badge: customConfig?.heroSubtitle || first.badge,
-          image: customConfig?.heroBannerImageUrl || first.image,
-        },
-        ...baseSlides.slice(1)
-      ];
-    }
-    return baseSlides;
-  }, [displayBanners, customConfig?.heroTitle, customConfig?.heroDescription, customConfig?.heroSubtitle, customConfig?.heroBannerImageUrl]);
+    const configured = Array.isArray(customConfig?.heroSlides) ? customConfig.heroSlides : [];
+    const fromDisplay = (displayBanners || []).slice(0, 3);
+    return [0, 1, 2].map((idx) => {
+      const def = DEFAULT_HERO_BANNERS[idx];
+      const cfg: any = configured[idx] || {};
+      const disp: any = fromDisplay[idx] || {};
+      const isFirst = idx === 0;
+      return {
+        image:
+          (isFirst ? customConfig?.heroBannerImageUrl : '') ||
+          cfg.image ||
+          disp.image ||
+          def.image,
+        title:
+          (isFirst ? customConfig?.heroTitle : '') ||
+          cfg.title ||
+          disp.title ||
+          def.title,
+        subtitle:
+          (isFirst ? customConfig?.heroDescription || customConfig?.heroSubtitle : '') ||
+          cfg.subtitle ||
+          disp.subtitle ||
+          def.subtitle,
+        badge:
+          (isFirst ? customConfig?.heroSubtitle : '') ||
+          cfg.badge ||
+          disp.badge ||
+          def.badge,
+        ctaText:
+          (isFirst ? customConfig?.heroCtaText : '') ||
+          cfg.ctaText ||
+          disp.ctaText ||
+          '',
+      };
+    });
+  }, [
+    displayBanners,
+    customConfig?.heroSlides,
+    customConfig?.heroTitle,
+    customConfig?.heroDescription,
+    customConfig?.heroSubtitle,
+    customConfig?.heroBannerImageUrl,
+    customConfig?.heroCtaText,
+  ]);
 
   // Carrousel infini automatique des 3 bannières Hero
   useEffect(() => {
@@ -519,11 +541,21 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
                   />
                 </LiveEditable>
               ) : (
-                <img
-                  src={slide.image}
-                  alt={slide.title || `Annonce ${idx + 1}`}
-                  className="absolute inset-0 w-full h-full object-cover opacity-35"
-                />
+                <LiveEditable
+                  label={`Image Bannière Slide ${idx + 1}`}
+                  field={`heroSlides.${idx}.image`}
+                  type="image"
+                  value={customConfig?.heroSlides?.[idx]?.image || slide.image}
+                  targetAccordion={2}
+                  isAdminPreview={isAdminPreview}
+                  className="absolute inset-0 w-full h-full"
+                >
+                  <img
+                    src={slide.image}
+                    alt={slide.title || `Annonce ${idx + 1}`}
+                    className="w-full h-full object-cover opacity-35"
+                  />
+                </LiveEditable>
               )}
               <div className="absolute inset-0 bg-gradient-to-r from-[#07090E] via-[#07090E]/85 to-transparent pointer-events-none" />
               <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-10 py-12 space-y-4">
@@ -542,9 +574,18 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
                       </span>
                     </LiveEditable>
                   ) : (
-                    <span className="inline-block px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[11px] font-black uppercase tracking-widest">
-                      {slide.badge}
-                    </span>
+                    <LiveEditable
+                      label={`Badge Slide ${idx + 1}`}
+                      field={`heroSlides.${idx}.badge`}
+                      value={customConfig?.heroSlides?.[idx]?.badge || slide.badge}
+                      targetAccordion={2}
+                      isAdminPreview={isAdminPreview}
+                      isInline={true}
+                    >
+                      <span className="inline-block px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[11px] font-black uppercase tracking-widest">
+                        {slide.badge}
+                      </span>
+                    </LiveEditable>
                   )
                 )}
                 {idx === 0 ? (
@@ -560,9 +601,17 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
                     </h2>
                   </LiveEditable>
                 ) : (
-                  <h2 className="text-3xl sm:text-5xl font-black text-white max-w-3xl leading-[1.1] tracking-tight">
-                    {slide.title}
-                  </h2>
+                  <LiveEditable
+                    label={`Titre Slide ${idx + 1}`}
+                    field={`heroSlides.${idx}.title`}
+                    value={customConfig?.heroSlides?.[idx]?.title || slide.title}
+                    targetAccordion={2}
+                    isAdminPreview={isAdminPreview}
+                  >
+                    <h2 className="text-3xl sm:text-5xl font-black text-white max-w-3xl leading-[1.1] tracking-tight">
+                      {slide.title}
+                    </h2>
+                  </LiveEditable>
                 )}
                 {idx === 0 ? (
                   <LiveEditable
@@ -578,9 +627,18 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
                     </p>
                   </LiveEditable>
                 ) : (
-                  <p className="text-sm sm:text-lg text-slate-300 max-w-2xl leading-relaxed">
-                    {slide.subtitle}
-                  </p>
+                  <LiveEditable
+                    label={`Description Slide ${idx + 1}`}
+                    field={`heroSlides.${idx}.subtitle`}
+                    type="textarea"
+                    value={customConfig?.heroSlides?.[idx]?.subtitle || slide.subtitle}
+                    targetAccordion={2}
+                    isAdminPreview={isAdminPreview}
+                  >
+                    <p className="text-sm sm:text-lg text-slate-300 max-w-2xl leading-relaxed">
+                      {slide.subtitle}
+                    </p>
+                  </LiveEditable>
                 )}
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   <button
@@ -591,7 +649,7 @@ export const ThemeServicePortfolio: React.FC<StoreThemeProps> = (props) => {
                     }}
                     className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-xl shadow-amber-500/20 transition cursor-pointer"
                   >
-                    <span>{customConfig?.heroCtaText || 'Découvrir les prestations'}</span>
+                    <span>{slide.ctaText || customConfig?.heroCtaText || 'Découvrir les prestations'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                   <button

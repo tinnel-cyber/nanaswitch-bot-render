@@ -195,6 +195,8 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
       const compressed = await compressImageToDataUrl(file, 512, 0.84);
       if (compressed) updateField('logoUrl', compressed);
     }
+    // Permet de re-sélectionner le même fichier immédiatement
+    e.target.value = '';
   };
 
   const handleHeroImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -202,6 +204,40 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
     if (file) {
       const compressed = await compressImageToDataUrl(file, 1440, 0.82);
       if (compressed) updateField('heroBannerImageUrl', compressed);
+    }
+  };
+
+  const updateHeroSlide = (
+    index: number,
+    field: 'image' | 'badge' | 'title' | 'subtitle' | 'ctaText',
+    value: string
+  ) => {
+    // La slide principale (index 0) reste pilotée par les champs plats Hero
+    // pour éviter toute divergence entre l'éditeur visuel (LiveEditable) et la sidebar.
+    if (index === 0) {
+      const flatKeyByField: Record<typeof field, keyof ThemeCustomizationConfig> = {
+        image: 'heroBannerImageUrl',
+        badge: 'heroSubtitle',
+        title: 'heroTitle',
+        subtitle: 'heroDescription',
+        ctaText: 'heroCtaText',
+      };
+      updateField(flatKeyByField[field], value as any);
+      return;
+    }
+    const current: Array<Record<string, any>> = Array.isArray(config.heroSlides)
+      ? config.heroSlides.map((s) => ({ ...(s || {}) }))
+      : [];
+    while (current.length <= index) current.push({});
+    current[index] = { ...(current[index] || {}), [field]: value };
+    updateField('heroSlides', current as any);
+  };
+
+  const handleHeroSlideImageUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const compressed = await compressImageToDataUrl(file, 1440, 0.82);
+      if (compressed) updateHeroSlide(index, 'image', compressed);
     }
   };
 
@@ -483,6 +519,19 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
                           className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                         />
                       </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Localisation affichée dans l'en-tête (Ville / Région) :
+                        </label>
+                        <input
+                          type="text"
+                          value={config.storeLocationText || ''}
+                          onChange={(e) => updateField('storeLocationText', e.target.value)}
+                          placeholder="Ex: Ouagadougou, Burkina Faso • Terre & Récolte Pro"
+                          className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                        />
+                      </div>
                     </div>
 
                     {/* Logo de la boutique / Petite image profil */}
@@ -518,6 +567,14 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
                         <div className="mt-2 p-1.5 rounded-lg bg-slate-50 border border-slate-200/60 inline-flex items-center gap-2">
                           <img src={config.logoUrl} alt="Logo" className="w-8 h-8 rounded object-contain bg-white border border-slate-200" />
                           <span className="text-[10px] text-slate-500">Aperçu logo actif</span>
+                          <button
+                            type="button"
+                            onClick={() => updateField('logoUrl', '')}
+                            className="text-[10px] font-bold text-rose-600 hover:text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-50 transition cursor-pointer"
+                            title="Retirer le logo"
+                          >
+                            Retirer
+                          </button>
                         </div>
                       )}
                     </div>
@@ -767,17 +824,31 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
               </div>
 
               {/* Accroche supérieure (heroSubtitle) */}
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Accroche Supérieure (Badge / Subtitle) :
-                </label>
-                <input
-                  type="text"
-                  value={config.heroSubtitle || ''}
-                  onChange={(e) => updateField('heroSubtitle', e.target.value)}
-                  placeholder="Ex: COLLECTION PRESTIGE 2026"
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Accroche Supérieure (Badge / Subtitle) :
+                  </label>
+                  <input
+                    type="text"
+                    value={config.heroSubtitle || ''}
+                    onChange={(e) => updateField('heroSubtitle', e.target.value)}
+                    placeholder="Ex: COLLECTION PRESTIGE 2026"
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Badge Hero Agri / Élevage :
+                  </label>
+                  <input
+                    type="text"
+                    value={config.heroBadgeText || ''}
+                    onChange={(e) => updateField('heroBadgeText', e.target.value)}
+                    placeholder="Ex: Devis Escrow & Vente Directe"
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                  />
+                </div>
               </div>
 
               {/* Grand Titre H1 (heroTitle) */}
@@ -879,6 +950,97 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* Carrousel des 3 Slides (Images + Textes) */}
+              <div className="pt-2 border-t border-slate-100 space-y-3">
+                <div>
+                  <span className="block text-[11px] font-black text-slate-800 uppercase tracking-wide">
+                    Carrousel Hero — 3 Slides (Images & Textes)
+                  </span>
+                  <p className="text-[10px] text-slate-500 mt-0.5">
+                    Slides 1 à 3 : image, badge, titre, description et texte du bouton. Persistés avec le thème.
+                  </p>
+                </div>
+                {[0, 1, 2].map((slideIdx) => {
+                  const rawSlide: any = (config.heroSlides || [])[slideIdx] || {};
+                  const slide: any = slideIdx === 0
+                    ? {
+                        image: config.heroBannerImageUrl || rawSlide.image || '',
+                        badge: config.heroSubtitle || rawSlide.badge || '',
+                        title: config.heroTitle || rawSlide.title || '',
+                        subtitle: config.heroDescription || rawSlide.subtitle || '',
+                        ctaText: config.heroCtaText || rawSlide.ctaText || '',
+                      }
+                    : rawSlide;
+                  return (
+                    <div key={slideIdx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-black text-slate-800">
+                          Slide {slideIdx + 1} {slideIdx === 0 ? '(principale)' : '(carrousel)'}
+                        </span>
+                        {slideIdx === 0 && (
+                          <span className="text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
+                            Synchronisée avec les champs Hero
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={slide.image || ''}
+                          onChange={(e) => updateHeroSlide(slideIdx, 'image', e.target.value)}
+                          placeholder={`URL de l'image du slide ${slideIdx + 1}`}
+                          className="flex-1 px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white focus:border-blue-500 outline-none truncate"
+                        />
+                        <label className="p-2 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer" title={`Téléverser l'image du slide ${slideIdx + 1}`}>
+                          <Upload className="w-3.5 h-3.5" />
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleHeroSlideImageUpload(slideIdx, e)}
+                          />
+                        </label>
+                      </div>
+                      {slide.image && (
+                        <div className="relative rounded-lg overflow-hidden border border-slate-200 h-16 bg-slate-100">
+                          <img src={slide.image} alt={`Slide ${slideIdx + 1}`} className="w-full h-full object-cover" />
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={slide.badge || ''}
+                          onChange={(e) => updateHeroSlide(slideIdx, 'badge', e.target.value)}
+                          placeholder="Badge (ex: NOUVEAUTÉ)"
+                          className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white focus:border-blue-500 outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={slide.ctaText || ''}
+                          onChange={(e) => updateHeroSlide(slideIdx, 'ctaText', e.target.value)}
+                          placeholder="Texte bouton CTA"
+                          className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white focus:border-blue-500 outline-none"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        value={slide.title || ''}
+                        onChange={(e) => updateHeroSlide(slideIdx, 'title', e.target.value)}
+                        placeholder="Titre du slide"
+                        className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white focus:border-blue-500 outline-none font-semibold"
+                      />
+                      <textarea
+                        rows={2}
+                        value={slide.subtitle || ''}
+                        onChange={(e) => updateHeroSlide(slideIdx, 'subtitle', e.target.value)}
+                        placeholder="Sous-titre / description du slide"
+                        className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white focus:border-blue-500 outline-none resize-none"
+                      />
+                    </div>
+                  );
+                })}
               </div>
 
               {/* Produit cible du bouton CTA & Vidéo / Lien CTA */}
@@ -1664,6 +1826,20 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
                 </div>
               </div>
 
+              {/* Footer : Email de contact */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Email de contact (Pied de page) :
+                </label>
+                <input
+                  type="email"
+                  value={config.footerEmail || ''}
+                  onChange={(e) => updateField('footerEmail', e.target.value)}
+                  placeholder="contact@maboutique.com"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                />
+              </div>
+
               {/* Footer : Texte À Propos */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -1689,6 +1865,19 @@ export const ThemeCustomizerSidebar: React.FC<ThemeCustomizerSidebarProps> = ({
                     value={config.copyrightText || ''}
                     onChange={(e) => updateField('copyrightText', e.target.value)}
                     placeholder={`© ${new Date().getFullYear()} ${config.storeName || 'Ma Boutique'} • Tous droits réservés`}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Mention « Propulsé par » (Pied de page) :
+                  </label>
+                  <input
+                    type="text"
+                    value={config.footerPoweredByText || ''}
+                    onChange={(e) => updateField('footerPoweredByText', e.target.value)}
+                    placeholder="Propulsé par"
                     className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:border-blue-500 outline-none"
                   />
                 </div>

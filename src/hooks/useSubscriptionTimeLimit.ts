@@ -79,8 +79,8 @@ export function useSubscriptionTimeLimit({
             const row = payload.new as any;
             const sub: StoreSubscription = {
               status: row.status || 'TRIAL',
-              plan: row.plan || 'TRIAL_5_DAYS',
-              expiresAt: row.expires_at ? new Date(row.expires_at).getTime() : Date.now() + 86400000,
+              plan: row.plan || 'TRIAL_30_DAYS',
+              expiresAt: row.expires_at ? new Date(row.expires_at).getTime() : Date.now() + 30 * 86400000,
               startedAt: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
             };
             evaluatePlan(sub);

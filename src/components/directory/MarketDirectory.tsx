@@ -67,6 +67,7 @@ import {
   computeProximityScore,
 } from '../../utils/clientGeoLocation';
 import { MarketDirectoryStore } from '../../types';
+import { getThemeRoutePrefix } from '../../utils/themeRoutePrefix';
 import {
   DIRECTORY_CATEGORIES,
   getDirectoryStores,
@@ -94,6 +95,43 @@ import {
   ProNegotiationCookie,
   createSupabaseNegotiationService,
 } from '../../modules/pro-negotiation-cookie';
+
+export interface ShareStoreLike {
+  id?: string;
+  storeId?: string;
+  storeName?: string;
+  shopUrl?: string;
+  publicShopUrl?: string;
+  slug?: string;
+  logoUrl?: string;
+  avatarUrl?: string;
+  bannerImage?: string;
+  description?: string;
+  category?: string;
+  city?: string;
+  themePrefix?: string;
+  activeThemeId?: string;
+}
+
+/**
+ * Résout l'URL publique du site de la boutique (pour partager le site lui-même,
+ * pas seulement un produit) à partir de son URL publiée ou de son slug + thème.
+ */
+export function resolveMarketplaceStoreSiteUrl(store: ShareStoreLike): string {
+  const raw = String(store.shopUrl || store.publicShopUrl || '').trim();
+  if (raw) {
+    if (/^https?:\/\//i.test(raw)) return raw;
+    return `https://${raw.replace(/^\/+/, '')}`;
+  }
+  const slug = String(store.slug || store.storeId || store.id || '').replace(/^store-/, '').trim();
+  const prefix = String(
+    store.themePrefix || (store.activeThemeId ? getThemeRoutePrefix(store.activeThemeId) : '')
+  ).trim();
+  if (!slug) return 'https://nsore.shop';
+  return prefix
+    ? `https://nsore.shop/${encodeURIComponent(prefix)}/${encodeURIComponent(slug)}`
+    : `https://nsore.shop/${encodeURIComponent(slug)}`;
+}
 
 export interface MarketDirectoryProps {
   onNavigateHome?: () => void;
@@ -386,6 +424,18 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
       price: prod.price,
       storeName: prod.storeName,
       isProduct: true,
+    });
+  }, []);
+
+  const openStoreShare = useCallback((store: ShareStoreLike) => {
+    const storeName = String(store.storeName || 'Boutique').trim() || 'Boutique';
+    setSharePayload({
+      url: resolveMarketplaceStoreSiteUrl(store),
+      title: storeName,
+      description: store.description || `Découvrez la boutique ${storeName} sur Mouhoun.`,
+      imageUrl: store.logoUrl || store.avatarUrl || store.bannerImage || '',
+      storeName,
+      isProduct: false,
     });
   }, []);
 
@@ -2722,6 +2772,20 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                         <ArrowRight className="w-3 h-3 shrink-0 hidden xs:inline" />
                       </button>
 
+                      {/* Partager le site de la boutique */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openStoreShare(store as any);
+                        }}
+                        className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0056D2] transition cursor-pointer shadow-2xs shrink-0"
+                        title="Partager la boutique"
+                        aria-label={`Partager la boutique ${store.storeName}`}
+                      >
+                        <Share2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                      </button>
+
                       {/* Lien WhatsApp */}
                       {store.whatsappPhone && (
                         <button
@@ -2915,6 +2979,29 @@ export const MarketDirectory: React.FC<MarketDirectoryProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openStoreShare({
+                        storeName: matchedStore?.storeName || quickViewProduct.storeName,
+                        shopUrl: matchedStore?.shopUrl || quickViewProduct.shopUrl,
+                        slug: matchedStore?.slug || quickViewProduct.slug || quickViewProduct.storeId,
+                        logoUrl: storeLogo || matchedStore?.logoUrl,
+                        bannerImage: matchedStore?.bannerImage,
+                        description:
+                          matchedStore?.description ||
+                          `Découvrez la boutique ${matchedStore?.storeName || quickViewProduct.storeName} sur Mouhoun.`,
+                        category: matchedStore?.category || quickViewProduct.category,
+                        themePrefix: (matchedStore as any)?.themePrefix || quickViewProduct.themePrefix,
+                        activeThemeId: (matchedStore as any)?.activeThemeId || quickViewProduct.activeThemeId,
+                      })
+                    }
+                    className="w-8 h-8 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0056D2] flex items-center justify-center transition cursor-pointer shrink-0"
+                    title="Partager le site de la boutique"
+                    aria-label={`Partager le site de la boutique ${matchedStore?.storeName || quickViewProduct.storeName}`}
+                  >
+                    <Share2 className="w-4 h-4" />
+                  </button>
                   {cleanCallPhone && (
                     <a
                       href={`tel:${cleanCallPhone}`}

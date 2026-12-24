@@ -12,7 +12,7 @@ import { StoreLegalAndTrackingModals } from '../../../components/storeBuilder/St
 import { OrderConfirmationVaultModal } from '../../../components/storeBuilder/OrderConfirmationVaultModal';
 import { initPixels } from '../../../utils/pixelTrackingEngine';
 import { resolveThemeFromPrefix, THEME_PREFIX_REGEX } from '../../../utils/themeRoutePrefix';
-import { fetchPublicStoreBySlugOrId } from '../../../utils/slugService';
+import { fetchPublicStoreBySlugOrId, pickBestThemeConfigRow } from '../../../utils/slugService';
 import { FALLBACK_STUDIO_PRODUCTS } from '../../../components/storeBuilder/themeStudioConstants';
 import { CrossStoreDiscoveryFeed } from '../../../components/directory/CrossStoreDiscoveryFeed';
 import { SocialShareModal, SocialSharePayload } from '../../../components/common/SocialShareModal';
@@ -382,9 +382,9 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
       .select('*')
       .in('tenant_id', storeLookupIds)
       .eq('module_key', 'theme_config')
-      .limit(1)
+      .limit(20)
       .then(({ data: appRegRows }) => {
-        const appRegData = appRegRows && appRegRows.length > 0 ? appRegRows[0] : null;
+        const appRegData = pickBestThemeConfigRow(appRegRows, storeLookupIds);
         if (!isCancelled && appRegData?.config_json) {
           const cfg = appRegData.config_json as any;
           setStoreConfig(prev => {

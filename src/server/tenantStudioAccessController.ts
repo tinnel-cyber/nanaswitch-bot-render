@@ -162,7 +162,7 @@ function computeSubscriptionSummary(tenantRow: Record<string, any> | null): {
     }
   }
 
-  return { status: 'trial', trialDaysLeft: 14, planName };
+  return { status: 'trial', trialDaysLeft: 30, planName };
 }
 
 async function resolveTenantRecord(params: {

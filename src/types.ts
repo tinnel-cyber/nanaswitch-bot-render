@@ -641,7 +641,7 @@ export type StoreApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPEND
 // -------------------------------------------------------------
 // Système d'Abonnement Hybride (Modèle Freemium PLG, Starter, Pro, Elite)
 // -------------------------------------------------------------
-export type SubscriptionPlan = 'free' | 'starter' | 'pro' | 'elite' | 'TRIAL_5_DAYS' | string;
+export type SubscriptionPlan = 'free' | 'starter' | 'pro' | 'elite' | 'TRIAL_30_DAYS' | string;
 export type SubscriptionStatus = 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'pending_activation' | 'pending_verification';
 
 export interface StoreSubscription {
@@ -2081,16 +2081,26 @@ export interface ThemeCustomizationConfig {
   headerBgColor?: string;
   navLinks?: { label: string; href?: string; category?: string }[];
 
-  // 2. Grande Bannière Hero (Accueil) & Sous-Bannières
+  // 2. Grande Bannière Hero (Accueil), Carrousel 3 Slides & Sous-Bannières
   heroSubtitle?: string; // ex: "COLLECTION PRESTIGE" ou "THE NEW STANDARD"
   heroTitle?: string; // Grand titre H1
   heroDescription?: string;
+  heroBadgeText?: string; // Badge / accroche dédiée au thème agri-élevage
   heroPriceHighlight?: string; // ex: "À partir de 15.000 FCFA"
   heroCtaText?: string; // ex: "Découvrir l'offre"
   heroCtaUrl?: string;
   heroBannerImageUrl?: string;
   heroVideoUrl?: string;
   heroLinkedProductId?: string | null; // Produit ouvert au clic sur le CTA du Hero (ou son Tunnel Dépliable)
+  heroSlides?: Array<{
+    image?: string;
+    badge?: string;
+    title?: string;
+    subtitle?: string;
+    ctaText?: string;
+  }>; // Jusqu'à 3 slides (image + textes) persistées pour tous les thèmes à hero/carrousel
+  storeLocationText?: string; // Localisation / sous-titre affiché dans le header (thème agri-élevage)
+  footerPoweredByText?: string; // Mention "Propulsé par" personnalisable
 
   // Sous-Bannières secondaires (ex: MegaStore 30% empilées, Electro mini-bannières)
   subBanner1Badge?: string;

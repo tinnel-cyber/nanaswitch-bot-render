@@ -140,6 +140,27 @@ export async function autoHealFunnelSlug(funnelId: string, funnelData: any): Pro
 }
 
 /**
+ * Sélectionne la ligne theme_config la plus fiable parmi plusieurs alias/miroirs
+ * (privilégie une config personnalisée complète puis la plus récemment mise à jour).
+ */
+export function pickBestThemeConfigRow<T extends Record<string, any>>(
+  rows: T[] | null | undefined,
+  preferredTenantIds: string[] = []
+): T | null {
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const score = (row: T): number => {
+    const cfg = row?.config_json && typeof row.config_json === 'object' ? row.config_json : {};
+    const hasCustom = cfg.customConfig && typeof cfg.customConfig === 'object' && Object.keys(cfg.customConfig).length > 0 ? 1 : 0;
+    const ts = Date.parse(String(row?.updated_at || cfg.updated_at || '')) || 0;
+    const prefIdx = preferredTenantIds.indexOf(String(row?.tenant_id || ''));
+    const prefScore = prefIdx >= 0 ? (preferredTenantIds.length - prefIdx) * 1000 : 0;
+    // Une config présente passe avant tout ; à égalité, le timestamp le plus récent gagne.
+    return hasCustom * 1e15 + ts + prefScore;
+  };
+  return rows.reduce((best, row) => (score(row) > score(best) ? row : best), rows[0]);
+}
+
+/**
  * Résout une boutique publique depuis Supabase SQL sans dépendance Firestore.
  * Supporte :
  * 1. La table public.tenants (par slug, id ou custom_domain)
@@ -213,20 +234,21 @@ export async function fetchPublicStoreBySlugOrId(storeSlugOrId: string): Promise
       .select('*')
       .eq('module_key', 'theme_config')
       .in('tenant_id', searchKeys)
-      .limit(1);
+      .limit(20);
 
-    if (!regList || regList.length === 0) {
+    let bestReg = pickBestThemeConfigRow(regList, searchKeys);
+    if (!bestReg) {
       const { data: slugRows } = await supabase
         .from('app_registry')
         .select('*')
         .eq('module_key', 'theme_config')
         .filter('config_json->>storeSlug', 'eq', cleanSlugOnly)
-        .limit(1);
-      regList = slugRows;
+        .limit(20);
+      bestReg = pickBestThemeConfigRow(slugRows, searchKeys);
     }
 
-    if (regList && regList.length > 0) {
-      const reg = regList[0];
+    if (bestReg) {
+      const reg = bestReg;
       const cfg = (reg.config_json as any) || {};
       const themeId = cfg.activeThemeId || cfg.active_theme_id || reg.theme_key || 'theme-minimal-royal';
       const resolvedSlug = cfg.storeSlug || cleanSlugOnly;
@@ -351,10 +373,39 @@ export async function ensureAndPersistTenantSlug(
 ): Promise<string> {
   if (!storeId && !ownerId && !storeData) return 'ma-boutique';
   const effectiveStoreId = storeId || ownerId || 'boutique';
-  const storeName = storeData?.storeName || storeData?.displayName || storeData?.name || '';
+  const rawStoreName = storeData?.storeName || storeData?.displayName || storeData?.name || '';
+
+  // Lire la ligne theme_config existante pour ne JAMAIS écraser les personnalisations
+  // (logo, hero, slides, footer...) lors d'un simple auto-heal de slug ou changement de thème.
+  let existingRegistryConfig: Record<string, any> = {};
+  let existingThemeKey = '';
+  try {
+    const { data: existingReg } = await supabase
+      .from('app_registry')
+      .select('config_json, theme_key')
+      .eq('key', `theme_config_${effectiveStoreId}`)
+      .maybeSingle();
+    if (existingReg?.config_json && typeof existingReg.config_json === 'object') {
+      existingRegistryConfig = existingReg.config_json as Record<string, any>;
+    }
+    if (existingReg?.theme_key) existingThemeKey = String(existingReg.theme_key);
+  } catch {}
+
+  const existingCustomConfig =
+    existingRegistryConfig.customConfig && typeof existingRegistryConfig.customConfig === 'object'
+      ? existingRegistryConfig.customConfig
+      : undefined;
+  const storeName =
+    rawStoreName ||
+    existingCustomConfig?.storeName ||
+    existingRegistryConfig.storeName ||
+    '';
 
   const resolvedSlug = await autoHealStoreSlug(effectiveStoreId, {
     ...storeData,
+    storeName,
+    slug: storeData?.slug || storeData?.storeSlug || existingRegistryConfig.storeSlug,
+    storeSlug: storeData?.storeSlug || storeData?.slug || existingRegistryConfig.storeSlug,
     storeId: effectiveStoreId,
     ownerId: ownerId || effectiveStoreId,
   });
@@ -362,7 +413,10 @@ export async function ensureAndPersistTenantSlug(
   let activeThemeId = options?.themeId || 
     storeData?.activeThemeId || 
     storeData?.active_theme_id || 
-    storeData?.themeId;
+    storeData?.themeId ||
+    existingRegistryConfig.activeThemeId ||
+    existingRegistryConfig.active_theme_id ||
+    existingThemeKey;
 
   if (!activeThemeId && typeof window !== 'undefined') {
     try {
@@ -376,6 +430,7 @@ export async function ensureAndPersistTenantSlug(
 
   const blankThemeIndex = options?.blankIndex || 
     storeData?.blankThemeIndex || 
+    existingRegistryConfig.blankIndex ||
     (typeof window !== 'undefined' ? Number(localStorage.getItem(`nana_blank_theme_index_${effectiveStoreId}`)) : null) || 
     1;
 
@@ -403,10 +458,26 @@ export async function ensureAndPersistTenantSlug(
     const safeStoreName =
       (storeName && !/^boutique officielle$/i.test(storeName.trim()) ? storeName.trim() : '') ||
       rawCustomConfig?.storeName ||
+      existingCustomConfig?.storeName ||
+      existingRegistryConfig.storeName ||
       undefined;
     const mergedCustomConfig = rawCustomConfig
       ? { ...rawCustomConfig, ...(safeStoreName && !rawCustomConfig.storeName ? { storeName: safeStoreName } : {}) }
-      : (safeStoreName ? { storeName: safeStoreName } : undefined);
+      : existingCustomConfig
+        ? { ...existingCustomConfig, ...(safeStoreName && !existingCustomConfig.storeName ? { storeName: safeStoreName } : {}) }
+        : (safeStoreName ? { storeName: safeStoreName } : undefined);
+
+    const nextRegistryConfig = {
+      ...existingRegistryConfig,
+      activeThemeId,
+      active_theme_id: activeThemeId,
+      themePrefix: activeThemePrefix,
+      publicShopUrl,
+      storeSlug: resolvedSlug,
+      ...(safeStoreName ? { storeName: safeStoreName } : {}),
+      ...(mergedCustomConfig ? { customConfig: mergedCustomConfig } : {}),
+      updated_at: new Date().toISOString()
+    };
 
     await supabase
       .from('app_registry')
@@ -416,16 +487,7 @@ export async function ensureAndPersistTenantSlug(
         tenant_id: primaryTenantKey,
         module_key: 'theme_config',
         theme_key: activeThemeId,
-        config_json: {
-          activeThemeId,
-          active_theme_id: activeThemeId,
-          themePrefix: activeThemePrefix,
-          publicShopUrl,
-          storeSlug: resolvedSlug,
-          ...(safeStoreName ? { storeName: safeStoreName } : {}),
-          customConfig: mergedCustomConfig,
-          updated_at: new Date().toISOString()
-        },
+        config_json: nextRegistryConfig,
         updated_at: new Date().toISOString()
       }, { onConflict: 'key' });
 
@@ -433,6 +495,18 @@ export async function ensureAndPersistTenantSlug(
     const cleanSlug = resolvedSlug.replace(/^store-/, '');
     const isGenericHexSlug = /^(?:boutique-)?[0-9a-f]{4,10}$/i.test(cleanSlug);
     if (cleanSlug && cleanSlug !== primaryTenantKey && !isGenericHexSlug) {
+      let existingMirrorConfig: Record<string, any> = {};
+      try {
+        const { data: mirrorRow } = await supabase
+          .from('app_registry')
+          .select('config_json')
+          .eq('key', `theme_config_${cleanSlug}`)
+          .maybeSingle();
+        if (mirrorRow?.config_json && typeof mirrorRow.config_json === 'object') {
+          existingMirrorConfig = mirrorRow.config_json as Record<string, any>;
+        }
+      } catch {}
+      const mirrorCustomConfig = mergedCustomConfig || existingMirrorConfig.customConfig;
       await supabase
         .from('app_registry')
         .upsert({
@@ -442,13 +516,14 @@ export async function ensureAndPersistTenantSlug(
           module_key: 'theme_config',
           theme_key: activeThemeId,
           config_json: {
+            ...existingMirrorConfig,
             activeThemeId,
             active_theme_id: activeThemeId,
             themePrefix: activeThemePrefix,
             publicShopUrl,
             storeSlug: resolvedSlug,
             ...(safeStoreName ? { storeName: safeStoreName } : {}),
-            customConfig: mergedCustomConfig,
+            ...(mirrorCustomConfig ? { customConfig: mirrorCustomConfig } : {}),
             updated_at: new Date().toISOString()
           },
           updated_at: new Date().toISOString()

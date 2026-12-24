@@ -370,14 +370,14 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
       title: 'Message WhatsApp Direct & Convivial',
       category: 'Pour collègues et amis commerçants',
       preview: 'Salut ! Je teste depuis peu le logiciel de caisse Nanasore dans ma boutique...',
-      fullText: `Salut cher confrère ! 👋\n\nJe voulais te partager le logiciel de caisse que j'utilise actuellement dans ma boutique : *Nanasore* 📱✨\n\nÇa remplace les vieux cahiers de compte et ça évite les vols et erreurs de caisse :\n- Vente tactile ultra rapide avec bip sonore\n- Suivi des dettes clients par WhatsApp\n- Alerte quand un produit est presque épuisé\n- Fonctionne même quand la connexion Internet est coupée !\n\nTu peux tester gratuitement pendant 14 jours ici :\n👉 ${referralLink}\n\nEntre mon code promo partenaire : *${affiliateCode}*`
+      fullText: `Salut cher confrère ! 👋\n\nJe voulais te partager le logiciel de caisse que j'utilise actuellement dans ma boutique : *Nanasore* 📱✨\n\nÇa remplace les vieux cahiers de compte et ça évite les vols et erreurs de caisse :\n- Vente tactile ultra rapide avec bip sonore\n- Suivi des dettes clients par WhatsApp\n- Alerte quand un produit est presque épuisé\n- Fonctionne même quand la connexion Internet est coupée !\n\nTu peux tester gratuitement pendant 30 jours ici :\n👉 ${referralLink}\n\nEntre mon code promo partenaire : *${affiliateCode}*`
     },
     {
       id: 'tmpl-anti-perte',
       title: 'Argumentaire "Zéro Vol & Zéro Erreur de Caisse"',
       category: 'Pour épiceries, dépôts et superettes',
       preview: 'Marre des écarts de caisse en fin de journée et des calculs interminables ?...',
-      fullText: `🚨 *Commerçants, arrêtez de perdre de l'argent sur vos stocks !* 🚨\n\nAvec *Nanasore*, sécurisez votre boutique dès aujourd'hui :\n✅ Clôture de caisse infalsifiable en 1 clic\n✅ Tickets de caisse automatiques envoyés par WhatsApp\n✅ Inventaire précis avec scan de codes-barres\n✅ Zéro risque de coupure : fonctionne 100% hors-ligne\n\n🎁 Essai gratuit 14 jours sans aucun engagement :\n👉 ${referralLink}\nCode privilège : *${affiliateCode}*`
+      fullText: `🚨 *Commerçants, arrêtez de perdre de l'argent sur vos stocks !* 🚨\n\nAvec *Nanasore*, sécurisez votre boutique dès aujourd'hui :\n✅ Clôture de caisse infalsifiable en 1 clic\n✅ Tickets de caisse automatiques envoyés par WhatsApp\n✅ Inventaire précis avec scan de codes-barres\n✅ Zéro risque de coupure : fonctionne 100% hors-ligne\n\n🎁 Essai gratuit 30 jours sans aucun engagement :\n👉 ${referralLink}\nCode privilège : *${affiliateCode}*`
     },
     {
       id: 'tmpl-statut-wa',
@@ -823,7 +823,7 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
                     <div>
                       <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 mb-1">
                         <span>LIEN DE PARRAINAGE DIRECT</span>
-                        <span className="text-emerald-400 font-mono">14 JOURS OFFERTS</span>
+                        <span className="text-emerald-400 font-mono">30 JOURS OFFERTS</span>
                       </div>
                       <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2.5">
                         <span className="text-xs font-mono text-emerald-300 truncate flex-1 select-all">
@@ -1116,7 +1116,7 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
                         <div className="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-400 font-black text-xs flex items-center justify-center">
                           2
                         </div>
-                        <div className="text-xs font-bold text-white">Il teste 14 jours gratuits</div>
+                        <div className="text-xs font-bold text-white">Il teste 30 jours gratuits</div>
                         <div className="text-[11px] text-slate-400 leading-normal">
                           Le commerçant s'inscrit sans carte bancaire et teste la caisse et la gestion de stock.
                         </div>
@@ -1403,7 +1403,7 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
                               ) : store.status === 'TRIAL' ? (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/20 text-amber-400 border border-amber-500/30">
                                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                                  ESSAI GRATUIT (14J)
+                                  ESSAI GRATUIT (30J)
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-slate-800 text-slate-400 border border-slate-700">
@@ -2169,7 +2169,7 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
                   {affiliateCode}
                 </div>
                 <p className="text-[11px] text-slate-400 pt-1">
-                  Pointez la caméra du téléphone du commerçant sur l'écran pour démarrer les 14 jours d'essai gratuit.
+                  Pointez la caméra du téléphone du commerçant sur l'écran pour démarrer les 30 jours d'essai gratuit.
                 </p>
               </div>
 

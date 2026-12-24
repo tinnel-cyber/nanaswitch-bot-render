@@ -71,52 +71,58 @@ export function normalizeModularCustomization(
 ): ThemeCustomizationConfig & UniversalThemeCustomizationSchema {
   const custom = rawConfig?.customization || {};
 
-  // Résolution du Hero
-  const heroTitle = custom.hero?.title ?? rawConfig?.heroTitle ?? storeConfig?.storeName ?? 'Vitrine Officielle';
-  const heroSubtitle = custom.hero?.subtitle ?? rawConfig?.heroSubtitle ?? rawConfig?.heroDescription ?? 'Sélection Exclusive';
-  const heroCtaText = custom.hero?.ctaText ?? rawConfig?.heroCtaText ?? 'Découvrir la collection';
-  const heroBannerUrl = custom.hero?.bannerUrl ?? rawConfig?.heroBannerImageUrl ?? storeConfig?.bannerImage ?? '';
-  const heroDescription = custom.hero?.description ?? rawConfig?.heroDescription ?? storeConfig?.description ?? '';
-  const heroVideoUrl = custom.hero?.videoUrl ?? rawConfig?.heroVideoUrl ?? '';
-  const heroPriceHighlight = custom.hero?.priceHighlight ?? rawConfig?.heroPriceHighlight ?? '';
+  // Résolution du Hero (les champs plats éditables dans le Studio sont prioritaires
+  // pour que toute modification soit immédiatement visible et persistée, avec repli sur le schéma imbriqué)
+  const pickText = (...vals: any[]) => {
+    for (const v of vals) {
+      if (typeof v === 'string' && v.trim() !== '') return v;
+    }
+    return '';
+  };
+  const heroTitle = pickText(rawConfig?.heroTitle, custom.hero?.title, storeConfig?.storeName) || 'Vitrine Officielle';
+  const heroSubtitle = pickText(rawConfig?.heroSubtitle, custom.hero?.subtitle, rawConfig?.heroDescription) || 'Sélection Exclusive';
+  const heroCtaText = pickText(rawConfig?.heroCtaText, custom.hero?.ctaText) || 'Découvrir la collection';
+  const heroBannerUrl = pickText(rawConfig?.heroBannerImageUrl, custom.hero?.bannerUrl, storeConfig?.bannerImage);
+  const heroDescription = pickText(rawConfig?.heroDescription, custom.hero?.description, storeConfig?.description);
+  const heroVideoUrl = pickText(rawConfig?.heroVideoUrl, custom.hero?.videoUrl);
+  const heroPriceHighlight = pickText(rawConfig?.heroPriceHighlight, custom.hero?.priceHighlight);
 
   // Résolution des Features / Réassurance
-  const featuresTitle = custom.features?.title ?? 'Nos Engagements & Garanties';
-  const featuresSubtitle = custom.features?.subtitle ?? 'Commandez en toute sérénité';
+  const featuresTitle = pickText(custom.features?.title) || 'Nos Engagements & Garanties';
+  const featuresSubtitle = pickText(custom.features?.subtitle) || 'Commandez en toute sérénité';
+  const nestedItems: FeatureItemConfig[] = Array.isArray(custom.features?.items) ? custom.features.items : [];
   const defaultItems: FeatureItemConfig[] = [
     {
-      title: rawConfig?.reassurance1Title ?? 'Livraison Express 24h/48h',
-      desc: rawConfig?.reassurance1Desc ?? 'Expédition rapide et sécurisée à domicile ou en point relais',
+      title: pickText(rawConfig?.reassurance1Title, nestedItems[0]?.title) || 'Livraison Express 24h/48h',
+      desc: pickText(rawConfig?.reassurance1Desc, nestedItems[0]?.desc) || 'Expédition rapide et sécurisée à domicile ou en point relais',
       icon: 'truck'
     },
     {
-      title: rawConfig?.reassurance2Title ?? 'Paiement 100% Sécurisé',
-      desc: rawConfig?.reassurance2Desc ?? 'Mobile Money (Wave, Orange, Moov, MTN) & Espèces à la livraison',
+      title: pickText(rawConfig?.reassurance2Title, nestedItems[1]?.title) || 'Paiement 100% Sécurisé',
+      desc: pickText(rawConfig?.reassurance2Desc, nestedItems[1]?.desc) || 'Mobile Money (Wave, Orange, Moov, MTN) & Espèces à la livraison',
       icon: 'shield'
     },
     {
-      title: rawConfig?.reassurance3Title ?? 'Service Client VIP 7j/7',
-      desc: rawConfig?.reassurance3Desc ?? 'Une équipe dédiée vous accompagne en direct sur WhatsApp',
+      title: pickText(rawConfig?.reassurance3Title, nestedItems[2]?.title) || 'Service Client VIP 7j/7',
+      desc: pickText(rawConfig?.reassurance3Desc, nestedItems[2]?.desc) || 'Une équipe dédiée vous accompagne en direct sur WhatsApp',
       icon: 'headphones'
     }
   ];
-  const featuresItems = (custom.features?.items && Array.isArray(custom.features.items) && custom.features.items.length > 0)
-    ? custom.features.items
-    : defaultItems;
+  const featuresItems = defaultItems;
 
   // Résolution de la grille de produits (ProductsGrid)
-  const productsGridTitle = custom.productsGrid?.title ?? rawConfig?.catalogTitle ?? 'Articles Phares & Nouveautés';
-  const productsGridSubtitle = custom.productsGrid?.subtitle ?? rawConfig?.catalogSubtitle ?? 'Sélection exclusive certifiée et prête à l’expédition';
-  const productsGridCtaText = custom.productsGrid?.ctaText ?? 'Commander';
+  const productsGridTitle = pickText(rawConfig?.catalogTitle, custom.productsGrid?.title) || 'Articles Phares & Nouveautés';
+  const productsGridSubtitle = pickText(rawConfig?.catalogSubtitle, custom.productsGrid?.subtitle) || 'Sélection exclusive certifiée et prête à l’expédition';
+  const productsGridCtaText = pickText(custom.productsGrid?.ctaText) || 'Commander';
 
   // Résolution du Footer
-  const footerAboutText = custom.footer?.aboutText ?? rawConfig?.footerAboutText ?? storeConfig?.description ?? 'Boutique en ligne officielle certifiée Nanasore SaaS.';
-  const footerContactPhone = custom.footer?.contactPhone ?? rawConfig?.whatsappNumber ?? rawConfig?.supportPhone ?? storeConfig?.whatsappPhone ?? '';
   const currentYear = new Date().getFullYear();
-  const footerStoreName = rawConfig?.storeName ?? storeConfig?.storeName ?? 'Boutique';
-  const footerCopyright = custom.footer?.copyright ?? rawConfig?.copyrightText ?? `© ${currentYear} ${footerStoreName}. Tous droits réservés.`;
-  const footerAddress = custom.footer?.address ?? rawConfig?.footerAddress ?? storeConfig?.address ?? 'Afrique de l’Ouest';
-  const footerEmail = custom.footer?.email ?? rawConfig?.footerEmail ?? '';
+  const footerStoreName = pickText(rawConfig?.storeName, storeConfig?.storeName) || 'Boutique';
+  const footerAboutText = pickText(rawConfig?.footerAboutText, custom.footer?.aboutText, storeConfig?.description) || 'Boutique en ligne officielle certifiée Nanasore SaaS.';
+  const footerContactPhone = pickText(rawConfig?.whatsappNumber, rawConfig?.supportPhone, custom.footer?.contactPhone, storeConfig?.whatsappPhone);
+  const footerCopyright = pickText(rawConfig?.copyrightText, custom.footer?.copyright) || `© ${currentYear} ${footerStoreName}. Tous droits réservés.`;
+  const footerAddress = pickText(rawConfig?.footerAddress, custom.footer?.address, storeConfig?.address) || 'Afrique de l’Ouest';
+  const footerEmail = pickText(rawConfig?.footerEmail, custom.footer?.email);
 
   const normalizedCustomization = {
     hero: {
@@ -147,17 +153,43 @@ export function normalizeModularCustomization(
     }
   };
 
+  const rawHeroSlides = Array.isArray(rawConfig?.heroSlides) ? rawConfig.heroSlides : [];
+  // Conserve les index des slides (0..2) : un slide 2 renseigné seul ne doit pas glisser en slide 1.
+  const normalizedRawSlides = [0, 1, 2].map((idx) => {
+    const slide: any = rawHeroSlides[idx] || {};
+    return {
+      image: typeof slide?.image === 'string' ? slide.image : '',
+      badge: typeof slide?.badge === 'string' ? slide.badge : '',
+      title: typeof slide?.title === 'string' ? slide.title : '',
+      subtitle: typeof slide?.subtitle === 'string' ? slide.subtitle : '',
+      ctaText: typeof slide?.ctaText === 'string' ? slide.ctaText : '',
+    };
+  });
+  const isSlideFilled = (slide: { image: string; badge: string; title: string; subtitle: string; ctaText: string }) =>
+    Boolean(slide.image || slide.badge || slide.title || slide.subtitle || slide.ctaText);
+  let lastFilledSlideIdx = -1;
+  normalizedRawSlides.forEach((slide, idx) => {
+    if (isSlideFilled(slide)) lastFilledSlideIdx = idx;
+  });
+  const heroSlides = lastFilledSlideIdx >= 0
+    ? normalizedRawSlides.slice(0, lastFilledSlideIdx + 1)
+    : [];
+
   return {
     ...rawConfig,
     customization: normalizedCustomization,
+    heroSlides: heroSlides.length > 0 ? heroSlides : undefined,
     // Rétrocompatibilité totale avec les champs plats existants
     heroTitle,
     heroSubtitle,
+    heroBadgeText: rawConfig?.heroBadgeText ?? '',
     heroCtaText,
     heroBannerImageUrl: heroBannerUrl,
     heroDescription,
     heroVideoUrl,
     heroPriceHighlight,
+    storeLocationText: rawConfig?.storeLocationText ?? '',
+    footerPoweredByText: rawConfig?.footerPoweredByText ?? '',
     catalogTitle: productsGridTitle,
     catalogSubtitle: productsGridSubtitle,
     footerAboutText,
@@ -170,6 +202,8 @@ export function normalizeModularCustomization(
     reassurance2Title: featuresItems[1]?.title,
     reassurance2Desc: featuresItems[1]?.desc,
     reassurance3Title: featuresItems[2]?.title,
-    reassurance3Desc: featuresItems[2]?.desc
+    reassurance3Desc: featuresItems[2]?.desc,
+    reassurance4Title: rawConfig?.reassurance4Title ?? custom.features?.items?.[3]?.title,
+    reassurance4Desc: rawConfig?.reassurance4Desc ?? custom.features?.items?.[3]?.desc
   };
 }

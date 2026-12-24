@@ -123,7 +123,19 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({
       console.log(`[THEMES ACTIVATION] Début persistance pour ${theme.id} sur storeId=${storeId}`);
 
       // A. Synchronisation immédiate Supabase SQL (table app_registry & tenants)
+      // Préserver absolument customConfig (logo, hero, slides, footer...) déjà publié.
       try {
+        let existingConfigJson: Record<string, any> = {};
+        try {
+          const { data: existingRow } = await supabase
+            .from('app_registry')
+            .select('config_json')
+            .eq('key', `theme_config_${storeId}`)
+            .maybeSingle();
+          if (existingRow?.config_json && typeof existingRow.config_json === 'object') {
+            existingConfigJson = existingRow.config_json as Record<string, any>;
+          }
+        } catch {}
         await supabase
           .from('app_registry')
           .upsert({
@@ -133,6 +145,7 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({
             module_key: 'theme_config',
             theme_key: theme.id,
             config_json: {
+              ...existingConfigJson,
               activeThemeId: theme.id,
               active_theme_id: theme.id,
               themeId: theme.id,

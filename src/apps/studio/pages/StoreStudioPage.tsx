@@ -180,7 +180,7 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
       const diff = Math.ceil((new Date(endRaw).getTime() - Date.now()) / 86_400_000);
       if (Number.isFinite(diff)) return Math.max(0, diff);
     }
-    return 14;
+    return 30;
   });
 
   // Synchronisation du statut d'abonnement depuis la session Studio serveur (ex: retour webhook)
@@ -273,7 +273,11 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
         return JSON.parse(cached);
       }
     } catch {}
-    return getDefaultCustomConfig(currentUser?.storeName, currentUser?.phone);
+    return getDefaultCustomConfig(
+      currentUser?.storeName,
+      currentUser?.phone,
+      storeConfig.active_theme_id || storeConfig.activeThemeId
+    );
   });
 
   // Clé d'auto-sauvegarde strictement isolée par boutique (targetStoreId)
@@ -914,15 +918,43 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
       setDraftThemeConfig(prev => {
         if (!field) return prev;
         if (field.includes('.')) {
-          const [parent, child] = field.split('.');
-          const flatKey = `${parent}${child.charAt(0).toUpperCase() + child.slice(1)}`;
+          const parts = field.split('.').filter(Boolean);
+          const [parent, ...rest] = parts;
+          if (rest.length === 1) {
+            const child = rest[0];
+            const flatKey = `${parent}${child.charAt(0).toUpperCase() + child.slice(1)}`;
+            return {
+              ...prev,
+              [parent]: {
+                ...((prev as any)[parent] || {}),
+                [child]: value
+              },
+              [flatKey]: value
+            };
+          }
+          // Mise à jour profonde (tableaux/objets imbriqués, ex: heroSlides.1.title)
+          const nextRoot = Array.isArray((prev as any)[parent]) || /^\d+$/.test(parts[1] || '')
+            ? [...(((prev as any)[parent] as any[]) || [])]
+            : { ...((prev as any)[parent] || {}) };
+          let cursor: any = nextRoot;
+          for (let i = 1; i < parts.length - 1; i++) {
+            const key = parts[i];
+            const nextKey = parts[i + 1];
+            const existing = cursor?.[key];
+            const isIndex = /^\d+$/.test(nextKey);
+            cursor[key] = Array.isArray(existing)
+              ? [...existing]
+              : typeof existing === 'object' && existing !== null
+                ? { ...existing }
+                : isIndex
+                  ? []
+                  : {};
+            cursor = cursor[key];
+          }
+          cursor[parts[parts.length - 1]] = value;
           return {
             ...prev,
-            [parent]: {
-              ...((prev as any)[parent] || {}),
-              [child]: value
-            },
-            [flatKey]: value
+            [parent]: nextRoot
           };
         }
 
@@ -1583,14 +1615,18 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
                 });
                 showToast("➕ Nouvelle section ajoutée !");
               }}
-              displayBanners={[
-                {
-                  image: draftThemeConfig.heroBannerImageUrl || storeConfig.bannerImage || "",
-                  badge: draftThemeConfig.heroSubtitle || "PROMO EXCLUSIVE",
-                  title: draftThemeConfig.heroTitle || draftThemeConfig.storeName || storeConfig.storeName || "Vitrine Studio",
-                  subtitle: draftThemeConfig.heroDescription || storeConfig.welcomeText || "Découvrez notre collection"
-                }
-              ]}
+              displayBanners={[0, 1, 2]
+                .map((idx) => {
+                  const slide: any = (draftThemeConfig.heroSlides || [])[idx] || {};
+                  const isFirst = idx === 0;
+                  return {
+                    image: slide.image || (isFirst ? draftThemeConfig.heroBannerImageUrl || storeConfig.bannerImage || '' : ''),
+                    badge: slide.badge || (isFirst ? draftThemeConfig.heroSubtitle || 'PROMO EXCLUSIVE' : ''),
+                    title: slide.title || (isFirst ? draftThemeConfig.heroTitle || draftThemeConfig.storeName || storeConfig.storeName || 'Vitrine Studio' : ''),
+                    subtitle: slide.subtitle || (isFirst ? draftThemeConfig.heroDescription || storeConfig.welcomeText || 'Découvrez notre collection' : ''),
+                    ctaText: slide.ctaText || (isFirst ? draftThemeConfig.heroCtaText || '' : ''),
+                  };
+                })}
               bannerIndex={0}
               bannerScrollRef={{ current: null }}
               onScrollBanner={() => {}}
@@ -1673,7 +1709,9 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
                     active_theme_id: newThemeId,
                     themeId: newThemeId,
                     activeThemePrefix: prefix,
-                    publicShopUrl: publicShopUrl
+                    publicShopUrl: publicShopUrl,
+                    themeCustomization: draftThemeConfig,
+                    customConfig: draftThemeConfig
                   },
                   currentUser?.uid || targetStoreId,
                   { themeId: newThemeId }
@@ -1844,6 +1882,8 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
                     themeId: targetThemeId,
                     activeThemePrefix: prefix,
                     publicShopUrl,
+                    themeCustomization: draftThemeConfig,
+                    customConfig: draftThemeConfig,
                   },
                   currentUser?.uid || targetStoreId,
                   { themeId: targetThemeId }

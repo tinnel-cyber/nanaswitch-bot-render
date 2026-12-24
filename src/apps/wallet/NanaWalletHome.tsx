@@ -30,6 +30,7 @@ import { useAuth } from '../../context/AuthContext';
 import { playTapBeep, playValidationBeep, playCashChime } from '../../utils/audio';
 import { UltimateCheckout } from '../../services/nana-switch/payment/UltimateCheckout';
 import { subscribeToStoreProjects } from '../../services/escrowService';
+import { KycDocumentUploadModal } from '../../components/kyc/KycDocumentUploadModal';
 
 export interface NanaWalletHomeProps {
   onBackToHub?: () => void;
@@ -149,6 +150,7 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
   const [withdrawPhone, setWithdrawPhone] = useState<string>('');
   const [withdrawPin, setWithdrawPin] = useState<string>('');
   const [isSubmittingWithdraw, setIsSubmittingWithdraw] = useState<boolean>(false);
+  const [isKycDocsModalOpen, setIsKycDocsModalOpen] = useState<boolean>(false);
 
   // Master PIN (création / modification)
   const [currentPinInput, setCurrentPinInput] = useState<string>('');
@@ -1107,6 +1109,15 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
               <span>Lien Pay</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setIsKycDocsModalOpen(true)}
+            className="w-full py-2.5 px-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 border border-amber-400/30 font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition relative z-10"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>Téléverser mes documents KYC (CNIB, selfie, RCCM / IFU)</span>
+          </button>
         </section>
 
         {/* ONGLET 1 : ACCUEIL & HISTORIQUE RÉEL */}
@@ -1569,9 +1580,32 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
         {/* ONGLET 4 : RETRAITS MOBILE MONEY RÉELS */}
         {activeTab === 'WITHDRAW' && (
           <form onSubmit={handleWithdrawSubmit} className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
-            <div className="flex items-center gap-2">
-              <Send className="w-4 h-4 text-emerald-400" />
-              <h2 className="text-sm font-black text-white">Retrait Mobile Money Réel</h2>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Send className="w-4 h-4 text-emerald-400" />
+                <h2 className="text-sm font-black text-white">Retrait Mobile Money Réel</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsKycDocsModalOpen(true)}
+                className="px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/40 text-blue-200 border border-blue-500/30 text-[10px] font-black flex items-center gap-1 cursor-pointer transition"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Documents KYC</span>
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-200 flex items-start justify-between gap-2">
+              <span>
+                Les pièces KYC (CNIB, selfie, RCCM / IFU) se téléversent séparément pour validation Super Admin.
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsKycDocsModalOpen(true)}
+                className="shrink-0 px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-100 font-black cursor-pointer"
+              >
+                Envoyer
+              </button>
             </div>
 
             <div className="grid grid-cols-4 gap-2">
@@ -1936,6 +1970,25 @@ export default function NanaWalletHome({ onBackToHub, className = '' }: NanaWall
           </form>
         </div>
       )}
+
+      <KycDocumentUploadModal
+        isOpen={isKycDocsModalOpen}
+        onClose={() => setIsKycDocsModalOpen(false)}
+        storeId={selectedUniverseId || resolvedUserId}
+        storeName={
+          universes.find((u) => u.id === (selectedUniverseId || resolvedUserId))?.name ||
+          resolvedUserName ||
+          'Mon Univers'
+        }
+        universeType="particulier"
+        currentUser={{
+          id: resolvedUserId,
+          email: resolvedUserEmail,
+          phone: resolvedUserPhone,
+          name: resolvedUserName,
+        }}
+        onSubmitted={() => showToast('Documents KYC transmis au Super Admin (statut en attente).', 'success')}
+      />
     </div>
   );
 }

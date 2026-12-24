@@ -3,7 +3,9 @@ import { ThemeCustomizationConfig } from '../../../../types';
 
 export const FALLBACK_STUDIO_PRODUCTS: StoreProductItem[] = [];
 
-export const getDefaultCustomConfig = (storeName?: string, phone?: string): ThemeCustomizationConfig => ({
+export const getDefaultCustomConfig = (storeName?: string, phone?: string, themeId?: string): ThemeCustomizationConfig => {
+  const isAgri = String(themeId || '').toLowerCase().includes('agri');
+  return {
   storeName: storeName || 'Ma Boutique',
   storeTagline: 'Boutique Officielle • Commande rapide & livraison suivie',
   logoUrl: '',
@@ -14,6 +16,7 @@ export const getDefaultCustomConfig = (storeName?: string, phone?: string): Them
   primaryAccentColor: '#0056D2',
   headerBgColor: '',
   heroSubtitle: '',
+  heroBadgeText: '',
   heroTitle: storeName || 'Ma Boutique',
   heroDescription: '',
   heroPriceHighlight: '',
@@ -22,6 +25,8 @@ export const getDefaultCustomConfig = (storeName?: string, phone?: string): Them
   heroBannerImageUrl: '',
   heroVideoUrl: '',
   heroLinkedProductId: null,
+  heroSlides: [],
+  storeLocationText: '',
   subBanner1Badge: '-40% FLASH',
   subBanner1Title: 'Sélection Ventes Flash',
   subBanner1Subtitle: 'Jusqu\'à -40% immédiat',
@@ -51,6 +56,7 @@ export const getDefaultCustomConfig = (storeName?: string, phone?: string): Them
   liveStreamStatus: 'upcoming',
   enableLiveSalesPopup: true,
   footerAboutText: 'Boutique certifiée Nanasore. Produits 100% authentiques avec garantie satisfaction.',
+  footerPoweredByText: '',
   footerAddress: 'Abidjan, Cocody Riviera Palmeraie',
   footerEmail: 'contact@nsore.shop',
   copyrightText: '',
@@ -61,7 +67,26 @@ export const getDefaultCustomConfig = (storeName?: string, phone?: string): Them
     tiktok: '',
     youtube: '',
     whatsapp: ''
-  }
-});
+  },
+  ...(isAgri ? {
+    heroTitle: storeName || 'Exploitation Agricole & Élevage',
+    heroSubtitle: 'Production directe • Inspection Voir Direct • Paiement Séquestre Escrow',
+    heroBadgeText: 'Devis Escrow & Vente Directe',
+    heroDescription: 'Production directe • Inspection Voir Direct • Paiement Séquestre Escrow',
+    heroCtaText: 'Explorer les lots',
+    catalogSubtitle: 'Catalogue Direct Producteur',
+    catalogTitle: 'Lots & Produits Disponibles',
+    reassurance1Title: 'Paiement Séquestre (Escrow)',
+    reassurance1Desc: 'Libéré après pesée / confirmation de livraison',
+    reassurance2Title: 'Retrait Ferme ou Livraison',
+    reassurance2Desc: 'Enlèvement direct sur site ou transport convenu',
+    reassurance3Title: 'Gros, Demi-Gros & Détail',
+    reassurance3Desc: 'Commande directe WhatsApp ou Mobile Money en XOF',
+    reassurance4Title: 'Support Producteur 7j/7',
+    reassurance4Desc: 'Accompagnement direct par WhatsApp',
+    footerAboutText: 'Exploitation agricole et élevage — vente directe producteur, commande WhatsApp et paiement séquestre sécurisé.',
+  } : {})
+  };
+};
 
 export default FALLBACK_STUDIO_PRODUCTS;

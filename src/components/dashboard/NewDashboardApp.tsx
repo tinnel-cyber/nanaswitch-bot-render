@@ -52,6 +52,7 @@ import { logoutUser } from '../../services/supabaseAuthService';
 import { submitKycSubmission, fileToDataUrl } from '../../utils/kycService';
 import { KycSubmission } from '../../types';
 import { UniverseKycModal } from '../kyc/UniverseKycModal';
+import { KycDocumentUploadModal } from '../kyc/KycDocumentUploadModal';
 import { saveLocalUserLicense, getLocalUserLicense } from '../../services/contextualLicensingService';
 import { EcosystemDocPortalApp } from '../docs/EcosystemDocPortalApp';
 import { StoreDelegationModal } from './StoreDelegationModal';
@@ -3557,6 +3558,7 @@ function TabWallet({
   const [swiftCode, setSwiftCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [isKycDocsModalOpen, setIsKycDocsModalOpen] = useState(false);
 
   // Historique des demandes de reversement réelles
   const [payoutHistory, setPayoutHistory] = useState<Array<{
@@ -3937,6 +3939,26 @@ function TabWallet({
             </div>
           </div>
 
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-amber-900">
+            <div className="flex items-start gap-2.5">
+              <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Documents KYC de l'Univers</p>
+                <p className="text-amber-800 leading-relaxed mt-0.5">
+                  Téléversez vos pièces (CNIB / Passeport, selfie, RCCM / IFU) pour validation Super Admin. Le retrait reste protégé par les contrôles de solde, plafonds et Master PIN.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsKycDocsModalOpen(true)}
+              className="shrink-0 px-3 py-2 rounded-xl bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 font-black cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>Téléverser mes documents KYC</span>
+            </button>
+          </div>
+
           <form onSubmit={handleWithdraw} className="space-y-4 text-xs">
             {/* Montant */}
             <div>
@@ -4149,6 +4171,15 @@ function TabWallet({
           </form>
         </div>
 
+        <KycDocumentUploadModal
+          isOpen={isKycDocsModalOpen}
+          onClose={() => setIsKycDocsModalOpen(false)}
+          storeId={app.id}
+          storeName={app.name}
+          universeType={app.type === 'entreprise' ? 'entreprise' : 'particulier'}
+          currentUser={currentUser}
+          onSubmitted={() => showToast('Documents KYC transmis au Super Admin (statut en attente).', 'success')}
+        />
       </div>
     </div>
   );

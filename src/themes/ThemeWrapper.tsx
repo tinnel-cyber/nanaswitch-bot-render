@@ -469,35 +469,47 @@ export const ThemeWrapper: React.FC<StoreThemeProps> = (props) => {
     };
   }, [props.storeConfig, storeData, effectiveCustomConfig, resolvedThemeId, directForcedTheme]);
 
-  // Bannières réactives pour le Hero du Thème (Hook inconditionnel : Strict Rules of Hooks)
+  // Bannières réactives (3 slides) pour le Hero/Carrousel du Thème (Hook inconditionnel : Strict Rules of Hooks)
   const effectiveDisplayBanners = useMemo(() => {
-    if (props.displayBanners && props.displayBanners.length > 0) {
-      if (effectiveCustomConfig?.heroBannerImageUrl || effectiveCustomConfig?.heroTitle || effectiveCustomConfig?.heroSubtitle) {
-        return [
-          {
-            ...props.displayBanners[0],
-            image: effectiveCustomConfig.heroBannerImageUrl || props.displayBanners[0].image,
-            title: effectiveCustomConfig.heroTitle || props.displayBanners[0].title,
-            subtitle: effectiveCustomConfig.heroDescription || effectiveCustomConfig.heroSubtitle || props.displayBanners[0].subtitle,
-            badge: effectiveCustomConfig.heroSubtitle || props.displayBanners[0].badge
-          },
-          ...props.displayBanners.slice(1)
-        ];
+    const baseList = Array.isArray(props.displayBanners) ? props.displayBanners : [];
+    const configuredSlides = Array.isArray(effectiveCustomConfig?.heroSlides)
+      ? effectiveCustomConfig.heroSlides
+      : [];
+
+    const slides: Array<{ image: string; title: string; subtitle: string; badge: string; ctaText?: string }> = [];
+    for (let idx = 0; idx < 3; idx++) {
+      const cfg: any = configuredSlides[idx] || {};
+      const base: any = baseList[idx] || {};
+      const isFirst = idx === 0;
+      const flatImage = isFirst ? effectiveCustomConfig?.heroBannerImageUrl || '' : '';
+      const flatTitle = isFirst ? effectiveCustomConfig?.heroTitle || '' : '';
+      const flatBadge = isFirst ? effectiveCustomConfig?.heroSubtitle || '' : '';
+      const flatSubtitle = isFirst
+        ? effectiveCustomConfig?.heroDescription || effectiveCustomConfig?.heroSubtitle || ''
+        : '';
+      const flatCta = isFirst ? effectiveCustomConfig?.heroCtaText || '' : '';
+
+      const image = flatImage || cfg.image || base.image;
+      const title = flatTitle || cfg.title || base.title;
+      const badge = flatBadge || cfg.badge || base.badge;
+      const subtitle = flatSubtitle || cfg.subtitle || base.subtitle;
+      const ctaText = flatCta || cfg.ctaText || base.ctaText;
+
+      if (image || title || badge || subtitle || ctaText) {
+        slides.push({ image, title, subtitle, badge, ctaText });
       }
-      return props.displayBanners;
     }
-    if (effectiveCustomConfig?.heroBannerImageUrl) {
-      return [
-        {
-          image: effectiveCustomConfig.heroBannerImageUrl,
-          title: effectiveCustomConfig.heroTitle || effectiveStoreConfig.storeName,
-          subtitle: effectiveCustomConfig.heroDescription || "Découvrez notre collection",
-          badge: effectiveCustomConfig.heroSubtitle || "NOUVEAUTÉ"
-        }
-      ];
-    }
-    return props.displayBanners || [];
-  }, [props.displayBanners, effectiveCustomConfig, effectiveStoreConfig.storeName]);
+
+    return slides;
+  }, [
+    props.displayBanners,
+    effectiveCustomConfig?.heroSlides,
+    effectiveCustomConfig?.heroBannerImageUrl,
+    effectiveCustomConfig?.heroTitle,
+    effectiveCustomConfig?.heroSubtitle,
+    effectiveCustomConfig?.heroDescription,
+    effectiveCustomConfig?.heroCtaText,
+  ]);
 
   // Calcul dynamique de la couleur d'accentuation et injection des règles CSS temps-réel (0ms)
   const dynamicAccentColor = useMemo(() => {

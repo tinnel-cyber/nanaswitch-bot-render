@@ -69,6 +69,154 @@ export function createDefaultUniverseKycForm(overrides: Record<string, any> = {}
   };
 }
 
+export interface SubmitUniverseKycDocumentsParams {
+  storeId: string;
+  storeName?: string;
+  userId?: string;
+  currentUser?: StoreUser | null;
+  form: Record<string, any>;
+  type?: 'particulier' | 'entreprise';
+  activityDomain?: string;
+  activityDescription?: string;
+}
+
+export interface SubmitUniverseKycDocumentsResult {
+  submissionId: string;
+  status: 'pending';
+}
+
+/**
+ * Étape séparée de dépôt des documents KYC (CNIB/Passeport, selfie, RCCM/IFU)
+ * pour un univers déjà créé. La soumission reste en attente de validation Super Admin.
+ */
+export async function submitUniverseKycDocuments({
+  storeId,
+  storeName,
+  userId,
+  currentUser,
+  form,
+  type,
+  activityDomain,
+  activityDescription,
+}: SubmitUniverseKycDocumentsParams): Promise<SubmitUniverseKycDocumentsResult> {
+  const cleanStoreId = String(storeId || '').trim();
+  if (!cleanStoreId) {
+    throw new Error('Univers introuvable : impossible de rattacher les documents KYC.');
+  }
+
+  let targetUid = String(userId || currentUser?.id || currentUser?.uid || '');
+  try {
+    const { data: sessData } = await supabase.auth.getSession();
+    if (sessData?.session?.user?.id) {
+      targetUid = sessData.session.user.id;
+    }
+  } catch {}
+  if (!targetUid && typeof window !== 'undefined') {
+    try {
+      const savedRaw = localStorage.getItem('nana_store_auth_user');
+      if (savedRaw) {
+        const parsed = JSON.parse(savedRaw);
+        targetUid = String(parsed?.id || parsed?.uid || '');
+      }
+    } catch {}
+  }
+  if (!targetUid) {
+    throw new Error('Session marchande introuvable. Reconnectez-vous pour envoyer vos documents KYC.');
+  }
+
+  const isBusiness = (type || form.type) === 'entreprise';
+  const docRecto = isBusiness ? form.managerCnibRectoUrl || form.cnibRectoUrl || '' : form.cnibRectoUrl || '';
+  const docVerso = isBusiness ? form.managerCnibVersoUrl || form.cnibVersoUrl || '' : form.cnibVersoUrl || '';
+  const selfieUrl = isBusiness ? form.managerSelfieUrl || form.faceSelfieUrl || '' : form.faceSelfieUrl || '';
+  const rccmDoc = form.rccmDocUrl || '';
+  const ifuDoc = form.ifuDocUrl || '';
+  const docNumber = isBusiness ? form.managerCnibNumber || form.cnibNumber || '' : form.cnibNumber || '';
+  const sectorChosen =
+    form.sector === 'Autres' && String(form.customSector || '').trim()
+      ? String(form.customSector).trim()
+      : String(form.sector || activityDomain || 'E-commerce & Vente en ligne');
+  const actDesc = String(form.activityDescription || activityDescription || '').trim();
+  const phoneVal = String(form.phone || form.whatsappPhone || currentUser?.phone || '');
+  const userEmailVal = String(currentUser?.email || form.companyEmail || form.userEmail || '');
+  const displayName = String(storeName || form.appName || form.companyName || form.fullName || 'Univers Marchand').trim();
+  const nowIso = new Date().toISOString();
+  const submissionId = `kyc-sub-${cleanStoreId}-${Date.now()}`;
+
+  const kycSub: KycSubmission & {
+    userId: string;
+    businessData?: Record<string, any>;
+    individualData?: Record<string, any>;
+  } = {
+    id: submissionId,
+    userId: targetUid,
+    storeId: cleanStoreId,
+    storeName: displayName,
+    companyName: isBusiness ? form.companyName || displayName : undefined,
+    managerFullName: isBusiness
+      ? form.managerName || form.fullName || displayName
+      : form.fullName || displayName,
+    managerPhotoUrl: selfieUrl,
+    whatsappPhone: phoneVal,
+    userEmail: userEmailVal,
+    documentType: 'CNIB',
+    documentPhotoUrl: docRecto,
+    documentVersoUrl: docVerso,
+    documentNumber: docNumber,
+    businessDocumentUrl: rccmDoc,
+    rccmDocPhotoUrl: rccmDoc,
+    ifuDocPhotoUrl: ifuDoc,
+    rccmNumber: isBusiness ? form.rccm || '' : '',
+    ifuNumber: isBusiness ? form.ifuCompany || '' : '',
+    activityDomain: sectorChosen,
+    briefDescription: actDesc,
+    activityDescription: actDesc,
+    monetizationModel: 'commission',
+    pricingModel: 'commission',
+    status: 'pending',
+    type: isBusiness ? 'business' : 'individual',
+    submittedAt: nowIso,
+    businessData: isBusiness
+      ? {
+          companyName: form.companyName || displayName,
+          rccmNumber: form.rccm || '',
+          ifuNumber: form.ifuCompany || '',
+          companyAddress: form.address || '',
+          companyEmail: form.companyEmail || userEmailVal,
+          activitySector: sectorChosen,
+          sectorDescription: actDesc,
+        }
+      : undefined,
+    individualData: !isBusiness
+      ? {
+          fullName: form.fullName || displayName,
+          activitySector: sectorChosen,
+          sectorDescription: actDesc,
+          monthlyLimit: 1000000,
+        }
+      : undefined,
+  };
+
+  await submitKycSubmission(kycSub);
+
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(`nana_kyc_${cleanStoreId}`, JSON.stringify(kycSub));
+      localStorage.setItem(`nana_universe_kyc_status_${cleanStoreId}`, 'PENDING_KYC');
+      localStorage.setItem(`nana_studio_universe_status_${cleanStoreId}`, 'PENDING_KYC');
+    } catch {}
+    try {
+      window.dispatchEvent(new CustomEvent('nana_universe_kyc_documents_submitted', {
+        detail: { storeId: cleanStoreId, submissionId, status: 'pending' }
+      }));
+      window.dispatchEvent(new CustomEvent('nana_universes_updated', {
+        detail: { universeId: cleanStoreId, status: 'PENDING_KYC' }
+      }));
+    } catch {}
+  }
+
+  return { submissionId, status: 'pending' };
+}
+
 export interface CreateUniverseFromKycParams {
   form: Record<string, any>;
   currentUser?: StoreUser | null;
@@ -85,9 +233,10 @@ export interface CreateUniverseFromKycResult {
 }
 
 /**
- * Crée l'Univers Marchand + soumet le dossier KYC depuis le Studio de Thèmes.
+ * Crée l'Univers Marchand + soumet le dossier pour validation Super Admin.
  * L'univers est immédiatement rattaché au propriétaire authentifié (statut PENDING_KYC),
  * ce qui débloque l'abonnement et le Studio sans attendre la validation Super Admin.
+ * Les documents KYC (CNIB, selfie, RCCM/IFU) sont téléversés séparément plus tard depuis le Wallet/Retrait.
  */
 export async function createUniverseFromKycForm({
   form,
