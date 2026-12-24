@@ -14,6 +14,8 @@ import { AddProductModal } from '../../../components/storeBuilder/AddProductModa
 import { QuickCatalogDrawer } from '../../../components/storeBuilder/QuickCatalogDrawer';
 import { ThemeSiteSettingsModal } from '../components/storeBuilder/ThemeSiteSettingsModal';
 import { StudioSubscriptionModal } from '../components/storeBuilder/StudioSubscriptionModal';
+import { UniverseKycModal } from '../../../components/kyc/UniverseKycModal';
+import { createDefaultUniverseKycForm, createUniverseFromKycForm } from '../../../services/universeKycService';
 import { StoreLegalAndTrackingModals } from '../../../components/storeBuilder/StoreLegalAndTrackingModals';
 import { StoreConfig, StoreProductItem } from '../../../components/storeBuilder/types';
 import { FALLBACK_STUDIO_PRODUCTS, getDefaultCustomConfig } from '../../../components/storeBuilder/themeStudioConstants';
@@ -142,6 +144,30 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
   const [showPresetsModal, setShowPresetsModal] = useState<boolean>(false);
   const [showSiteSettingsModal, setShowSiteSettingsModal] = useState<boolean>(false);
   const [showSubscriptionModal, setShowSubscriptionModal] = useState<boolean>(false);
+  const [showUniverseKycModal, setShowUniverseKycModal] = useState<boolean>(false);
+  const [universeKycSubmitting, setUniverseKycSubmitting] = useState<boolean>(false);
+  const [linkedUniverseId, setLinkedUniverseId] = useState<string>(() => {
+    try {
+      return localStorage.getItem(`nana_studio_universe_id_${targetStoreId}`) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [universeKycStatus, setUniverseKycStatus] = useState<string>(() => {
+    try {
+      return localStorage.getItem(`nana_studio_universe_status_${targetStoreId}`) || 'none';
+    } catch {
+      return 'none';
+    }
+  });
+  const [universeKycForm, setUniverseKycForm] = useState<Record<string, any>>(() =>
+    createDefaultUniverseKycForm({
+      appName: currentUser?.storeName || '',
+      fullName: currentUser?.name || '',
+      phone: currentUser?.phone || '',
+      companyEmail: currentUser?.email || '',
+    })
+  );
   const [studioSubStatus, setStudioSubStatus] = useState<'trial' | 'active' | 'expired'>(() => {
     const raw = String((subscription as any)?.status || '').toUpperCase();
     if (raw === 'ACTIVE') return 'active';
@@ -177,13 +203,13 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
 
   const studioAppAdapter = useMemo(
     () => ({
-      id: propStoreId || '',
+      id: linkedUniverseId || propStoreId || '',
       name: (currentUser as any)?.storeName || (currentUser as any)?.name || propStoreId || 'Boutique',
       subscription: subscription || { status: studioSubStatus.toUpperCase() },
       kyc: { companyEmail: (currentUser as any)?.email || '' },
       balances: { XOF: 0 },
     }),
-    [propStoreId, currentUser, subscription, studioSubStatus]
+    [linkedUniverseId, propStoreId, currentUser, subscription, studioSubStatus]
   );
   const [blueprintSafetyToast, setBlueprintSafetyToast] = useState<{ message: string; previousConfig: ThemeCustomizationConfig } | null>(null);
   const [productToEdit, setProductToEdit] = useState<any | null>(null);
@@ -271,6 +297,93 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
   });
 
   // Indicateur d'Auto-Save en continu
+  // Synchronisation avec les univers réellement possédés par le compte (débloque l'abonnement même sans passer par le dashboard)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/universes');
+        if (!res.ok) return;
+        const json = await res.json().catch(() => null);
+        const list: any[] = Array.isArray(json?.universes) ? json.universes : [];
+        if (cancelled || list.length === 0) return;
+
+        const pickId = (u: any) => String(u?.id || u?.storeId || '');
+        let chosen: any = linkedUniverseId
+          ? list.find((u) => pickId(u) === linkedUniverseId)
+          : null;
+        if (!chosen) chosen = list.find((u) => pickId(u) === targetStoreId);
+        if (!chosen) {
+          let activeId = '';
+          try {
+            activeId = localStorage.getItem('nana_current_app_id') || '';
+          } catch {}
+          if (activeId) chosen = list.find((u) => pickId(u) === activeId);
+        }
+        if (!chosen && list.length >= 1) chosen = list[0];
+        if (!chosen) return;
+
+        const chosenId = pickId(chosen);
+        const chosenStatus = String(chosen.status || 'PENDING_KYC');
+        if (!cancelled) {
+          setLinkedUniverseId(chosenId);
+          setUniverseKycStatus(chosenStatus);
+          try {
+            localStorage.setItem(`nana_studio_universe_id_${targetStoreId}`, chosenId);
+            localStorage.setItem(`nana_studio_universe_status_${targetStoreId}`, chosenStatus);
+          } catch {}
+        }
+      } catch {
+        // Hors ligne : le mapping local reste utilisé
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [targetStoreId, linkedUniverseId]);
+
+  const handleUniverseKycSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (universeKycSubmitting) return;
+      setUniverseKycSubmitting(true);
+      try {
+        const result = await createUniverseFromKycForm({
+          form: universeKycForm,
+          currentUser,
+          studioStoreId: targetStoreId,
+          themeConfig: draftThemeConfig,
+          activeThemeId,
+          storeSlug: effectiveStoreSlug,
+        });
+        setLinkedUniverseId(result.universeId);
+        setUniverseKycStatus(result.status);
+        try {
+          localStorage.setItem(`nana_studio_universe_id_${targetStoreId}`, result.universeId);
+          localStorage.setItem(`nana_studio_universe_status_${targetStoreId}`, result.status);
+        } catch {}
+        setShowUniverseKycModal(false);
+        showToast(
+          `Univers « ${result.universeName} » créé ! Dossier en attente de validation Super Admin — le Studio et l'abonnement sont déjà utilisables.`
+        );
+      } catch (err: any) {
+        showToast(`❌ ${err?.message || 'Erreur lors de la création de votre univers.'}`);
+      } finally {
+        setUniverseKycSubmitting(false);
+      }
+    },
+    [
+      universeKycSubmitting,
+      universeKycForm,
+      currentUser,
+      targetStoreId,
+      draftThemeConfig,
+      activeThemeId,
+      effectiveStoreSlug,
+      showToast,
+    ]
+  );
+
   const [lastAutoSaveTime, setLastAutoSaveTime] = useState<string>(() => {
     const now = new Date();
     return `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
@@ -1825,6 +1938,8 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
         config={draftThemeConfig}
         storeName={storeConfig.storeName}
         storeSlug={effectiveStoreSlug}
+        kycStatus={universeKycStatus}
+        onOpenUniverseKyc={() => setShowUniverseKycModal(true)}
         onSave={async (updatedConfig) => {
           handleConfigChange(updatedConfig);
           setSavedThemeConfig(updatedConfig);
@@ -1890,6 +2005,16 @@ export const StoreStudioPage: React.FC<StoreStudioPageProps> = ({
         storeSlug={effectiveStoreSlug}
         merchantId={targetStoreId}
         customConfig={draftThemeConfig}
+      />
+
+      {/* 6.bis Modale KYC de création d'Univers Marchand depuis les Paramètres du Studio */}
+      <UniverseKycModal
+        isOpen={showUniverseKycModal}
+        onClose={() => setShowUniverseKycModal(false)}
+        kycForm={universeKycForm}
+        setKycForm={setUniverseKycForm}
+        onSubmit={handleUniverseKycSubmit}
+        submitting={universeKycSubmitting}
       />
 
       {/* 7. Modale Abonnement Studio (réutilise directement TabPricing du dashboard Nanasore sans quitter le Studio) */}

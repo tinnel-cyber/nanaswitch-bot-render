@@ -1252,6 +1252,88 @@ async function startServer() {
     return cleaned;
   };
 
+  // Pré-contrôle automatique des pièces KYC (signature binaire, taille, complétude)
+  // Objectif : faciliter la validation Super Admin sans auto-approuver des identités à l'aveugle.
+  const runKycDocumentPrecheck = (sub: any) => {
+    const checks: Array<{ id: string; label: string; status: 'ok' | 'warning' | 'error'; detail: string }> = [];
+    const inspectDoc = (id: string, label: string, value: any, required: boolean) => {
+      const raw = String(value || '').trim();
+      if (!raw) {
+        checks.push({
+          id,
+          label,
+          status: required ? 'error' : 'warning',
+          detail: required ? 'Document manquant' : 'Document non fourni (optionnel)'
+        });
+        return;
+      }
+      if (raw.startsWith('data:')) {
+        const match = raw.match(/^data:([^;]+);base64,(.+)$/i);
+        if (!match) {
+          checks.push({ id, label, status: 'error', detail: 'Format de fichier illisible' });
+          return;
+        }
+        const mime = match[1].toLowerCase();
+        const b64 = match[2];
+        const bytes = Math.floor((b64.length * 3) / 4);
+        let magicOk = true;
+        try {
+          const head = Buffer.from(b64.slice(0, 32), 'base64');
+          if (mime.includes('jpeg') || mime.includes('jpg')) magicOk = head[0] === 0xff && head[1] === 0xd8;
+          else if (mime.includes('png')) magicOk = head.slice(0, 8).toString('hex') === '89504e470d0a1a0a';
+          else if (mime.includes('webp')) magicOk = head.slice(0, 4).toString('ascii') === 'RIFF';
+          else if (mime.includes('pdf')) magicOk = head.slice(0, 4).toString('ascii') === '%PDF';
+        } catch {
+          magicOk = false;
+        }
+        if (!magicOk) {
+          checks.push({ id, label, status: 'error', detail: 'Signature binaire invalide (fichier corrompu ou falsifié)' });
+          return;
+        }
+        if (bytes < 1500) {
+          checks.push({ id, label, status: 'error', detail: 'Fichier trop petit ou illisible' });
+          return;
+        }
+        if (bytes > 12 * 1024 * 1024) {
+          checks.push({ id, label, status: 'warning', detail: 'Fichier volumineux (>12 Mo)' });
+          return;
+        }
+        checks.push({
+          id,
+          label,
+          status: 'ok',
+          detail: `Document ${mime.includes('pdf') ? 'PDF' : 'image'} valide (~${Math.round(bytes / 1024)} Ko)`
+        });
+        return;
+      }
+      if (/^https?:\/\//i.test(raw)) {
+        checks.push({ id, label, status: 'ok', detail: 'Document hébergé (URL)' });
+        return;
+      }
+      checks.push({ id, label, status: 'warning', detail: 'Référence de document non vérifiable localement' });
+    };
+
+    const isBusiness = sub.type === 'business' || sub.accountType === 'entreprise';
+    inspectDoc('document_recto', 'Pièce d’identité (recto)', sub.documentPhotoUrl, true);
+    inspectDoc('document_verso', 'Pièce d’identité (verso)', sub.documentVersoUrl, false);
+    inspectDoc('selfie', 'Photo / selfie du titulaire', sub.managerPhotoUrl, true);
+    if (isBusiness) {
+      inspectDoc('rccm', 'Attestation RCCM', sub.rccmDocPhotoUrl || sub.businessDocumentUrl, true);
+      inspectDoc('ifu', 'Attestation IFU', sub.ifuDocPhotoUrl, true);
+    }
+
+    const errors = checks.filter((c) => c.status === 'error');
+    const warnings = checks.filter((c) => c.status === 'warning');
+    const score = Math.max(0, Math.round(((checks.length - errors.length) / Math.max(1, checks.length)) * 100));
+    return {
+      checkedAt: new Date().toISOString(),
+      passed: errors.length === 0,
+      score,
+      checks,
+      issues: [...errors, ...warnings].map((c) => `${c.label}: ${c.detail}`)
+    };
+  };
+
   // 2.bis Gestion des Univers Marchands (Isolation Multi-Tenant stricte par JWT Supabase)
   const resolveVerifiedUniverseOwner = async (req: any): Promise<{ userId: string; email: string; token: string } | null> => {
     try {
@@ -1363,6 +1445,8 @@ async function startServer() {
         ifuDocPhotoUrl: payload.ifuDocPhotoUrl || payload.ifuDocUrl || payload.ifuFileUrl || '',
         rccmNumber: payload.rccmNumber || payload.rccm || '',
         ifuNumber: payload.ifuNumber || payload.ifuCompany || payload.ifu || '',
+        documentNumber: payload.documentNumber || payload.cnibNumber || payload.idNumber || '',
+        companyName: payload.companyName || payload.businessData?.companyName || '',
         type: payload.type || payload.accountType || (payload.rccmNumber || payload.rccm ? 'business' : 'individual'),
         accountType: payload.accountType || payload.type || 'entreprise',
         status: isAdminCaller && (payload.status === 'verified' || payload.status === 'approved') ? 'verified' : 'pending_approval',
@@ -1379,6 +1463,9 @@ async function startServer() {
           monthlyLimit: 1000000
         }
       };
+
+      const precheck = runKycDocumentPrecheck(submission as any);
+      (submission as any).precheck = precheck;
 
       const existing = getStoredKycSubmissions();
       const updated = [submission, ...existing.filter((s: any) => s.storeId !== storeId && s.id !== submission.id)];
@@ -1459,6 +1546,60 @@ async function startServer() {
         }
       } catch (supaErr) {
         console.warn('[SERVER KYC] Supabase sync notice:', supaErr);
+      }
+
+      // Alerte Super Admin : garantir une demande de vérification visible en temps réel dans le Control Plane
+      try {
+        const isUuid = (val: any) =>
+          typeof val === 'string' &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+        if (supabaseAdmin && isUuid(userId)) {
+          const requestPayload = {
+            user_id: userId,
+            request_type: 'KYC_VERIFICATION',
+            status: 'pending',
+            pricing_model: submission.pricingModel || 'commission',
+            activity_domain: submission.activityDomain || 'Commerce Général',
+            brief_description: submission.briefDescription || submission.activityDescription || storeName,
+            submitted_data: {
+              storeId,
+              appName: storeName,
+              type: submission.type,
+              companyName: submission.businessData?.companyName,
+              fullName: submission.type === 'business'
+                ? (submission.businessData?.companyName || submission.managerFullName)
+                : (submission.individualData?.fullName || submission.managerFullName),
+              phone: submission.whatsappPhone,
+              email: submission.userEmail,
+              sector: submission.activityDomain,
+              rccmNumber: submission.rccmNumber || '',
+              ifuNumber: submission.ifuNumber || '',
+              documentNumber: submission.documentNumber || '',
+              precheck,
+              alert: {
+                source: 'KYC_SUBMIT',
+                requiresAdminReview: true,
+                createdAt: nowIso
+              }
+            },
+            updated_at: nowIso
+          };
+          const { data: existingReq } = await supabaseAdmin
+            .from('verification_requests')
+            .select('id')
+            .eq('user_id', userId)
+            .eq('request_type', 'KYC_VERIFICATION')
+            .eq('status', 'pending')
+            .limit(1)
+            .maybeSingle();
+          if (existingReq?.id) {
+            await supabaseAdmin.from('verification_requests').update(requestPayload).eq('id', existingReq.id);
+          } else {
+            await supabaseAdmin.from('verification_requests').insert({ ...requestPayload, created_at: nowIso });
+          }
+        }
+      } catch (alertErr) {
+        console.warn('[SERVER KYC] Alerte verification_requests notice:', alertErr);
       }
 
       console.log(`[SERVER KYC] Nouveau dossier reçu et univers synchronisé : ${storeName} (${storeId})`);

@@ -27,6 +27,8 @@ export interface ThemeSiteSettingsModalProps {
   config: ThemeCustomizationConfig;
   storeName: string;
   storeSlug: string;
+  kycStatus?: string;
+  onOpenUniverseKyc?: () => void;
   onSave: (updatedConfig: ThemeCustomizationConfig) => void;
 }
 
@@ -47,6 +49,8 @@ export const ThemeSiteSettingsModal: React.FC<ThemeSiteSettingsModalProps> = ({
   config,
   storeName,
   storeSlug,
+  kycStatus = 'none',
+  onOpenUniverseKyc,
   onSave,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
@@ -259,6 +263,79 @@ export const ThemeSiteSettingsModal: React.FC<ThemeSiteSettingsModalProps> = ({
             {/* ONGLET 1 : INFOS & CONTACT */}
             {activeTab === 'general' && (
               <div className="space-y-5">
+                {onOpenUniverseKyc && (() => {
+                  const normalizedKyc = String(kycStatus || 'none').toUpperCase();
+                  const isVerified = ['VERIFIED', 'ACTIVE', 'APPROVED'].includes(normalizedKyc);
+                  const isPending = ['PENDING_KYC', 'PENDING', 'PENDING_APPROVAL', 'IN_REVIEW'].includes(normalizedKyc);
+                  const isRejected = normalizedKyc === 'REJECTED';
+                  return (
+                    <div className={`p-4 rounded-2xl border-2 space-y-3 ${
+                      isVerified
+                        ? 'bg-emerald-950/25 border-emerald-500/40'
+                        : isRejected
+                          ? 'bg-rose-950/25 border-rose-500/40'
+                          : isPending
+                            ? 'bg-amber-950/25 border-amber-500/40'
+                            : 'bg-blue-950/30 border-blue-500/40'
+                    }`}>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                            isVerified
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : isRejected
+                                ? 'bg-rose-500/20 text-rose-300'
+                                : isPending
+                                  ? 'bg-amber-500/20 text-amber-300'
+                                  : 'bg-blue-500/20 text-blue-300'
+                          }`}>
+                            <ShieldCheck className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h4 className="text-xs sm:text-sm font-black text-white uppercase tracking-wider">
+                                Univers Marchand & Vérification KYC
+                              </h4>
+                              <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                                isVerified
+                                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                  : isRejected
+                                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                                    : isPending
+                                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                      : 'bg-blue-500/20 text-blue-300 border-blue-500/40'
+                              }`}>
+                                {isVerified ? 'VÉRIFIÉ' : isRejected ? 'REJETÉ' : isPending ? 'EN ATTENTE (PENDING_KYC)' : 'AUCUN UNIVERS'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
+                              {isVerified
+                                ? 'Votre univers est vérifié. Vous pouvez publier votre vitrine et profiter de toutes les fonctionnalités.'
+                                : isPending
+                                  ? 'Votre dossier est en cours de validation par le Super Admin. Aucun blocage : le Studio, les thèmes et l’abonnement restent utilisables dès maintenant.'
+                                  : isRejected
+                                    ? 'Votre dossier a été rejeté. Ouvrez le formulaire pour corriger les informations et renvoyer vos pièces.'
+                                    : 'Créez votre univers marchand en quelques champs pour débloquer votre abonnement, votre vitrine publique et la conformité KYC.'}
+                            </p>
+                          </div>
+                        </div>
+                        {!isVerified && !isPending && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playTapBeep();
+                              onOpenUniverseKyc();
+                            }}
+                            className="shrink-0 px-4 py-2.5 rounded-xl text-xs font-black shadow-lg transition active:scale-95 cursor-pointer flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/25"
+                          >
+                            <ShieldCheck className="w-4 h-4" />
+                            <span>{isRejected ? 'Soumettre un nouveau dossier KYC' : 'Créer mon univers / KYC'}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div>
                   <h3 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
                     <Settings className="w-4 h-4 text-blue-400" />

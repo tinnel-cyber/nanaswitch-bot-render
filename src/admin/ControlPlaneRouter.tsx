@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Mail,
   ShieldCheck, 
@@ -20,6 +20,7 @@ import { SystemHealthView } from './system-health/SystemHealthView';
 import { KycValidationControlPlaneView } from './kyc/KycValidationControlPlaneView';
 import { NanasoreLogo } from '../components/common/NanasoreLogo';
 import { ModuleErrorBoundary } from '../components/ModuleErrorBoundary';
+import { playValidationBeep } from '../utils/audio';
 
 // Import dynamique du Hub Builder pour ne charger les éditeurs lourds que si nécessaire
 const HubBuilderPage = React.lazy(() => import('../pages/admin/HubBuilder'));
@@ -50,6 +51,50 @@ export const ControlPlaneRouter: React.FC<ControlPlaneRouterProps> = ({
   currentUser
 }) => {
   const [currentTab, setCurrentTab] = useState<ControlPlaneTab>(initialTab);
+  const [pendingKycCount, setPendingKycCount] = useState<number>(0);
+  const lastPendingKycRef = useRef<number | null>(null);
+
+  // Alarme Super Admin : scrute les dossiers KYC en attente et signale toute nouvelle soumission
+  useEffect(() => {
+    let active = true;
+    const checkPendingKyc = async () => {
+      try {
+        const res = await fetch('/api/kyc/submissions');
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (!active) return;
+        const submissions: any[] = Array.isArray(data?.submissions) ? data.submissions : [];
+        const pending = submissions.filter((s: any) => {
+          const st = String(s?.status || '').toLowerCase();
+          return st === 'pending' || st === 'pending_approval';
+        }).length;
+        setPendingKycCount(pending);
+        if (lastPendingKycRef.current !== null && pending > lastPendingKycRef.current) {
+          try {
+            playValidationBeep();
+          } catch {}
+        }
+        lastPendingKycRef.current = pending;
+      } catch {
+        // Hors ligne ou session expirée : l'alarme réessaiera au prochain cycle
+      }
+    };
+
+    checkPendingKyc();
+    const intervalId = window.setInterval(checkPendingKyc, 15000);
+    const handleKycEvent = () => checkPendingKyc();
+    window.addEventListener('nana_kyc_submission_created', handleKycEvent);
+    window.addEventListener('nana_kyc_status_changed', handleKycEvent);
+    window.addEventListener('superAdminUpdated', handleKycEvent);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('nana_kyc_submission_created', handleKycEvent);
+      window.removeEventListener('nana_kyc_status_changed', handleKycEvent);
+      window.removeEventListener('superAdminUpdated', handleKycEvent);
+    };
+  }, []);
 
   // Synchronisation avec l'URL navigateur
   useEffect(() => {
@@ -139,6 +184,11 @@ export const ControlPlaneRouter: React.FC<ControlPlaneRouterProps> = ({
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Validations KYC</span>
+                {pendingKycCount > 0 && (
+                  <span className="ml-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center">
+                    {pendingKycCount}
+                  </span>
+                )}
               </button>
               <button
                 onClick={() => navigateToTab('pricing')}
@@ -224,6 +274,11 @@ export const ControlPlaneRouter: React.FC<ControlPlaneRouterProps> = ({
           >
             <ShieldCheck className="w-3 h-3 text-emerald-400" />
             <span>Validations KYC</span>
+            {pendingKycCount > 0 && (
+              <span className="ml-1 min-w-[16px] h-[16px] px-1 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black flex items-center justify-center">
+                {pendingKycCount}
+              </span>
+            )}
           </button>
           <button
             onClick={() => navigateToTab('pricing')}
@@ -250,6 +305,35 @@ export const ControlPlaneRouter: React.FC<ControlPlaneRouterProps> = ({
             Grand Dashboard (12 Modules)
           </button>
         </div>
+
+        {/* Alarme KYC Super Admin */}
+        {pendingKycCount > 0 && currentTab !== 'kyc' && (
+          <div className="w-full max-w-7xl mx-auto px-6 md:px-8 pt-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 shadow-lg shadow-amber-950/30">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="relative flex h-3 w-3 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-black text-amber-200">
+                    Alarme KYC : {pendingKycCount} dossier{pendingKycCount > 1 ? 's' : ''} en attente de validation
+                  </p>
+                  <p className="text-xs text-amber-100/70">
+                    Un marchand a soumis un univers (souvent en statut PENDING_KYC). Le paiement et le Studio fonctionnent déjà, validez le dossier pour débloquer la vitrine publique et les plafonds.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigateToTab('kyc')}
+                className="shrink-0 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition active:scale-95 cursor-pointer"
+              >
+                Traiter les validations KYC
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Content View */}
         <main className="flex-1 max-w-7xl w-full mx-auto p-6 md:p-8">
