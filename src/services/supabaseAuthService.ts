@@ -22,30 +22,6 @@ export interface SupabaseAuthUser {
 
 export const AUTH_BROADCAST_CHANNEL = 'nanasore_auth_channel';
 
-const TURNSTILE_REJECTED_MESSAGE =
-  'Vérification de sécurité (Turnstile) refusée ou expirée (souvent après un changement de réseau mobile). Une nouvelle vérification a été lancée : attendez la validation puis réessayez.';
-
-function isTurnstileRejectionMessage(message?: string | null): boolean {
-  const normalized = String(message || '').toLowerCase();
-  return (
-    normalized.includes('captcha') ||
-    normalized.includes('invalid-input-response') ||
-    normalized.includes('missing-input-response') ||
-    normalized.includes('timeout-or-duplicate')
-  );
-}
-
-function isNetworkFailureMessage(message?: string | null): boolean {
-  const normalized = String(message || '').toLowerCase();
-  return (
-    normalized.includes('failed to fetch') ||
-    normalized.includes('networkerror') ||
-    normalized.includes('network request failed') ||
-    normalized.includes('load failed') ||
-    normalized.includes('fetch failed')
-  );
-}
-
 export function hasConfiguredMasterPinLocally(uid?: string | null): boolean {
   if (!uid || typeof window === 'undefined') return false;
   try {
@@ -187,12 +163,9 @@ export async function loginWithEmail(email: string, password: string, captchaTok
       msg = 'Adresse e-mail ou mot de passe incorrect.';
     } else if (msg.includes('Email not confirmed')) {
       msg = 'Veuillez confirmer votre adresse e-mail via le lien reçu dans votre boîte mail avant de vous connecter.';
-    } else if (isTurnstileRejectionMessage(msg)) {
-      console.error('[SUPABASE AUTH] Rejet Turnstile :', error.message, '— Nouvelle vérification relancée côté client.');
-      msg = TURNSTILE_REJECTED_MESSAGE;
-    } else if (isNetworkFailureMessage(msg)) {
-      console.warn('[SUPABASE AUTH] Erreur réseau connexion :', error.message);
-      msg = 'Connexion Internet instable. Vérifiez vos données mobiles ou votre Wi-Fi, puis réessayez.';
+    } else if (msg.toLowerCase().includes('captcha') || msg.includes('invalid-input-response')) {
+      console.error('[SUPABASE AUTH] Rejet Turnstile :', error.message, '— Vérifiez que la Secret Key Supabase correspond à la Site Key Cloudflare Turnstile et que le domaine est autorisé.');
+      msg = 'Vérification de sécurité (Turnstile) refusée ou expirée. Attendez la coche verte Cloudflare puis réessayez.';
     }
     throw new Error(msg);
   }
@@ -292,11 +265,6 @@ export async function registerWithEmail(
       const dupErr: any = new Error('Un compte existe déjà avec cette adresse e-mail. Veuillez vous connecter.');
       dupErr.code = 'auth/email-already-in-use';
       throw dupErr;
-    }
-
-    if (isTurnstileRejectionMessage(error.message)) {
-      console.error('[SUPABASE AUTH] Rejet Turnstile inscription :', error.message, '— Nouvelle vérification relancée côté client.');
-      throw new Error(TURNSTILE_REJECTED_MESSAGE);
     }
 
     // Basculement direct et transparent vers Brevo pour délivrer l'e-mail de confirmation

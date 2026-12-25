@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Loader2, RefreshCw, WifiOff } from 'lucide-react';
 
 // Clé de site publique Turnstile (non secrète). Le secret est configuré côté Supabase
 // (Authentication → Attack Protection → CAPTCHA → Turnstile), qui valide le jeton via siteverify.
@@ -139,13 +138,12 @@ export const TurnstileWidget: React.FC<Props> = ({ action, onToken, resetSignal 
   const cb = useRef(onToken);
   cb.current = onToken;
 
-  const [phase, setPhase] = useState<Phase>('loading');
-  const [retryAttempt, setRetryAttempt] = useState(0);
-  const [errorDetail, setErrorDetail] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
-  const phaseRef = useRef<Phase>(phase);
-  phaseRef.current = phase;
+  const phaseRef = useRef<Phase>('loading');
+  const setPhase = useCallback((nextPhase: Phase) => {
+    phaseRef.current = nextPhase;
+  }, []);
   const tokenPresentRef = useRef(false);
   const tokenObtainedAtRef = useRef(0);
   const hiddenAtRef = useRef(0);
@@ -215,7 +213,6 @@ export const TurnstileWidget: React.FC<Props> = ({ action, onToken, resetSignal 
         if (disposed) return;
         console.info('[TURNSTILE] Renouvellement préventif du jeton avant expiration.');
         attempt = 0;
-        setRetryAttempt(0);
         setPhase('retrying');
         void beginAttempt();
       }, TOKEN_REFRESH_AFTER_MS);
@@ -246,14 +243,12 @@ export const TurnstileWidget: React.FC<Props> = ({ action, onToken, resetSignal 
       });
 
       if (!isRetryableErrorCode(code) || attempt >= MAX_AUTO_RETRIES) {
-        setErrorDetail(detail);
+        console.error('[TURNSTILE] Vérification impossible :', detail);
         setPhase('error');
         return;
       }
 
       attempt += 1;
-      setRetryAttempt(attempt);
-      setErrorDetail(detail);
       setPhase('retrying');
       const delay = RETRY_DELAYS_MS[Math.min(attempt - 1, RETRY_DELAYS_MS.length - 1)];
       retryTimer = window.setTimeout(() => {
@@ -269,8 +264,6 @@ export const TurnstileWidget: React.FC<Props> = ({ action, onToken, resetSignal 
       clearTokenTimer();
       removeWidget();
       emitToken(null);
-      setErrorDetail('');
-      setRetryAttempt(attempt);
 
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setPhase('offline');
@@ -312,8 +305,6 @@ export const TurnstileWidget: React.FC<Props> = ({ action, onToken, resetSignal 
             clearWatchdog();
             clearRetryTimer();
             attempt = 0;
-            setRetryAttempt(0);
-            setErrorDetail('');
             setPhase('rendered');
             emitToken(token);
             scheduleTokenRefresh();
@@ -325,7 +316,6 @@ export const TurnstileWidget: React.FC<Props> = ({ action, onToken, resetSignal 
             console.warn('[TURNSTILE] Jeton expiré — renouvellement automatique.');
             emitToken(null);
             attempt = 0;
-            setRetryAttempt(0);
             setPhase('retrying');
             clearRetryTimer();
             retryTimer = window.setTimeout(() => {
@@ -353,7 +343,6 @@ export const TurnstileWidget: React.FC<Props> = ({ action, onToken, resetSignal 
             clearRetryTimer();
             emitToken(null);
             console.error('[TURNSTILE] Navigateur non pris en charge par Turnstile.');
-            setErrorDetail('Votre navigateur ne prend pas en charge la vérification de sécurité.');
             setPhase('error');
           },
         });
@@ -361,7 +350,6 @@ export const TurnstileWidget: React.FC<Props> = ({ action, onToken, resetSignal 
         if (!widgetId) throw new Error('Échec du rendu du widget Turnstile');
         mountedWidgetId = widgetId;
         setPhase('rendered');
-        setRetryAttempt(attempt);
 
         clearWatchdog();
         watchdogTimer = window.setTimeout(() => {
@@ -477,100 +465,11 @@ export const TurnstileWidget: React.FC<Props> = ({ action, onToken, resetSignal 
     };
   }, [requestReload]);
 
-  const isError = phase === 'error';
-  const isOffline = phase === 'offline';
-
   return (
-    <div className="w-full">
-      <div
-        ref={containerRef}
-        className={`flex w-full justify-center ${phase === 'rendered' ? 'min-h-[65px]' : 'min-h-[28px]'}`}
-        data-turnstile-state={phase}
-      />
-
-      {phase === 'loading' && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex items-center justify-center gap-2 py-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400"
-        >
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          <span>Chargement de la vérification de sécurité…</span>
-        </div>
-      )}
-
-      {phase === 'retrying' && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex flex-col items-center justify-center gap-1 py-1 text-center"
-        >
-          <span className="flex items-center gap-2 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            <span>
-              {retryAttempt > 0
-                ? `Réseau instable — nouvelle tentative de vérification (${retryAttempt}/${MAX_AUTO_RETRIES})…`
-                : 'Actualisation de la vérification de sécurité…'}
-            </span>
-          </span>
-          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-            La vérification peut prendre quelques secondes sur les données mobiles.
-          </span>
-        </div>
-      )}
-
-      {isOffline && (
-        <div
-          role="alert"
-          className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-center dark:border-slate-700 dark:bg-slate-800/60"
-        >
-          <p className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">
-            <WifiOff className="h-3.5 w-3.5 shrink-0" />
-            <span>Connexion Internet interrompue.</span>
-          </p>
-          <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
-            La vérification de sécurité reprendra automatiquement dès le retour du réseau mobile ou Wi-Fi.
-          </p>
-          <button
-            type="button"
-            onClick={requestReload}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-700 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-slate-800 cursor-pointer dark:bg-slate-600 dark:hover:bg-slate-500"
-          >
-            <RefreshCw className="h-3 w-3" />
-            Réessayer
-          </button>
-        </div>
-      )}
-
-      {isError && (
-        <div
-          role="alert"
-          className="flex flex-col items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-center dark:border-amber-500/30 dark:bg-amber-500/10"
-        >
-          <p className="flex items-center gap-1.5 text-[11px] font-bold text-amber-800 dark:text-amber-200">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            <span>Impossible de finaliser la vérification de sécurité.</span>
-          </p>
-          <p className="text-[10px] leading-relaxed text-amber-700 dark:text-amber-300/90">
-            Vérifiez votre connexion Internet (données mobiles ou Wi-Fi), désactivez un bloqueur de publicité,
-            un VPN ou le Relais privé iCloud, puis réessayez.
-          </p>
-          {errorDetail && (
-            <p className="max-w-full break-words font-mono text-[9px] text-amber-600/80 dark:text-amber-300/70">
-              {errorDetail}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={requestReload}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-amber-700 cursor-pointer"
-          >
-            <RefreshCw className="h-3 w-3" />
-            Réessayer
-          </button>
-        </div>
-      )}
-    </div>
+    <div
+      ref={containerRef}
+      className="flex w-full justify-center min-h-[65px]"
+    />
   );
 };
 
