@@ -597,6 +597,48 @@ const LandingNavbar: React.FC<{
 // =============================================================================
 // SECTION 1 : HERO SECTION (TITRE ÉPURÉ & ACTION RAPIDE)
 // =============================================================================
+const HERO_SUBTITLE_TEXT =
+  'Créez votre boutique en ligne, présentez vos offres et développez votre activité avec Nanasore.';
+
+const HeroTypewriterSubtitle: React.FC = () => {
+  const [visibleChars, setVisibleChars] = useState(0);
+  const [phase, setPhase] = useState<'typing' | 'pausing' | 'deleting'>('typing');
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+
+    if (phase === 'typing') {
+      if (visibleChars < HERO_SUBTITLE_TEXT.length) {
+        timer = setTimeout(() => setVisibleChars((n) => n + 1), 28);
+      } else {
+        timer = setTimeout(() => setPhase('pausing'), 1400);
+      }
+    } else if (phase === 'pausing') {
+      timer = setTimeout(() => setPhase('deleting'), 1100);
+    } else if (visibleChars > 0) {
+      timer = setTimeout(() => setVisibleChars((n) => n - 1), 14);
+    } else {
+      timer = setTimeout(() => setPhase('typing'), 450);
+    }
+
+    return () => clearTimeout(timer);
+  }, [phase, visibleChars]);
+
+  return (
+    <p
+      className="mx-auto mb-8 max-w-3xl min-h-[3.25rem] sm:min-h-[2rem] text-sm sm:text-lg font-medium leading-relaxed text-blue-100/90 drop-shadow-sm"
+      aria-label={HERO_SUBTITLE_TEXT}
+    >
+      <span className="sr-only">{HERO_SUBTITLE_TEXT}</span>
+      <span aria-hidden="true">{HERO_SUBTITLE_TEXT.slice(0, visibleChars)}</span>
+      <span
+        aria-hidden="true"
+        className="ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[0.15em] bg-sky-300 animate-pulse"
+      />
+    </p>
+  );
+};
+
 const HeroSection: React.FC<{
   onOpenModal: () => void;
   onExplore?: () => void;
@@ -608,7 +650,7 @@ const HeroSection: React.FC<{
 
       <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         {/* Grand Titre Majestueux Pur avec Dégradé Premium */}
-        <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.14] mb-8 max-w-4xl mx-auto drop-shadow-sm">
+        <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.14] mb-5 max-w-4xl mx-auto drop-shadow-sm">
           <span className="block bg-gradient-to-r from-white via-slate-100 to-blue-100 bg-clip-text text-transparent">
             Bâtissez votre empire.
           </span>
@@ -616,6 +658,9 @@ const HeroSection: React.FC<{
             Vendez vos produits ou votre savoir.
           </span>
         </h1>
+
+        {/* Sous-titre animé façon machine à écrire (boucle infinie) */}
+        <HeroTypewriterSubtitle />
 
         {/* Boutons d'Action Pilules (Style PayDunya) */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-4 mb-8">
