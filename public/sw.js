@@ -112,7 +112,6 @@ self.addEventListener('fetch', (event) => {
   // Ne pas intercepter les requêtes non-GET, APIs externes, WebSockets ou routes dynamiques en temps réel
   if (req.method !== 'GET') return;
   if (
-    url.hostname.includes('challenges.cloudflare.com') ||
     url.hostname.includes('firestore.googleapis.com') ||
     url.hostname.includes('supabaseio.com') ||
     url.hostname.includes('generativelanguage.googleapis.com') ||

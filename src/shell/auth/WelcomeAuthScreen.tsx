@@ -52,7 +52,6 @@ import {
   Laptop,
   Tv
 } from 'lucide-react';
-import { TurnstileWidget } from '../../components/auth/TurnstileWidget';
 
 interface WelcomeAuthScreenProps {
   onLoginSuccess: (user: StoreUser) => void;
@@ -153,8 +152,6 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
     return 'LOGIN';
   });
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaReset, setCaptchaReset] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
@@ -515,17 +512,11 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       return;
     }
 
-    if (!captchaToken) {
-      setErrorMessage('Veuillez valider la vérification de sécurité (Turnstile).');
-      playCancelSound();
-      return;
-    }
-
     setIsLoading(true);
     setErrorMessage(null);
 
     try {
-      const user = await loginWithEmail(emailInput.trim(), passwordInput, captchaToken || undefined).finally(() => setCaptchaReset((n) => n + 1));
+      const user = await loginWithEmail(emailInput.trim(), passwordInput);
       playValidationBeep();
 
       if (!user.emailVerified && user.providerData.some(p => p.providerId === 'password')) {
@@ -620,12 +611,6 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
       return;
     }
 
-    if (!captchaToken) {
-      setErrorMessage('Veuillez valider la vérification de sécurité (Turnstile).');
-      playCancelSound();
-      return;
-    }
-
     setIsLoading(true);
     setErrorMessage(null);
 
@@ -639,7 +624,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         : ['CGU_CGV', 'PRIVACY_POLICY'];
 
     try {
-      const user = await registerWithEmail(emailInput.trim(), passwordInput, resolvedDisplayName, undefined, captchaToken || undefined).finally(() => setCaptchaReset((n) => n + 1));
+      const user = await registerWithEmail(emailInput.trim(), passwordInput, resolvedDisplayName, undefined);
       playValidationBeep();
 
       // Point 29 : Enregistrement horodaté du consentement légal explicite côté serveur
@@ -1424,7 +1409,6 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                     </div>
                   </div>
 
-                  <TurnstileWidget action="login" onToken={setCaptchaToken} resetSignal={captchaReset} />
                   <button
                     type="submit"
                     disabled={isLoading}
@@ -1782,7 +1766,6 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
                     </span>
                   </label>
 
-                  <TurnstileWidget action="signup" onToken={setCaptchaToken} resetSignal={captchaReset} />
                   <button
                     type="submit"
                     disabled={isLoading || !acceptedLegalTerms}
